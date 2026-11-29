@@ -1,7 +1,7 @@
 // Which page the address shows: `#/goal/<id>` for a goal, or one hash per page. The project is in
 // the address's ?project= part, so each page works on Home and in any project alike.
 
-export type Page = "goal" | "context" | "talk" | "dashboard" | "wishlist" | "risks" | "milestones" | "readiness" | "hotfix" | "history" | "handoffs" | "calendar" | "settings";
+export type Page = "goal" | "context" | "talk" | "dashboard" | "wishlist" | "risks" | "milestones" | "readiness" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me";
 
 /** The hash of every page other than a goal's. */
 export const PAGE_HASH: Record<Exclude<Page, "goal">, string> = {
@@ -17,6 +17,9 @@ export const PAGE_HASH: Record<Exclude<Page, "goal">, string> = {
   handoffs: "#/handoffs",
   calendar: "#/calendar",
   settings: "#/settings",
+  rules: "#/rules",
+  computer: "#/computer",
+  me: "#/me",
 };
 
 /** What each page is called, in the page's title and the sidebar. */
@@ -33,6 +36,9 @@ export const PAGE_TITLE: Record<Exclude<Page, "goal">, string> = {
   handoffs: "Handoffs",
   calendar: "Calendar",
   settings: "Settings",
+  rules: "Rules for everything",
+  computer: "About this computer",
+  me: "About me and how I work",
 };
 
 export interface Route {
@@ -55,8 +61,12 @@ export function routeFromHash(hash: string): Route {
   return { page: "goal" };
 }
 
+/** Pages for every project at once (Settings, and the rules and notes for everything): shown with or without a project picked. */
+export const everyProjectPage = (page: Page): page is "settings" | "rules" | "computer" | "me" =>
+  page === "settings" || page === "rules" || page === "computer" || page === "me";
+
 /** Pages that belong to one project; on Home they make no sense, so Home is shown instead. */
-export const projectPage = (page: Page) => page !== "settings";
+export const projectPage = (page: Page) => !everyProjectPage(page);
 
 /** One link of the breadcrumb trail at the top of every page; the last one, the page itself, has no `to`. */
 export interface Crumb {
@@ -80,7 +90,7 @@ export function breadcrumbs(at: { page: Page; project?: string; workspace?: stri
  * Dashboard", "Message your AI about Bindery". Settings is for every project, so it stays plain.
  */
 export function pageHeading(page: Exclude<Page, "goal">, project?: string): string {
-  if (!project || page === "settings") return PAGE_TITLE[page];
+  if (!project || everyProjectPage(page)) return PAGE_TITLE[page];
   if (page === "talk") return `Message your AI about ${project}`;
   if (page === "context") return `${project} project notes`;
   return `${project} ${PAGE_TITLE[page]}`;

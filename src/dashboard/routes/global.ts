@@ -1,4 +1,4 @@
-// Rules and context for everything, on the dashboard's Home page (globalRules.ts).
+// Rules and context for everything, on the dashboard's For every project pages (globalRules.ts).
 //   GET  /api/global                       {rules, computer, me}
 //   POST /api/global/rules                 {text, hard?} adds a rule for everything
 //   POST /api/global/rules/:id             {text?, hard?} rewords it or marks it must / should

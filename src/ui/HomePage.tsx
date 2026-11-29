@@ -1,23 +1,28 @@
 import { type ProjectLayout, arrange } from "../projectLayout.js";
 import { useState } from "react";
-import { hardFirst } from "../roadmap.js";
-import { About, type NotesApi, RuleForm, RuleRow } from "./ContextPage.js";
-import { type OverviewView, type SearchView, type WorkspaceEntry, addGlobalRule, changeGlobalRule, removeGlobalRule, saveGlobalContext, useAllStats, useGlobal, useReadiness, useStored } from "./data.js";
-import { NEEDS_BOX_DEFAULT, NEEDS_BOX_KEY, NEEDS_BOX_PX, type NeedsBox, type PutOff, HOME_HIDDEN_KEY, hiddenParts, homeSections, isNeedsBox, needsByProject, needsWhy, projectFacts, untriedAcross, workingWords } from "./home.js";
+import { type OverviewView, type SearchView, type WorkspaceEntry, useAllMilestones, useAllStats, useReadiness, useStored } from "./data.js";
+import { NEEDS_BOX_DEFAULT, NEEDS_BOX_KEY, NEEDS_BOX_PX, type NeedsBox, type PutOff, HOME_HIDDEN_KEY, hiddenParts, homeSections, isNeedsBox, needsByProject, needsWhy, projectFacts, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "./home.js";
 import { TryOneByOne, Walkthrough } from "./TryOneByOne.js";
 import { dashboardLine } from "../untried.js";
 import { Icon, Ring } from "./Icon.js";
+import { milestoneStateWords } from "./milestones.js";
 import { sortProjects } from "./projectList.js";
 import { Bars, Tile, plural, time } from "./StatsPage.js";
 import { ago, driftWords, estimateWords } from "./words.js";
 import { Loading } from "./Loading.js";
 import { WaitingOnOthers } from "./WaitingOnOthers.js";
 
+/** How many goals Things to try lists before "and N more". */
+const TRIES_SHOWN = 5;
+
 /**
- * The page the dashboard opens on: what needs the person across every project, what is being worked
- * on, and the projects themselves. "Not now" puts off things to try on one goal, in this browser only.
+ * The page the dashboard opens on, across every project: on the left what needs the person and the
+ * things to try, on the right what is being worked on, this week's progress and the milestones coming
+ * up; the projects and the numbers for all of them below. The frame shows at once and each part fills
+ * in as its answer comes: the overview first, then the week and the milestones. "Not now" puts off
+ * things to try on one goal, in this browser only.
  */
-export function Home({ overview, layout, workspaces, only, query, hits, putOff, onPutOff, onOpen, onOpenStats, onOpenRisks, onShowAll }: {
+export function Home({ overview, layout, workspaces, only, query, hits, putOff, onPutOff, onOpen, onOpenStats, onOpenRisks, onOpenMilestones, onShowAll }: {
   overview: OverviewView | undefined;
   workspaces: WorkspaceEntry[];
   /** The Workspace the page was opened on, if any. */
@@ -34,6 +39,8 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
   onOpenStats: (projectId: string) => void;
   /** Opens a project's Risks page. */
   onOpenRisks: (projectId: string) => void;
+  /** Opens a project's Milestones page. */
+  onOpenMilestones: (projectId: string) => void;
   onShowAll: () => void;
 }) {
   const [walking, setWalking] = useState(false);
@@ -41,83 +48,130 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
   const needsBox = isNeedsBox(boxChoice) ? boxChoice : NEEDS_BOX_DEFAULT;
   const [hiddenKept] = useStored<string>(HOME_HIDDEN_KEY, undefined);
   const hidden = hiddenParts(hiddenKept);
-  if (!overview) return <Loading size="page" label="Loading your projects" />;
+  const workspace = only ? workspaces.find((w) => w.id === only) : undefined;
+  const title = workspace ? workspace.name : "Home";
+  if (!overview)
+    return (
+      <div className="page wide">
+        <h1 className="page-title">{title}</h1>
+        <p className="page-sub">Looking at your projects…</p>
+        <div className="home-grid">
+          <div className="home-col"><section className="section"><h2>Needs you</h2><Loading size="card" label="Loading what needs you" /></section></div>
+          <div className="home-col"><section className="section"><h2>Working now</h2><Loading size="card" label="Loading what's being worked on" /></section></div>
+        </div>
+      </div>
+    );
   const inWorkspace = only ? overview.filter((p) => p.workspace === only) : overview;
   const s = homeSections(sortProjects(inWorkspace), putOff);
   const needsGroups = needsByProject(s);
   // The goals in Needs you with something untried (not the ones put off with "Not now").
   const tryGoals = s.needsYou.filter((x) => x.canPutOff);
   const untried = untriedAcross(tryGoals.map((x) => ({ id: `${x.project.id}/${x.goal.id}`, untriedTests: x.goal.untriedTests, oldestUntried: x.goal.oldestUntried })));
+  const backlog = triesBacklog(tryGoals);
   const found = query.trim() && hits ? new Set(hits.map((h) => h.project.id)) : undefined;
   const projects = found ? s.projects.filter((p) => found.has(p.id)) : s.projects;
-  const workspace = only ? workspaces.find((w) => w.id === only) : undefined;
+  const searching = !!query.trim();
+  const shownIds = new Set(inWorkspace.map((p) => p.id));
   return (
     <div className="page wide">
-      <h1 className="page-title">{workspace ? workspace.name : "Home"}</h1>
+      <h1 className="page-title">{title}</h1>
       <p className="page-sub">{s.summary}</p>
       {only && overview.length > inWorkspace.length && (
         <button className="linkbtn" onClick={onShowAll}>Show all {overview.length} projects</button>
       )}
 
-      {s.inProgress.length > 0 && !hidden.has("working") && (
-        <section className="section working-now">
-          <h2>Working now</h2>
-          <ul className="list">
-            {s.inProgress.map(({ project, goal }) => (
-              <li key={`${project.id}/${goal.id}`}>
-                <button className="list-row working" onClick={() => onOpen(project.id, goal.id)}>
-                  <Ring done={goal.done} total={goal.total} />
-                  <span className="t">{goal.title}</span>
-                  <span className="end">{project.name}</span>
-                  <span className="sub">{workingWords(goal)}{putOffNote(goal, putOff[`${project.id}/${goal.id}`])}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {!searching && (
+        <div className="home-grid">
+          <div className="home-col">
+            <section className="section needs">
+              <h2>Needs you</h2>
+              {needsGroups.length === 0 ? (
+                <p className="quiet">Nothing needs you right now. Anything your AI asks you, or wants you to check, shows up here.</p>
+              ) : (
+                <div className="needs-box" style={{ maxHeight: NEEDS_BOX_PX[needsBox] }} tabIndex={0} aria-label="Everything that needs you; scroll for more">
+                  {needsGroups.map(({ project, count, items }) => (
+                    <div key={project.id} className="needs-project">
+                      {needsGroups.length > 1 || inWorkspace.length > 1 ? (
+                        <h3 className="needs-project-name">
+                          <button className="linkbtn" onClick={() => onOpen(project.id)} title={`Open ${project.name}`}>{project.name}</button> <span className="n">{count}</span>
+                        </h3>
+                      ) : null}
+                      <ul className="list">
+                        {items.map((item) => (
+                          <li key={item.key} className={item.canPutOff ? "with-action" : undefined}>
+                            <button className="list-row" onClick={() => (item.kind === "risk" ? onOpenRisks(project.id) : onOpen(project.id, item.id))}
+                              title={item.kind === "risk" ? "Open this project's Risks page" : item.kind === "checks" ? "Open this goal to see which pull request or commit failed its checks" : undefined}>
+                              {item.kind === "risk" ? <Icon name="warning" /> : <Ring done={item.goal!.done} total={item.goal!.total} />}
+                              <span className="t">{item.title}</span>
+                              <span className="sub you">{item.why}</span>
+                            </button>
+                            {item.canPutOff && (
+                              <button className="linkbtn put-off" title="Takes this goal out of Needs you until your AI adds something new to try. The plan is unchanged; only this browser remembers."
+                                onClick={() => onPutOff(item.key, item.goal?.untriedTests ?? 0)}>
+                                Not now
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
 
-      {needsGroups.length > 0 && (
-        <section className="section needs">
-          <h2>Needs you</h2>
-          {untried.count > 0 && (
-            <div className="try-card">
-              <span className="try-line">{dashboardLine(untried, new Date())}</span>
-              <TryOneByOne count={untried.count} onClick={() => setWalking(true)} />
-            </div>
-          )}
-          <div className="needs-box" style={{ maxHeight: NEEDS_BOX_PX[needsBox] }} tabIndex={0} aria-label="Everything that needs you; scroll for more">
-          {needsGroups.map(({ project, count, items }) => {
-            return (
-              <div key={project.id} className="needs-project">
-                {needsGroups.length > 1 || inWorkspace.length > 1 ? (
-                  <h3 className="needs-project-name">
-                    <button className="linkbtn" onClick={() => onOpen(project.id)} title={`Open ${project.name}`}>{project.name}</button> <span className="n">{count}</span>
-                  </h3>
-                ) : null}
+            {backlog.length > 0 && !hidden.has("tries") && (
+              <section className="section tries">
+                <h2>Things to try <span className="n">{untried.count}</span></h2>
+                <div className="try-card">
+                  <span className="try-line">{dashboardLine(untried, new Date())}</span>
+                  <TryOneByOne count={untried.count} onClick={() => setWalking(true)} />
+                </div>
                 <ul className="list">
-                  {items.map((item) => (
-                    <li key={item.key} className={item.canPutOff ? "with-action" : undefined}>
-                      <button className="list-row" onClick={() => (item.kind === "risk" ? onOpenRisks(project.id) : onOpen(project.id, item.id))}
-                        title={item.kind === "risk" ? "Open this project's Risks page" : item.kind === "checks" ? "Open this goal to see which pull request or commit failed its checks" : undefined}>
-                        {item.kind === "risk" ? <Icon name="warning" /> : <Ring done={item.goal!.done} total={item.goal!.total} />}
-                        <span className="t">{item.title}</span>
-                        <span className="sub you">{item.why}</span>
+                  {backlog.slice(0, TRIES_SHOWN).map(({ project, goal, count, oldestAt }) => (
+                    <li key={`${project.id}/${goal.id}`}>
+                      <button className="list-row" onClick={() => onOpen(project.id, goal.id)}>
+                        <Ring done={goal.done} total={goal.total} />
+                        <span className="t">{goal.title}</span>
+                        <span className="end">{project.name}</span>
+                        <span className="sub">{count === 1 ? "1 thing to try" : `${count} things to try`}{oldestAt ? ` · waiting since ${ago(Date.parse(oldestAt))}` : ""}</span>
                       </button>
-                      {item.canPutOff && (
-                        <button className="linkbtn put-off" title="Takes this goal out of Needs you until your AI adds something new to try. The plan is unchanged; only this browser remembers."
-                          onClick={() => onPutOff(item.key, item.goal?.untriedTests ?? 0)}>
-                          Not now
-                        </button>
-                      )}
                     </li>
                   ))}
                 </ul>
-              </div>
-            );
-          })}
+                {backlog.length > TRIES_SHOWN && (
+                  <p className="quiet">And {plural(backlog.length - TRIES_SHOWN, "more goal")}; Try them one by one goes through them all.</p>
+                )}
+              </section>
+            )}
           </div>
-        </section>
+
+          <div className="home-col">
+            {!hidden.has("working") && (
+              <section className="section working-now">
+                <h2>Working now</h2>
+                {s.inProgress.length === 0 ? (
+                  <p className="quiet">Your AI isn't working on anything right now.</p>
+                ) : (
+                  <ul className="list">
+                    {s.inProgress.map(({ project, goal }) => (
+                      <li key={`${project.id}/${goal.id}`}>
+                        <button className="list-row working" onClick={() => onOpen(project.id, goal.id)}>
+                          <Ring done={goal.done} total={goal.total} />
+                          <span className="t">{goal.title}</span>
+                          <span className="end">{project.name}</span>
+                          <span className="sub">{workingWords(goal)}{putOffNote(goal, putOff[`${project.id}/${goal.id}`])}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+            {!hidden.has("week") && <ThisWeek version={overview} only={shownIds} />}
+            {!hidden.has("milestones") && <ComingUp version={overview} only={shownIds} onOpen={onOpenMilestones} />}
+          </div>
+        </div>
       )}
 
       {walking && (
@@ -125,12 +179,12 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
           onClose={() => setWalking(false)} onChanged={() => undefined} />
       )}
 
-      {!hidden.has("waiting") && (
+      {!hidden.has("waiting") && !searching && (
         <WaitingOnOthers showProject onOpen={onOpen}
           blocks={inWorkspace.map((p) => ({ projectId: p.id, projectName: p.name, lines: p.waitingOnOthers ?? [], people: p.people ?? [] }))} />
       )}
 
-      {(!hidden.has("projects") || query.trim()) && <section className="section">
+      {(!hidden.has("projects") || searching) && <section className="section">
         <h2>Projects</h2>
         {inWorkspace.length === 0 ? (
           <p className="quiet">Nothing here yet. Tell your AI what you want to build: a project shows up here as soon as it plans the first goal.</p>
@@ -150,10 +204,59 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
         )}
       </section>}
 
-      {!query.trim() && !hidden.has("rules") && <EveryProject />}
-
-      {overview.length > 0 && !query.trim() && !hidden.has("stats") && <AllStats version={overview} onOpen={onOpen} onOpenStats={onOpenStats} />}
+      {overview.length > 0 && !searching && !hidden.has("stats") && <AllStats version={overview} onOpen={onOpen} onOpenStats={onOpenStats} />}
     </div>
+  );
+}
+
+/** This week: the steps finished on each of the last seven days, across the projects shown, beside the week before. */
+function ThisWeek({ version, only }: { version: unknown; only: Set<string> }) {
+  const s = useAllStats(version);
+  if (s === null) return null;
+  const busy = s ? s.perProject.filter((p) => only.has(p.id) && p.lastWeek > 0).sort((a, b) => b.lastWeek - a.lastWeek).slice(0, 3) : [];
+  const w = s ? weekProgress(s.perDay) : undefined;
+  return (
+    <section className="section this-week">
+      <h2>This week</h2>
+      {!w ? (
+        <Loading size="inline" label="Adding up the week" />
+      ) : (
+        <>
+          <p className="stat-lead">{w.words}</p>
+          <Bars days={w.days} />
+          {busy.length > 0 && <p className="quiet">Most of it in {busy.map((p) => `${p.name} (${p.lastWeek})`).join(", ")}.</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Coming up: the next milestones across the projects shown, soonest first; left out while there are none. */
+function ComingUp({ version, only, onOpen }: { version: unknown; only: Set<string>; onOpen: (projectId: string) => void }) {
+  const all = useAllMilestones(version);
+  if (all === null) return null;
+  const list = all ? upcomingMilestones(all.filter((p) => only.has(p.projectId))) : undefined;
+  if (list && list.length === 0) return null;
+  return (
+    <section className="section coming-up">
+      <h2>Coming up</h2>
+      {!list ? (
+        <Loading size="inline" label="Loading milestones" />
+      ) : (
+        <ul className="list">
+          {list.map(({ projectId, projectName, milestone: m, when, late }) => (
+            <li key={`${projectId}/${m.id}`}>
+              <button className="list-row" onClick={() => onOpen(projectId)} title={m.why ?? "Open this project's Milestones page"}>
+                <Icon name="flag" />
+                <span className="t">{m.title}</span>
+                <span className="end">{projectName}</span>
+                <span className={`sub${late ? " late" : ""}`}>{when} · {milestoneStateWords(m)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -239,44 +342,4 @@ function ProjectCard({ project: p, you, onOpen }: { project: OverviewView[number
 function putOffNote(goal: Parameters<typeof needsWhy>[0], putOff: number | undefined): string {
   if (putOff === undefined || !goal.untriedTests || needsWhy(goal, putOff).why) return "";
   return ` · ${goal.untriedTests === 1 ? "1 thing" : `${goal.untriedTests} things`} to try, put off`;
-}
-
-const rulesApi = (saveContext: (text: string) => Promise<void>): NotesApi => ({ add: addGlobalRule, change: changeGlobalRule, remove: removeGlobalRule, saveContext });
-const EVERYWHERE = rulesApi((text) => saveGlobalContext("me", text));
-const COMPUTER = rulesApi((text) => saveGlobalContext("computer", text));
-const TOLD_EVERYWHERE = "Your AI reads these everywhere, at its next status check.";
-
-/**
- * Rules and context for everything (globalRules.ts): what the AI should remember in all the person's
- * projects and anywhere it uses Progressor on this computer. The AI keeps them too, when told a rule
- * holds "in all my projects".
- */
-function EveryProject() {
-  const [view, reload] = useGlobal();
-  const [adding, setAdding] = useState(false);
-  if (!view) return null;
-  return (
-    <section className="section every-project">
-      <h2>Rules and context for everything</h2>
-      <p className="quiet">These apply in every project, and anywhere your AI uses Progressor on this computer, before each project's own rules. Tell your AI "in all my projects…" in the chat, or add them here.</p>
-      {view.rules.length === 0 && !adding && <p className="empty">No rules for everything yet.</p>}
-      {view.rules.length > 0 && (
-        <ol className="rules">
-          {hardFirst(view.rules).map((r) => <RuleRow key={r.id} api={EVERYWHERE} rule={r} onChanged={reload} told={TOLD_EVERYWHERE} />)}
-        </ol>
-      )}
-      {adding ? (
-        <RuleForm submit="Add rule" told={TOLD_EVERYWHERE} onCancel={() => setAdding(false)}
-          save={(text, hard) => addGlobalRule(text, hard)} onSaved={() => { setAdding(false); reload(); }} />
-      ) : (
-        <button className="btn ghost small add-rule" onClick={() => setAdding(true)}>+ Add a rule for everything</button>
-      )}
-      <About api={COMPUTER} context={view.computer} onChanged={reload} title="About this computer" told={TOLD_EVERYWHERE}
-        empty="Nothing here yet. Facts about your setup your AI should know everywhere: the operating system, the tools you use, where tests and CI run, the hardware. Press Edit to write it."
-        placeholder="For example: Windows 11. Node 22 and Docker are installed. CI runs on the local Gitea. Start a line with - for a list." />
-      <About api={EVERYWHERE} context={view.me} onChanged={reload} title="About me and how I work" told={TOLD_EVERYWHERE}
-        empty="Nothing here yet. How you like to work, so your AI knows it everywhere: how to explain things, what to ask you first, what you care about. Press Edit to write it."
-        placeholder="For example: I am not a programmer, so explain things in plain words. Ask me before anything that costs money." />
-    </section>
-  );
 }

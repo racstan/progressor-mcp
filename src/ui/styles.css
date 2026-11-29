@@ -229,6 +229,14 @@ h2 .inline-confirm { font-weight: 400; font-size: var(--t-s); color: var(--ink);
 .needs-box { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-right: var(--s1); border-radius: var(--r-s); }
 .needs-box:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .needs-box .needs-project-name { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: var(--s1) 0; margin-bottom: var(--s1); }
+/* Home in two columns: what needs you and things to try on the left; working now, this week and coming up on the right. One column on narrow screens. */
+.home-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 var(--s6); align-items: start; }
+.home-col { min-width: 0; }
+@media (max-width: 1150px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
+.this-week .bars { margin-top: var(--s2); height: 140px; --bar-days: 7; margin-bottom: var(--s5); }
+.coming-up .sub.late { font-weight: 700; color: var(--ink); }
+.tries .try-card { margin-bottom: var(--s3); }
+.section > h2 .n { font-size: var(--t-s); font-weight: 600; }
 .placeholder { margin: 15vh auto 0; text-align: center; color: var(--muted); max-width: 420px; padding: var(--s5); }
 .placeholder h2 { color: var(--ink); font-size: var(--t-l); margin: 0 0 var(--s2); }
 .placeholder .detail { display: block; margin-top: var(--s3); font-size: var(--t-s); color: var(--faint); }
@@ -795,7 +803,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .stat-tile .l { margin-top: var(--s1); font-weight: 600; }
 .stat-tile .s { font-size: var(--t-s); color: var(--muted); }
 .stat-lead { margin: 0 0 var(--s2); }
-.bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 2px; height: 180px; padding: 0 0 0; border-bottom: 2px solid var(--ink); margin-top: var(--s3); }
+.bars { display: grid; grid-template-columns: repeat(var(--bar-days, 14), 1fr); gap: 2px; height: 180px; padding: 0 0 0; border-bottom: 2px solid var(--ink); margin-top: var(--s3); }
 .bar-col { display: grid; grid-template-rows: 18px 1fr; min-width: 0; position: relative; cursor: default; }
 .bar-col .n { font-size: var(--t-s); font-weight: 600; text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; }
 .bar-col .track { display: flex; align-items: flex-end; justify-content: center; }

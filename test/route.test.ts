@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAGE_HASH, PAGE_TITLE, breadcrumbs, newHash, pageHeading, routeFromHash, tabTitle } from "../src/ui/route.js";
+import { PAGE_HASH, PAGE_TITLE, breadcrumbs, everyProjectPage, newHash, pageHeading, projectPage, routeFromHash, tabTitle } from "../src/ui/route.js";
 
 describe("the page in the address", () => {
   it("is a goal's page for #/goal/<id>, and the default goal's page with no hash", () => {
@@ -93,5 +93,28 @@ describe("the browser tab's title", () => {
     expect(tabTitle({ page: "goal", project: "Bindery", goal: "Ship it" })).toBe("Ship it · Bindery · Progressor");
     expect(tabTitle({ page: "settings", project: "Bindery" })).toBe("Settings · Progressor");
     expect(tabTitle({ page: "goal", home: "Home" })).toBe("Home · Progressor");
+  });
+});
+
+describe("the pages for every project (moved off Home)", () => {
+  it("has its own address and title for the rules, this computer, and about me", () => {
+    expect(routeFromHash("#/rules")).toEqual({ page: "rules" });
+    expect(routeFromHash("#/computer")).toEqual({ page: "computer" });
+    expect(routeFromHash("#/me")).toEqual({ page: "me" });
+    expect(PAGE_TITLE.rules).toBe("Rules for everything");
+    expect(PAGE_TITLE.computer).toBe("About this computer");
+    expect(PAGE_TITLE.me).toBe("About me and how I work");
+  });
+
+  it("belongs to no one project, like Settings, so its heading stays plain", () => {
+    for (const page of ["settings", "rules", "computer", "me"] as const) {
+      expect(everyProjectPage(page)).toBe(true);
+      expect(projectPage(page)).toBe(false);
+      expect(pageHeading(page, "Bindery")).toBe(PAGE_TITLE[page]);
+    }
+    expect(everyProjectPage("dashboard")).toBe(false);
+    expect(everyProjectPage("goal")).toBe(false);
+    expect(breadcrumbs({ page: "rules" })).toEqual([{ label: "Home", to: "home" }, { label: "Rules for everything" }]);
+    expect(tabTitle({ page: "me", project: "Bindery" })).toBe("About me and how I work · Progressor");
   });
 });

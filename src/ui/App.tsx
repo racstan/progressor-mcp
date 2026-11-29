@@ -14,7 +14,8 @@ import { StatsPage } from "./StatsPage.js";
 import { HistoryPage } from "./HistoryPage.js";
 import { HandoffsPage } from "./HandoffsPage.js";
 import { CalendarPage } from "./CalendarPage.js";
-import { PAGE_HASH, PAGE_TITLE, type Page, type Route, breadcrumbs, newHash, pageHeading, routeFromHash, tabTitle } from "./route.js";
+import { PAGE_HASH, PAGE_TITLE, type Page, type Route, breadcrumbs, everyProjectPage, newHash, pageHeading, routeFromHash, tabTitle } from "./route.js";
+import { EverywherePage } from "./EverywherePage.js";
 import { Breadcrumbs } from "./Breadcrumbs.js";
 import { ErrorBoundary } from "./ErrorBoundary.js";
 import { describeSystem, ISSUES_URL, SUPPORT_URL, issueUrl } from "./feedback.js";
@@ -350,7 +351,7 @@ export function App() {
 
   useEffect(() => {
     const where = onHome ? (workspaces?.find((w) => w.id === pickedWorkspace)?.name ?? "Home") : undefined;
-    document.title = tabTitle({ page: onHome && page !== "settings" ? "goal" : page, ...(project ? { project: project.name } : {}), ...(shownGoal ? { goal: shownGoal.goal.title } : {}), ...(where ? { home: where } : {}) });
+    document.title = tabTitle({ page: onHome && !everyProjectPage(page) ? "goal" : page, ...(project ? { project: project.name } : {}), ...(shownGoal ? { goal: shownGoal.goal.title } : {}), ...(where ? { home: where } : {}) });
   }, [shownGoal, project, onHome, page, workspaces, pickedWorkspace]);
 
   useEffect(() => {
@@ -527,6 +528,8 @@ export function App() {
   const heading = page === "goal" ? "" : pageHeading(page, project?.name);
   const main = page === "settings" ? (
     <Settings ctx={settingsContext} />
+  ) : page === "rules" || page === "computer" || page === "me" ? (
+    <EverywherePage page={page} />
   ) : error && !projects ? (
     <div className="placeholder">
       <h2>Can't reach Progressor</h2>
@@ -542,7 +545,7 @@ export function App() {
     </div>
   ) : onHome ? (
     <Home overview={overview} layout={layout} workspaces={workspaces ?? []} only={pickedWorkspace} query={query} hits={hits}
-      putOff={putOff} onPutOff={onPutOff} onOpen={pickProject} onOpenStats={(id) => { pickProject(id); openPage("dashboard"); }} onOpenRisks={(id) => { pickProject(id); openPage("risks"); }} onShowAll={goHome} />
+      putOff={putOff} onPutOff={onPutOff} onOpen={pickProject} onOpenStats={(id) => { pickProject(id); openPage("dashboard"); }} onOpenRisks={(id) => { pickProject(id); openPage("risks"); }} onOpenMilestones={(id) => { pickProject(id); openPage("milestones"); }} onShowAll={goHome} />
   ) : roadmap === null || (roadmap === undefined && !project) ? (
     <div className="placeholder">
       <h2>Nothing planned here yet</h2>
@@ -605,7 +608,7 @@ export function App() {
 
   // Home › project › page, at the top of every page; Home shows itself for a project's page opened without a project.
   const trail = breadcrumbs({
-    page: onHome && page !== "settings" ? "goal" : page,
+    page: onHome && !everyProjectPage(page) ? "goal" : page,
     ...(project ? { project: project.name } : {}),
     ...(onHome && pickedWorkspace ? { workspace: workspaces?.find((w) => w.id === pickedWorkspace)?.name ?? "Workspace" } : {}),
     ...(shownGoal ? { goal: shownGoal.goal.title } : {}),
@@ -719,7 +722,7 @@ export function App() {
 
       <div className={`shell ${drawer ? "side-open" : ""} ${collapsed ? "collapsed" : ""}`}>
         <aside className="sidebar" aria-label={onHome ? "Projects" : "Your goals"}>
-          <button className="side-link" data-tour="home" aria-current={onHome && page !== "settings"} onClick={goHome}>
+          <button className="side-link" data-tour="home" aria-current={onHome && !everyProjectPage(page)} onClick={goHome}>
             <Icon name="home" /> Home
           </button>
           {onHome ? (
@@ -727,6 +730,18 @@ export function App() {
               <button className="side-link" aria-current={page === "settings"} onClick={() => openPage("settings")} title="How the page looks, notifications, and how your AI plans. All optional">
                 <Icon name="settings" /> Settings
               </button>
+              <div className="side-group everywhere-links">
+                <h3>For every project</h3>
+                <button className="side-link" aria-current={page === "rules"} onClick={() => openPage("rules")} title="Rules your AI follows in every project, before each project's own">
+                  <Icon name="list" /> {PAGE_TITLE.rules}
+                </button>
+                <button className="side-link" aria-current={page === "computer"} onClick={() => openPage("computer")} title="Facts about your setup your AI should know everywhere">
+                  <Icon name="computer" /> {PAGE_TITLE.computer}
+                </button>
+                <button className="side-link" aria-current={page === "me"} onClick={() => openPage("me")} title="How you like to work, so your AI knows it everywhere">
+                  <Icon name="person" /> About me
+                </button>
+              </div>
               <SideProjects projects={sortProjects(projects ?? [])} facts={sideFacts} layout={layout} saveLayout={saveLayout} canRemove={!sample}
                 onPick={pickProject} toast={toast}
                 onRemoved={(p) => {

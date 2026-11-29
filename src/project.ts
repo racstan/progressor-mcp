@@ -847,6 +847,12 @@ export class Project {
     return talk;
   }
 
+  /** How many of the AI's questions about a goal are still open; a goal nobody talked about has none (and costs no roadmap read). */
+  openQuestions(goalId: string): number {
+    if (this.readText(this.path(TALK_DIR, `${goalId}.md`)) === undefined) return 0;
+    return this.talk(goalId).questions.filter((q) => q.state === "open").length;
+  }
+
   private saveTalk(talk: PlanFile): void {
     talk.assignMissingIds();
     this.ignoreLocal(TALK_DIR, "What you and your AI say on the dashboard stays on this computer");

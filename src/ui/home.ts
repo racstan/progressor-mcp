@@ -234,14 +234,16 @@ export function sidebarFacts<G extends GoalLike, P extends ProjectLike<G>>(
 
 /** The parts of Home a person can hide in Settings › Home page; Needs you always shows. */
 export const HOME_PARTS = [
-  { id: "working", label: "Working now", hint: "What your AI is on right now, at the top" },
+  { id: "working", label: "Working now", hint: "What your AI is on right now" },
+  { id: "tries", label: "Things to try", hint: "Every goal with something for you to try, the longest waiting first" },
+  { id: "week", label: "This week", hint: "Steps finished each day this week, across every project" },
+  { id: "milestones", label: "Coming up", hint: "The next milestones across your projects, soonest first" },
   { id: "waiting", label: "Waiting on someone else", hint: "Goals held up by a person or another team" },
   { id: "projects", label: "Projects", hint: "A card for each project: how far it is, what's happening, Ready to launch?" },
   { id: "stats", label: "Dashboard for all your projects", hint: "Numbers across every project" },
-  { id: "rules", label: "Rules and context for everything", hint: "Rules your AI follows in every project" },
 ] as const;
 export type HomePart = (typeof HOME_PARTS)[number]["id"];
-/** Where this browser keeps the hidden parts, as "stats,rules". */
+/** Where this browser keeps the hidden parts, as "stats,week". */
 export const HOME_HIDDEN_KEY = "progressor.home-hidden";
 
 /** The parts hidden, from what this browser kept; anything unknown is left out. */
@@ -256,4 +258,95 @@ export function showPart(kept: string | undefined, id: HomePart, show: boolean):
   if (show) hidden.delete(id);
   else hidden.add(id);
   return hidden.size > 0 ? [...hidden].join(",") : undefined;
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+const dayKey = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+const stepsWord = (n: number) => count(n, "step", "steps");
+
+/**
+ * Home's This week: the steps finished on each of the last seven days (today last), across every
+ * project, set beside the seven days before. perDay is the Dashboard's (stats.ts), oldest first.
+ */
+export function weekProgress(perDay: readonly { day: string; count: number }[], now = new Date()): {
+  days: { day: string; count: number }[];
+  total: number;
+  before: number;
+  words: string;
+} {
+  const counts = new Map(perDay.map((d) => [d.day, d.count]));
+  const back = (n: number) => {
+    const d = new Date(now);
+    d.setDate(now.getDate() - n);
+    return dayKey(d);
+  };
+  const days = [6, 5, 4, 3, 2, 1, 0].map((n) => ({ day: back(n), count: counts.get(back(n)) ?? 0 }));
+  const total = days.reduce((n, d) => n + d.count, 0);
+  const before = [13, 12, 11, 10, 9, 8, 7].reduce((n, b) => n + (counts.get(back(b)) ?? 0), 0);
+  const diff = total - before;
+  const words =
+    total === 0
+      ? "Nothing finished in the last 7 days."
+      : `${stepsWord(total)} finished in the last 7 days${before === 0 || diff === 0 ? "" : `, ${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than the week before`}.`;
+  return { days, total, before, words };
+}
+
+/** Home's Things to try: each goal with something untried, the longest waiting first (undated ones last). */
+export function triesBacklog<P, G extends { id: string; untriedTests?: number | undefined; oldestUntried?: string | undefined }>(
+  items: readonly { project: P; goal: G }[],
+): { project: P; goal: G; count: number; oldestAt?: string }[] {
+  const at = (s: string | undefined) => (s ? Date.parse(s) : NaN);
+  return items
+    .filter((x) => (x.goal.untriedTests ?? 0) > 0)
+    .map((x) => ({ project: x.project, goal: x.goal, count: x.goal.untriedTests!, ...(x.goal.oldestUntried ? { oldestAt: x.goal.oldestUntried } : {}) }))
+    .sort((a, b) => {
+      const x = at(a.oldestAt);
+      const y = at(b.oldestAt);
+      if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) ? (Number.isNaN(y) ? 0 : 1) : -1;
+      return x - y;
+    });
+}
+
+interface MilestoneLike {
+  why?: string | undefined;
+  id: string;
+  title: string;
+  status: string;
+  reached: boolean;
+  target?: string | undefined;
+  expected?: string | undefined;
+  finished: number;
+  total: number;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dateWords = (day: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(day);
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : day;
+};
+const dayNumber = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86_400_000;
+
+/**
+ * Home's Coming up: the open milestones not yet reached across every project, soonest target first
+ * (ones with no date last), with how far each is: "Due in 6 days · expected 9 Dec 2026", "3 days late".
+ */
+export function upcomingMilestones<M extends MilestoneLike>(
+  projects: readonly { projectId: string; projectName: string; milestones: readonly M[] }[],
+  now = new Date(),
+  limit = 5,
+): { projectId: string; projectName: string; milestone: M; when: string; late: boolean }[] {
+  const today = dayNumber(dayKey(now));
+  const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+  return projects
+    .flatMap((p) => p.milestones.filter((m) => m.status === "open" && !m.reached).map((m) => ({ projectId: p.projectId, projectName: p.projectName, milestone: m })))
+    .sort((a, b) => (a.milestone.target ?? "9999").localeCompare(b.milestone.target ?? "9999"))
+    .slice(0, limit)
+    .map((x) => {
+      const t = x.milestone.target;
+      if (!t) return { ...x, when: x.milestone.expected ? `No date set · expected ${dateWords(x.milestone.expected)}` : "No date set", late: false };
+      const left = dayNumber(t) - today;
+      const due = left < 0 ? `${days(-left)} late` : left === 0 ? "Due today" : `Due in ${days(left)}`;
+      const expected = x.milestone.expected && x.milestone.expected !== t ? ` · expected ${dateWords(x.milestone.expected)}` : "";
+      return { ...x, when: `${due}${expected}`, late: left < 0 || (!!x.milestone.expected && x.milestone.expected > t) };
+    });
 }

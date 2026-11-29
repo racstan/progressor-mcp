@@ -32,6 +32,7 @@ import { PairGuard, deviceCookieHeader, isPaired, lanAddresses, networkHostAllow
 import { type HubContext, featureRoutes, runFeatureRoute } from "./routes.js";
 import { runRoutinesIn } from "./routes/routines.js";
 import { peopleList, waitingOnOthersLines } from "./routes/others.js";
+import { type MilestoneView, milestoneViews } from "./routes/milestones.js";
 import { seriousRiskLines } from "./routes/risks.js";
 import { failedCheckLines, refreshProjectCi } from "./routes/ci.js";
 import type { CiDeps } from "../ci.js";
@@ -179,7 +180,7 @@ export function dashboardApi(
       const untried = plan.handTests.filter((h) => h.result === "pending");
       untriedTests = untried.length;
       oldestUntried = summarizeUntried(untried.map((h) => ({ goal: goalId, at: h.added?.at }))).oldestAt;
-      openQuestions = project.talk(goalId).questions.filter((q) => q.state === "open").length;
+      openQuestions = project.openQuestions(goalId);
       fromElsewhere = latestOrigin([goal.updatedFrom, ...[...plan.tasks, ...plan.decisions, ...plan.notes].map((i) => i.updatedFrom)]);
       done = counts.done + counts.released;
       total = Object.values(counts).reduce((a, b) => a + b, 0) - counts.dropped;
@@ -394,6 +395,8 @@ const ROUTINES_EVERY_MS = 60_000;
 
 /** How long Home's answers for a project are kept while its plan does not change (Hub.cachedFor). */
 const CACHE_MS = 2 * 60_000;
+/** When the hub starts working out Home's answers ahead of the first visit (Hub.warm). */
+const WARM_AFTER_MS = 300;
 /** A change only to the token book the hooks keep (cost.ts), which Home does not show. */
 const onlyCounting = (file: string) => file === "cost" || file.startsWith("cost/");
 
@@ -466,6 +469,35 @@ class Hub {
       this.runRoutines();
     }, rescanMs);
     this.timer.unref();
+    // Home's answers, worked out ahead of the first visit (warm): one project at a time, so a click
+    // that comes meanwhile is answered between two projects. After WARM_AFTER_MS, since each
+    // project's watcher reports a change as it starts (watch.ts), which would make them old at once.
+    this.warmTimer = setTimeout(() => this.warm(), WARM_AFTER_MS);
+    this.warmTimer.unref();
+  }
+
+  private warmTimer: NodeJS.Timeout | undefined;
+  private closed = false;
+  /** Works out Home's answers (overview, statistics, milestones) for each project in turn, in the background. */
+  private warm(): void {
+    const ids = this.entries.map((e) => e.id);
+    const next = (i: number) => {
+      if (this.closed || i >= ids.length) return;
+      const entry = this.entries.find((e) => e.id === ids[i]);
+      try {
+        if (entry) {
+          const live = this.projects.get(entry.id)?.project;
+          if (live) refreshProjectCi(live, entry.id, this.hubContext());
+          this.cachedFor("overview", entry.id, () => this.projectOverview(entry));
+          this.statsOf(entry);
+          this.milestonesOf(entry);
+        }
+      } catch {
+        // a plan that cannot be read is left for the visit itself to say so
+      }
+      setImmediate(() => next(i + 1));
+    };
+    next(0);
   }
 
   private routinesAt = 0;
@@ -590,14 +622,37 @@ class Hub {
   allStats() {
     return combineStats(
       this.sync().flatMap((entry) => {
-        const api = this.projects.get(entry.id)?.api;
         try {
-          return api ? [{ id: entry.id, name: entry.name, stats: this.cachedFor("stats", entry.id, () => api.stats()) }] : [];
+          const stats = this.statsOf(entry);
+          return stats ? [{ id: entry.id, name: entry.name, stats }] : [];
         } catch {
           return [];
         }
       }),
     );
+  }
+
+  private statsOf(entry: ProjectEntry) {
+    const api = this.projects.get(entry.id)?.api;
+    return api ? this.cachedFor("stats", entry.id, () => api.stats()) : undefined;
+  }
+
+  /** One project's milestones, planned beside actual (milestones.ts); none when they cannot be read. */
+  private milestonesOf(entry: ProjectEntry): MilestoneView[] {
+    const project = this.projects.get(entry.id)?.project;
+    if (!project) return [];
+    return this.cachedFor("milestones", entry.id, () => {
+      try {
+        return milestoneViews(project, this.settingsFile);
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  /** Every project's milestones, for Home's Coming up. */
+  allMilestones() {
+    return this.sync().map((entry) => ({ projectId: entry.id, projectName: entry.name, milestones: this.milestonesOf(entry) }));
   }
 
   overview() {
@@ -1183,6 +1238,7 @@ class Hub {
       if (path === "/api/workspaces") return json(res, 200, listWorkspaces(this.registryFile));
       if (path === "/api/overview") return json(res, 200, this.overview());
       if (path === "/api/stats") return json(res, 200, this.allStats());
+      if (path === "/api/milestones") return json(res, 200, this.allMilestones());
       if (path === "/api/events") {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
         res.write("retry: 2000\n: connected\n\n");
@@ -1242,6 +1298,8 @@ class Hub {
   }
 
   close(): void {
+    this.closed = true;
+    clearTimeout(this.warmTimer);
     this.planSync.stop();
     clearInterval(this.timer);
     clearTimeout(this.lookTimer);
@@ -1564,3 +1622,4 @@ export type ServersView = ReturnType<Hub["servers"]>;
 export type SearchView = ReturnType<Hub["search"]>;
 export type StatsView = ReturnType<DashboardApi["stats"]>;
 export type AllStatsView = ReturnType<Hub["allStats"]>;
+export type AllMilestonesView = ReturnType<Hub["allMilestones"]>;

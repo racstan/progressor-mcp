@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHECKS_WHY, RISK_WHY, NEEDS_BOX_DEFAULT, NEEDS_BOX_PX, homeSections, isNeedsBox, needsByProject, projectInitials, sidebarFacts, HOME_PARTS, hiddenParts, showPart, needsWords, progressWords, projectFacts, sidebarSections, untriedAcross, workingWords } from "../src/ui/home.js";
+import { CHECKS_WHY, RISK_WHY, NEEDS_BOX_DEFAULT, NEEDS_BOX_PX, homeSections, isNeedsBox, needsByProject, projectInitials, sidebarFacts, HOME_PARTS, hiddenParts, showPart, needsWords, progressWords, projectFacts, sidebarSections, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "../src/ui/home.js";
 
 const g = (id: string, status: string, extra: Partial<{ oldestUntried: string; done: number; total: number; waitingOnYou: boolean; openQuestions: number; untriedTests: number; waitingSteps: number; updatedAt: number }> = {}) => ({
   id,
@@ -261,12 +261,70 @@ describe("a project in the sidebar", () => {
 
 describe("which parts Home shows (Settings › Home page)", () => {
   it("shows every part until one is hidden, and remembers the hidden ones as one short text", () => {
-    expect(HOME_PARTS.map((p) => p.id)).toEqual(["working", "waiting", "projects", "stats", "rules"]);
+    expect(HOME_PARTS.map((p) => p.id)).toEqual(["working", "tries", "week", "milestones", "waiting", "projects", "stats"]);
     expect(hiddenParts(undefined).size).toBe(0);
-    expect([...hiddenParts("stats,rules,nonsense")]).toEqual(["stats", "rules"]);
+    // "rules" moved to its own page, so a browser that hid it before just forgets it
+    expect([...hiddenParts("stats,rules,week,nonsense")]).toEqual(["stats", "week"]);
     expect(showPart(undefined, "stats", false)).toBe("stats");
-    expect(showPart("stats", "rules", false)).toBe("stats,rules");
-    expect(showPart("stats,rules", "stats", true)).toBe("rules");
-    expect(showPart("rules", "rules", true)).toBeUndefined();
+    expect(showPart("stats", "week", false)).toBe("stats,week");
+    expect(showPart("stats,week", "stats", true)).toBe("week");
+    expect(showPart("week", "week", true)).toBeUndefined();
+  });
+});
+
+describe("Home's This week", () => {
+  const days = (counts: number[], last = "2026-11-29") => {
+    const end = new Date(`${last}T12:00:00`);
+    return counts.map((count, i) => {
+      const d = new Date(end);
+      d.setDate(end.getDate() - (counts.length - 1 - i));
+      return { day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, count };
+    });
+  };
+
+  it("counts the last seven days and sets them beside the seven before", () => {
+    const w = weekProgress(days([1, 1, 1, 1, 1, 1, 1, 2, 0, 3, 0, 1, 4, 2]), new Date("2026-11-29T15:00:00"));
+    expect(w.days.map((d) => d.count)).toEqual([2, 0, 3, 0, 1, 4, 2]);
+    expect(w.total).toBe(12);
+    expect(w.before).toBe(7);
+    expect(w.words).toBe("12 steps finished in the last 7 days, 5 more than the week before.");
+  });
+
+  it("says so plainly when the week is quiet or slower", () => {
+    expect(weekProgress([], new Date("2026-11-29T15:00:00")).words).toBe("Nothing finished in the last 7 days.");
+    expect(weekProgress(days([3, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]), new Date("2026-11-29T15:00:00")).words).toBe("1 step finished in the last 7 days, 2 fewer than the week before.");
+    expect(weekProgress(days([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]), new Date("2026-11-29T15:00:00")).words).toBe("2 steps finished in the last 7 days.");
+    // always seven days, a quiet one at 0
+    expect(weekProgress([], new Date("2026-11-29T15:00:00")).days).toHaveLength(7);
+  });
+});
+
+describe("Home's Things to try", () => {
+  it("lists each goal with things to try, the longest waiting first", () => {
+    const p = { id: "p", name: "Bindery" };
+    const g = (id: string, untriedTests: number, oldestUntried?: string) => ({ project: p, goal: { id, title: id, untriedTests, ...(oldestUntried ? { oldestUntried } : {}) } });
+    const list = triesBacklog([g("new", 2, "2026-11-28T10:00:00Z"), g("none", 0), g("old", 1, "2026-11-10T10:00:00Z"), g("undated", 3)]);
+    expect(list.map((x) => [x.goal.id, x.count])).toEqual([["old", 1], ["new", 2], ["undated", 3]]);
+  });
+});
+
+describe("Home's Coming up (milestones across projects)", () => {
+  const m = (id: string, more: Record<string, unknown>) => ({ id, title: id, status: "open", reached: false, finished: 1, total: 4, ...more });
+  const today = new Date("2026-11-29T12:00:00");
+
+  it("shows open milestones not yet reached, soonest first, with how far each is", () => {
+    const list = upcomingMilestones([
+      { projectId: "a", projectName: "Alpha", milestones: [m("m1", { target: "2026-12-20" }), m("m2", { reached: true, target: "2026-11-01" }), m("m3", { status: "dropped", target: "2026-12-01" })] },
+      { projectId: "b", projectName: "Beta", milestones: [m("m1", { target: "2026-12-05", expected: "2026-12-09" }), m("m2", {})] },
+    ], today);
+    expect(list.map((x) => `${x.projectName} ${x.milestone.id}`)).toEqual(["Beta m1", "Alpha m1", "Beta m2"]);
+    expect(list[0]!.when).toBe("Due in 6 days · expected 9 Dec 2026");
+    expect(list[1]!.when).toBe("Due in 21 days");
+    expect(list[2]!.when).toBe("No date set");
+  });
+
+  it("says when one is overdue or due today, and keeps only a few", () => {
+    const list = upcomingMilestones([{ projectId: "a", projectName: "A", milestones: [m("m1", { target: "2026-11-26" }), m("m2", { target: "2026-11-29" }), m("m3", { target: "2026-11-30" })] }], today, 2);
+    expect(list.map((x) => x.when)).toEqual(["3 days late", "Due today"]);
   });
 });

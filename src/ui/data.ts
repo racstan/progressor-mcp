@@ -1,6 +1,6 @@
 import { REMOVE_TIMED_OUT } from "./words.js";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AllStatsView, GoalView, InfoView, OverviewView, RoadmapView, SearchView, ServersView, StatsView } from "../dashboard/http.js";
+import type { AllMilestonesView, AllStatsView, GoalView, InfoView, OverviewView, RoadmapView, SearchView, ServersView, StatsView } from "../dashboard/http.js";
 import type { CalendarEvent } from "../calendar.js";
 import type { FeedItem } from "../feed.js";
 import type { ProjectEntry, WorkspaceEntry } from "../dashboard/registry.js";
@@ -25,7 +25,7 @@ export async function newNetworkCode(): Promise<NetworkView> {
   if (!res.ok) throw new Error(answer.error ?? "A new code could not be made.");
   return answer;
 }
-export type { AllStatsView, GoalView, InfoView, OverviewView, ProjectEntry, RoadmapView, SearchView, ServersView, StatsView, WorkspaceEntry };
+export type { AllMilestonesView, AllStatsView, GoalView, InfoView, OverviewView, ProjectEntry, RoadmapView, SearchView, ServersView, StatsView, WorkspaceEntry };
 export type Connection = "connecting" | "live" | "reconnecting";
 
 /** The page's one live connection to the server (liveEvents.ts). */
@@ -534,6 +534,11 @@ export function useFeed(projectId: string, version: unknown): FeedItem[] | null 
 /** Every project's statistics added up, for Home; fetched again whenever `version` (the overview Home shows) changes. */
 export function useAllStats(version: unknown): AllStatsView | null | undefined {
   return useStatsAt<AllStatsView>("/api/stats", version);
+}
+
+/** Every project's milestones, for Home's Coming up; fetched again whenever `version` (the overview Home shows) changes. */
+export function useAllMilestones(version: unknown): AllMilestonesView | null | undefined {
+  return useStatsAt<AllMilestonesView>("/api/milestones", version);
 }
 
 function useStatsAt<T>(path: string, version: unknown): T | null | undefined {

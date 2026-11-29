@@ -2,6 +2,12 @@
 
 All notable changes to progressor-mcp. Each release is a Goal on Progressor's own plan, which is kept on the maintainer's computer; from 0.2.0 on, one release bundles several finished Goals.
 
+## Unreleased
+
+- **A fuller Home.** Home is laid out in two columns: Needs you and **Things to try** (every goal with something to try, the longest waiting first) on the left; Working now, **This week** (steps finished each day, beside the week before) and **Coming up** (the next milestones across your projects) on the right. Each can be hidden in Settings › Home page.
+- **Rules for everything, About this computer and About me have their own pages**, under **For every project** in the sidebar, instead of one long card at the bottom of Home.
+- **Home opens faster.** The dashboard works out Home's answers in the background as soon as it starts, reads less for each goal, and shows the page's frame at once while the rest fills in.
+
 ## 1.5.1 · A Sponsor button on GitHub, and the Python package fixed
 
 - **A Sponsor button on GitHub.** The repository page has a **Sponsor** button that opens Buy Me a Coffee, like the button beside Help on the dashboard.

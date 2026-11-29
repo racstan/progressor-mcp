@@ -252,7 +252,7 @@ export function calibration(goals: StatsGoal[], now: Date, { window, min }: { wi
 export interface AllStats extends Omit<ProjectStats, "longest" | "perGoal"> {
   longest: (ProjectStats["longest"][number] & { project: string; projectId: string })[];
   /** One line per project, the busiest of the last two weeks first. */
-  perProject: { id: string; name: string; done: number; open: number; goalsFinished: number; goalsOpen: number; spent: number; sideTrips: number; lastTwoWeeks: number }[];
+  perProject: { id: string; name: string; done: number; open: number; goalsFinished: number; goalsOpen: number; spent: number; sideTrips: number; lastTwoWeeks: number; /** Steps finished in the last seven days. */ lastWeek: number }[];
 }
 
 export function combineStats(projects: { id: string; name: string; stats: ProjectStats }[]): AllStats {
@@ -297,6 +297,7 @@ export function combineStats(projects: { id: string; name: string; stats: Projec
         spent: s.time.spent,
         sideTrips: s.drift.sideTrips,
         lastTwoWeeks: s.perDay.reduce((n, d) => n + d.count, 0),
+        lastWeek: s.perDay.slice(-7).reduce((n, d) => n + d.count, 0),
       }))
       .sort((a, b) => b.lastTwoWeeks - a.lastTwoWeeks || b.done - a.done),
   };
