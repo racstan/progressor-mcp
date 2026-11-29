@@ -83,7 +83,7 @@ function Stats({ stats: s, onOpenGoal }: { stats: StatsView; onOpenGoal: (id: st
     <>
       <div className="stat-tiles">
         <Tile value={String(s.steps.done)} label="Steps done" sub={`${s.steps.open} to go · ${s.steps.cancelled} cancelled`} />
-        <Tile value={time(s.time.spent)} label="Time worked" sub="On every step, so far" />
+        <Tile value={time(s.time.spent)} label="Time worked" sub="While work was going on; overlaps once" />
         <Tile value={String(s.goals.finished)} label="Goals finished" sub={`${s.goals.open} open · ${s.goals.cancelled} cancelled`} />
         <Tile value={String(s.drift.sideTrips)} label={s.drift.sideTrips === 1 ? "Side trip" : "Side trips"} sub={`In ${s.drift.goalsWithSideTrips} of ${plural(s.drift.goals, "goal")}`} />
       </div>
@@ -100,9 +100,6 @@ function Stats({ stats: s, onOpenGoal }: { stats: StatsView; onOpenGoal: (id: st
           <p key={line} className={i === 0 ? "stat-lead" : "quiet"}>{line}</p>
         ))}
         <p className="stat-lead">{estimateWords(s.time.compared)}</p>
-        {s.time.compared.steps > 0 && (
-          <p className="quiet">Those {plural(s.time.compared.steps, "step")} were estimated at {time(s.time.compared.estimated)} and took {time(s.time.compared.spent)}.</p>
-        )}
       </section>
 
       <section className="section">

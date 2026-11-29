@@ -31,7 +31,7 @@ import {
   parsePlanFile,
 } from "./planFile.js";
 import { pause, sweepTempFiles, withLock, withLockAsync } from "./lock.js";
-import { HISTORY_DIR, type HistoryItem, type HistorySettings, entryChanges, recordEntry, restorePlan, tracked } from "./history.js";
+import { HISTORY_DIR, type HistoryItem, type HistorySettings, entryChanges, listHistory, recordEntry, restorePlan, tracked } from "./history.js";
 import { SETTINGS_DEFAULTS } from "./settings.js";
 import { type MarkdownDoc, findSection, parseMarkdown } from "./markdown.js";
 import { gitBranches, orphanWarnings } from "./helperWork.js";
@@ -49,7 +49,7 @@ import { unsafeRoot } from "./root.js";
 import { type Routine, dueRoutines, formatEvery, nextAfter, nextDue, parseEvery, splitStep } from "./routines.js";
 import { formatDuration, parseDuration } from "./estimate.js";
 import { type Readiness, readiness } from "./readiness.js";
-import { COST_DIR, COST_FILE, type CostBook, type CostFallback, collectChat, readBook, writeBook } from "./cost.js";
+import { COST_DIR, COST_FILE, type CostBook, type CostFallback, collectChat, pastActivity, readBook, writeBook } from "./cost.js";
 import { type Claim, type Goal, GOAL_BUNDLES, GOAL_FOR_LAUNCH, GOAL_FROM_ROUTINE, GOAL_RELEASE, GOAL_WAITS_ON, GOALS, IDEAS, type Idea, ROADMAP_REF, STANDING_INSTRUCTIONS, Roadmap, type StandingInstruction, helperLimit, ruleLimit } from "./roadmap.js";
 import { type Actor, type DateScope, stampDates } from "./dates.js";
 import { type Schedule, computeSchedule, helperCount } from "./schedule.js";
@@ -861,15 +861,88 @@ export class Project {
   }
 
   /**
+   * The AI's reply times (5-minute marks) from the cost book. A book from before they were kept has
+   * them read back from its chats once (pastActivity) and saved, so the first look is already right.
+   */
+  private replyActivity(): number[] {
+    const book = this.costBook();
+    if (book.active) return book.active;
+    const past = pastActivity(book);
+    if (!past || Object.keys(book.chats).length === 0) return past ?? [];
+    try {
+      withLock(
+        this.root,
+        () => {
+          const now = this.costBook();
+          if (now.active) return;
+          now.active = past;
+          writeBook(this.path(COST_DIR, COST_FILE), now);
+        },
+        { timeoutMs: 1000 },
+      );
+    } catch {
+      // a busy plan: saved another time
+    }
+    return past;
+  }
+
+  /**
+   * Every sign that work was going on in this project, as ms times, sorted: the AI's replies (5-minute
+   * marks the hooks keep), the plan's history, and when goals, steps, decisions, notes and hand tests
+   * were added, started, changed or finished. Time worked counts only time near these (stats.ts).
+   */
+  activity(): number[] {
+    const times: number[] = [];
+    const add = (s: string | undefined) => {
+      const ms = s ? Date.parse(s) : NaN;
+      if (!Number.isNaN(ms)) times.push(ms);
+    };
+    try {
+      times.push(...this.replyActivity());
+    } catch {
+      // no marks from replies
+    }
+    try {
+      for (const h of listHistory(this.historyDir)) add(h.at);
+    } catch {
+      // no history
+    }
+    for (const g of this.roadmap().goals) {
+      add(g.added?.at);
+      add(g.updated?.at);
+      let plan;
+      try {
+        plan = this.plan(g.id);
+      } catch {
+        continue;
+      }
+      for (const t of plan.tasks) [t.added?.at, t.updated?.at, t.startedAt, t.finishedAt].forEach(add);
+      for (const item of [...plan.decisions, ...plan.notes, ...plan.handTests] as { added?: { at: string }; updated?: { at: string } }[]) {
+        add(item.added?.at);
+        add(item.updated?.at);
+      }
+    }
+    return times.sort((a, b) => a - b);
+  }
+
+  /**
    * Adds what is new in a chat's transcript to the cost book (the hooks call it on each message). Under
    * the plan's lock but not a plan change: no history entry. Never throws: counting must not get in the way.
    */
   collectCost(transcript: string, fallback?: CostFallback): void {
     try {
+      // reply times from before they were kept, read back once outside the lock (pastActivity)
+      let past: number[] | undefined;
+      try {
+        past = pastActivity(this.costBook());
+      } catch {
+        past = undefined;
+      }
       withLock(
         this.root,
         () => {
           const book = this.costBook();
+          book.active ??= past ?? [];
           collectChat(book, transcript, fallback);
           writeBook(this.path(COST_DIR, COST_FILE), book);
           this.ignoreLocal(COST_DIR, "How many tokens each goal used, counted on this computer");

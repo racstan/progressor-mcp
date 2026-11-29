@@ -176,7 +176,7 @@ Facts about an item are indented list lines under it, in the form `key: value`:
 | Task     | `time spent`   | Time worked on it in earlier stretches, in the same form; written by the tools. |
 | Task     | `started` | The ISO time work on the Task first began (in progress, with a helper, waiting on you or checked); kept for good once written. Written by the tools. |
 | Task     | `finished` | The ISO time the Task was done, released or cancelled, while it still is; removed if it goes back to work. Written by the tools. Older plans have neither line: the dashboard then shows a finished Task's `updated` time instead. |
-| Task     | `timing since` | The ISO time the stretch still running started, while the Task is in progress, with a helper, waiting on you or checked; written by the tools. |
+| Task     | `timing since` | The ISO time the stretch still running started, while the Task is in progress or with a helper (the clock stops while it waits on someone or is checked); written by the tools. |
 | Task     | `moved from`   | The ref of the Task in another Goal this one was moved from (`progressor://billing/t4`). |
 | Task     | `added by`     | The Detour whose Return or Recalibration added this Task (`^d1`).        |
 | Task     | `from hand test` | The hand test whose failure added this Task (`^h2`).                   |

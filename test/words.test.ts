@@ -369,9 +369,9 @@ describe("when a step was started and finished", () => {
 describe("statistics in words", () => {
   it("compares the time steps took with their estimates", () => {
     expect(estimateWords({ steps: 0, estimated: 0, spent: 0, withinEstimate: 0 })).toBe("No finished step has both an estimate and a time yet.");
-    expect(estimateWords({ steps: 4, estimated: 100, spent: 140, withinEstimate: 1 })).toBe("Steps took about 1.4× as long as estimated. 1 of 4 was done within its estimate.");
-    expect(estimateWords({ steps: 2, estimated: 100, spent: 105, withinEstimate: 2 })).toBe("Steps took about as long as estimated. 2 of 2 were done within their estimate.");
-    expect(estimateWords({ steps: 3, estimated: 100, spent: 40, withinEstimate: 3 })).toBe("Steps took about 60% less time than estimated. 3 of 3 were done within their estimate.");
+    expect(estimateWords({ steps: 4, estimated: 100, spent: 140, withinEstimate: 1 })).toBe("Of all 4 finished steps with an estimate, 1 was done within its estimate.");
+    expect(estimateWords({ steps: 1, estimated: 100, spent: 105, withinEstimate: 0 })).toBe("Of the 1 finished step with an estimate, 0 were done within their estimate.");
+    expect(estimateWords({ steps: 3, estimated: 100, spent: 40, withinEstimate: 3 })).toBe("Of all 3 finished steps with an estimate, 3 were done within their estimate.");
   });
 
   it("says how often work drifted", () => {

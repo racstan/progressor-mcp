@@ -98,7 +98,7 @@ describe("estimates in the plan files", () => {
 });
 
 describe("time spent on a Task", () => {
-  it("runs from start or hand-off until done, and stops while the Task is paused", () => {
+  it("runs while the AI or a helper works on it, and stops while it is paused or checked", () => {
     const p = agent();
     p.addGoal("Login", [{ title: "Route", estimate: 45 }]);
     p.claimGoal("login");
@@ -110,11 +110,11 @@ describe("time spent on a Task", () => {
     at("2026-10-26T13:00:00.000Z"); // the pause does not count
     p.setTaskState("t1", "with a helper");
     at("2026-10-26T13:30:00.000Z");
-    p.setTaskState("t1", "checked"); // still timed
+    p.setTaskState("t1", "checked"); // waits to be merged: the clock stops
     at("2026-10-26T13:50:00.000Z");
     p.completeTask("t1");
-    expect(p.plan("login").task("t1")).toMatchObject({ status: "done", spent: 70, estimate: 45 });
-    expect(read("goals/login.md")).toBe(`# Login\n\n## Tasks\n\n- [x] Route ^t1\n  - estimate: 45m\n  - time spent: 1h 10m\n  - started: 2026-10-26T10:00:00.000Z\n  - finished: 2026-10-26T13:50:00.000Z\n`);
+    expect(p.plan("login").task("t1")).toMatchObject({ status: "done", spent: 50, estimate: 45 });
+    expect(read("goals/login.md")).toBe(`# Login\n\n## Tasks\n\n- [x] Route ^t1\n  - estimate: 45m\n  - time spent: 50m\n  - started: 2026-10-26T10:00:00.000Z\n  - finished: 2026-10-26T13:50:00.000Z\n`);
   });
 
   it("stops at released and at dropped, and keeps the time when a Task moves", () => {

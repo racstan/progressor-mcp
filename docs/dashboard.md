@@ -223,9 +223,9 @@ When a risk is serious (likely and severe enough to score 6 or more out of 9) an
 
 **Dashboard** in the sidebar (called Statistics before 1.3.0; old links still open it) works out a few numbers from the project's plan:
 
-- **At the top:** steps done, the time worked on them, goals finished and side trips.
+- **At the top:** steps done, the time worked on them, goals finished and side trips. **Time worked** counts only the time when work was going on: time inside the steps (overlapping steps, such as a helper's and your AI's, count once) that is near a reply from your AI or a change to the plan. A gap of more than 20 minutes with nothing going on, such as a night, a weekend or a step waiting on you, is left out. Your AI's reply times are read from its chats (in Claude Code); chats Claude has already deleted, usually after about 30 days, can't be read, so older work counts only from the plan's changes and may show less than it took.
 - **Finished each day:** a bar for each of the last two weeks; hover a bar for its day and count. Today's bar is striped.
-- **Estimates:** how long finished steps took against what your AI estimated, such as *Steps took about 1.4× as long as estimated. 8 of 12 were done within their estimate.*
+- **Estimates:** how long recent steps took against what your AI estimated, such as *Steps have taken about 1.4× as long as estimated*, worked out from the last finished steps (20 unless changed in Settings); the schedule allows for the same figure. Below it, how many of all the finished steps were done within their estimate, such as *Of all 12 finished steps with an estimate, 8 were done within their estimate.*
 - **Side trips:** how often the work stepped off the plan, how those side trips ended, and how many steps were added after one or cancelled.
 - **Longest steps**, and **Each goal** with **Sort by**: newest first (the usual), oldest first, longest time spent, most over its estimate, most side trips, or A to Z. The heading says which, your browser remembers it, and a long list scrolls in its own box. Click a goal to open it.
 

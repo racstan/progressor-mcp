@@ -34,6 +34,63 @@ export interface CostBook {
   goals: Record<string, { usage: Usage; steps: Record<string, Usage> }>;
   /** Tokens used while no goal was claimed. */
   other: Usage;
+  /** When the AI was replying in this project: 5-minute marks (ms since 1970, each the start of its 5 minutes), sorted, each once. */
+  active?: number[];
+}
+
+/** How long one activity mark covers. */
+export const ACTIVITY_MARK_MS = 5 * 60_000;
+/** The most marks kept (about 350 days of steady work); the oldest go first. */
+const MAX_MARKS = 100_000;
+
+const ASSISTANT = /"type"\s*:\s*"assistant"/;
+const TIMESTAMP = /"timestamp"\s*:\s*"([^"]+)"/;
+
+/**
+ * For a book from before reply times were kept: the times of the replies already counted, read back
+ * once from the chats it lists (up to where each was read). Undefined when the book has them already.
+ * Done outside the plan's lock: it reads whole transcripts, which takes a few seconds on big ones.
+ */
+export function pastActivity(book: CostBook): number[] | undefined {
+  if (book.active !== undefined) return undefined;
+  const found: CostBook = { ...emptyBook(), active: [] };
+  for (const [file, place] of Object.entries(book.chats)) {
+    let text: string;
+    try {
+      const fd = openSync(file, "r");
+      try {
+        const buf = Buffer.alloc(Math.min(place.offset, fstatSync(fd).size));
+        readSync(fd, buf, 0, buf.length, 0);
+        text = buf.toString("utf8");
+      } finally {
+        closeSync(fd);
+      }
+    } catch {
+      continue; // a chat that is gone or cannot be read adds nothing
+    }
+    for (const line of text.split("\n")) if (ASSISTANT.test(line)) addActivity(found, TIMESTAMP.exec(line)?.[1]);
+  }
+  return found.active!;
+}
+
+/** Records that the AI replied at `at` (an ISO time); a time that cannot be read records nothing. */
+export function addActivity(book: CostBook, at: unknown): void {
+  const ms = typeof at === "string" ? Date.parse(at) : NaN;
+  if (Number.isNaN(ms)) return;
+  const mark = Math.floor(ms / ACTIVITY_MARK_MS) * ACTIVITY_MARK_MS;
+  const marks = (book.active ??= []);
+  if (marks.length === 0 || mark > marks.at(-1)!) marks.push(mark);
+  else {
+    let lo = 0;
+    let hi = marks.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (marks[mid]! < mark) lo = mid + 1;
+      else hi = mid;
+    }
+    if (marks[lo] !== mark) marks.splice(lo, 0, mark);
+  }
+  if (marks.length > MAX_MARKS) marks.splice(0, marks.length - MAX_MARKS);
 }
 
 export const noUsage = (): Usage => ({ input: 0, output: 0, cacheWrite: 0, cacheRead: 0 });
@@ -118,13 +175,14 @@ export interface CostFallback {
 }
 
 function addLine(book: CostBook, place: ChatPlace, line: string, fallback?: CostFallback): void {
-  let entry: { type?: unknown; message?: { id?: unknown; usage?: Record<string, unknown>; content?: unknown } };
+  let entry: { type?: unknown; timestamp?: unknown; message?: { id?: unknown; usage?: Record<string, unknown>; content?: unknown } };
   try {
     entry = JSON.parse(line);
   } catch {
     return;
   }
   if (entry?.type !== "assistant" || !entry.message) return;
+  addActivity(book, entry.timestamp);
   const m = entry.message;
   const id = typeof m.id === "string" ? m.id : undefined;
   if (m.usage && (!id || id !== place.lastId)) {
@@ -196,7 +254,8 @@ export function readBook(file: string): CostBook {
   try {
     const data = JSON.parse(readFileSync(file, "utf8")) as Partial<CostBook>;
     if (data?.version !== 1 || typeof data.goals !== "object" || typeof data.chats !== "object") return emptyBook();
-    return { version: 1, chats: data.chats ?? {}, goals: data.goals ?? {}, other: { ...noUsage(), ...data.other } };
+    const active = Array.isArray(data.active) ? data.active.filter((n): n is number => typeof n === "number" && Number.isFinite(n)) : undefined;
+    return { version: 1, chats: data.chats ?? {}, goals: data.goals ?? {}, other: { ...noUsage(), ...data.other }, ...(active ? { active } : {}) };
   } catch {
     return emptyBook();
   }

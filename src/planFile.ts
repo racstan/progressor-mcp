@@ -289,10 +289,11 @@ export const FINISHED: readonly TaskStatus[] = ["done", "released", "dropped"];
 /** Started, but in other hands than the Agent's: a helper's, the Developer's or someone else's. */
 export const ELSEWHERE: readonly TaskStatus[] = ["with a helper", "waiting on you", "waiting on someone", "checked"];
 /**
- * The states whose time counts as worked: from when a Task is started or handed to a helper until it
- * is done, released or dropped. A Task set back to pending is paused, and its clock stops.
+ * The states whose time counts as worked: while the AI or a helper works on a Task. Its clock stops
+ * while it waits on the Developer or someone else, once it is checked and waits to be merged, and
+ * when it is set back to pending, done, released or dropped.
  */
-export const TIMED: readonly TaskStatus[] = ["in progress", "with a helper", "waiting on you", "waiting on someone", "checked"];
+export const TIMED: readonly TaskStatus[] = ["in progress", "with a helper"];
 
 /** The time worked on a Task so far, in minutes, counting a stretch still running up to now. */
 export function timeSpent(t: Pick<Task, "spent" | "timingSince">, now: Date): number {

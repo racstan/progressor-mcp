@@ -148,7 +148,7 @@ describe("recording stretches as a step changes state", () => {
     expect(step().waits![0]!.at).toBe(iso(at(1, 42)));
   });
 
-  it("leaves the time spent alone", () => {
+  it("does not count the wait as time worked", () => {
     p.startTask("t1", "login");
     now = at(10, 10);
     p.setTaskState("t1", "waiting on you", "login");
@@ -156,7 +156,7 @@ describe("recording stretches as a step changes state", () => {
     p.setTaskState("t1", "in progress", "login");
     now = at(11);
     p.completeTask("t1", [], undefined, "login");
-    expect(step().spent).toBe(60);
+    expect(step().spent).toBe(30);
   });
 });
 

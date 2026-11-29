@@ -57,6 +57,66 @@ const worked = (t: StatsTask, now: Date) => {
   return t.spent + (Number.isNaN(since) ? 0 : Math.max(0, Math.round((now.getTime() - since) / 60_000)));
 };
 
+/** A gap longer than this with nothing going on (no reply from the AI, no change to the plan) is idle. */
+export const IDLE_MS = 20 * 60_000;
+/** How long one sign of activity covers: a 5-minute mark of replies, or a change to the plan. */
+const MARK_MS = 5 * 60_000;
+const FINISHED_STATES: TaskStatus[] = ["done", "released", "dropped"];
+const WORKING: TaskStatus[] = ["in progress", "with a helper"];
+
+/**
+ * When a step was being worked on, as one stretch [start, end] in ms: from its start until it finished,
+ * up to now while the AI or a helper works on it, or until its last change when it waits or was set
+ * back. Undefined for a step that never started. Pauses inside are found by activeMinutes.
+ */
+export function stepStretch(t: StatsTask, now: Date): [number, number] | undefined {
+  const at = (s: string | undefined) => (s ? Date.parse(s) : NaN);
+  const finished = at(t.finishedAt);
+  const updated = at(t.updated?.at);
+  let start = at(t.startedAt);
+  if (Number.isNaN(start)) {
+    // older plans: no start, only the time spent and when it finished
+    const end = Number.isNaN(finished) ? updated : finished;
+    if (t.spent <= 0 || Number.isNaN(end)) return undefined;
+    start = end - t.spent * 60_000;
+  }
+  let end: number;
+  if (FINISHED_STATES.includes(t.status)) end = Number.isNaN(finished) ? (Number.isNaN(updated) ? start + t.spent * 60_000 : updated) : finished;
+  else if (WORKING.includes(t.status) && t.timingSince) end = now.getTime();
+  else end = Number.isNaN(updated) ? start + t.spent * 60_000 : updated;
+  return end > start ? [start, end] : undefined;
+}
+
+/** Overlapping or touching ranges merged into one, sorted. */
+function merged(ranges: [number, number][], join = 0): [number, number][] {
+  const out: [number, number][] = [];
+  for (const [a, b] of [...ranges].sort((x, y) => x[0] - y[0])) {
+    const last = out.at(-1);
+    if (last && a - last[1] <= join) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+
+/**
+ * Minutes worked: the time inside the steps' stretches (overlaps counted once) when work was going on.
+ * Each sign of activity (ms) covers 5 minutes; a gap of up to 20 minutes between them still counts,
+ * a longer one (a night, a weekend, a step left waiting) does not.
+ */
+export function activeMinutes(stretches: [number, number][], activity: number[], idleMs = IDLE_MS): number {
+  const busy = merged(
+    activity.map((a) => [a, a + MARK_MS] as [number, number]),
+    idleMs,
+  );
+  let ms = 0;
+  let i = 0;
+  for (const [a, b] of merged(stretches)) {
+    while (i < busy.length && busy[i]![1] <= a) i++;
+    for (let j = i; j < busy.length && busy[j]![0] < b; j++) ms += Math.min(b, busy[j]![1]) - Math.max(a, busy[j]![0]);
+  }
+  return Math.round(ms / 60_000);
+}
+
 /** Under this many minutes, a recorded time says nothing about how long the work took. */
 const MIN_REAL_MINUTES = 2;
 
@@ -78,7 +138,18 @@ function realTime(t: StatsTask, now: Date): boolean {
  * Statistics worked out from the plan: how long steps take against their estimates, how often work
  * drifts, what was finished day by day, the longest steps and a line per goal. Reads only.
  */
-export function projectStats(goals: StatsGoal[], now: Date): ProjectStats {
+export function projectStats(goals: StatsGoal[], now: Date, activity?: number[]): ProjectStats {
+  // With signs of activity, time worked is the time work was going on (overlaps once); without, every step's clock added up.
+  const timeOn = (ts: StatsTask[]) =>
+    activity
+      ? activeMinutes(
+          ts.flatMap((t) => {
+            const s = stepStretch(t, now);
+            return s ? [s] : [];
+          }),
+          activity,
+        )
+      : ts.reduce((n, t) => n + worked(t, now), 0);
   const tasks = goals.flatMap((g) => g.tasks.map((t) => ({ goal: g, t })));
   const kept = goals.filter((g) => g.status !== "dropped");
   const isDone = (t: StatsTask) => FINISHED.includes(t.status);
@@ -109,7 +180,7 @@ export function projectStats(goals: StatsGoal[], now: Date): ProjectStats {
       cancelled: tasks.filter(({ t }) => t.status === "dropped").length,
     },
     time: {
-      spent: tasks.reduce((n, { t }) => n + worked(t, now), 0),
+      spent: timeOn(tasks.map(({ t }) => t)),
       compared: {
         steps: compared.length,
         estimated: compared.reduce((n, { t }) => n + t.estimate!, 0),
@@ -140,7 +211,7 @@ export function projectStats(goals: StatsGoal[], now: Date): ProjectStats {
         status: g.status,
         done: live.filter(isDone).length,
         total: live.length,
-        spent: g.tasks.reduce((n, t) => n + worked(t, now), 0),
+        spent: timeOn(g.tasks),
         estimate: estimates.length > 0 ? estimates.reduce((n, t) => n + t.estimate!, 0) : undefined,
         sideTrips: g.detours.length,
       };

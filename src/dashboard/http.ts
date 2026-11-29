@@ -279,7 +279,7 @@ export function dashboardApi(
       const { learn, window } = estimates();
       // How far the estimates have run off, with or without the setting that adjusts the schedule by it.
       const looked = calibration(goals, new Date(), { window, min: MIN_SAMPLES });
-      return { ...projectStats(goals, new Date()), estimates: { learn, window, factor: looked.factor, samples: looked.samples } };
+      return { ...projectStats(goals, new Date(), project.activity()), estimates: { learn, window, factor: looked.factor, samples: looked.samples } };
     },
   };
 }
