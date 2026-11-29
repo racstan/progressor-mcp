@@ -1664,3 +1664,17 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 
 /* Taking a project off the dashboard: one line saying what is happening, no choices left to click. */
 .side-removing { display: flex; gap: var(--s2); align-items: flex-start; margin: 0; font-size: var(--t-s); font-weight: 600; }
+
+/* Things to try (BacklogPage.tsx): every untried thing across goals. Greys only; a pile that has grown
+   is marked by a heavy border and weight, not colour. */
+.backlog .backlog-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin: var(--s3) 0; }
+.backlog .backlog-count { margin: 0; flex: 1 1 18rem; }
+.backlog .backlog-nudge { flex: 1 1 100%; margin: 0; padding: var(--s2) var(--s3); border: 2px solid var(--ink); border-radius: var(--r); font-weight: 600; }
+.backlog .backlog-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-weight: 600; }
+.backlog .backlog-goals { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.backlog .backlog-goal { border: 1px solid var(--line-strong); border-radius: var(--r); padding: var(--s3); background: var(--panel); }
+.backlog .backlog-goal-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.backlog .backlog-goal-name { font-weight: 700; margin-right: auto; text-align: left; }
+.backlog .backlog-tests { margin: var(--s2) 0 0; padding-left: 1.2rem; }
+.backlog .backlog-tests li { margin: var(--s1) 0; }
+.side-link.grown { font-weight: 700; border-left: 3px solid var(--ink); }

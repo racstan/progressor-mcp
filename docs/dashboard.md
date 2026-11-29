@@ -116,6 +116,12 @@ Press **Undo** on a marked item to take the mark back. If it had added a step th
 
 When things to try pile up, **Needs you** on Home says how many there are and how old the oldest is (*6 things to try across 5 goals · the oldest was added 16 days ago*). **Try them one by one**, there, in the sidebar's Needs you and on a goal, shows them one at a time, oldest first across goals: what to try, the goal and step it belongs to, and the same buttons, plus **Skip for now**, which moves it to the end. It says how far you are (*3 of 7*) and sums up what you marked at the end; **Esc** closes it. Your AI is also reminded about untried things once a day, so it can mention them when it next reports, without bringing them up in every reply.
 
+### Things to try (clearing a pile)
+
+In a project, the sidebar's **Things to try** lists every untried thing across its goals, the goal that has waited longest first, with how old each is. When there are many, the link turns bold and the page says so. Two buttons clear a pile, each asking first: **Won't test it / all** on a goal marks everything untried in that goal as won't test, and **Close old** does the same for everything untried for more than 30 days, in every goal. A goal that was only waiting on those finishes. Nothing here is required: your AI can try the things itself, and it is told when the pile has grown.
+
+A goal whose steps are all done, left by a chat that ended, reads as built and waiting on your tests rather than paused. A link such as `http://localhost:4747/?project=<id>` opens that project's Dashboard page.
+
 ## Decisions and notes
 
 Under the map, or under the list, a goal shows what your AI decided and what it noticed while working. Your AI writes them as it goes. You can change them too: **Edit** rewords one, **Remove** deletes it after you confirm, and **Dealt with** (or **Open again**) settles a note. Your AI is told at its next step, and each change is in History, so it can be undone.

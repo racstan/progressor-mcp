@@ -7,6 +7,7 @@ import type { ProjectEntry, WorkspaceEntry } from "../dashboard/registry.js";
 import type { SettingsView } from "../dashboard/routes/settings.js";
 import type { NetworkView } from "../dashboard/routes/network.js";
 import type { RiskView } from "../dashboard/routes/risks.js";
+import type { BacklogView } from "../dashboard/routes/backlog.js";
 import type { MilestoneView } from "../dashboard/routes/milestones.js";
 import type { Readiness } from "../readiness.js";
 import { EMPTY_LAYOUT, type ProjectLayout, cleanLayout } from "../projectLayout.js";
@@ -1005,4 +1006,35 @@ export function useProjectLayout(): [ProjectLayout, (next: ProjectLayout) => Pro
     }
   };
   return [layout, save];
+}
+
+export type { BacklogView };
+
+/** A project's untried things to try, by goal (GET /api/projects/:id/backlog); undefined while loading, null when it failed. */
+export function useBacklog(projectId: string, version: unknown): [BacklogView | null | undefined, () => void] {
+  const path = `/api/projects/${encodeURIComponent(projectId)}/backlog`;
+  const [state, setState] = useState<{ path: string; view: BacklogView | null }>();
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    getJson<BacklogView>(path)
+      .then((v) => alive && setState({ path, view: v ?? null }))
+      .catch(() => alive && setState({ path, view: null }));
+    return () => {
+      alive = false;
+    };
+  }, [path, version, asked]);
+  return [state?.path === path ? state.view : undefined, () => setAsked((n) => n + 1)];
+}
+
+/** Marks untried things "won't test" in bulk: every one in `goals`, and/or every one untried for more than `olderThanDays`. */
+export async function closeBacklog(projectId: string, what: { goals?: string[]; olderThanDays?: number }): Promise<{ closed: number; closedGoals: number }> {
+  const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/backlog/close`, {
+    method: "POST",
+    headers: { "x-progressor": "mark", "content-type": "application/json" },
+    body: JSON.stringify(what),
+  });
+  const body = (await res.json().catch(() => ({}))) as { error?: string; closed?: number; closedGoals?: number };
+  if (!res.ok) throw new Error(body.error ?? `The server answered ${res.status}.`);
+  return { closed: body.closed ?? 0, closedGoals: body.closedGoals ?? 0 };
 }

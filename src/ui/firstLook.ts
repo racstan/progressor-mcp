@@ -27,10 +27,13 @@ const updating = (earlier: string[]) => earlier.some((k) => k.startsWith("progre
 
 /**
  * Decides what opens by itself, and remembers that the tour was shown. `earlier` is the browser's
- * storage keys as they were when the page loaded, before this page wrote any.
+ * storage keys as they were when the page loaded, before this page wrote any. `linked` is for a page
+ * opened by a link to a project or a goal (such as the one the AI gives): that person came for their own
+ * project, so the tour, which swaps it for a sample, waits for a plain visit and nothing is remembered.
  */
-export function onOpen(store: Store, latest: string | undefined, earlier: string[] = []): { tour: boolean; whatsNew: boolean } {
+export function onOpen(store: Store, latest: string | undefined, earlier: string[] = [], linked = false): { tour: boolean; whatsNew: boolean } {
   try {
+    if (linked && tourOnOpen(store)) return { tour: false, whatsNew: false };
     let state = tourState(store);
     if (state === null && updating(earlier)) {
       store.setItem(TOUR, "done");

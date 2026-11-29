@@ -4,6 +4,11 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 
 ## Unreleased
 
+- **A goal with every step done no longer reads as paused.** If a chat ended or let go of a goal whose steps are all done, it now reads as built and waiting on your tests (or as finished when there is nothing left to try), so your AI does not think work is left.
+- **The plan check-up spots work that has probably landed.** An open step whose files already have commits since it was added is listed, so your AI closes it instead of starting a helper on it.
+- **A shorter status on big plans.** When more than 8 goals wait on your tests, your AI is shown the 4 oldest and a count of the rest.
+- **Things to try.** A page in each project lists every untried thing across its goals, the goal that has waited longest first, with **Won't test** for a whole goal and **Close old** for everything untried for more than 30 days (each asks first). The sidebar link shows the count and turns bold past 15, and your AI is told when the pile has grown.
+- **Links open what they name.** A `?project=` link opens that project's Dashboard, not a goal picked by itself, and the first-run tour no longer swaps your project for the sample when you arrive by a link.
 - **A fuller Home.** Home is laid out in two columns: Needs you and **Things to try** (every goal with something to try, the longest waiting first) on the left; Working now, **This week** (steps finished each day, beside the week before) and **Coming up** (the next milestones across your projects) on the right. Each can be hidden in Settings › Home page.
 - **Rules for everything, About this computer and About me have their own pages**, under **For every project** in the sidebar, instead of one long card at the bottom of Home.
 - **Home opens faster.** The dashboard works out Home's answers in the background as soon as it starts, reads less for each goal, and shows the page's frame at once while the rest fills in.

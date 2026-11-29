@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { BACKLOG_BIG } from "../backlog.js";
 import { DEFAULT_EDITOR, editorUrl } from "../dashboard/editor.js";
 import type { GoalSchedule } from "../schedule.js";
 import { type ProjectEntry, type RoadmapView, removeProjectFromDashboard, showInFolder, useDashboard, useOverview, useSearch, useProjectLayout, useServers, usePageStaleness, useSettings, useStored, useStoredJson, renewPhoneTopic, resetComputerSettings, saveSettings } from "./data.js";
@@ -6,6 +7,7 @@ import { HotfixPage } from "./HotfixPage.js";
 import { LiveSessions } from "./LiveSessions.js";
 import { RisksPage } from "./RisksPage.js";
 import { MilestonesPage } from "./MilestonesPage.js";
+import { BacklogPage } from "./BacklogPage.js";
 import { ReadinessPage } from "./ReadinessPage.js";
 import { WhatsNew, changelog } from "./WhatsNew.js";
 import { ContextPage } from "./ContextPage.js";
@@ -14,7 +16,7 @@ import { StatsPage } from "./StatsPage.js";
 import { HistoryPage } from "./HistoryPage.js";
 import { HandoffsPage } from "./HandoffsPage.js";
 import { CalendarPage } from "./CalendarPage.js";
-import { PAGE_HASH, PAGE_TITLE, type Page, type Route, breadcrumbs, everyProjectPage, newHash, pageHeading, routeFromHash, tabTitle } from "./route.js";
+import { PAGE_HASH, PAGE_TITLE, type Page, type Route, breadcrumbs, everyProjectPage, initialRoute, newHash, pageHeading, routeFromHash, tabTitle } from "./route.js";
 import { EverywherePage } from "./EverywherePage.js";
 import { Breadcrumbs } from "./Breadcrumbs.js";
 import { ErrorBoundary } from "./ErrorBoundary.js";
@@ -60,6 +62,8 @@ function defaultGoal(goals: Goal[]): string | undefined {
 /** The talk with the whole project, in the dashboard's API: the goal routes with this ID (project.ts). */
 const PROJECT_TALK = "_project";
 /** The browser's storage keys as they were when the page loaded, before it wrote any: tells someone updating from a brand-new browser (firstLook.ts). */
+/** Whether the page was opened by a link to a project or a goal, which the tour must not hide behind the sample. */
+const linkedAtLoad = new URLSearchParams(location.search).has("project") || location.hash.startsWith("#/goal/");
 const KEYS_AT_LOAD: string[] = (() => {
   try {
     return Object.keys(localStorage);
@@ -110,7 +114,7 @@ export function App() {
   const [pickedProject, setPickedProject] = useState<string | undefined>(projectFromUrl);
   const [pickedWorkspace, setPickedWorkspace] = useState<string | undefined>(workspaceFromUrl);
   // The page shown, from the address's hash (route.ts): a goal's, or one of the other pages.
-  const [route, setRoute] = useState<Route>(() => routeFromHash(location.hash));
+  const [route, setRoute] = useState<Route>(() => initialRoute(location.hash, projectFromUrl()));
   // An old address (#/stats) opens its page under the new one (#/dashboard).
   useEffect(() => {
     const moved = () => {
@@ -238,6 +242,8 @@ export function App() {
     toast("Put off. It comes back when your AI adds something new to try.");
   };
 
+  // Every untried thing to try in this project, for the sidebar's Things to try link.
+  const untriedTotal = goals.reduce((n, g) => n + (g.status === "dropped" ? 0 : (g.untriedTests ?? 0)), 0);
   const editor = editorChoice ?? info?.editor ?? DEFAULT_EDITOR;
   const shownGoal = shownView && shownView.goal.id === effectiveGoal ? shownView : undefined;
   // Looking at a finished Goal is what the green dot asks for; after that it moves to Finished.
@@ -461,7 +467,7 @@ export function App() {
     history.replaceState(null, "", url);
     setPickedProject(projectFromUrl());
     setPickedWorkspace(workspaceFromUrl());
-    setRoute(routeFromHash(location.hash));
+    setRoute(initialRoute(location.hash, projectFromUrl()));
   };
   const showSample = useCallback((show: TourShow) => {
     const at = `${location.pathname}?project=${SAMPLE_ID}`;
@@ -486,7 +492,7 @@ export function App() {
   const loaded = projects !== undefined;
   useEffect(() => {
     if (!loaded) return;
-    const opens = onOpen(browserStore(), latest?.title, KEYS_AT_LOAD);
+    const opens = onOpen(browserStore(), latest?.title, KEYS_AT_LOAD, linkedAtLoad);
     setTourAutoState(tourOnOpen(browserStore()));
     if (opens.tour) {
       startTour();
@@ -570,6 +576,8 @@ export function App() {
     <MilestonesPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} />
   ) : page === "risks" && projectId ? (
     <RisksPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} />
+  ) : page === "backlog" && projectId ? (
+    <BacklogPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} onChanged={refresh} toast={toast} />
   ) : page === "readiness" && projectId ? (
     <ReadinessPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} onOpenRisks={() => openPage("risks")} />
   ) : page === "context" && projectId ? (
@@ -776,6 +784,11 @@ export function App() {
                 <button className="side-link" aria-current={page === "risks"} onClick={() => openPage("risks")} title="What could go wrong in this project, how likely and how bad, and what is being done about it. Your AI keeps the list; you only read it">
                   <Icon name="warning" /> Risks
                 </button>
+                {untriedTotal > 0 && (
+                  <button className={`side-link ${untriedTotal >= BACKLOG_BIG ? "grown" : ""}`} aria-current={page === "backlog"} onClick={() => openPage("backlog")} title="Every untried thing to try by hand, across all goals, with Won't test and Close old to clear a pile. Your AI can try them itself">
+                    <Icon name="check" /> Things to try <span className="n">{untriedTotal}</span>
+                  </button>
+                )}
                 <button className="side-link" data-tour="ready" aria-current={page === "readiness"} onClick={() => openPage("readiness")} title="Can this project ship? What still stands before its launch or next release, by who it waits on. Your AI keeps it filled">
                   <Icon name="check" /> Ready to launch?
                 </button>

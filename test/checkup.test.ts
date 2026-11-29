@@ -85,6 +85,37 @@ describe("the plan check-up", () => {
   });
 });
 
+describe("steps whose work already landed", () => {
+  const withGit = (commits: string[] | undefined) =>
+    new Project({
+      root,
+      session: { id: "s", pid: process.pid },
+      isAlive: (p) => p === process.pid,
+      git: { commitsSince: () => commits, dirty: () => false, branch: () => "main", commitLink: () => undefined },
+    });
+
+  it("asks to close an open step whose files already have commits since it was added", () => {
+    const r = checkUp(withGit(["abc1234", "def5678"]), { repair: true });
+    expect(kinds(r)).toEqual(["already landed"]);
+    expect(r.findings[0]!.text).toContain("login/t1");
+    expect(r.findings[0]!.text).toContain("abc1234");
+    expect(r.findings[0]!.fixed).toBe(false);
+  });
+
+  it("says nothing when no commit touched the files, when git cannot say, or when the step lists no files", () => {
+    expect(checkUp(withGit([]), { repair: true }).findings).toEqual([]);
+    expect(checkUp(withGit(undefined), { repair: true }).findings).toEqual([]);
+  });
+
+  it("leaves finished steps and finished goals alone", () => {
+    const p = withGit(["abc1234"]);
+    p.claimGoal("login");
+    p.completeTask("t1");
+    p.completeTask("t2");
+    expect(kinds(checkUp(p, { repair: true }))).not.toContain("already landed");
+  });
+});
+
 describe("the check-up through get_status", () => {
   async function connect(settingsFile?: string) {
     const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");

@@ -1,7 +1,7 @@
 // Which page the address shows: `#/goal/<id>` for a goal, or one hash per page. The project is in
 // the address's ?project= part, so each page works on Home and in any project alike.
 
-export type Page = "goal" | "context" | "talk" | "dashboard" | "wishlist" | "risks" | "milestones" | "readiness" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me";
+export type Page = "goal" | "context" | "talk" | "dashboard" | "wishlist" | "risks" | "milestones" | "readiness" | "backlog" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me";
 
 /** The hash of every page other than a goal's. */
 export const PAGE_HASH: Record<Exclude<Page, "goal">, string> = {
@@ -12,6 +12,7 @@ export const PAGE_HASH: Record<Exclude<Page, "goal">, string> = {
   risks: "#/risks",
   milestones: "#/milestones",
   readiness: "#/ready",
+  backlog: "#/try",
   hotfix: "#/hotfix",
   history: "#/history",
   handoffs: "#/handoffs",
@@ -31,6 +32,7 @@ export const PAGE_TITLE: Record<Exclude<Page, "goal">, string> = {
   risks: "Risks",
   milestones: "Milestones",
   readiness: "Ready to launch?",
+  backlog: "Things to try",
   hotfix: "Hotfixes",
   history: "History",
   handoffs: "Handoffs",
@@ -59,6 +61,16 @@ export function routeFromHash(hash: string): Route {
   if (goal) return { page: "goal", goal: decodeURIComponent(goal[1]!) };
   for (const [page, h] of Object.entries(PAGE_HASH)) if (h === hash) return { page: page as Page };
   return { page: "goal" };
+}
+
+/**
+ * The page a fresh address opens: the one its hash names, and for a link to a project with no hash
+ * (the `?project=` link the AI gives) the project's Dashboard, not a goal the page picks by itself.
+ */
+export function initialRoute(hash: string, project: string | undefined): Route {
+  const route = routeFromHash(hash);
+  const named = hash !== "" && (newHash(hash) !== undefined || /^#\/goal\//.test(hash) || Object.values(PAGE_HASH).includes(hash));
+  return project && !named && route.page === "goal" ? { page: "dashboard" } : route;
 }
 
 /** Pages for every project at once (Settings, and the rules and notes for everything): shown with or without a project picked. */

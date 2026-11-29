@@ -5,7 +5,8 @@
 //
 // Repaired: a file with mixed line endings (it can't be read until it has one kind), temporary files a
 // crash left behind, and goals held by a chat that has ended. Reported only: finished steps that list
-// files but have no commits or tests, goals waiting on a goal that is gone, pictures whose file is missing, and
+// files but have no commits or tests, open steps whose files already have commits since the step was added
+// (the work probably landed; the AI is asked to close them), goals waiting on a goal that is gone, pictures whose file is missing, and
 // a plan meant to stay on this computer that git still tracks (each plan change then shows as unsaved work).
 import { type Dirent, existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +14,7 @@ import { PICTURES_DIR, PROGRESSOR_DIR, type Project } from "./project.js";
 import { parseWaitRef } from "./dependencies.js";
 import { trackedPlanFiles } from "./gitFacts.js";
 
-export type FindingKind = "line endings" | "leftover file" | "stale claim" | "no evidence" | "missing goal" | "missing picture" | "damaged" | "tracked by git";
+export type FindingKind = "line endings" | "leftover file" | "stale claim" | "no evidence" | "already landed" | "missing goal" | "missing picture" | "damaged" | "tracked by git";
 
 export interface Finding {
   kind: FindingKind;
@@ -159,6 +160,20 @@ export function checkUp(project: Project, { repair, now = Date.now() }: { repair
               text: `${goal.id}/${t.id} ${t.title} is ${t.status} but has no commits or tests recorded`,
               fixed: false,
             });
+      if (goal.status !== "dropped" && goal.status !== "done")
+        for (const t of plan.tasks) {
+          if (!["pending", "in progress", "with a helper", "waiting on you"].includes(t.status) || t.code.length === 0 || !t.added?.at) continue;
+          const landed = project.commitsTouching(t.code, t.added.at);
+          if (landed && landed.length > 0)
+            findings.push({
+              kind: "already landed",
+              file: `goals/${goal.id}.md`,
+              text:
+                `${goal.id}/${t.id} ${t.title} is still ${t.status}, but ${landed.length === 1 ? "a commit" : `${landed.length} commits`} (${landed.slice(0, 3).join(", ")}) touching its files ` +
+                "came after it was added: the work may already be done. Check, and close it with update_tasks (complete, or drop with a reason) instead of starting a helper on it.",
+              fixed: false,
+            });
+        }
       for (const pic of project.pictures(goal.id))
         if (!existsSync(join(base, PICTURES_DIR, goal.id, pic.file)))
           findings.push({ kind: "missing picture", file: `${PICTURES_DIR}/${goal.id}/index.json`, text: `Picture ${pic.id} of goal ${goal.id} has no file`, fixed: false });

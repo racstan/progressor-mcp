@@ -190,7 +190,7 @@ describe("completing a Goal", () => {
     agent.completeGoal();
     expect(agent.claimGoal("attachments").status).toBe("active");
     agent.releaseGoal();
-    expect(agent.roadmap().goal("attachments")!.status).toBe("paused");
+    expect(agent.roadmap().goal("attachments")!.status).toBe("testing");
     agent.claimGoal("attachments");
     expect(agent.completeGoal().status).toBe("testing");
   });

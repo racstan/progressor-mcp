@@ -1,3 +1,5 @@
+import { backlogNudge } from "./backlog.js";
+import { collapseWaiting } from "./statusList.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -318,15 +320,20 @@ export function scheduleLines(schedule: Schedule, held: string[]): string[] {
   return lines;
 }
 
+/** What stands in for the waiting goals a long list leaves out. */
+const hiddenWaitingLine = (n: number) =>
+  `- and ${n} more built, waiting on the Developer's hand tests (not listed: the oldest are above; get_item progressor://<goal> looks one up, and the dashboard's Try them one by one lists them all)`;
+
 /** The Goals to pick from, with the finished and cancelled ones only counted. */
 function goalListLines(goals: Goal[], waits?: Map<string, string>): string[] {
   if (goals.length === 0) return ["The Roadmap has no Goals yet."];
-  const open = goals.filter((g) => g.status !== "done" && g.status !== "dropped");
+  const { shown: open, hidden } = collapseWaiting(goals.filter((g) => g.status !== "done" && g.status !== "dropped"));
   const finished = goals.filter((g) => g.status === "done").length;
   const cancelled = goals.filter((g) => g.status === "dropped").length;
   const noun = (n: number) => (n === 1 ? "goal" : "goals");
   return [
     ...(open.length > 0 ? ["Goals:", ...open.map((g) => goalLine(g, waits?.get(g.id)))] : []),
+    ...(hidden > 0 ? [hiddenWaitingLine(hidden)] : []),
     ...(finished > 0 ? [`Finished: ${finished} ${noun(finished)} (not listed; get_item progressor://<goal> to look one up).`] : []),
     ...(cancelled > 0 ? [`Cancelled: ${cancelled} ${noun(cancelled)} (not listed).`] : []),
   ];
@@ -691,9 +698,10 @@ const isClaudeCode = (server: McpServer) => /^claude[- ]?code/i.test(server.serv
 /** Another project's plan, as get_status shows it when given project: read-only, for changing it from here. */
 export function formatOtherProject(other: Project, name: string): string {
   const roadmap = other.roadmap();
-  const lines = roadmap.goals.map((g) => {
+  const { shown, hidden } = collapseWaiting(roadmap.goals);
+  const lines = shown.map((g) => {
     if (other.heldElsewhere(g)) return `- ${g.id}: ${g.title} (${g.status}; an AI chat in that project is working on it, so only save_note can change it)`;
-    if (g.status === "done" || g.status === "dropped") return goalLine(g);
+    if (g.status === "done" || g.status === "dropped" || g.status === "testing") return goalLine(g);
     let tasks: Task[] = [];
     try {
       tasks = other.plan(g.id).tasks.filter((t) => t.status !== "dropped");
@@ -705,7 +713,7 @@ export function formatOtherProject(other: Project, name: string): string {
   const rules = hardFirst(roadmap.standingInstructions);
   return [
     `Project ${name} (${other.root}): another project's plan, seen from ${other.from}. Changes you make to it are marked as made from ${other.from}.`,
-    ...(lines.length > 0 ? ["Goals:", ...lines] : ["Its Roadmap has no Goals yet."]),
+    ...(lines.length > 0 ? ["Goals:", ...lines, ...(hidden > 0 ? [hiddenWaitingLine(hidden)] : [])] : ["Its Roadmap has no Goals yet."]),
     ...(rules.length > 0 ? ["Its Standing Instructions (they apply to work on it):", ...rules.map((r) => `- ${ruleText(r)}`)] : []),
   ].join("\n");
 }
@@ -942,7 +950,13 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         .roadmap()
         .goals.filter((g) => g.status !== "dropped")
         .flatMap((g) => project.plan(g.id).handTests.filter((h) => h.result === "pending").map((h) => ({ goal: g.id, at: h.added?.at })));
-      return remindOnce(reminderLine(summarizeUntried(untried), project.now()));
+      const line = reminderLine(summarizeUntried(untried), project.now());
+      const grown = backlogNudge(untried, project.now()) !== undefined;
+      return remindOnce(
+        line && grown
+          ? `${line} The pile has grown: try them yourself now (save_hand_test with an id and a result), and tell the Developer the dashboard's Things to try page can close the old ones in one go.`
+          : line,
+      );
     } catch {
       return undefined; // a reminder never fails the status
     }

@@ -213,7 +213,24 @@ function formatClaim(c: Claim): string {
 
 /** roadmap.md: the Goals, Ideas and Standing Instructions of a project. */
 export class Roadmap {
+  /** Goals read differently from how their marker says, without the file changing (see settle). */
+  private readonly settled = new Map<string, GoalStatus>();
+
   constructor(private readonly doc: MarkdownDoc) {}
+
+  /**
+   * Reads a Goal as `status` from now on, whatever its marker says. Used for a Goal left paused with
+   * every step done, which is built and waiting on tests (or finished), not part-way. The file is not
+   * touched; the marker changes only when the Goal is claimed or completed.
+   */
+  settle(id: string, status: GoalStatus): void {
+    this.settled.set(id, status);
+  }
+
+  /** Whether a Goal is read differently from its marker (see settle): it is not really finished, only seems so. */
+  isSettled(id: string): boolean {
+    return this.settled.has(id);
+  }
 
   private goalBlocks(): ItemBlock[] {
     return itemsIn(this.doc, GOALS).filter((b) => b.marker !== undefined && b.id);
@@ -253,7 +270,7 @@ export class Roadmap {
         id: b.id!,
         ref: `progressor://${b.id}`,
         title: link ? link[1]! : b.text,
-        status,
+        status: status === "paused" ? (this.settled.get(b.id!) ?? status) : status,
         line: b.line,
         claim,
         outcome: getDetail(b, "outcome"),

@@ -154,3 +154,26 @@ describe("when the browser can't keep anything", () => {
     expect(whatsNewAuto(broken)).toBe(true);
   });
 });
+
+describe("a page opened by a link to a project", () => {
+  const memory = (): { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void; data: Record<string, string> } => {
+    const data: Record<string, string> = {};
+    return { data, getItem: (k) => data[k] ?? null, setItem: (k, v) => void (data[k] = v), removeItem: (k) => void delete data[k] };
+  };
+
+  it("does not start the tour, so the person's own project is not hidden behind the sample, and keeps it for a plain visit", async () => {
+    const { onOpen } = await import("../src/ui/firstLook.js");
+    const store = memory();
+    expect(onOpen(store, "1.5.0", [], true)).toEqual({ tour: false, whatsNew: false });
+    expect(store.data).toEqual({});
+    expect(onOpen(store, "1.5.0", [], false).tour).toBe(true);
+  });
+
+  it("does not start a tour that Settings asked for on every load either", async () => {
+    const { onOpen, setTourOnOpen } = await import("../src/ui/firstLook.js");
+    const store = memory();
+    setTourOnOpen(store, true);
+    expect(onOpen(store, "1.5.0", [], true).tour).toBe(false);
+    expect(onOpen(store, "1.5.0", [], false).tour).toBe(true);
+  });
+});

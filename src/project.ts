@@ -36,6 +36,7 @@ import { SETTINGS_DEFAULTS } from "./settings.js";
 import { type MarkdownDoc, findSection, parseMarkdown } from "./markdown.js";
 import { gitBranches, orphanWarnings } from "./helperWork.js";
 import type { GlobalRule } from "./globalRules.js";
+import { selectToClose } from "./backlog.js";
 import { type GitFacts, type GitRange, realGit } from "./gitFacts.js";
 import type { LiveSession } from "./liveSessions.js";
 import { type CiDeps, kickCiRefresh, readCiCache } from "./ci.js";
@@ -750,6 +751,11 @@ export class Project {
     rmSync(this.path("handoffs", file), { force: true });
   }
 
+  /** The short hashes of the commits since `since` (an ISO time) that touch `files`; undefined without git. */
+  commitsTouching(files: string[], since: string): string[] | undefined {
+    return this.git.commitsSince(this.root, since, files);
+  }
+
   /** The commits in a range, for a handoff (gitFacts.ts); undefined without git. */
   gitRange(range: GitRange, max: number): { total: number; lines: string[]; files: string[] } | undefined {
     return this.git.range?.(this.root, range, max);
@@ -813,7 +819,28 @@ export class Project {
     const doc = parseMarkdown(text);
     if (hasBody(doc) && ![GOALS, IDEAS, STANDING_INSTRUCTIONS].some((name) => findSection(doc, name) >= 0))
       throw this.damaged(ROADMAP_FILE, "it has no Goals section");
-    return new Roadmap(doc);
+    return this.settleBuilt(new Roadmap(doc));
+  }
+
+  /**
+   * A Goal left paused (a chat ended or let it go) with every step done, released or dropped and no
+   * side trip open is not part-way: it is built. It reads as waiting on the Developer's tests while one
+   * is unmarked, and as finished when there is nothing to try. Only how it is read changes.
+   */
+  private settleBuilt(roadmap: Roadmap): Roadmap {
+    for (const g of roadmap.goals) {
+      if (g.status !== "paused") continue;
+      try {
+        const text = this.readText(this.path("goals", `${g.id}.md`));
+        if (text === undefined) continue;
+        const plan = new PlanFile(g.id, parseMarkdown(text));
+        if (plan.tasks.length === 0 || plan.openDetour || !plan.tasks.every((t) => FINISHED.includes(t.status))) continue;
+        roadmap.settle(g.id, plan.handTests.some((h) => h.result === "pending") ? "testing" : "done");
+      } catch {
+        // an unreadable plan file keeps the Goal as the roadmap says
+      }
+    }
+    return roadmap;
   }
 
   plan(goalId: string): PlanFile {
@@ -1154,10 +1181,11 @@ export class Project {
    */
   private changeable(goalId: string | undefined, options: { done?: boolean } = {}): Goal {
     if (goalId === undefined) throw new Error("Say which Goal with goal: a change to another project's plan needs the Goal's ID.");
-    const goal = this.roadmap().goal(goalId);
+    const roadmap = this.roadmap();
+    const goal = roadmap.goal(goalId);
     if (!goal) throw new Error(`No Goal ${goalId} on the Roadmap.`);
     if (goal.status === "dropped") throw new Error(`Goal ${goalId} is dropped; it cannot be changed.`);
-    if (goal.status === "done" && !options.done)
+    if (goal.status === "done" && !options.done && !roadmap.isSettled(goalId))
       throw new Error(`Goal ${goalId} is finished. To add to it, reopen it from its own project.`);
     if (this.claimIsLive(goal))
       throw new Error(
@@ -2155,6 +2183,35 @@ export class Project {
       this.saveRoadmap(roadmap);
     }
     return plan.handTest(id)!;
+  }
+
+  /** Every goal that still has things to try by hand, with each untried thing, for the backlog view. Dropped goals are left out. */
+  untriedBacklog(): { id: string; title: string; status: string; tests: { id: string; text: string; at?: string }[] }[] {
+    const out: { id: string; title: string; status: string; tests: { id: string; text: string; at?: string }[] }[] = [];
+    for (const g of this.roadmap().goals) {
+      if (g.status === "dropped") continue;
+      let plan: PlanFile;
+      try {
+        plan = this.plan(g.id);
+      } catch {
+        continue;
+      }
+      const tests = plan.handTests.filter((h) => h.result === "pending" && h.id).map((h) => ({ id: h.id!, text: h.text, ...(h.added?.at ? { at: h.added.at } : {}) }));
+      if (tests.length > 0) out.push({ id: g.id, title: g.title, status: g.status, tests });
+    }
+    return out;
+  }
+
+  /**
+   * Marks untried things "won't test" in bulk: every one in `goals`, and/or every one untried for more
+   * than `olderThanDays` (see backlog.ts). With neither, nothing is closed. A goal that waited only on
+   * them finishes, as when they are marked one by one. Say how many were closed, in how many goals.
+   */
+  closeUntried(options: { goals?: string[]; olderThanDays?: number }): { closed: number; goals: number } {
+    const flat = this.untriedBacklog().flatMap((g) => g.tests.map((t) => ({ goal: g.id, id: t.id, text: t.text, at: t.at })));
+    const chosen = selectToClose(flat, { ...options, now: this.now() });
+    for (const t of chosen) this.markHandTest(t.goal, t.id, "won't test", "Closed in bulk from the backlog.");
+    return { closed: chosen.length, goals: new Set(chosen.map((t) => t.goal)).size };
   }
 
   /**

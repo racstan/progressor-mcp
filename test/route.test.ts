@@ -118,3 +118,22 @@ describe("the pages for every project (moved off Home)", () => {
     expect(tabTitle({ page: "me", project: "Bindery" })).toBe("About me and how I work · Progressor");
   });
 });
+
+import { initialRoute } from "../src/ui/route.js";
+
+describe("the page a link opens", () => {
+  it("is the project's Dashboard for a link to a project with no hash, not a goal picked by itself", () => {
+    expect(initialRoute("", "progressor-8a0c1b")).toEqual({ page: "dashboard" });
+    expect(initialRoute("#/nowhere", "progressor-8a0c1b")).toEqual({ page: "dashboard" });
+  });
+
+  it("keeps the page or goal a hash names", () => {
+    expect(initialRoute("#/goal/ship", "p")).toEqual({ page: "goal", goal: "ship" });
+    expect(initialRoute("#/risks", "p")).toEqual({ page: "risks" });
+    expect(initialRoute("#/stats", "p")).toEqual({ page: "dashboard" });
+  });
+
+  it("is Home's usual page when no project is named", () => {
+    expect(initialRoute("", undefined)).toEqual({ page: "goal" });
+  });
+});

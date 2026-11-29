@@ -29,6 +29,7 @@ import { ciRoutes } from "./routes/ci.js";
 import { layoutRoutes } from "./routes/layout.js";
 import { updateRoutes } from "./routes/update.js";
 import { syncRoutes } from "./routes/sync.js";
+import { backlogRoutes } from "./routes/backlog.js";
 import { networkRoutes } from "./routes/network.js";
 import type { CiDeps } from "../ci.js";
 
@@ -87,6 +88,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...goalNoteRoutes,
   ...riskRoutes,
   ...milestoneRoutes,
+  ...backlogRoutes,
   ...layoutRoutes,
   ...updateRoutes,
   ...syncRoutes,

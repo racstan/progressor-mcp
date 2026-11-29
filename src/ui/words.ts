@@ -707,6 +707,7 @@ export const CHECKUP_KIND: Record<string, string> = {
   "leftover file": "Leftover file",
   "stale claim": "Goal freed",
   "no evidence": "No commits or tests",
+  "already landed": "Work may be done",
   "missing goal": "Missing goal",
   "missing picture": "Missing picture",
   damaged: "Can't be read",
