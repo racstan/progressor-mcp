@@ -144,6 +144,10 @@ export function App() {
   // On a wide window the sidebar can be folded away; on a narrow one it is a drawer instead.
   const [collapsed, setCollapsed] = useStored<"1">("progressor.sidebar-collapsed", undefined);
   const toggleSidebar = () => (isPhone() ? setDrawer(!drawer) : setCollapsed(collapsed ? undefined : "1"));
+  // On a phone the drawer covers the page: whatever opens another page or project closes it.
+  useEffect(() => {
+    if (isPhone()) setDrawer(false);
+  }, [page, picked, pickedProject, pickedWorkspace]);
   const [servers, reloadServers] = useServers();
   const [query, setQuery] = useState("");
   const hits = useSearch(query);

@@ -70,7 +70,7 @@ code { font: .92em ui-monospace, "Cascadia Code", Consolas, monospace; backgroun
 .brand { display: inline-flex; align-items: center; gap: var(--s2); border: none; background: none; padding: var(--s1) var(--s2); margin-left: calc(-1 * var(--s2)); border-radius: var(--r-s); font-weight: 700; font-size: var(--t-l); letter-spacing: -.01em; color: var(--ink); }
 .brand:hover { background: var(--hover); }
 .brand .mark { width: 26px; height: 26px; flex: none; display: block; object-fit: contain; }
-.crumb { display: inline-flex; align-items: center; gap: var(--s1); color: var(--faint); min-width: 0; }
+.crumb { display: inline-flex; align-items: center; gap: var(--s1); color: var(--faint); min-width: min(120px, 24vw); }
 .crumb .project-btn { border: none; background: none; padding: var(--s1) var(--s2); border-radius: var(--r-s); font-weight: 600; color: var(--ink); display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; }
 .crumb .project-btn:hover { background: var(--hover); }
 .crumb .project-btn .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1633,3 +1633,23 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .network-code strong { font-size: 2rem; letter-spacing: .12em; font-family: var(--mono, ui-monospace, monospace); }
 .network-code small, .network-code span { color: var(--muted); font-size: var(--t-s); }
 .network-none { border: var(--heavy); border-style: dashed; border-radius: var(--r-s); padding: var(--s2) var(--s3); }
+
+/* Phones: the top bar keeps room for the project's name; search folds to a button-sized box that
+   opens over the bar while it is used. */
+@media (max-width: 480px) {
+  .topbar { gap: var(--s1); padding: 0 var(--s2); position: relative; }
+  .crumb { flex: 0 1 auto; min-width: 56px; }
+  .crumb .project-btn { padding: var(--s1); }
+  .crumb .project-btn .name { max-width: 32vw; }
+  .search { flex: 0 0 36px; min-width: 0; position: static; }
+  .search input {
+    width: 36px; padding: 0; color: transparent; cursor: pointer;
+    background: var(--panel2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23777' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / 16px no-repeat;
+  }
+  .search input::placeholder { color: transparent; }
+  .search:focus-within input {
+    position: absolute; z-index: 5; left: var(--s2); right: var(--s2); top: 12px; width: auto;
+    padding: 0 var(--s3); color: var(--ink); background-image: none; cursor: text;
+  }
+  .search:focus-within input::placeholder { color: var(--faint); }
+}
