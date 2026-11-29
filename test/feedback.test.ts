@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { describeSystem, ISSUES_URL, issueUrl } from "../src/ui/feedback.js";
+import { describeSystem, ISSUES_URL, issueUrl, REPO_URL, SUPPORT_URL } from "../src/ui/feedback.js";
+
+describe("links", () => {
+  it("points the Help link at the GitHub repo and keeps the issues page under it", () => {
+    expect(REPO_URL).toBe("https://github.com/racstan/progressor-mcp");
+    expect(ISSUES_URL.startsWith(`${REPO_URL}/`)).toBe(true);
+  });
+  it("uses https for the coffee link", () => {
+    expect(SUPPORT_URL.startsWith("https://")).toBe(true);
+  });
+});
 
 const params = (url: string) => new URL(url).searchParams;
 

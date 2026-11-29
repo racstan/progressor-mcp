@@ -1,7 +1,9 @@
 /** Where Progressor's issues live; the Help panel links here. */
 /** The Developer's Buy Me a Coffee page: the top bar's button and Settings. */
 export const SUPPORT_URL = "https://buymeacoffee.com/rachitasthana";
-export const ISSUES_URL = "https://github.com/racstan/progressor-mcp/issues";
+/** Progressor's GitHub page (README and features); the Help panel links here. */
+export const REPO_URL = "https://github.com/racstan/progressor-mcp";
+export const ISSUES_URL = `${REPO_URL}/issues`;
 
 /**
  * A link to a new GitHub issue on one of the repo's issue forms (.github/ISSUE_TEMPLATE/), with the
