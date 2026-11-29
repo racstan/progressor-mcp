@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import type { Dashboard } from "./dashboard/http.js";
-import { defaultRegistryFile, projectEntry } from "./dashboard/registry.js";
+import { defaultRegistryFile, projectEntry, registerProject } from "./dashboard/registry.js";
 import { type CiDeps, ciCacheFile, realCiDeps } from "./ci.js";
 import { attachReport, removeReport } from "./reports.js";
 import { stepWaitLine, stepWaits, waitLine, waitTotals } from "./waits.js";
@@ -600,7 +600,8 @@ export const TOOL_EXAMPLES: Record<string, string> = {
   update_goal: 'update_goal({ goal: "login", outcome: "Users can sign in with Google" })',
   move_goal: 'move_goal({ goal: "login", before: "billing" })',
   drop_goal: 'drop_goal({ goal: "login", reason: "Not needed any more" })',
-  claim_goal: 'claim_goal({ goal: "login" })',
+  claim_goal: 'claim_goal({ goal: "login" }), or in another project: claim_goal({ goal: "login", project: "shop" })',
+  start_project: 'start_project({ folder: "C:/Code/shop" })',
   resource: 'resource({ action: "claim", resource: "dev-window", reason: "running the UI test" })',
   release_goal: "release_goal({})",
   complete_goal: "complete_goal({})",
@@ -1053,6 +1054,11 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
       });
     });
   const nameOf = (p: Project) => projectEntry(p.root).name;
+  // Working on another project from here (settings.ts anyFolder): claiming its goals and starting a plan in a folder.
+  const NEEDS_ANY_FOLDER = "Working on another project from here is turned off in Settings (Work on other projects from any folder), so nothing was changed. Turn it on there, or do this from that project's own folder.";
+  const requireAnyFolder = () => {
+    if (!readSettings(settingsFile, project.root).anyFolder.enabled) throw new Error(NEEDS_ANY_FOLDER);
+  };
   // What a change to another project's plan answers with, instead of where this project's work stands.
   const doneIn = (p: Project, text: string) =>
     p === project ? withNow(text) : `${text}\nThat was in project ${nameOf(p)}; it is marked there as updated from ${p.from}.`;
@@ -1184,7 +1190,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         tasks: z.array(newTaskInput).optional(),
         allow_duplicate: z.boolean().optional().describe("Add the Goal even though another Goal has the same title."),
         done: z.boolean().optional().describe("Record a Goal that is already finished. Every Task must then have done: true."),
-        claim: z.boolean().optional().describe("Claim the new Goal straight away, to start working on it. Not with project: a Goal on another project's plan can't be claimed from here."),
+        claim: z.boolean().optional().describe("Claim the new Goal straight away, to start working on it. With project, only while Settings' 'Work on other projects from any folder' is on."),
         waits_on: waitsOnInput,
         release: z
           .boolean()
@@ -1200,8 +1206,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     },
     ({ title, id, outcome, estimate, tasks, allow_duplicate, done, claim, waits_on, release, bundles, repeat, project: wanted }) =>
       respondIn(wanted, (p) => {
-        if (p !== project && claim)
-          throw new Error("A Goal added to another project's plan cannot be claimed from here; leave out claim (or record finished work with done).");
+        if (p !== project && claim && !done) requireAnyFolder();
         if (repeat !== undefined && !parseEvery(repeat)) throw new Error(`Say how often it comes back: 1d, 1w, 2w, 1mo or a weekday such as monday (not "${repeat}").`);
         const goal = p.addGoal(title, newTasks(tasks), { id, outcome, estimate: readEstimate(estimate) ?? undefined, allowDuplicate: allow_duplicate, done });
         if (waits_on?.length) p.setWaitsOn(goal.id, waits_on);
@@ -1219,8 +1224,10 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         const unknown = waits_on?.length ? unknownWaits(p, goal.id) : [];
         const n = tasks?.length ?? 0;
         if (unknown.length > 0) return [`Added Goal ${goal.id} (${goal.ref}) with ${n} Tasks.`, ...unknown].join("\n") + facts;
-        if (p !== project)
-          return doneIn(p, (done ? `Recorded finished Goal ${goal.id} (${goal.ref}) with ${n} done Tasks.` : `Added Goal ${goal.id} (${goal.ref}) with ${n} Tasks.`) + facts);
+        if (p !== project) {
+          const held = claim && !done ? (p.claimGoal(goal.id), ", claimed by this Session") : "";
+          return doneIn(p, (done ? `Recorded finished Goal ${goal.id} (${goal.ref}) with ${n} done Tasks.` : `Added Goal ${goal.id} (${goal.ref}) with ${n} Tasks${held}.`) + facts);
+        }
         if (done) return `Recorded finished Goal ${goal.id} (${goal.ref}) with ${n} done Tasks.${facts}`;
         const learned = calibrationLine(p);
         if (claim) {
@@ -1241,15 +1248,18 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
       inputSchema: {
         report: z.string().min(1).describe("The bug report as the Developer or customer wrote it: what goes wrong, and how to make it happen if known."),
         title: z.string().optional().describe("A few words naming the bug; the report's first line when left out."),
-        claim: z.boolean().optional().describe("Claim the hotfix straight away, to start on it now. Not with project: a hotfix on another project's plan can't be claimed from here."),
+        claim: z.boolean().optional().describe("Claim the hotfix straight away, to start on it now. With project, only while Settings' 'Work on other projects from any folder' is on."),
         project: otherProject,
       },
     },
     ({ report, title, claim, project: wanted }) =>
       respondIn(wanted, (p) => {
-        if (p !== project && claim) throw new Error("A hotfix added to another project's plan cannot be claimed from here; leave out claim.");
+        if (p !== project && claim) requireAnyFolder();
         const goal = p.addHotfix(report, { title });
-        if (p !== project) return doneIn(p, `Added hotfix ${goal.id} (${goal.ref}) at the top of the Roadmap.`);
+        if (p !== project) {
+          if (claim) p.claimGoal(goal.id);
+          return doneIn(p, `Added hotfix ${goal.id} (${goal.ref}) at the top of the Roadmap${claim ? ", claimed by this Session" : ""}.`);
+        }
         if (claim) {
           project.claimGoal(goal.id);
           return `Added hotfix ${goal.id} (${goal.ref}), claimed by this Session. Start with t1: a test that shows the bug.\n\n${status(true)}`;
@@ -1353,15 +1363,40 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         takeover: z
           .boolean()
           .optional()
-          .describe("Take the Goal from another running Session. Only when the Developer asks for it."),
+          .describe("Take the Goal from another running Session. Only when the Developer asks for it. Not with project."),
+        project: otherProject,
       },
     },
-    ({ goal, takeover }) =>
-      respondIn(undefined, () => {
+    ({ goal, takeover, project: wanted }) =>
+      respondIn(wanted, (p) => {
+        if (p !== project) {
+          requireAnyFolder();
+          if (takeover) throw new Error("A Goal in another project cannot be taken over from here; it stays with the chat in that project that holds it.");
+          p.claimGoal(goal);
+          const tasks = p.plan(goal).tasks.filter((t) => t.status !== "dropped");
+          return doneIn(p, [`Claimed Goal ${goal} in that project for this Session.`, ...(tasks.length > 0 ? [`Tasks: ${tasks.map((t) => `${taskLine(t)} (${t.status})`).join("; ")}`] : [])].join("\n"));
+        }
         project.claimGoal(goal, { takeover });
         // Waiting never stops the work (nothing waits for the Developer); the AI is only told.
         const waits = readSettings(settingsFile, project.root).dependencies.warnOnClaim ? waitsText(project.waitingOn(goal, goalLookup)) : undefined;
         return waits ? `Note: Goal ${goal} ${waits}; carry on only where that work isn't needed first.\n\n${status(true)}` : status(true);
+      }),
+  );
+
+  server.registerTool(
+    "start_project",
+    {
+      title: "Start a project's plan",
+      description:
+        "Start a Progressor plan in a folder that has none yet (like init), from a chat opened in another folder, so you can plan and work on that project from here with project. Give the folder's full path; it must exist already (nothing is created for a missing folder). The reply confirms the full path. Only while Settings' 'Work on other projects from any folder' is on.",
+      inputSchema: { folder: z.string().min(1).describe("The full path of the project's folder, such as C:/Code/shop or /home/me/shop.") },
+    },
+    ({ folder }) =>
+      respondIn(undefined, () => {
+        requireAnyFolder();
+        project.startPlanIn(folder.trim());
+        const entry = registerProject(folder.trim(), registryFile);
+        return `Started a Progressor plan in ${entry.root} (project ${entry.name}). Add Goals to it from here with project: "${entry.name}".`;
       }),
   );
 
@@ -1409,11 +1444,17 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         "Release this Session's Claim on a Goal, leaving it paused for a later Session. With to, hand it over in this one call instead: another chat's Session ID (get_status lists the chats in this project), which then holds it, or 'next' for the next chat whose get_status takes it.",
       inputSchema: {
         goal: heldGoal,
-        to: z.string().max(40).optional().describe("Hand the Goal to this chat instead of pausing it: a running Session's ID such as 's-1a2b3c', or 'next'."),
+        to: z.string().max(40).optional().describe("Hand the Goal to this chat instead of pausing it: a running Session's ID such as 's-1a2b3c', or 'next'. Not with project."),
+        project: otherProject,
       },
     },
-    ({ goal: id, to }) =>
-      respondIn(undefined, () => {
+    ({ goal: id, to, project: wanted }) =>
+      respondIn(wanted, (p) => {
+        if (p !== project) {
+          if (to?.trim()) throw new Error("A Goal in another project can't be handed to a chat from here; release it without to.");
+          const released = p.releaseGoal(id);
+          return doneIn(p, released ? `Released Goal ${released.id} in that project; it is now paused.` : "Nothing to release.");
+        }
         if (to?.trim()) {
           const handed = project.handGoal(id, to, chatsHere().map((c) => ({ session: c.session, pid: c.pid })));
           return handed.claim?.session === HANDED_TO_NEXT

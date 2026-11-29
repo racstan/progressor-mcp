@@ -4,6 +4,7 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 
 ## Unreleased
 
+- **Work on other projects from any folder.** With the new setting **Work on other projects from any folder** (Settings › Other projects, on by default), your AI can claim, work on and finish a goal in another project without opening that folder, and start a plan in a folder you name (`start_project`, which refuses a folder that does not exist). A goal a live chat in that project holds is never taken. Turn it off and only the old limits apply.
 - **A goal with every step done no longer reads as paused.** If a chat ended or let go of a goal whose steps are all done, it now reads as built and waiting on your tests (or as finished when there is nothing left to try), so your AI does not think work is left.
 - **The plan check-up spots work that has probably landed.** An open step whose files already have commits since it was added is listed, so your AI closes it instead of starting a helper on it.
 - **A shorter status on big plans.** When more than 8 goals wait on your tests, your AI is shown the 4 oldest and a count of the rest.

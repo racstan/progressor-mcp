@@ -52,6 +52,9 @@ const SCHEMA = {
   // The dashboard on this computer's network too, for a phone, tablet or other computer (dashboard/network.ts).
   // key is behind the sign-in link, the code and the device cookie; a new one signs every device out.
   network: z.object({ enabled: flag, key: z.string().regex(/^(?:[0-9a-f]{48})?$/) }),
+  // Working on another project's plan from a session opened in a different folder (elsewhere.ts): on, a
+  // session may also claim that project's goals and start a plan in a folder; off, only today's changes via `project`.
+  anyFolder: z.object({ enabled: flag }),
 };
 
 export type SettingsSection = keyof typeof SCHEMA;
@@ -81,6 +84,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   updates: { check: true },
   sync: { enabled: false, repo: "", talk: false },
   network: { enabled: false, key: "" },
+  anyFolder: { enabled: true },
 };
 
 export const SETTINGS_SECTIONS = Object.keys(SCHEMA) as SettingsSection[];

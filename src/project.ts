@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import {
@@ -1310,8 +1310,27 @@ export class Project {
     roadmap.setClaim(goalId, { session: this.session.id, pid: this.session.pid, since: this.now().toISOString(), host: this.host });
     roadmap.setGoalStatus(goalId, "started");
     roadmap.setWaitingOnTests(goalId, false);
+    this.markGoal(roadmap, goalId);
     this.saveRoadmap(roadmap);
     return roadmap.goal(goalId)!;
+  }
+
+  /**
+   * Starts a plan in a folder that has none (an empty Roadmap), from a Session working in another
+   * project. The folder must exist; a home folder or drive top is refused like anywhere else.
+   */
+  startPlanIn(folder: string): void {
+    if (!isAbsolute(folder)) throw new Error(`Give the full path of the folder, not "${folder}".`);
+    let isDir = false;
+    try {
+      isDir = statSync(folder).isDirectory();
+    } catch {
+      throw new Error(`The folder ${folder} does not exist, so nothing was created. Check the path, or make the folder first.`);
+    }
+    if (!isDir) throw new Error(`${folder} is not a folder, so nothing was created.`);
+    const root = realpathSync(folder);
+    if (existsSync(join(root, PROGRESSOR_DIR))) throw new Error(`${root} already has a Progressor plan. Use project to work on it from here.`);
+    new Project({ root, session: this.session, unsafe: this.unsafe, now: this.now, history: this.history }).writeText(join(root, PROGRESSOR_DIR, ROADMAP_FILE), "# Roadmap\n\n## Goals\n\n");
   }
 
   /** Releases this Session's Claim on a Goal, leaving it paused. Returns the released Goal, if any. */

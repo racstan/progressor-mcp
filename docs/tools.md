@@ -21,8 +21,9 @@ Words: a **goal** is *Goal* in the tools, a **step** is *Task*, a **side trip** 
 | `add_hotfix` | Turns a bug report into an urgent goal at the top. |
 | `update_goal` | Renames a goal or changes what finished looks like, its estimate or what it waits on. |
 | `move_goal` | Moves a goal before or after another. |
-| `claim_goal` | Takes a goal to work on (reopens a finished one). |
+| `claim_goal` | Takes a goal to work on (reopens a finished one); `project` for another's. |
 | `release_goal` | Lets go of a goal (paused), or hands it to another chat (`to`). |
+| `start_project` | Starts a plan in a named folder that has none, from another folder. |
 | `complete_goal` | Marks a goal finished; can add `hand_tests` and claim the `next` goal in the same call. |
 | `drop_goal` | Cancels a goal, with a reason. |
 

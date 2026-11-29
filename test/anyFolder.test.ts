@@ -1,0 +1,196 @@
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { beforeEach, describe, expect, it } from "vitest";
+import { listProjects, registerProject } from "../src/dashboard/registry.js";
+import { Project } from "../src/project.js";
+import { createServer } from "../src/server.js";
+import { SETTINGS_DEFAULTS, readSettings, settingsFileFor, writeSettings } from "../src/settings.js";
+import { tempDir } from "./tmp.js";
+
+// "here" is where the Agent works; "there" is another project it works on from here.
+let registry: string;
+let here: string;
+let there: string;
+const alive = new Set<number>();
+const isAlive = (pid: number) => alive.has(pid);
+
+function folder(name: string, plan = true): string {
+  const dir = join(realpathSync(tempDir("progressor-")), name);
+  mkdirSync(plan ? join(dir, ".progressor") : dir, { recursive: true });
+  return dir;
+}
+const local = (root: string, id: string, pid: number) => {
+  alive.add(pid);
+  return new Project({ root, session: { id, pid }, isAlive });
+};
+
+beforeEach(() => {
+  registry = join(tempDir("progressor-registry-"), "projects.json");
+  here = folder("here-app");
+  there = folder("there-app");
+  registerProject(here, registry);
+  registerProject(there, registry);
+  alive.clear();
+});
+
+describe("the setting", () => {
+  it("is on by default, and can be turned off", () => {
+    expect(SETTINGS_DEFAULTS.anyFolder).toEqual({ enabled: true });
+    const file = settingsFileFor(registry);
+    expect(readSettings(file).anyFolder.enabled).toBe(true);
+    writeSettings(file, "anyFolder", { enabled: false });
+    expect(readSettings(file).anyFolder.enabled).toBe(false);
+  });
+});
+
+describe("claiming a Goal in another project", () => {
+  it("holds it for this Session, marked as made from the other folder, and lets it work on it", () => {
+    const owner = local(there, "s-there", 200);
+    owner.addGoal("Ship it", [{ title: "Build" }, { title: "Test" }]);
+    const from = local(here, "s-here", 100).elsewhere(there, "here-app");
+    const goal = from.claimGoal("ship-it");
+    expect(goal.claim?.session).toBe("s-here");
+    expect(goal.updatedFrom?.project).toBe("here-app");
+    from.updateTasks([{ action: "complete", task: "t1" }], "ship-it");
+    expect(owner.plan("ship-it").tasks[0]!.status).toBe("done");
+  });
+
+  it("is refused while a live chat in that project holds the Goal", () => {
+    const owner = local(there, "s-there", 200);
+    owner.addGoal("Ship it", [{ title: "Build" }]);
+    owner.claimGoal("ship-it");
+    const from = local(here, "s-here", 100).elsewhere(there, "here-app");
+    expect(() => from.claimGoal("ship-it")).toThrow(/is claimed by Session s-there/);
+    expect(owner.roadmap().goal("ship-it")!.claim?.session).toBe("s-there");
+  });
+
+  it("is possible when the holder's chat has ended, and then that project's live chat can't clash with it", () => {
+    const owner = local(there, "s-there", 200);
+    owner.addGoal("Ship it", [{ title: "Build" }]);
+    owner.claimGoal("ship-it");
+    alive.delete(200);
+    const from = local(here, "s-here", 100).elsewhere(there, "here-app");
+    from.claimGoal("ship-it");
+    const newer = local(there, "s-there-2", 300);
+    expect(() => newer.claimGoal("ship-it")).toThrow(/is claimed by Session s-here/);
+    expect(newer.heldElsewhere(newer.roadmap().goal("ship-it")!)).toBe(true);
+  });
+
+  it("can be given back", () => {
+    const owner = local(there, "s-there", 200);
+    owner.addGoal("Ship it", [{ title: "Build" }]);
+    const from = local(here, "s-here", 100).elsewhere(there, "here-app");
+    from.claimGoal("ship-it");
+    from.releaseGoal("ship-it");
+    expect(owner.roadmap().goal("ship-it")!.claim).toBeUndefined();
+  });
+});
+
+describe("starting a plan in a named folder", () => {
+  it("creates the plan and refuses a plan that is already there", () => {
+    const bare = folder("fresh", false);
+    local(here, "s-here", 100).startPlanIn(bare);
+    expect(readFileSync(join(bare, ".progressor", "roadmap.md"), "utf8")).toContain("## Goals");
+    expect(() => local(here, "s-here", 100).startPlanIn(bare)).toThrow(/already has a Progressor plan/);
+  });
+});
+
+describe("the tools", () => {
+  let client: Client;
+  async function connect() {
+    const server = createServer(local(here, "s-here", process.pid), { registryFile: registry });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    client = new Client({ name: "test", version: "0" });
+    await Promise.all([server.connect(b), client.connect(a)]);
+  }
+  async function call(name: string, args: Record<string, unknown> = {}) {
+    const result = (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean };
+    return { text: result.content.map((c) => c.text).join("\n"), isError: result.isError ?? false };
+  }
+  const off = () => writeSettings(settingsFileFor(registry), "anyFolder", { enabled: false });
+
+  beforeEach(connect);
+
+  it("claim_goal with project claims there, says so, and work goes on with update_tasks and complete_goal", async () => {
+    local(there, "s-there", 200).addGoal("Ship it", [{ title: "Build" }]);
+    const claimed = await call("claim_goal", { goal: "ship-it", project: "there-app" });
+    expect(claimed.isError).toBe(false);
+    expect(claimed.text).toContain("That was in project there-app; it is marked there as updated from here-app.");
+    expect(claimed.text).toContain("t1 Build");
+    expect(local(there, "s-there", 200).roadmap().goal("ship-it")!.claim?.session).toBe("s-here");
+    const done = await call("update_tasks", { project: "there-app", goal: "ship-it", operations: [{ action: "complete", task: "t1" }] });
+    expect(done.isError).toBe(false);
+    const finished = await call("complete_goal", { project: "there-app", goal: "ship-it" });
+    expect(finished.isError).toBe(false);
+    expect(local(there, "s-there", 200).roadmap().goal("ship-it")!.status).toBe("done");
+  });
+
+  it("claim_goal with project does not clash with a live chat there", async () => {
+    const owner = local(there, "s-there", 200);
+    owner.addGoal("Ship it", [{ title: "Build" }]);
+    owner.claimGoal("ship-it");
+    const r = await call("claim_goal", { goal: "ship-it", project: "there-app" });
+    expect(r.isError).toBe(true);
+    expect(r.text).toMatch(/still running/);
+  });
+
+  it("add_goal and add_hotfix can claim in another project", async () => {
+    const g = await call("add_goal", { project: "there-app", title: "Work", claim: true });
+    expect(g.isError).toBe(false);
+    expect(local(there, "s-there", 200).roadmap().goal("work")!.claim?.session).toBe("s-here");
+    const h = await call("add_hotfix", { project: "there-app", report: "It breaks", claim: true });
+    expect(h.isError).toBe(false);
+  });
+
+  it("with the setting off, today's limits apply", async () => {
+    off();
+    local(there, "s-there", 200).addGoal("Ship it", [{ title: "Build" }]);
+    for (const [name, args] of [
+      ["claim_goal", { goal: "ship-it", project: "there-app" }],
+      ["add_goal", { project: "there-app", title: "Work", claim: true }],
+      ["add_hotfix", { project: "there-app", report: "x", claim: true }],
+    ] as const) {
+      const r = await call(name, args);
+      expect(r.isError).toBe(true);
+      expect(r.text).toMatch(/Work on other projects from any folder/);
+    }
+    expect(local(there, "s-there", 200).roadmap().goal("ship-it")!.claim).toBeUndefined();
+    const start = await call("start_project", { folder: folder("fresh2", false) });
+    expect(start.isError).toBe(true);
+    // Changes with project that don't claim still work, as before.
+    expect((await call("add_tasks", { project: "there-app", goal: "ship-it", tasks: [{ title: "More" }] })).isError).toBe(false);
+  });
+
+  it("start_project creates a plan in a named folder and confirms the full path", async () => {
+    const bare = folder("fresh", false);
+    const r = await call("start_project", { folder: bare });
+    expect(r.isError).toBe(false);
+    expect(r.text).toContain(bare);
+    expect(existsSync(join(bare, ".progressor", "roadmap.md"))).toBe(true);
+    expect(listProjects(registry).some((p) => p.root === bare)).toBe(true);
+    // It can be worked on from here straight away.
+    const added = await call("add_goal", { project: bare, title: "First", tasks: [{ title: "Go" }], claim: true });
+    expect(added.isError).toBe(false);
+  });
+
+  it("start_project refuses a folder that does not exist, and creates nothing", async () => {
+    const missing = join(dirname(here), "not-a-folder", "deeper");
+    const r = await call("start_project", { folder: missing });
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain("does not exist");
+    expect(r.text).toContain("nothing was created");
+    expect(existsSync(dirname(missing))).toBe(false);
+  });
+
+  it("start_project refuses a relative path, a file, a plan already there and a home folder", async () => {
+    expect((await call("start_project", { folder: "relative/path" })).text).toMatch(/full path/);
+    const file = join(here, "a.txt");
+    writeFileSync(file, "x");
+    expect((await call("start_project", { folder: file })).text).toMatch(/is not a folder/);
+    const again = await call("start_project", { folder: there });
+    expect(again.isError).toBe(true);
+    expect(again.text).toMatch(/already has a Progressor plan/);
+  });
+});

@@ -18,7 +18,7 @@ import { backgroundSection } from "./Background.js";
 import { claimsSection } from "./Claims.js";
 import { costSection } from "./Cost.js";
 import { syncSection } from "./Sync.js";
-import { checksSection, homePageSection, updatesSection } from "./Home.js";
+import { anyFolderSection, checksSection, homePageSection, updatesSection } from "./Home.js";
 import type { SettingsSection } from "./types.js";
 
 export type { SettingsContext, SettingsSection, Theme } from "./types.js";
@@ -46,6 +46,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   claimsSection,
   costSection,
   checksSection,
+  anyFolderSection,
   syncSection,
   backgroundSection,
   advancedSection,

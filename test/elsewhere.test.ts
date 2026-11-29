@@ -316,8 +316,8 @@ describe("the tools", () => {
     const withProject = tools.filter((t) => "project" in ((t.inputSchema as { properties?: object }).properties ?? {})).map((t) => t.name);
     expect(withProject.sort()).toEqual(
       [
-        "add_goal", "add_hotfix", "add_small_fix", "add_tasks", "complete_goal", "get_item", "get_status", "launch_readiness", "move_goal",
-        "save_decision", "save_hand_test", "save_milestone", "save_note", "save_risk", "set_task_state", "update_goal", "update_task", "update_tasks",
+        "add_goal", "add_hotfix", "add_small_fix", "add_tasks", "claim_goal", "complete_goal", "get_item", "get_status", "launch_readiness", "move_goal",
+        "release_goal", "save_decision", "save_hand_test", "save_milestone", "save_note", "save_risk", "set_task_state", "update_goal", "update_task", "update_tasks",
       ].sort(),
     );
   });
@@ -345,10 +345,11 @@ describe("the tools", () => {
     );
   });
 
-  it("refuse to claim a Goal in another project", async () => {
-    const r = await call("add_goal", { project: "progressor-mcp", title: "Work", claim: true });
+  it("refuse to take over a Goal in another project", async () => {
+    local(there, "s-there", 200).addGoal("Work", [{ title: "Step" }]);
+    const r = await call("claim_goal", { project: "progressor-mcp", goal: "work", takeover: true });
     expect(r.isError).toBe(true);
-    expect(r.text).toMatch(/cannot be claimed from here/);
+    expect(r.text).toMatch(/cannot be taken over from here/);
   });
 
   it("say clearly when the project is not known", async () => {

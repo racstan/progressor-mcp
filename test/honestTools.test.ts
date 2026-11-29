@@ -86,12 +86,12 @@ describe("goal IDs and other projects", () => {
     expect(r.text).toContain("Route");
   });
 
-  it("get_item takes project, and add_goal says claim can't be used on another project's plan", async () => {
+  it("get_item takes project, and add_goal says claim only works on another project when the setting allows it", async () => {
     const { tools } = await client.listTools();
     const props = (n: string) => Object.keys((tools.find((t) => t.name === n)!.inputSchema as { properties: object }).properties);
     expect(props("get_item")).toContain("project");
     const claim = (tools.find((t) => t.name === "add_goal")!.inputSchema as { properties: Record<string, { description?: string }> }).properties.claim!;
-    expect(claim.description).toMatch(/another project/i);
+    expect(claim.description).toMatch(/other projects from any folder/i);
   });
 });
 

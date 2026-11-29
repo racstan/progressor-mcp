@@ -84,6 +84,31 @@ function Updates({ ctx }: { ctx: SettingsContext }) {
   );
 }
 
+function AnyFolder({ ctx }: { ctx: SettingsContext }) {
+  const any = ctx.computer?.settings.anyFolder;
+  if (!any) return <p className="quiet">This setting needs a newer dashboard server. Restart Progressor to use it.</p>;
+  return (
+    <label className="option">
+      <input type="checkbox" checked={any.enabled} onChange={(e) => void ctx.save("anyFolder", { enabled: e.target.checked }).catch((err: Error) => ctx.toast(err.message))} />
+      <span>
+        <b>Work on other projects from any folder</b>
+        <small>
+          Your AI can take up a goal in another project and work on it, and start a plan in a folder you name, without opening that folder. A goal an AI
+          chat in that project is working on is never taken. Turn it off and your AI can only add to and edit another project's plan.
+        </small>
+      </span>
+    </label>
+  );
+}
+
+export const anyFolderSection: SettingsSection = {
+  id: "any-folder",
+  group: "plan",
+  title: "Other projects",
+  Component: AnyFolder,
+  reset: (ctx) => ctx.resetComputer("anyFolder"),
+};
+
 export const updatesSection: SettingsSection = {
   id: "updates",
   group: "notifications",
