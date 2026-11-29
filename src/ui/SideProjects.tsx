@@ -6,7 +6,7 @@ import { type ProjectLayout, addGroup, arrange, moveGroup, moveProject, removeGr
 import { type ProjectEntry, removeProjectFromDashboard } from "./data.js";
 import { projectInitials } from "./home.js";
 import { Icon } from "./Icon.js";
-import { busyClass } from "./Loading.js";
+import { removingWords } from "./words.js";
 
 type Facts = { needs: number; working: boolean };
 
@@ -194,12 +194,20 @@ function SideProject({ project: p, facts, canRemove, onPick, onRemoved, drag, dr
       </div>
       {asking && (
         <div className="side-confirm" role="group" aria-label={`Remove ${p.name} from the dashboard?`}>
-          <p>Remove <b>{p.name}</b> from the dashboard? Its folder and plan are not touched. It comes back if your AI uses Progressor there again.</p>
-          <div className="form-actions">
-            <button className={busyClass("btn small", busy)} disabled={busy} autoFocus onClick={() => void remove()}>Remove</button>
-            <button className="btn ghost small" disabled={busy} onClick={() => setAsking(false)}>Keep it</button>
-          </div>
-          {error && <div className="error" role="alert">{error}</div>}
+          {busy ? (
+            <p className="side-removing" role="status">
+              <span className="spinner" aria-hidden="true" /> {removingWords(p.name)}
+            </p>
+          ) : (
+            <>
+              <p>Remove <b>{p.name}</b> from the dashboard? Its folder and plan are not touched. It comes back if your AI uses Progressor there again.</p>
+              <div className="form-actions">
+                <button className="btn small" autoFocus onClick={() => void remove()}>{error ? "Try again" : "Remove"}</button>
+                <button className="btn ghost small" onClick={() => { setAsking(false); setError(undefined); }}>Keep it</button>
+              </div>
+            </>
+          )}
+          {error && !busy && <div className="error" role="alert">{error}</div>}
         </div>
       )}
     </div>

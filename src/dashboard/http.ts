@@ -392,6 +392,11 @@ function servePicture(req: IncomingMessage, res: ServerResponse, file: { path: s
 /** How often the hub looks for due routines. */
 const ROUTINES_EVERY_MS = 60_000;
 
+/** How long Home's answers for a project are kept while its plan does not change (Hub.cachedFor). */
+const CACHE_MS = 2 * 60_000;
+/** A change only to the token book the hooks keep (cost.ts), which Home does not show. */
+const onlyCounting = (file: string) => file === "cost" || file.startsWith("cost/");
+
 class Hub {
   private readonly clients = new Set<ServerResponse>();
   private readonly projects = new Map<string, { api: ReturnType<typeof dashboardApi>; project: Project; stop: () => void }>();
@@ -408,6 +413,24 @@ class Hub {
   onSettings: (() => void) | undefined;
   /** Wrong sign-in codes, by the address of the device that typed them. */
   private readonly pairGuard = new PairGuard();
+  /**
+   * Each project's plan version, moved on when its plan files change (watchProgress), and Home's
+   * answers worked out from it (overview, statistics). Worked out again only for a project whose plan
+   * changed, or after CACHE_MS for what depends on the time (live chats, how long ago): working every
+   * project out on every change kept the hub busy for seconds at a time, and clicks such as Remove
+   * waited behind it.
+   */
+  private readonly planVersion = new Map<string, number>();
+  private readonly answers = new Map<string, { version: number; at: number; value: unknown }>();
+  private cachedFor<T>(kind: string, projectId: string, compute: () => T): T {
+    const key = `${kind}:${projectId}`;
+    const version = this.planVersion.get(projectId) ?? 0;
+    const hit = this.answers.get(key);
+    if (hit && hit.version === version && Date.now() - hit.at < CACHE_MS) return hit.value as T;
+    const value = compute();
+    this.answers.set(key, { version, at: Date.now(), value });
+    return value;
+  }
   private look: Look | undefined;
   private readonly planSync: Background;
   private lookTimer: NodeJS.Timeout | undefined;
@@ -511,6 +534,8 @@ class Hub {
       if (!entries.some((e) => e.id === id)) {
         p.stop();
         this.projects.delete(id);
+        this.planVersion.delete(id);
+        for (const key of [...this.answers.keys()]) if (key.endsWith(`:${id}`)) this.answers.delete(key);
         changed = true;
       }
     for (const entry of entries)
@@ -524,6 +549,8 @@ class Hub {
           claims: (root) => readSettings(this.settingsFile, root).claims,
         });
         const stop = watchProgress(entry.root, (files) => {
+          // the token book changes on every AI message and is no part of the plan Home shows
+          if (!files.every(onlyCounting)) this.planVersion.set(entry.id, (this.planVersion.get(entry.id) ?? 0) + 1);
           this.searchIndex.drop(entry.id);
           this.send("change", { project: entry.id, files });
           this.pushSoon();
@@ -565,7 +592,7 @@ class Hub {
       this.sync().flatMap((entry) => {
         const api = this.projects.get(entry.id)?.api;
         try {
-          return api ? [{ id: entry.id, name: entry.name, stats: api.stats() }] : [];
+          return api ? [{ id: entry.id, name: entry.name, stats: this.cachedFor("stats", entry.id, () => api.stats()) }] : [];
         } catch {
           return [];
         }
@@ -575,46 +602,52 @@ class Hub {
 
   overview() {
     return this.sync().map((entry) => {
-      const api = this.projects.get(entry.id)?.api;
-      let goals: {
-        id: string;
-        title: string;
-        status: string;
-        done: number;
-        total: number;
-        waitingOnYou: boolean;
-        openQuestions: number;
-        untriedTests: number;
-        /** When the oldest untried thing to try was added. */
-        oldestUntried?: string;
-        /** The step the AI is on, if one is in progress. */
-        currentStep?: string;
-        waitingSteps: number;
-        updatedAt: number | undefined;
-      }[] = [];
-      try {
-        goals = (api?.goals() ?? []).map(({ id, title, status, done, total, waitingOnYou, openQuestions, untriedTests, oldestUntried, currentStep, waitingSteps, updatedAt }) => ({
-          id,
-          title,
-          status,
-          done,
-          total,
-          waitingOnYou,
-          openQuestions,
-          untriedTests,
-          ...(oldestUntried ? { oldestUntried } : {}),
-          ...(currentStep ? { currentStep } : {}),
-          waitingSteps,
-          updatedAt,
-        }));
-      } catch {
-        // a Roadmap that cannot be read shows as a project with no Goals
-      }
       const live = this.projects.get(entry.id)?.project;
       // Goals whose latest CI checks failed, from the kept answers; a refresh starts when they are old (ci.ts).
       if (live) refreshProjectCi(live, entry.id, this.hubContext());
-      return { ...entry, goals, seriousRisks: live ? seriousRiskLines(live) : [], failedChecks: live ? failedCheckLines(live, this.registryFile, this.settingsFile) : [], waitingOnOthers: live ? waitingOnOthersLines(live) : [], people: live ? peopleList(live) : [] };
+      return { ...entry, ...this.cachedFor("overview", entry.id, () => this.projectOverview(entry)) };
     });
+  }
+
+  /** One project's part of the overview: its Goals' progress and what Needs you shows for it. */
+  private projectOverview(entry: ProjectEntry) {
+    const api = this.projects.get(entry.id)?.api;
+    let goals: {
+      id: string;
+      title: string;
+      status: string;
+      done: number;
+      total: number;
+      waitingOnYou: boolean;
+      openQuestions: number;
+      untriedTests: number;
+      /** When the oldest untried thing to try was added. */
+      oldestUntried?: string;
+      /** The step the AI is on, if one is in progress. */
+      currentStep?: string;
+      waitingSteps: number;
+      updatedAt: number | undefined;
+    }[] = [];
+    try {
+      goals = (api?.goals() ?? []).map(({ id, title, status, done, total, waitingOnYou, openQuestions, untriedTests, oldestUntried, currentStep, waitingSteps, updatedAt }) => ({
+        id,
+        title,
+        status,
+        done,
+        total,
+        waitingOnYou,
+        openQuestions,
+        untriedTests,
+        ...(oldestUntried ? { oldestUntried } : {}),
+        ...(currentStep ? { currentStep } : {}),
+        waitingSteps,
+        updatedAt,
+      }));
+    } catch {
+      // a Roadmap that cannot be read shows as a project with no Goals
+    }
+    const live = this.projects.get(entry.id)?.project;
+    return { goals, seriousRisks: live ? seriousRiskLines(live) : [], failedChecks: live ? failedCheckLines(live, this.registryFile, this.settingsFile) : [], waitingOnOthers: live ? waitingOnOthersLines(live) : [], people: live ? peopleList(live) : [] };
   }
 
   /** Each project's searchable text, dropped when its plan files change (watchProgress). */
@@ -1044,6 +1077,10 @@ class Hub {
       send: (event, data) => {
         this.send(event, data);
         if (event === "settings") this.onSettings?.();
+        // new CI results, or settings that change what Home shows: worked out again (cachedFor)
+        if (event === "settings") this.answers.clear();
+        const ci = event === "ci" ? (data as { project?: unknown } | undefined)?.project : undefined;
+        if (typeof ci === "string") this.planVersion.set(ci, (this.planVersion.get(ci) ?? 0) + 1);
       },
       networkUrls: () => this.networkAddresses.map((a) => `http://${a}:${this.port}/`),
       refresh: () => void this.sync(),

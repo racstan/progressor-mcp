@@ -477,6 +477,11 @@ export function talkSummary(messages: readonly { state: string }[], answers: rea
   return parts.join(" · ");
 }
 
+/** What the sidebar says while a project is being taken off the dashboard. */
+export const removingWords = (name: string): string => `Taking ${name} off the dashboard…`;
+/** When the dashboard did not answer a remove in time: what happened and what to do. */
+export const REMOVE_TIMED_OUT = "The dashboard is busy and did not answer in time. Nothing was lost: try again in a moment.";
+
 /**
  * How many of all the finished steps were done within their estimate. How long steps take against
  * their estimates is said once, by estimateQuality (the recent steps, which the schedule also uses):

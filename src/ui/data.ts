@@ -1,3 +1,4 @@
+import { REMOVE_TIMED_OUT } from "./words.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AllStatsView, GoalView, InfoView, OverviewView, RoadmapView, SearchView, ServersView, StatsView } from "../dashboard/http.js";
 import type { CalendarEvent } from "../calendar.js";
@@ -651,12 +652,25 @@ export const removeGlobalRule = (id: string) => postGlobal(`rules/${encodeURICom
 export const saveGlobalContext = (part: "computer" | "me", text: string) => postGlobal("context", { part, text });
 
 /** Takes a project off the dashboard; its folder and plan are not touched (registry.ts). */
-export async function removeProjectFromDashboard(projectId: string): Promise<void> {
-  const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/remove`, {
-    method: "POST",
-    headers: { "x-progressor": "remove-project", "content-type": "application/json" },
-    body: "{}",
-  });
+/** How long a remove may take before the page says the dashboard is busy and offers Try again. */
+export const REMOVE_TIMEOUT_MS = 20_000;
+
+export async function removeProjectFromDashboard(projectId: string, timeoutMs = REMOVE_TIMEOUT_MS): Promise<void> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/remove`, {
+      method: "POST",
+      headers: { "x-progressor": "remove-project", "content-type": "application/json" },
+      body: "{}",
+      signal: stop.signal,
+    });
+  } catch (e) {
+    throw stop.signal.aborted ? new Error(REMOVE_TIMED_OUT) : e;
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `The server answered ${res.status}.`);
 }
 

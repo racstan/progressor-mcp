@@ -1653,3 +1653,6 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
   }
   .search:focus-within input::placeholder { color: var(--faint); }
 }
+
+/* Taking a project off the dashboard: one line saying what is happening, no choices left to click. */
+.side-removing { display: flex; gap: var(--s2); align-items: flex-start; margin: 0; font-size: var(--t-s); font-weight: 600; }
