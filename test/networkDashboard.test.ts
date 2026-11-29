@@ -167,6 +167,18 @@ describe("the dashboard on your network", () => {
       expect((await raw(LAN, "/api/settings", { method: "POST", headers: noCookie, body })).status).toBe(401);
     });
 
+    it("leaves the network setting itself to this computer", async () => {
+      const own = { origin: `http://${LAN}:${port}`, "x-progressor": "settings", "x-progressor-token": dashboardToken, "content-type": "application/json", cookie: signedIn() };
+      const before = key();
+      const change = (values: unknown) => raw(LAN, "/api/settings", { method: "POST", headers: own, body: JSON.stringify({ section: "network", values }) });
+      expect((await change({ key: "f".repeat(48) })).status).toBe(403);
+      expect((await change({ enabled: false })).status).toBe(403);
+      expect((await raw(LAN, "/api/settings/reset", { method: "POST", headers: own, body: JSON.stringify({ section: "network" }) })).status).toBe(403);
+      expect((await raw(LAN, "/api/settings/reset", { method: "POST", headers: own, body: JSON.stringify({}) })).status).toBe(403);
+      expect(key()).toBe(before);
+      expect(readSettings(settingsFile).network.enabled).toBe(true);
+    });
+
     it("never lets a device on the network take the dashboard over", async () => {
       const res = await raw(LAN, "/api/hub/step-down", { method: "POST", headers: { "x-progressor": "step-down", "x-progressor-hub": "999", cookie: signedIn() } });
       expect(res.status).toBe(403);

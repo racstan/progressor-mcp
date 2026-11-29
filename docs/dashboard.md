@@ -262,6 +262,16 @@ In **Settings → Notifications → Phone notifications**, turn on **Send me mes
 
 You get a push when your AI asks a question, has something for you to try, finishes a goal, offers ways to go, or a bug report comes in; untick the ones you don't want under **Tell me**. **Send a test** checks it works. Keep the address private: anyone who knows it can read the messages.
 
+## On your phone, tablet or another computer
+
+In **Settings → Other devices**, turn on **Open this dashboard on my phone, tablet or other computers** (it is off until you do). The dashboard then shows:
+
+- **The address** to open on the other device, such as `http://192.168.1.20:4747/`. Your phone or tablet must be on the same network (the same Wi-Fi) as this computer.
+- **A QR code.** Scan it with the phone's or tablet's camera: it opens the dashboard and signs the device in.
+- **A code** such as `K7QM-2XRP`, for a device without a camera: open the address and type it.
+
+A device stays signed in for a year. Everything updates live on every device at once, and every page fits a phone's screen: the menu opens from ☰ at the top left. **Sign every device out (new code)** signs every phone, tablet and other computer out; they sign in again with the new QR code or code. Turn it on only on networks you trust, such as at home: anyone with the code can see and change your plans. How it is kept safe is in [SECURITY.md](../SECURITY.md#the-dashboard-on-your-network).
+
 ## Search
 
 The search box at the top (press `/` to jump to it) finds projects, goals and steps across all your projects as you type. Use the arrow keys and Enter, or click a result to open it.
@@ -272,6 +282,7 @@ The search box at the top (press `/` to jump to it) finds projects, goals and st
 
 - **Look**: the theme (Vibrant, the default, or Light, Dark and System in black, white and greys); **Motion**: **Full** (loading animations, pages gliding in, spinners on buttons that are sending), **Gentle** (only what says something is happening, slower) or **Off** (a computer set to reduce motion always gets Off); whether finished goals fold away straight away or wait for you to look, and how they are ordered (newest or oldest finished first, by name, or newest added) and grouped (by the day they were added); and whether a goal's steps show in plan order or under the day each was finished. The same order and grouping are under **Sort** next to Finished in the sidebar, and above a goal's steps.
 - **Notifications**: a desktop pop-up when a goal is finished, and [phone notifications](#phone-notifications).
+- **Other devices**: [opening the dashboard on your phone, tablet or another computer](#on-your-phone-tablet-or-another-computer).
 - **AI & plan**: what your AI does by itself: estimates, commits and tests, goals that wait, the plan check-up, goals that come back, handoffs and ways to go; and **Goals held by a closed chat**: how long a goal stays held, with no change to it, by an AI chat the computer can't tell apart from another program (24 hours unless you change it).
 - **History & releases**: how long the plan's history is kept, and which files a release updates.
 - **Advanced**: where the dashboard runs (with your AI sessions, or always, in the background), the code editor files open in, bringing back the things to try you put off, and the Progressor servers running on your computer.
@@ -303,11 +314,11 @@ With **File names** on, clicking a file opens it in VS Code by default. Pick ano
 
 Every Progressor server adds its project folder to a list for your user, `~/.progressor/projects.json` (`PROGRESSOR_REGISTRY` points it elsewhere). Whichever Progressor holds the port serves every project on that list; if it ends, the next one to start takes over. Projects whose folder has gone are not shown. To take a project off the dashboard, point at it in Home's sidebar and press **×**: it is removed from the list and hidden from Workspace scans (`hidden.json` beside the list) until a Progressor server starts in it again. Its folder and plan stay as they are.
 
-The dashboard listens only on your own computer (`127.0.0.1`, and `::1` where there is IPv6), on port 4747 (`PROGRESSOR_PORT` changes it). If that port is taken it uses the next free one; the `Dashboard:` line at the end of `get_status` always has the right address. `PROGRESSOR_DASHBOARD=off` runs Progressor without it.
+The dashboard listens only on your own computer (`127.0.0.1`, and `::1` where there is IPv6), unless [Other devices](#on-your-phone-tablet-or-another-computer) is on, which adds this computer's network addresses for signed-in devices; on port 4747 (`PROGRESSOR_PORT` changes it). If that port is taken it uses the next free one; the `Dashboard:` line at the end of `get_status` always has the right address. `PROGRESSOR_DASHBOARD=off` runs Progressor without it.
 
 ### What the dashboard can change
 
-Only a few things, all from the dashboard's own page: stopping a Progressor server, marking a hand test or adding a screenshot to it, talking with your AI (sending or taking back a message, answering a question), editing the project notes (adding, rewording or removing a rule, and rewriting About this project), editing the rules and context for everything on Home, removing a project from the dashboard (never its files), changing the wishlist (adding, rewording, ticking off or removing a wish), and reporting a bug as a hotfix; your AI is told about each change. Each is a `POST` that needs a custom header and the page's own `Origin`, which another website cannot send, and the dashboard answers only requests addressed to localhost. A mark, message, answer or note is written through the same code as your AI's tools, while holding the plan's lock, so it can't collide with your AI writing at the same time. The request format is in the [reference](reference.md#the-dashboards-write-endpoint).
+Only a few things, all from the dashboard's own page: stopping a Progressor server, marking a hand test or adding a screenshot to it, talking with your AI (sending or taking back a message, answering a question), editing the project notes (adding, rewording or removing a rule, and rewriting About this project), editing the rules and context for everything on Home, removing a project from the dashboard (never its files), changing the wishlist (adding, rewording, ticking off or removing a wish), and reporting a bug as a hotfix; your AI is told about each change. Each is a `POST` that needs a custom header and the page's own `Origin`, which another website cannot send, and the dashboard answers only requests addressed to localhost (or, with Other devices on, from a signed-in device on the network, whose changes must come from the page served on that same address). A mark, message, answer or note is written through the same code as your AI's tools, while holding the plan's lock, so it can't collide with your AI writing at the same time. The request format is in the [reference](reference.md#the-dashboards-write-endpoint).
 
 ### The dashboard in the background
 

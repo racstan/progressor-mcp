@@ -4,6 +4,14 @@
 //   POST /api/settings/reset  {section?, project?}          back to the defaults
 import { SETTINGS_SECTIONS, maskSecrets, readOwnSettings, readSettings, resetSettings, writeSettings } from "../../settings.js";
 import type { FeatureRoute, RouteContext } from "../routes.js";
+import { isFromNetwork } from "../respond.js";
+
+/** Opening the dashboard on the network (and its sign-in key) is changed only on this computer, never from a device on the network. */
+function refuseFromNetwork(ctx: RouteContext, section: unknown): boolean {
+  if (!isFromNetwork(ctx.req) || (section !== undefined && section !== "network")) return false;
+  ctx.json(403, { error: "Opening the dashboard on other devices can only be changed on the computer that runs Progressor." });
+  return true;
+}
 
 /** The project folder a request names by its dashboard ID; undefined for "every project". Throws when unknown. */
 function projectRoot(ctx: RouteContext, id: unknown): string | undefined {
@@ -40,6 +48,7 @@ export const settingsRoutes: FeatureRoute[] = [
       const { section, values } = body;
       if (typeof section !== "string") throw new Error("Say which settings to change.");
       if (!values || typeof values !== "object" || Array.isArray(values)) throw new Error("Give the new values.");
+      if (refuseFromNetwork(ctx, section)) return;
       const root = projectRoot(ctx, body.project);
       writeSettings(ctx.settingsFile, section, values as Record<string, unknown>, root);
       ctx.send("settings", { section });
@@ -55,6 +64,7 @@ export const settingsRoutes: FeatureRoute[] = [
       if (!body) return;
       const { section } = body;
       if (section !== undefined && typeof section !== "string") throw new Error("Say which settings to reset, or none to reset them all.");
+      if (refuseFromNetwork(ctx, section)) return;
       const root = projectRoot(ctx, body.project);
       resetSettings(ctx.settingsFile, section, root);
       ctx.send("settings", { section: section ?? null });
