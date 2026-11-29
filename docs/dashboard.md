@@ -10,7 +10,7 @@ The dashboard shows the plan. The one thing you do on it yourself is mark the th
 
 **Breadcrumbs** at the top of every page say where you are: *Home* on Home, *Home › Settings*, *Home › Bindery › Calendar*, or *Home › Bindery › Ship OAuth login* on a goal. Click **Home** to see every project, or the project's name to go back to its goals. On a phone the middle of the trail shortens, with *…*, instead of running off the screen.
 
-In a project, the sidebar has **Home** at the top, then the project's own pages under its name: **Dashboard** first, then Hotfixes, Message your AI, Project notes, Wishlist, Risks, Ready to launch?, Calendar, History and Handoffs. **Settings** comes after them, then the project's goals. On Home, the sidebar has Home, Settings and your projects. Point at a project there (or move to it with the keyboard) and a small **×** appears: it removes the project from the dashboard, after you confirm. Only the dashboard forgets it: its folder and its plan are not touched, and it comes back by itself if your AI uses Progressor in that project again.
+In a project, the sidebar has **Home** at the top, then the project's own pages under its name: **Dashboard** first, then Hotfixes, Message your AI, Project notes, Wishlist, Milestones, Risks, Ready to launch?, Calendar, History and Handoffs. **Settings** comes after them, then the project's goals. On Home, the sidebar has Home, Settings and your projects. Point at a project there (or move to it with the keyboard) and a small **×** appears: it removes the project from the dashboard, after you confirm. Only the dashboard forgets it: its folder and its plan are not touched, and it comes back by itself if your AI uses Progressor in that project again.
 
 Each project page's heading and browser tab say which project it is about, such as *Bindery Dashboard*, *Bindery project notes* or *Message your AI about Bindery*, so you always know which project you're looking at. Settings is for every project, so it is just *Settings*.
 
@@ -204,6 +204,14 @@ Each goal's page shows how many tokens your AI used on it, such as *Used 2.4M to
 **Ready to launch?** in the sidebar answers *can this project ship?* It starts with one line, such as *Not ready yet: 3 steps for the AI, 2 things for you, 1 serious risk*, or *Ready to launch: nothing is left* in a filled box. Under it, it says which goals it counts, then lists what is left by who it waits on: **For you** (things to try, questions and steps waiting on you), **For your AI** (steps still to build or finish), **Waiting on others** (grouped by person) and **Serious risks** that nothing is reducing. Click a goal's name to open it.
 
 You never have to set it up. Your AI marks the goals a launch needs as it learns them. While none is marked, every open goal counts; once a release is planned, the release and the goals it ships count, with any goal marked for launch. Open hotfixes always count. Ask your AI *are we ready?* and it answers from the same summary.
+
+## Milestones
+
+**Milestones** in the sidebar shows where the project was meant to go beside where it really went. A milestone is a bigger step above your goals, such as *First public release*: it has a reason, a target date and the goals under it. Your AI plans the milestones itself once the project's direction is clear and keeps them up to date; you only read the page.
+
+Each milestone is a card with two columns. **Planned** is the milestone as first made: the day it was planned, its target date and its goals. **Actual** is what happened: the day it was reached (or when it is expected, from the estimates), its goals now with their states, goals *Added later*, goals taken out or *Cancelled*, and how many side trips were taken on the way. The card's top line says how far it drifted from the plan, such as *9 days late* or *Running 2 days early*; a late milestone has a heavier border. The milestone being worked towards now is ringed and gently pulses, and a milestone added after the first plan is marked *Added after the first plan*.
+
+On the day a milestone is added it is still being planned, so your AI can change it freely. After that the first plan is kept: when your AI moves the target date or changes the goals, the change is recorded with the reason, and you can read them under **What changed and why**.
 
 ## Risks
 

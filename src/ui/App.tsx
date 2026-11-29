@@ -5,6 +5,7 @@ import { type ProjectEntry, type RoadmapView, removeProjectFromDashboard, showIn
 import { HotfixPage } from "./HotfixPage.js";
 import { LiveSessions } from "./LiveSessions.js";
 import { RisksPage } from "./RisksPage.js";
+import { MilestonesPage } from "./MilestonesPage.js";
 import { ReadinessPage } from "./ReadinessPage.js";
 import { WhatsNew, changelog } from "./WhatsNew.js";
 import { ContextPage } from "./ContextPage.js";
@@ -558,6 +559,8 @@ export function App() {
     <HotfixPage heading={heading} projectId={projectId} goals={roadmap.goals} onOpen={pickGoal} onAdded={(id) => { refresh(); pickGoal(id); toast("Hotfix added. Your AI takes it as soon as it finishes the step it is on."); }} />
   ) : page === "wishlist" && projectId ? (
     <WishlistPage heading={heading} projectId={projectId} wishes={roadmap.wishes} onChanged={refresh} />
+  ) : page === "milestones" && projectId ? (
+    <MilestonesPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} />
   ) : page === "risks" && projectId ? (
     <RisksPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} />
   ) : page === "readiness" && projectId ? (
@@ -747,6 +750,9 @@ export function App() {
                 </button>
                 <button className="side-link" aria-current={page === "wishlist"} onClick={() => openPage("wishlist")} title="What you want from this project as a whole; your AI may suggest goals from it">
                   <Icon name="star" /> Wishlist
+                </button>
+                <button className="side-link" aria-current={page === "milestones"} onClick={() => openPage("milestones")} title="Where this project was meant to go beside where it went: each milestone as first planned and as it really happened. Your AI keeps them; you only read them">
+                  <Icon name="flag" /> Milestones
                 </button>
                 <button className="side-link" aria-current={page === "risks"} onClick={() => openPage("risks")} title="What could go wrong in this project, how likely and how bad, and what is being done about it. Your AI keeps the list; you only read it">
                   <Icon name="warning" /> Risks

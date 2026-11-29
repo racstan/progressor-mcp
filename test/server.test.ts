@@ -32,6 +32,10 @@ async function call(name: string, args: Record<string, unknown> = {}) {
 const NO_RISKS =
   "This project has no risks list yet: add the risks you notice as you work (what could go wrong, how likely, how bad, what would reduce it) with save_risk. Nobody has to ask.";
 
+/** The once-per-chat nudge to plan milestones (server.ts), in a project without any. */
+const NO_MILESTONES =
+  "This project has no milestones yet: once its direction is clear, plan 2 to 5 milestones above its goals (save_milestone with a title, why it matters, a target date and the goals under it). The plan as first made is kept and set beside what really happens, so plan them with care. Nobody has to ask.";
+
 describe("the MCP server", () => {
   it("lists its tools and tells the Agent how to use them", async () => {
     const { tools } = await client.listTools();
@@ -62,6 +66,7 @@ describe("the MCP server", () => {
         "save_hand_test",
         "save_note",
         "save_risk",
+        "save_milestone",
         "save_standing_instruction",
         "set_task_state",
         "start_detour",
@@ -85,6 +90,7 @@ describe("the MCP server", () => {
         "Goals:",
         "- login: Login (planned)",
         NO_RISKS,
+        NO_MILESTONES,
         `Project folder: ${root}`,
       ].join("\n"),
     );
@@ -114,6 +120,7 @@ describe("the MCP server", () => {
         "Standing Instructions:",
         "- s1 Ask me before recalibrating",
         NO_RISKS,
+        NO_MILESTONES,
         `Project folder: ${root}`,
       ].join("\n"),
     );
@@ -542,6 +549,7 @@ describe("several Goals in one Session", () => {
         "Standing Instructions:",
         "- s1 Write tests first",
         NO_RISKS,
+        NO_MILESTONES,
         `Project folder: ${root}`,
       ].join("\n"),
     );

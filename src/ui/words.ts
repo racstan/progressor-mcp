@@ -568,6 +568,7 @@ const HISTORY_TOOLS: Record<string, string> = {
   save_decision: "Wrote down a decision",
   save_note: "Wrote a note",
   save_risk: "Changed the risks list",
+  save_milestone: "Changed the milestones",
   save_hand_test: "Changed what you can try",
   save_standing_instruction: "Changed a rule",
   // older tools, still named in history from before they were merged

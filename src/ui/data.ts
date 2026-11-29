@@ -5,6 +5,7 @@ import type { FeedItem } from "../feed.js";
 import type { ProjectEntry, WorkspaceEntry } from "../dashboard/registry.js";
 import type { SettingsView } from "../dashboard/routes/settings.js";
 import type { RiskView } from "../dashboard/routes/risks.js";
+import type { MilestoneView } from "../dashboard/routes/milestones.js";
 import type { Readiness } from "../readiness.js";
 import { EMPTY_LAYOUT, type ProjectLayout, cleanLayout } from "../projectLayout.js";
 import type { CostView } from "../dashboard/routes/cost.js";
@@ -681,6 +682,24 @@ export function useHistory(projectId: string, version: unknown): [HistoryView | 
 }
 
 export type { RiskView };
+export type { MilestoneView };
+
+/** A project's milestones, planned beside actual (GET /api/projects/:id/milestones); undefined while loading, null when it failed. */
+export function useMilestones(projectId: string, version: unknown): MilestoneView[] | null | undefined {
+  const path = `/api/projects/${encodeURIComponent(projectId)}/milestones`;
+  const [state, setState] = useState<{ path: string; milestones: MilestoneView[] | null }>();
+  useEffect(() => {
+    let alive = true;
+    getJson<{ milestones: MilestoneView[] }>(path)
+      // the tour's sample has no milestones: they show as none
+      .then((v) => alive && setState({ path, milestones: v?.milestones ?? [] }))
+      .catch(() => alive && setState({ path, milestones: null }));
+    return () => {
+      alive = false;
+    };
+  }, [path, version]);
+  return state?.path === path ? state.milestones : undefined;
+}
 
 /**
  * A project's risks (GET /api/projects/:id/risks), fetched again whenever `version` changes (the page

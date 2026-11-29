@@ -23,6 +23,7 @@ import { oncePerDay, reminderLine, summarizeUntried } from "./untried.js";
 import { type Goal, type StandingInstruction, hardFirst, helperLimit, hotfixLine, ruleText } from "./roadmap.js";
 import { readinessText } from "./readiness.js";
 import { LEVELS, RISK_STATUSES, type Risk, unreducedSeriousRisks } from "./risks.js";
+import { type ActualMilestone, MILESTONE_STATUSES, type Milestone, currentMilestone } from "./milestones.js";
 import type { GoalSchedule, Schedule } from "./schedule.js";
 import type { Wish } from "./wishlist.js";
 import { readSettings, settingsFileFor } from "./settings.js";
@@ -599,6 +600,7 @@ export const TOOL_EXAMPLES: Record<string, string> = {
   add_tasks: 'add_tasks({ tasks: [{ title: "Fix typo", done: true, code: ["src/a.ts"], hand_test: "Check the button text" }] })',
   launch_readiness: "launch_readiness()",
   save_risk: 'save_risk({ title: "Windows paths break setup", likelihood: "medium", impact: "high", mitigation: "Test setup on Windows in CI", goals: ["tests-ci-deps"] })',
+  save_milestone: 'save_milestone({ title: "First public release", why: "People can install it", target: "2026-12-15", goals: ["login", "docs"] })',
   add_small_fix: 'add_small_fix({ title: "Faster dev server start", summary: "Skip the type check on start.", code: ["vite.config.ts"] })',
   set_task_state: 'set_task_state({ task: "t2", state: "checked", evidence: "715 passed" })',
   update_tasks: 'update_tasks({ operations: [{ action: "complete", task: "t2" }, { action: "start", task: "t3" }] })',
@@ -730,6 +732,19 @@ export function serverInstructions(global: GlobalNotes): string {
   const extra = globalInstructions(global);
   return extra ? `${INSTRUCTIONS}\n\n${extra}` : INSTRUCTIONS;
 }
+
+/** Days late or early, for the AI. */
+const driftSaid = (days: number): string => (days === 0 ? "on time" : `${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"} ${days > 0 ? "late" : "early"}`);
+const plainMilestone = (m: Milestone): string => `${m.id} ${m.title}${m.target ? `, target ${m.target}` : ""}${m.goals.length ? `, goals ${m.goals.join(", ")}` : ""}`;
+/** A milestone and how it stands against its first plan, in one line for the AI. */
+const milestoneSaid = (m: ActualMilestone): string =>
+  [
+    `${m.id} ${m.title}`,
+    m.planned.target ? `planned for ${m.planned.target}` : "no target date",
+    m.status === "dropped" ? "cancelled" : m.reached ? `reached ${m.reachedAt?.slice(0, 10) ?? ""}`.trim() : `${m.finished} of ${m.total} goals built`,
+    ...(m.expected ? [`expected ${m.expected.slice(0, 10)}`] : []),
+    ...(m.driftDays !== undefined ? [driftSaid(m.driftDays)] : []),
+  ].join(", ");
 
 export function createServer(project: Project, options: ServerOptions = {}): McpServer {
   // The rules and context for everything (globalRules.ts), beside the project list.
@@ -952,6 +967,31 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
       return undefined; // a reminder never fails the status
     }
   };
+  // Milestones (milestones.ts) are the AI's to plan and keep: a project without any is nudged once per
+  // chat, and get_status names the milestone being worked towards and how it stands against its plan.
+  let milestoneNudged = false;
+  const milestoneReminder = (): string | undefined => {
+    try {
+      if (project.milestones().length === 0) {
+        if (milestoneNudged) return undefined;
+        milestoneNudged = true;
+        return "This project has no milestones yet: once its direction is clear, plan 2 to 5 milestones above its goals (save_milestone with a title, why it matters, a target date and the goals under it). The plan as first made is kept and set beside what really happens, so plan them with care. Nobody has to ask.";
+      }
+      const now = currentMilestone(project.actualMilestones());
+      return now ? `Milestone now: ${milestoneSaid(now)}.` : undefined;
+    } catch {
+      return undefined; // a reminder never fails the status
+    }
+  };
+  /** After a goal is finished: the milestone it reached, if it was the last goal left under one. */
+  const finishedGoalMilestone = (p: Project, goalId: string): string => {
+    try {
+      const m = p.actualMilestones().find((x) => x.status === "open" && x.reached && x.goals.some((g) => g.id === goalId));
+      return m ? ` Milestone ${m.id} ${m.title} is reached with this goal${m.driftDays !== undefined ? ` (${driftSaid(m.driftDays)} against its first plan)` : ""}.` : "";
+    } catch {
+      return "";
+    }
+  };
   /** After a goal is finished: the open risks linked to it, for the AI to mark reduced or closed. */
   const finishedGoalRisks = (p: Project, goalId: string): string => {
     try {
@@ -1050,6 +1090,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         const elsewhere = takeElsewhereLine(project, seenFile(registryFile));
         const reminder = untriedReminder();
         const risky = riskReminder();
+        const milestone = milestoneReminder();
         const update = updateLine();
         const synced = syncLine();
         const others = chatsHere().filter((c) => c.session !== project.session.id);
@@ -1062,6 +1103,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
           ...checked,
           ...(reminder ? [reminder] : []),
           ...(risky ? [risky] : []),
+          ...(milestone ? [milestone] : []),
           ...(elsewhere ? [elsewhere] : []),
           ...(hooks ? [hooks] : []),
           ...(update ? [update] : []),
@@ -1409,7 +1451,7 @@ Could not claim ${next}: ${(e as Error).message}`;
           }
         };
         const unsavedLine =
-          (unsaved ? ` Warning: some files this goal's steps touched still have changes not saved in git.` : "") + finishedGoalRisks(p, goal.id);
+          (unsaved ? ` Warning: some files this goal's steps touched still have changes not saved in git.` : "") + finishedGoalRisks(p, goal.id) + finishedGoalMilestone(p, goal.id);
         if (goal.status === "testing") {
           const left = p.plan(goal.id).handTests.filter((h) => h.result === "pending").length;
           const said =
@@ -1508,6 +1550,33 @@ Could not claim ${next}: ${(e as Error).message}`;
         if (!title || !likelihood || !impact) throw new Error("A new risk needs a title, a likelihood and an impact.");
         const r = p.addRisk({ title, likelihood, impact, ...rest });
         return doneIn(p, `Added risk ${r.id} ${r.title} (${r.likelihood} likelihood, ${r.impact} impact)${r.goals.length ? `, reduced by ${r.goals.join(", ")}` : ""}.`);
+      }),
+  );
+
+  server.registerTool(
+    "save_milestone",
+    {
+      title: "Save milestone",
+      description:
+        "Add a milestone to the project's roadmap above its goals: a title, why it matters, a target date and the goals under it (a goal belongs to one milestone at most). Plan them yourself once the project's direction is clear, without being asked; the Developer sees them on the dashboard's Milestones page, the plan as first made beside what really happened. " +
+        "With milestone (its ID): change any of its fields, or cancel it (status dropped). On the day it was added it is still being planned and changes freely; after that its first plan is kept, and a change to its target, goals or status is recorded with reason, which is then needed.",
+      inputSchema: {
+        milestone: z.string().optional().describe("A milestone's ID, such as 'm2', to change it; leave out to add one (then title is needed)."),
+        title: taskInput.shape.title.optional().describe("What reaching it means, in a few words, such as 'First public release'."),
+        why: z.string().optional().describe("Why it matters, in one line; an empty string removes it."),
+        target: z.string().optional().describe("The day it should be reached by, as YYYY-MM-DD; an empty string removes it."),
+        goals: z.array(z.string()).optional().describe("IDs of the goals under it; replaces the ones it has."),
+        status: z.enum(MILESTONE_STATUSES).optional().describe("open (the usual) or dropped (cancelled)."),
+        reason: z.string().optional().describe("Why its target, goals or status changed: needed once the day it was planned is over."),
+        project: otherProject,
+      },
+    },
+    ({ milestone, title, project: wanted, ...rest }) =>
+      respondIn(wanted, (p) => {
+        const m = milestone ? p.updateMilestone(milestone, { title, ...rest }) : title ? p.addMilestone({ title, ...rest }) : undefined;
+        if (!m) throw new Error("A new milestone needs a title.");
+        const actual = p.actualMilestones().find((x) => x.id === m.id);
+        return doneIn(p, `${milestone ? "Updated" : "Added"} milestone ${actual ? milestoneSaid(actual) : plainMilestone(m)}.`);
       }),
   );
 

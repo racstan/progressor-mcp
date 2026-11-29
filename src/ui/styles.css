@@ -1580,3 +1580,43 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 /* How long steps waited: quiet grey text. */
 .goal-waited { margin: var(--s1) 0 0; }
 .step-waits { list-style: none; margin: 0; padding: 0; }
+
+/* Milestones page: planned beside actual (MilestonesPage.tsx). Greys; late is heavier, the current one is ringed and breathes. */
+.ms-list { list-style: none; margin: var(--s4) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--s4); }
+.ms { padding: var(--s4); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r); transition: border-color .3s, box-shadow .3s; }
+.ms.late { border: var(--heavy); }
+.ms.dropped { border-style: dashed; opacity: .7; }
+.ms.now { box-shadow: 0 0 0 2px var(--ink); animation: ms-breathe 3s ease-in-out infinite; }
+@keyframes ms-breathe { 0%, 100% { box-shadow: 0 0 0 2px var(--ink); } 50% { box-shadow: 0 0 0 4px var(--line-strong); } }
+@media (prefers-reduced-motion: reduce) { .ms.now { animation: none; } }
+.ms-head { display: flex; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
+.ms-title { font-weight: 700; }
+.ms-badge, .ms-tag { font-size: var(--t-s); font-weight: 600; border: 1px solid var(--line-strong); border-radius: var(--r-s); padding: 0 var(--s2); }
+.ms-badge.now { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.ms-tag { margin-left: var(--s2); }
+.ms-state { font-size: var(--t-s); color: var(--muted); }
+.ms-drift { font-size: var(--t-s); font-weight: 600; margin-left: auto; }
+.ms-drift.late { font-weight: 800; text-decoration: underline; }
+.ms-why { margin: var(--s1) 0 0; font-size: var(--t-s); color: var(--muted); }
+.ms-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); margin-top: var(--s3); }
+.ms-col { min-width: 0; }
+.ms-col h3 { margin: 0 0 var(--s1); font-size: var(--t-s); text-transform: uppercase; letter-spacing: .04em; }
+.ms-col h3 small { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); }
+.ms-col.planned { border-right: 1px dashed var(--line-strong); padding-right: var(--s4); }
+.ms-date { margin: 0 0 var(--s2); font-size: var(--t-s); }
+.ms-goals { list-style: none; margin: 0; padding: 0; font-size: var(--t-s); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.ms-goals li.built { font-weight: 600; }
+.ms-goals li.cancelled { text-decoration: line-through; opacity: .7; }
+.ms-goals small, .ms-goals .gone { color: var(--muted); }
+.ms-none, .ms-note { margin: var(--s1) 0 0; font-size: var(--t-s); color: var(--muted); }
+.ms-changes { margin-top: var(--s2); font-size: var(--t-s); }
+.ms-changes summary { font-weight: 600; cursor: pointer; }
+.ms-changes ul { margin: var(--s1) 0 0; padding-left: var(--s4); }
+[data-theme="vibrant"] .ms.now { box-shadow: 0 0 0 2px var(--accent); animation-name: ms-breathe-vibrant; }
+@keyframes ms-breathe-vibrant { 0%, 100% { box-shadow: 0 0 0 2px var(--accent); } 50% { box-shadow: 0 0 0 4px var(--accent-soft); } }
+[data-theme="vibrant"] .ms-badge.now { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+[data-theme="vibrant"] .ms.reached { border-left: 4px solid var(--done); }
+[data-theme="vibrant"] .ms-goals li.built small { color: var(--done); }
+[data-theme="vibrant"] .ms.late { border-color: var(--you); }
+[data-theme="vibrant"] .ms-drift.late { color: var(--you); }
+@media (max-width: 560px) { .ms-cols { grid-template-columns: 1fr; } .ms-col.planned { border-right: none; padding-right: 0; border-bottom: 1px dashed var(--line-strong); padding-bottom: var(--s3); } }

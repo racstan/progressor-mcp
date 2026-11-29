@@ -61,6 +61,7 @@ Words: a **goal** is *Goal* in the tools, a **step** is *Task*, a **side trip** 
 | `save_note` | Notes something about a goal to deal with later; resolves or rewords it. |
 | `save_decision` | Records a choice made for a goal; rewords or removes it. |
 | `save_risk` | Adds a risk to the project's risk list, or changes or closes one. |
+| `save_milestone` | Adds a milestone above the goals, or changes or cancels one, keeping its first plan. |
 
 ## Rules and background
 

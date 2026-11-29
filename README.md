@@ -316,6 +316,7 @@ Open **http://localhost:4747** while your AI's app is open (your AI gives you th
 
 - **Hotfixes:** paste a bug report, such as one from a customer, and it goes to the top of your goals. Every AI chat in the project is told; the one that takes it finishes the step it is on, writes a test that shows the bug, then fixes it. You can also just tell your AI: *"Hotfix: checkout fails when the cart has a coupon."*
 - **Ready to launch?:** one answer to *"can we ship?"*: what is left for your AI, for you and for other people, and the serious risks nothing is reducing.
+- **Milestones:** the bigger steps above your goals, the plan as first made beside what really happened, with how far each one drifted. Your AI plans and keeps them by itself.
 - **Risks:** what could go wrong, how likely and how bad, and the goals that reduce each one. Your AI keeps the list by itself.
 - **Project notes:** the rules your AI keeps and the project's background, which you can edit or copy in from the rules for everything, and **Goals that come back**: goals your AI set to repeat, such as a weekly dependency check, which you can pause or stop.
 - **Wishlist:** what you want from the project as a whole, in your own words, with files or pictures attached if you like. Your AI reads it and may suggest goals from it, but only you change it.

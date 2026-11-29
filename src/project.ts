@@ -55,6 +55,7 @@ import { type Actor, type DateScope, stampDates } from "./dates.js";
 import { type Schedule, computeSchedule, helperCount } from "./schedule.js";
 import { type Calibration, calibration } from "./stats.js";
 import { PEOPLE_FILE, type Person, findPerson, formatPeople, nextPersonId, parsePeople, personName } from "./people.js";
+import { type ActualMilestone, MILESTONES_FILE, type Milestone, actualRoadmap, changeWords, dayOf, formatMilestones, isDay, milestoneLine, nextMilestoneId, parseMilestones } from "./milestones.js";
 import { RISKS_FILE, type Risk, type RiskChanges, type Level, formatRisks, nextRiskId, parseRisks, riskLine, riskScore, unreducedSeriousRisks } from "./risks.js";
 import { WISHLIST_FILE, type Attachment, type Wish, formatWishlist, isWishId, nextWishId, parseWishlist, wishText } from "./wishlist.js";
 
@@ -2643,6 +2644,126 @@ export class Project {
       }
     this.writeText(this.path(RISKS_FILE), formatRisks(risks));
     return risk;
+  }
+
+  // --- milestones -------------------------------------------------------------
+
+  /** The project's milestones (see milestones.ts), in the file's order. */
+  milestones(): Milestone[] {
+    return parseMilestones(this.readText(this.path(MILESTONES_FILE)) ?? "");
+  }
+
+  /** A milestone's goals by their real IDs: each on the Roadmap and under no other milestone. */
+  private milestoneGoals(ids: string[], milestones: Milestone[], self?: string): string[] {
+    const roadmap = this.roadmap();
+    return [
+      ...new Set(
+        ids.map((id) => {
+          const goal = roadmap.goal(id.trim());
+          if (!goal) throw new Error(`No Goal ${id.trim()} on the Roadmap; put only goals that are on it under a milestone.`);
+          const other = milestones.find((m) => m.id !== self && m.goals.includes(goal.id));
+          if (other) throw new Error(`Goal ${goal.id} is already under milestone ${other.id} ${other.title}; a goal belongs to one milestone. Take it out there first.`);
+          return goal.id;
+        }),
+      ),
+    ];
+  }
+
+  private milestoneTarget(target: string): string | undefined {
+    const t = target.trim();
+    if (!t) return undefined;
+    if (!isDay(t)) throw new Error(`Give the target as a date, such as 2026-12-15, not "${target}".`);
+    return t;
+  }
+
+  /** Adds a milestone at the end, open, keeping its target and goals as first planned today. */
+  addMilestone(m: { title: string; why?: string; target?: string; goals?: string[] }): Milestone {
+    const title = milestoneLine(m.title);
+    if (!title) throw new Error("Give the milestone a title with words in it.");
+    const milestones = this.milestones();
+    const target = m.target !== undefined ? this.milestoneTarget(m.target) : undefined;
+    const goals = this.milestoneGoals(m.goals ?? [], milestones);
+    const why = m.why ? milestoneLine(m.why) : "";
+    const added: Milestone = {
+      id: nextMilestoneId(milestones),
+      title,
+      ...(why ? { why } : {}),
+      ...(target ? { target } : {}),
+      goals,
+      status: "open",
+      planned: { on: dayOf(this.now()), ...(target ? { target } : {}), goals },
+      changes: [],
+    };
+    this.writeText(this.path(MILESTONES_FILE), formatMilestones([...milestones, added]));
+    return added;
+  }
+
+  /**
+   * Changes a milestone. On the day it was planned it is still being planned, so its first plan
+   * changes with it; after that the first plan stays, and a change to its target, goals or status is
+   * recorded with the reason, which is then needed.
+   */
+  updateMilestone(
+    id: string,
+    changes: { title?: string; why?: string; target?: string; goals?: string[]; status?: Milestone["status"]; reason?: string },
+  ): Milestone {
+    const milestones = this.milestones();
+    const m = milestones.find((x) => x.id === id.trim().toLowerCase());
+    if (!m) throw new Error(`No milestone ${id} on the roadmap.`);
+    const before = { target: m.target, goals: [...m.goals], status: m.status };
+    if (changes.title !== undefined) {
+      const title = milestoneLine(changes.title);
+      if (!title) throw new Error("Give the milestone a title with words in it.");
+      m.title = title;
+    }
+    if (changes.why !== undefined) {
+      const why = milestoneLine(changes.why);
+      if (why) m.why = why;
+      else delete m.why;
+    }
+    if (changes.target !== undefined) {
+      const target = this.milestoneTarget(changes.target);
+      if (target) m.target = target;
+      else delete m.target;
+    }
+    if (changes.goals) m.goals = this.milestoneGoals(changes.goals, milestones, m.id);
+    if (changes.status) m.status = changes.status;
+    const what = changeWords(before, m);
+    if (what) {
+      const today = dayOf(this.now());
+      if (!m.planned.on || m.planned.on === today) {
+        m.planned = { on: m.planned.on ?? today, ...(m.target ? { target: m.target } : {}), goals: [...m.goals] };
+      } else {
+        const reason = changes.reason ? milestoneLine(changes.reason) : "";
+        if (!reason) throw new Error(`Milestone ${m.id} was planned on ${m.planned.on}, so its first plan is kept and this change (${what}) is recorded: say why it changed (reason).`);
+        m.changes.push({ on: today, what, why: reason });
+      }
+    }
+    this.writeText(this.path(MILESTONES_FILE), formatMilestones(milestones));
+    return m;
+  }
+
+  /** The milestones as first planned beside what happened (milestones.ts), with when open goals should be done from the schedule. */
+  actualMilestones(estimates?: EstimateSettings): ActualMilestone[] {
+    const milestones = this.milestones();
+    if (milestones.length === 0) return [];
+    const finishIn = new Map(this.schedule(estimates).goals.map((g) => [g.id, g.finish]));
+    const facts = this.roadmap().goals.map((g) => {
+      let tasks: { finishedAt?: string; updated?: { at: string } }[] = [];
+      let sideTrips = 0;
+      try {
+        const plan = this.plan(g.id);
+        tasks = plan.tasks;
+        sideTrips = plan.detours.length;
+      } catch {
+        // a plan that cannot be read adds no dates or side trips
+      }
+      const times = tasks.flatMap((t) => (t.finishedAt ? [t.finishedAt] : [])).sort();
+      const finishedAt = g.status === "done" || g.status === "testing" ? (times.at(-1) ?? g.updated?.at) : undefined;
+      const left = finishIn.get(g.id);
+      return { id: g.id, title: g.title, status: g.status, sideTrips, ...(finishedAt ? { finishedAt } : {}), ...(left !== undefined ? { finishIn: left } : {}) };
+    });
+    return actualRoadmap(milestones, facts, this.now());
   }
 
   // --- wishlist ---------------------------------------------------------------
