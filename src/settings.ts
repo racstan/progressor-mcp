@@ -49,6 +49,9 @@ const SCHEMA = {
   // Keeping every project's plan in one private git repo, shared by the Developer's computers (sync/).
   // repo is that repo's address; talk also syncs messages and screenshots, which stay local unless on.
   sync: z.object({ enabled: flag, repo: z.string(), talk: flag }),
+  // The dashboard on this computer's network too, for a phone, tablet or other computer (dashboard/network.ts).
+  // key is behind the sign-in link, the code and the device cookie; a new one signs every device out.
+  network: z.object({ enabled: flag, key: z.string().regex(/^(?:[0-9a-f]{48})?$/) }),
 };
 
 export type SettingsSection = keyof typeof SCHEMA;
@@ -77,12 +80,16 @@ export const SETTINGS_DEFAULTS: Settings = {
   ci: { enabled: true },
   updates: { check: true },
   sync: { enabled: false, repo: "", talk: false },
+  network: { enabled: false, key: "" },
 };
 
 export const SETTINGS_SECTIONS = Object.keys(SCHEMA) as SettingsSection[];
 
 /** Settings that are never shown back, only whether they are set: "section.key". */
-const SECRETS: [SettingsSection, string][] = [["ntfy", "token"]];
+const SECRETS: [SettingsSection, string][] = [
+  ["ntfy", "token"],
+  ["network", "key"],
+];
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -194,9 +201,19 @@ export function writeSettings(file: string, section: string, values: Json, proje
     target[name] = deepMerge(target[name], values);
     // Phone notifications get a topic nobody can guess the first time they are turned on.
     if (name === "ntfy" && merged(data, projectRoot).ntfy.enabled && !merged(data, projectRoot).ntfy.topic) (target.ntfy as Json).topic = newTopic();
+    // The dashboard on the network gets its sign-in key the first time it is turned on.
+    if (name === "network" && merged(data, projectRoot).network.enabled && !merged(data, projectRoot).network.key) (target.network as Json).key = newNetworkKey();
     writeRaw(file, data);
     return merged(data, projectRoot);
   });
+}
+
+/** A key for signing devices in to the dashboard on the network (dashboard/network.ts). */
+export const newNetworkKey = (): string => randomBytes(24).toString("hex");
+
+/** Makes a new sign-in key, which signs every device out. Only for every project: the dashboard is one. */
+export function renewNetworkKey(file: string): Settings {
+  return writeSettings(file, "network", { key: newNetworkKey() });
 }
 
 /** A topic for phone notifications nobody can guess. */

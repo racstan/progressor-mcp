@@ -22,6 +22,19 @@ export function isCrossSite(req: IncomingMessage): boolean {
   return req.headers["sec-fetch-site"] === "cross-site";
 }
 
+/** Requests from a signed-in device on the network (network.ts), marked by the hub before they are routed. */
+const fromNetwork = new WeakSet<IncomingMessage>();
+
+/** Marks a request as one from a signed-in device on the network. */
+export function markFromNetwork(req: IncomingMessage): void {
+  fromNetwork.add(req);
+}
+
+/** Whether a request came in on one of this computer's network addresses, not on localhost. */
+export function isFromNetwork(req: IncomingMessage): boolean {
+  return fromNetwork.has(req);
+}
+
 export function json(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
@@ -32,10 +45,12 @@ export function json(res: ServerResponse, status: number, body: unknown): void {
  * Origin on a POST, and a custom header cannot be sent from another site without a CORS preflight,
  * which the dashboard never answers, so other web pages cannot stop servers. Each kind of change has
  * its own header value ("stop", "mark", "talk", "reveal", "notes", "settings", and one per feature).
- * It must also carry the dashboard's token, which only the page the dashboard served has.
+ * It must also carry the dashboard's token, which only the page the dashboard served has. From a
+ * device on the network, the page must be the one served on the very address the change is sent to.
  */
 export function isFromDashboardPage(req: IncomingMessage, header: string): boolean {
   if (req.headers["x-progressor"] !== header || !hasDashboardToken(req)) return false;
+  if (isFromNetwork(req)) return !!req.headers.host && req.headers.origin === `http://${req.headers.host}`;
   try {
     const origin = new URL(String(req.headers.origin ?? ""));
     const port = (req.headers.host ?? "").match(/:(\d+)$/)?.[1] ?? "80";

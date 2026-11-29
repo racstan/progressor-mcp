@@ -27,7 +27,8 @@ import {
   projectEntry,
   registerProject,
 } from "./registry.js";
-import { answerTooBig, dashboardToken, isCrossSite, isFromDashboardPage, json, readBody, readBytes } from "./respond.js";
+import { answerTooBig, dashboardToken, isCrossSite, isFromDashboardPage, json, markFromNetwork, readBody, readBytes } from "./respond.js";
+import { PairGuard, deviceCookieHeader, isPaired, lanAddresses, networkHostAllowed, sameCode, sameKey, signInPage } from "./network.js";
 import { type HubContext, featureRoutes, runFeatureRoute } from "./routes.js";
 import { runRoutinesIn } from "./routes/routines.js";
 import { peopleList, waitingOnOthersLines } from "./routes/others.js";
@@ -36,7 +37,7 @@ import { failedCheckLines, refreshProjectCi } from "./routes/ci.js";
 import type { CiDeps } from "../ci.js";
 import { type FetchFn, lookAtProject, sendNew } from "../ntfy.js";
 import { type Look, eventsBetween } from "../events.js";
-import { readSettings, settingsFileFor } from "../settings.js";
+import { readSettings, settingsFileFor, writeSettings } from "../settings.js";
 import { summarizeUntried } from "../untried.js";
 import { globalFileFor, readGlobal } from "../globalRules.js";
 import type { GoalLookup } from "../dependencies.js";
@@ -102,6 +103,8 @@ export interface DashboardOptions {
    * session's process of the same version, which goes on sharing it, and never hands it to another.
    */
   background?: boolean;
+  /** This computer's network addresses, for the dashboard on the network (network.ts); tests pass their own. */
+  networkAddresses?: () => string[];
 }
 
 export interface Dashboard {
@@ -316,6 +319,12 @@ function isLocalHost(req: IncomingMessage): boolean {
   return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 }
 
+/** The sign-in page for a device on the network that is not signed in (network.ts). */
+function signIn(res: ServerResponse, status: number, error?: string): void {
+  res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  res.end(signInPage({ error }));
+}
+
 /** Which build of the page is served, from its script's time and size; an open page compares it with the one it was opened with. */
 function uiBuild(uiDir: string | undefined): string | undefined {
   if (!uiDir) return undefined;
@@ -393,6 +402,12 @@ class Hub {
   port = DEFAULT_PORT;
   /** Whether this is the background dashboard (daemonCommand.ts). */
   background = false;
+  /** The network addresses the dashboard is open on now, when it is on the network (network.ts). */
+  networkAddresses: string[] = [];
+  /** Called when a settings change was saved from the dashboard, so the network listeners follow it. */
+  onSettings: (() => void) | undefined;
+  /** Wrong sign-in codes, by the address of the device that typed them. */
+  private readonly pairGuard = new PairGuard();
   private look: Look | undefined;
   private readonly planSync: Background;
   private lookTimer: NodeJS.Timeout | undefined;
@@ -464,7 +479,9 @@ class Hub {
       this.look = after;
       const settings = readSettings(this.settingsFile).ntfy;
       if (!settings.enabled) return;
-      void sendNew(this.settingsFile, settings, eventsBetween(before, after), `http://localhost:${this.port}`, this.ntfyFetch).catch(() => undefined);
+      // On the network, the link in a notification opens the dashboard on the phone itself.
+      const host = this.networkAddresses[0] ?? "localhost";
+      void sendNew(this.settingsFile, settings, eventsBetween(before, after), `http://${host}:${this.port}`, this.ntfyFetch).catch(() => undefined);
     }, 400);
     this.lookTimer.unref();
   }
@@ -1024,32 +1041,86 @@ class Hub {
       },
       settingsFile: this.settingsFile,
       registryFile: this.registryFile,
-      send: (event, data) => this.send(event, data),
+      send: (event, data) => {
+        this.send(event, data);
+        if (event === "settings") this.onSettings?.();
+      },
+      networkUrls: () => this.networkAddresses.map((a) => `http://${a}:${this.port}/`),
       refresh: () => void this.sync(),
       fetch: this.ntfyFetch,
       ...(this.ciDeps ? { ci: this.ciDeps } : {}),
     };
   }
 
-  handle = (req: IncomingMessage, res: ServerResponse): void => {
+  handle = (req: IncomingMessage, res: ServerResponse): void => this.guarded(res, () => this.route(req, res, false));
+
+  /**
+   * A request that came in on one of this computer's network addresses (network.ts): only for a
+   * signed-in device, whatever host it names, and the sign-in page otherwise.
+   */
+  handleNetwork = (req: IncomingMessage, res: ServerResponse): void =>
+    this.guarded(res, () => {
+      if (!networkHostAllowed(req.headers.host)) return json(res, 403, { error: "Open the dashboard by this computer's address." });
+      const { enabled, key } = readSettings(this.settingsFile).network;
+      if (!enabled || !key) return json(res, 403, { error: "The dashboard is not on the network." });
+      const url = new URL(`http://localhost${req.url ?? "/"}`);
+      if (url.pathname === "/pair")
+        return void this.pair(req, res, url, key).catch(() => (res.headersSent ? res.destroy() : json(res, 500, { error: "Something went wrong with that request." })));
+      if (!isPaired(req, key)) {
+        if (url.pathname.startsWith("/api/")) return json(res, 401, { error: "Sign in on this device first.", signIn: true });
+        return signIn(res, 401);
+      }
+      markFromNetwork(req);
+      this.route(req, res, true);
+    });
+
+  /** Signs a device in: from the QR code's link (GET /pair?key=) or with the typed code (POST /pair). */
+  private async pair(req: IncomingMessage, res: ServerResponse, url: URL, key: string): Promise<void> {
+    const signedIn = () => {
+      res.writeHead(303, { location: "/", "set-cookie": deviceCookieHeader(key), "cache-control": "no-store" });
+      res.end();
+    };
+    if (req.method === "GET" || req.method === "HEAD") {
+      const given = url.searchParams.get("key");
+      if (given !== null && sameKey(key, given)) return signedIn();
+      if (given === null && isPaired(req, key)) return signedIn();
+      return signIn(res, 401, given === null ? undefined : "That sign-in link no longer works. Scan the QR code again, or type the code.");
+    }
+    if (req.method !== "POST") return json(res, 405, { error: "Sign in with the code." });
+    const origin = req.headers.origin;
+    if (origin !== undefined && origin !== `http://${req.headers.host}`) return json(res, 403, { error: "Sign in from the dashboard's own page." });
+    const address = req.socket.remoteAddress ?? "";
+    const text = await readBody(req, 1024);
+    if (text === undefined) return answerTooBig(req, res, "That is too long.");
+    if (!this.pairGuard.allowed(address)) return signIn(res, 429, "Too many wrong codes. Wait 15 minutes, or scan the QR code instead.");
+    if (sameCode(key, new URLSearchParams(text).get("code") ?? "")) {
+      this.pairGuard.succeeded(address);
+      return signedIn();
+    }
+    this.pairGuard.failed(address);
+    return signIn(res, 401, "That code is not right. Check it in Settings > Other devices on the computer that runs Progressor.");
+  }
+
+  private guarded(res: ServerResponse, body: () => void): void {
     try {
-      this.route(req, res);
+      body();
     } catch (e) {
       // An address that is not valid (a broken % in it) is refused; nothing a request holds may stop the server.
       if (res.headersSent) return void res.destroy();
       if (e instanceof URIError || (e as { code?: string }).code === "ERR_INVALID_URL") return json(res, 400, { error: "That address is not valid." });
       return json(res, 500, { error: "Something went wrong with that request." });
     }
-  };
+  }
 
-  private route(req: IncomingMessage, res: ServerResponse): void {
-    if (!isLocalHost(req)) return json(res, 403, { error: "The dashboard only answers on localhost." });
+  private route(req: IncomingMessage, res: ServerResponse, fromNetwork: boolean): void {
+    if (!fromNetwork && !isLocalHost(req)) return json(res, 403, { error: "The dashboard only answers on localhost." });
     const url = new URL(`http://localhost${req.url ?? "/"}`);
     const path = url.pathname;
     if (runFeatureRoute(featureRoutes, req, res, url, this.hubContext())) return;
     const stop = /^\/api\/servers\/(\d+)\/stop$/.exec(path);
     if (req.method === "POST" && stop) return this.stopServer(req, res, Number(stop[1]));
-    if (req.method === "POST" && path === "/api/hub/step-down") return this.stepDown(req, res);
+    if (req.method === "POST" && path === "/api/hub/step-down")
+      return fromNetwork ? json(res, 403, { error: "Only another Progressor on this computer can ask the dashboard to step down." }) : this.stepDown(req, res);
     const shown = /^\/api\/projects\/([^/]+)\/reveal$/.exec(path);
     if (req.method === "POST" && shown) return void this.showInFolder(req, res, decodeURIComponent(shown[1]!));
     const upload = /^\/api\/projects\/([^/]+)\/wishes\/([^/]+)\/attachments$/.exec(path);
@@ -1249,6 +1320,49 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
     );
   };
 
+  // The dashboard on the network (network.ts): while this process serves it and the setting is on,
+  // one more listener on each of this computer's network addresses, on the same port.
+  const settingsFile = options.settingsFile ?? settingsFileFor(registryFile);
+  const findAddresses = options.networkAddresses ?? (() => lanAddresses());
+  const lan = new Map<string, Server>();
+  let lanKey = "";
+  let lanBusy: Promise<void> = Promise.resolve();
+  /** Opens or closes the network listeners to match the setting, the addresses and the port; one at a time. */
+  const syncNetwork = (): Promise<void> => {
+    lanBusy = lanBusy.then(async () => {
+      let want: string[] = [];
+      let key = "";
+      if (role === "serving" && hub && !["0.0.0.0", "::"].includes(host)) {
+        try {
+          let network = readSettings(settingsFile).network;
+          // a key that went missing is made again, so the setting never leaves devices unable to sign in
+          if (network.enabled && !network.key) network = writeSettings(settingsFile, "network", {}).network;
+          if (network.enabled) [want, key] = [findAddresses().filter((a) => a !== host), network.key];
+        } catch {
+          want = [];
+        }
+      }
+      const at = (a: string) => `${a}:${port}`;
+      for (const [where, s] of lan)
+        if (!want.some((a) => at(a) === where)) {
+          lan.delete(where);
+          await closeServers([s]);
+        }
+      // a new key signs every device out: connections open with the old one (live updates) are closed
+      if (key !== lanKey) for (const s of lan.values()) s.closeAllConnections();
+      lanKey = key;
+      for (const a of want) {
+        if (lan.has(at(a)) || !hub) continue;
+        const s = createServer();
+        if ((await listen(s, port, a).catch(() => "unavailable")) !== "ok") continue;
+        s.on("request", hub.handleNetwork);
+        lan.set(at(a), s);
+      }
+      if (hub) hub.networkAddresses = [...lan.keys()].map((w) => w.slice(0, w.lastIndexOf(":")));
+    }).catch(() => undefined);
+    return lanBusy;
+  };
+
   /** Stops serving the dashboard; the Session goes on. */
   const stopServing = async () => {
     hub?.close();
@@ -1257,6 +1371,7 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
     const closing = servers;
     servers = [];
     await closeServers(closing);
+    await syncNetwork();
   };
 
   /** Serves the dashboard on a port, moving there from the port it was served on before, if any. */
@@ -1268,7 +1383,8 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
       // the background dashboard takes the port a moment after this lets it go: don't take it back meanwhile
       if (toBackground) holdOffUntil = Date.now() + 4000;
       void stopServing().then(() => options.onStepDown?.());
-    }, reveal, options.settingsFile ?? settingsFileFor(registryFile), options.ntfyFetch, options.ciDeps);
+    }, reveal, settingsFile, options.ntfyFetch, options.ciDeps);
+    hub.onSettings = () => void syncNetwork();
     hub.port = p;
     hub.background = !!options.background;
     http.on("request", hub.handle);
@@ -1280,6 +1396,7 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
       servers.push(ipv6);
     }
     await closeServers(previous);
+    await syncNetwork();
     return "ok";
   };
 
@@ -1366,6 +1483,8 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
           if (options.background && info?.hub === HUB_VERSION && !info.background) await tryPort(port);
         } else if (Date.now() >= holdOffUntil) await claimPort();
       }
+      // the setting may have been changed by another process, or the computer may have joined another network
+      await syncNetwork();
     } finally {
       checking = false;
     }

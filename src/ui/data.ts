@@ -4,6 +4,7 @@ import type { CalendarEvent } from "../calendar.js";
 import type { FeedItem } from "../feed.js";
 import type { ProjectEntry, WorkspaceEntry } from "../dashboard/registry.js";
 import type { SettingsView } from "../dashboard/routes/settings.js";
+import type { NetworkView } from "../dashboard/routes/network.js";
 import type { RiskView } from "../dashboard/routes/risks.js";
 import type { MilestoneView } from "../dashboard/routes/milestones.js";
 import type { Readiness } from "../readiness.js";
@@ -14,7 +15,15 @@ import { newestOnly, sharedEvents } from "./liveEvents.js";
 import { type Staleness, pageStaleness } from "./stale.js";
 import { PASS, onSampleSwitch, sampleAnswer, sampleOn } from "./sample.js";
 
-export type { SettingsView };
+export type { NetworkView, SettingsView };
+
+/** A new sign-in code for the dashboard on the network, which signs every other device out. */
+export async function newNetworkCode(): Promise<NetworkView> {
+  const res = await fetch("/api/network/new-key", { method: "POST", headers: { "x-progressor": "network" } });
+  const answer = (await res.json().catch(() => ({}))) as NetworkView & { error?: string };
+  if (!res.ok) throw new Error(answer.error ?? "A new code could not be made.");
+  return answer;
+}
 export type { AllStatsView, GoalView, InfoView, OverviewView, ProjectEntry, RoadmapView, SearchView, ServersView, StatsView, WorkspaceEntry };
 export type Connection = "connecting" | "live" | "reconnecting";
 

@@ -4,6 +4,7 @@
 import { advancedSection, finishedSection, popUpsSection, themeSection, tourSection } from "./Look.js";
 import { motionSection } from "./Motion.js";
 import { phoneSection } from "./Phone.js";
+import { networkSection } from "./Network.js";
 import { estimatesSection } from "./Estimates.js";
 import { evidenceSection } from "./Evidence.js";
 import { dependenciesSection } from "./Dependencies.js";
@@ -32,6 +33,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   // Features' sections go here, one line each.
   phoneSection,
   updatesSection,
+  networkSection,
   estimatesSection,
   evidenceSection,
   dependenciesSection,

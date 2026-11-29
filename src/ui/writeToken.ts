@@ -45,8 +45,24 @@ export function tokenFetch(plain: Fetch, token: string | undefined, origin: stri
   };
 }
 
+/**
+ * A fetch that notices when this device was signed out of the dashboard on the network (a new code
+ * was made on the computer): the server answers 401 with signIn, and the page is loaded again, which
+ * shows the sign-in page.
+ */
+export function signedOutFetch(plain: Fetch, origin: string, signedOut: () => void): Fetch {
+  return async (input, init) => {
+    const res = await plain(input, init);
+    if (res.status === 401 && new URL(input instanceof Request ? input.url : String(input), origin).origin === origin) {
+      const body = (await res.clone().json().catch(() => ({}))) as { signIn?: boolean };
+      if (body.signIn) signedOut();
+    }
+    return res;
+  };
+}
+
 /** Makes every change the page asks for carry the token. Called once, when the page starts. */
 export function installWriteToken(): void {
   const token = document.querySelector<HTMLMetaElement>('meta[name="progressor-token"]')?.content;
-  window.fetch = tokenFetch(window.fetch.bind(window), token, location.origin);
+  window.fetch = signedOutFetch(tokenFetch(window.fetch.bind(window), token, location.origin), location.origin, () => location.reload());
 }
