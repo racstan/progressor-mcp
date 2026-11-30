@@ -2,8 +2,14 @@
 
 All notable changes to progressor-mcp. Each release is a Goal on Progressor's own plan, which is kept on the maintainer's computer; from 0.2.0 on, one release bundles several finished Goals.
 
-## Unreleased
+## 1.6.0 · Milestones, true time worked, the dashboard on your phone, and a fuller Home
 
+Plans made with earlier versions keep working as they are. Restart your AI's app after updating so it picks up the new tools.
+
+- **Milestones: the plan as first made, beside what really happened.** Each project can have milestones above its goals, on a new **Milestones** page. Each one shows two columns: **Planned** (its target date and goals as first planned) and **Actual** (the goals added, removed or cancelled since, side trips, and how far its date has moved). Later changes to a milestone are kept with the reason. Your AI plans them (`save_milestone`), and is told which milestone it is working towards.
+- **Time worked is true.** Time worked counts only while work was really going on, near your AI's replies and plan changes, with gaps over 20 minutes left out, and steps that ran at the same time counted once. A step left waiting overnight no longer adds hundreds of hours. The estimate lines on a project's Dashboard now agree with each other.
+- **The dashboard on your network.** A new setting opens the dashboard on your phone, tablet or another computer on the same network. Scan the QR code or type the short code once to sign in a device. Only this computer can change the setting. Phones and tablets get a menu drawer that closes when you pick a page.
+- **Removing a project no longer takes minutes.** It finishes in a second or two and says what it is doing. If the dashboard is busy, it says so after 20 seconds and offers **Try again**. Home and Statistics are now worked out again only for a project whose plan changed, so the dashboard stays quick with many projects.
 - **Statistics for every project.** A **Statistics** page under **For every project** in the sidebar adds up every project's numbers: time worked, steps finished each day, how the estimates held up, side trips and the longest steps. **Each project** below it is a table (steps done, steps to go, time worked, the last two weeks, side trips) you can sort by any column, and a project's name opens its own Dashboard.
 - **A smaller coffee button and a Help link to GitHub.** **Buy me a coffee** in the top bar is now a small icon; a click opens a little box with the link and a **Go** button (Escape or a click outside closes it). The **?** Help menu gets **Progressor on GitHub**, for the README and features.
 - **Work on other projects from any folder.** With the new setting **Work on other projects from any folder** (Settings › Other projects, on by default), your AI can claim, work on and finish a goal in another project without opening that folder, and start a plan in a folder you name (`start_project`, which refuses a folder that does not exist). A goal a live chat in that project holds is never taken. Turn it off and only the old limits apply.
