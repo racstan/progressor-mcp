@@ -2,7 +2,7 @@
 
 All notable changes to progressor-mcp. Each release is a Goal on Progressor's own plan, which is kept on the maintainer's computer; from 0.2.0 on, one release bundles several finished Goals.
 
-## 1.6.0 · Milestones, true time worked, the dashboard on your phone, and a fuller Home
+## 1.6.0 · Milestones, richer statistics, true time worked, the dashboard on your phone, and a fuller Home
 
 Plans made with earlier versions keep working as they are. Restart your AI's app after updating so it picks up the new tools.
 
