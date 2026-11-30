@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import changelogText from "../../CHANGELOG.md";
 import { parseChangelog, releaseBody } from "./changelog.js";
 import { Icon } from "./Icon.js";
+import { SUPPORT_URL } from "./feedback.js";
 
 /** Where the changelog's relative links (docs/…) point. */
 const DOCS_BASE = "https://github.com/racstan/progressor-mcp/blob/main/";
@@ -34,6 +35,11 @@ export function WhatsNew({ version, onClose, autoOpen, onAutoOpen }: {
           <h2>What's new</h2>
           {version && <span className="quiet">You have Progressor {version}</span>}
           <span className="sp" />
+          <a className="btn ghost small changes-coffee" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer"
+            title="Progressor is free. If it keeps you on track, a coffee keeps it going." aria-label="Buy me a coffee (opens in a new tab)">
+            <Icon name="coffee" size={16} />
+            <span className="changes-coffee-words">Buy me a coffee</span>
+          </a>
           <button className="iconbtn" title="Close" aria-label="Close" onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
         <div className="changes-body">

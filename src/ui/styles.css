@@ -1687,3 +1687,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .sort-head { border: none; background: none; padding: 0; font: inherit; font-weight: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
 .sort-head:hover, .sort-head:focus-visible { color: var(--ink); text-decoration: underline; }
 .project-table td:first-child { width: auto; }
+
+/* What's new: Buy me a coffee beside the version; only the icon on a narrow window. */
+.changes-coffee { display: inline-flex; align-items: center; gap: var(--s2); text-decoration: none; white-space: nowrap; }
+@media (max-width: 560px) { .changes-coffee-words { display: none; } }
