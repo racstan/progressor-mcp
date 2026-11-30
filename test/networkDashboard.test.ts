@@ -2,6 +2,7 @@
 // answering on the computer's network addresses, where every request needs a signed-in device.
 // 127.0.0.2 stands in for the network address, so the test needs no real network.
 import { request } from "node:http";
+import { createServer } from "node:net";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Dashboard, startDashboard } from "../src/dashboard/http.js";
@@ -12,6 +13,15 @@ import { readSettings, writeSettings } from "../src/settings.js";
 import { tempDir } from "./tmp.js";
 
 const LAN = "127.0.0.2";
+/**
+ * Whether this computer answers on LAN at all: Linux and Windows answer on every 127.x address, but
+ * macOS only on 127.0.0.1 unless another is added by hand, so there these tests have nothing to talk to.
+ */
+const lanWorks = await new Promise<boolean>((done) => {
+  const s = createServer();
+  s.once("error", () => done(false));
+  s.listen(0, LAN, () => s.close(() => done(true)));
+});
 let d: Dashboard;
 let settingsFile: string;
 let port: number;
@@ -79,7 +89,7 @@ afterEach(async () => {
   await d.close();
 });
 
-describe("the dashboard on your network", () => {
+describe.skipIf(!lanWorks)("the dashboard on your network", () => {
   it("is off until it is turned on, then answers on the network address too, and stops when turned off", async () => {
     expect(await answers(LAN)).toBe(false);
     expect((await turn(true)).status).toBe(200);
