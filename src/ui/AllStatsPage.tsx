@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Loading } from "./Loading.js";
+import { moneyWords, tokenWords } from "../costWords.js";
+import { Sparkline } from "./StatsCharts.js";
 import { Stats, time } from "./StatsPage.js";
+import { keepRange, storedRange, tokensShort } from "./statsView.js";
 import { useAllStats } from "./data.js";
 import { PROJECT_COLUMNS, type ProjectSort, nextSort, sortProjects } from "./projectSort.js";
 
@@ -10,7 +13,8 @@ import { PROJECT_COLUMNS, type ProjectSort, nextSort, sortProjects } from "./pro
  * that can be sorted and opens each project's own page. Read-only.
  */
 export function AllStatsPage({ version, onOpenProject, onOpenGoal }: { version: unknown; onOpenProject: (projectId: string) => void; onOpenGoal: (projectId: string, goalId: string) => void }) {
-  const s = useAllStats(version);
+  const [range, setRange] = useState(storedRange);
+  const s = useAllStats(version, range);
   return (
     <div className="page stats">
       <h1 className="page-title">Statistics</h1>
@@ -23,7 +27,7 @@ export function AllStatsPage({ version, onOpenProject, onOpenGoal }: { version: 
         <p className="empty">No projects on the dashboard yet.</p>
       ) : (
         <>
-          <Stats stats={s} scope="project" onOpenLongest={(l) => l.projectId && onOpenGoal(l.projectId, l.goal)} />
+          <Stats stats={s} scope="project" range={range} onRange={(r) => { setRange(r); keepRange(r); }} onOpenLongest={(l) => l.projectId && onOpenGoal(l.projectId, l.goal)} />
           <EachProject projects={s.perProject} onOpen={onOpenProject} />
         </>
       )}
@@ -58,6 +62,7 @@ function EachProject({ projects, onOpen }: { projects: Row[]; onOpen: (projectId
       // not remembered, but the table still sorts
     }
   };
+  const hasTrend = projects.some((p) => (p.trend ?? []).length > 1);
   return (
     <section className="section">
       <h2>Each project</h2>
@@ -72,6 +77,7 @@ function EachProject({ projects, onOpen }: { projects: Row[]; onOpen: (projectId
                   </button>
                 </th>
               ))}
+              {hasTrend && <th scope="col" title="Steps finished in each of the last 12 weeks">Last 12 weeks</th>}
             </tr>
           </thead>
           <tbody>
@@ -83,6 +89,8 @@ function EachProject({ projects, onOpen }: { projects: Row[]; onOpen: (projectId
                 <td>{time(p.spent)}</td>
                 <td>{p.lastTwoWeeks || "–"}</td>
                 <td>{p.sideTrips || "–"}</td>
+                <td title={p.cost ? `${tokenWords(p.cost.tokens)}${p.cost.money !== undefined ? `, about ${moneyWords(p.cost.money)}` : ""}` : undefined}>{p.cost ? tokensShort(p.cost.tokens) : "–"}</td>
+                {hasTrend && <td><Sparkline values={p.trend ?? []} label={`${p.name}: steps finished per week over 12 weeks: ${(p.trend ?? []).join(", ")}`} /></td>}
               </tr>
             ))}
           </tbody>

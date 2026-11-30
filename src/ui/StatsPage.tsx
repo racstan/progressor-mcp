@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { sayDuration } from "../estimate.js";
+import { type StatsRange, trendWords } from "../statsInsights.js";
+import { CalendarChart, EstimateChart, HoursChart, RangePicker, type ShownInsights, WeeklyChart } from "./StatsCharts.js";
+import { inRange, keepRange, rangeWords, spanWords, storedRange, tokensShort } from "./statsView.js";
 import { CheckupCard } from "./CheckupCard.js";
 import { SinceLook } from "./SinceLook.js";
 import { costSummary } from "./costStats.js";
@@ -27,7 +30,8 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
  * a line per goal. Read-only; it follows the plan as it changes.
  */
 export function StatsPage({ projectId, roadmap, onOpenGoal, heading }: { projectId: string; heading: string; roadmap: RoadmapView; onOpenGoal: (id: string) => void }) {
-  const stats = useStats(projectId, roadmap);
+  const [range, setRange] = useState(storedRange);
+  const stats = useStats(projectId, roadmap, range);
   return (
     <div className="page stats">
       <h1 className="page-title">{heading}</h1>
@@ -41,7 +45,7 @@ export function StatsPage({ projectId, roadmap, onOpenGoal, heading }: { project
         <p className="quiet">The numbers could not be loaded. Try Refresh.</p>
       ) : (
         <>
-          <Stats stats={stats} onOpenGoal={onOpenGoal} onOpenLongest={(l) => onOpenGoal(l.goal)} />
+          <Stats stats={stats} range={range} onRange={(r) => { setRange(r); keepRange(r); }} onOpenGoal={onOpenGoal} onOpenLongest={(l) => onOpenGoal(l.goal)} />
           <GoalCosts projectId={projectId} roadmap={roadmap} onOpenGoal={onOpenGoal} />
         </>
       )}
@@ -78,17 +82,27 @@ function GoalCosts({ projectId, roadmap, onOpenGoal }: { projectId: string; road
 }
 
 /** What the numbers need: a project's StatsView, or every project's (which has no goal list, and says which project each long step is in). */
-export type ShownStats = Omit<StatsView, "perGoal" | "longest"> & { perGoal?: StatsView["perGoal"]; longest: (StatsView["longest"][number] & { project?: string; projectId?: string })[] };
+export type ShownStats = Omit<StatsView, "perGoal" | "longest" | "insights"> & { insights?: ShownInsights; perGoal?: StatsView["perGoal"]; longest: (StatsView["longest"][number] & { project?: string; projectId?: string })[] };
 
-export function Stats({ stats: s, onOpenGoal, onOpenLongest, scope = "goal" }: { stats: ShownStats; onOpenGoal?: (id: string) => void; onOpenLongest?: (l: ShownStats["longest"][number]) => void; scope?: "goal" | "project" }) {
+export function Stats({ stats: s, onOpenGoal, onOpenLongest, scope = "goal", range, onRange }: { stats: ShownStats; range?: StatsRange; onRange?: (r: StatsRange) => void; onOpenGoal?: (id: string) => void; onOpenLongest?: (l: ShownStats["longest"][number]) => void; scope?: "goal" | "project" }) {
   const fortnight = s.perDay.reduce((n, d) => n + d.count, 0);
+  // Pages served by an older hub have no `insights`: they show the numbers as before.
+  const ins = s.insights;
+  const r = ins?.range ?? range ?? 30;
+  const stacked = scope === "project";
+  const trend = (p: { now: number; before?: number }) => {
+    const words = trendWords(p, r);
+    return words ? { dir: p.before !== undefined && p.now !== p.before ? (p.now > p.before ? "up" : "down") : "same", words } : undefined;
+  };
+  const per = ins ? `${cap(rangeWords(r))} · ` : "";
   return (
     <>
+      {ins && onRange && <RangePicker range={r} onPick={onRange} />}
       <div className="stat-tiles">
-        <Tile value={String(s.steps.done)} label="Steps done" sub={`${s.steps.open} to go · ${s.steps.cancelled} cancelled`} />
-        <Tile value={time(s.time.spent)} label="Time worked" sub={scope === "project" ? "Added up per project; overlaps once in each" : "While work was going on; overlaps once"} />
-        <Tile value={String(s.goals.finished)} label="Goals finished" sub={`${s.goals.open} open · ${s.goals.cancelled} cancelled`} />
-        <Tile value={String(s.drift.sideTrips)} label={s.drift.sideTrips === 1 ? "Side trip" : "Side trips"} sub={`In ${s.drift.goalsWithSideTrips} of ${plural(s.drift.goals, "goal")}`} />
+        <Tile value={String(ins ? ins.tiles.steps.now : s.steps.done)} label="Steps done" sub={`${per}${s.steps.open} to go`} trend={ins && trend(ins.tiles.steps)} />
+        <Tile value={time(ins ? ins.tiles.time.now : s.time.spent)} label="Time worked" sub={`${per}${scope === "project" ? "added up per project" : "overlaps counted once"}`} trend={ins && trend(ins.tiles.time)} />
+        <Tile value={String(ins ? ins.tiles.goals.now : s.goals.finished)} label="Goals finished" sub={`${per}${s.goals.open} open`} trend={ins && trend(ins.tiles.goals)} />
+        <Tile value={String(s.drift.sideTrips)} label={s.drift.sideTrips === 1 ? "Side trip" : "Side trips"} sub={`In ${s.drift.goalsWithSideTrips} of ${plural(s.drift.goals, "goal")} · all time`} />
       </div>
 
       <section className="section">
@@ -97,13 +111,35 @@ export function Stats({ stats: s, onOpenGoal, onOpenLongest, scope = "goal" }: {
         <Bars days={s.perDay} />
       </section>
 
+      {ins && (
+        <>
+          <section className="section">
+            <h2>Steps finished each week</h2>
+            <WeeklyChart weeks={ins.weekly} stacked={stacked} />
+          </section>
+
+          <section className="section">
+            <h2>Days with work</h2>
+            <CalendarChart days={ins.calendar} />
+          </section>
+
+          <section className="section">
+            <h2>When in the day work happens</h2>
+            <HoursChart hours={ins.hours} />
+          </section>
+        </>
+      )}
+
       <section className="section">
         <h2>How good the estimates are</h2>
         {estimateQuality(s.estimates).map((line, i) => (
           <p key={line} className={i === 0 ? "stat-lead" : "quiet"}>{line}</p>
         ))}
         <p className="stat-lead">{estimateWords(s.time.compared)}</p>
+        {ins && <EstimateChart fit={ins.estimateFit} />}
       </section>
+
+      {(ins?.pace || s.cost) && <PaceAndCost ins={ins} cost={s.cost} range={r} />}
 
       <section className="section">
         <h2>Side trips</h2>
@@ -198,12 +234,40 @@ function EachGoal({ goals, onOpenGoal }: { goals: StatsView["perGoal"]; onOpenGo
   );
 }
 
-export function Tile({ value, label, sub }: { value: string; label: string; sub: string }) {
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** How long goals take, how long steps wait, and what the AI used: the pace of the work. */
+function PaceAndCost({ ins, cost, range }: { ins: ShownInsights | undefined; cost: ShownStats["cost"]; range: StatsRange }) {
+  const lead = ins?.pace?.leadTime;
+  const wait = ins?.pace?.waiting;
+  return (
+    <section className="section">
+      <h2>Pace and cost</h2>
+      <div className="stat-tiles">
+        {lead && <Tile value={lead.median !== undefined ? spanWords(lead.median) : "–"} label="Time to finish a goal" sub={lead.goals ? `Typical, first step started to last finished · ${plural(lead.goals, "goal")} finished ${inRange(range)}` : `No goal finished ${inRange(range)}`} />}
+        {wait && <Tile value={wait.developer ? spanWords(wait.developer) : "–"} label="Waiting on you" sub={`Time steps waited on the Developer ${inRange(range)}`} />}
+        {wait && <Tile value={wait.others ? spanWords(wait.others) : "–"} label="Waiting on others" sub={`CI, providers, people ${inRange(range)}`} />}
+        {cost && <Tile value={tokensShort(cost.tokens)} label="AI tokens" sub={cost.money !== undefined ? `${tokenWords(cost.tokens)}, about ${moneyWords(cost.money)} · counted since the hooks started` : `${tokenWords(cost.tokens)} · counted since the hooks started`} />}
+      </div>
+      {lead?.slowest && <p className="chart-says">{`Slowest goal: "${lead.slowest.title}", ${spanWords(lead.slowest.minutes)} from first step to last. Time to finish is calendar time, nights and weekends included, not time worked.`}</p>}
+      {wait && wait.by.length > 1 && (
+        <ul className="stat-chips">
+          {wait.by.slice(0, 4).map((w) => (
+            <li key={w.who}><b>{spanWords(w.minutes)}</b> waiting on {w.who}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function Tile({ value, label, sub, trend }: { value: string; label: string; sub: string; trend?: { dir: string; words: string } }) {
   return (
     <div className="stat-tile">
       <div className="v">{value}</div>
       <div className="l">{label}</div>
       <div className="s">{sub}</div>
+      {trend && <div className={`s trend ${trend.dir}`}><span aria-hidden="true">{trend.dir === "up" ? "▲" : trend.dir === "down" ? "▼" : "■"}</span> {trend.words}</div>}
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import type { DetourStatus, TaskStatus } from "./planFile.js";
 import type { GoalStatus } from "./roadmap.js";
+import { type AllInsights, type Insights, type StatsRange, combineInsights } from "./statsInsights.js";
+import type { Wait } from "./waits.js";
 
 /** What the statistics need of a Task. */
 export interface StatsTask {
@@ -15,6 +17,9 @@ export interface StatsTask {
   /** The Detour that added it, or that dropped it. */
   addedBy?: string;
   droppedBy?: string;
+  /** The stretches it waited on someone, and the one running now (waits.ts). */
+  waits?: Wait[];
+  waitingSince?: { who: string; at: string };
 }
 
 export interface StatsGoal {
@@ -52,7 +57,7 @@ const two = (n: number) => String(n).padStart(2, "0");
 const dayOf = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 
 /** Minutes worked on a step, a stretch still running counted up to now. */
-const worked = (t: StatsTask, now: Date) => {
+export const worked = (t: StatsTask, now: Date) => {
   const since = t.timingSince ? Date.parse(t.timingSince) : NaN;
   return t.spent + (Number.isNaN(since) ? 0 : Math.max(0, Math.round((now.getTime() - since) / 60_000)));
 };
@@ -125,7 +130,7 @@ const MIN_REAL_MINUTES = 2;
  * started, nor one started and done within 2 minutes, nor one whose worked time is under 2 minutes.
  * Older plans that recorded neither time are given the benefit of the doubt.
  */
-function realTime(t: StatsTask, now: Date): boolean {
+export function realTime(t: StatsTask, now: Date): boolean {
   if (worked(t, now) < MIN_REAL_MINUTES) return false;
   const done = Date.parse(t.finishedAt ?? "");
   if (Number.isNaN(done)) return true;
@@ -256,16 +261,29 @@ export interface Estimates {
   samples: number;
 }
 
+/** What a project's AI work cost (cost.ts), counted by the hooks. */
+export interface ProjectCost {
+  tokens: number;
+  money?: number;
+}
+
 /** Every project's statistics added up, for Home and the Statistics page for every project. */
 export interface AllStats extends Omit<ProjectStats, "longest" | "perGoal"> {
   /** How far estimates have run off across the projects: each project's factor weighed by the steps it looked at. */
   estimates: Estimates;
+  /** The richer numbers for the range asked for (statsInsights.ts); missing when a project's hub is older. */
+  insights?: AllInsights;
+  /** Tokens (and money, when prices are set) the projects used; none until the hooks counted some. */
+  cost?: ProjectCost;
   longest: (ProjectStats["longest"][number] & { project: string; projectId: string })[];
   /** One line per project, the busiest of the last two weeks first. */
-  perProject: { id: string; name: string; done: number; open: number; goalsFinished: number; goalsOpen: number; spent: number; sideTrips: number; lastTwoWeeks: number; /** Steps finished in the last seven days. */ lastWeek: number }[];
+  perProject: { id: string; name: string; done: number; open: number; goalsFinished: number; goalsOpen: number; spent: number; sideTrips: number; lastTwoWeeks: number; /** Steps finished in the last seven days. */ lastWeek: number; /** Steps finished in each of the last 12 weeks, oldest first (empty from an older hub). */ trend: number[]; cost?: ProjectCost }[];
 }
 
-export function combineStats(projects: { id: string; name: string; stats: ProjectStats & { estimates?: Estimates } }[]): AllStats {
+export function combineStats(projects: { id: string; name: string; stats: ProjectStats & { estimates?: Estimates; insights?: Insights; cost?: ProjectCost } }[], range: StatsRange = 30): AllStats {
+  const withInsights = projects.flatMap((p) => (p.stats.insights ? [{ id: p.id, name: p.name, insights: p.stats.insights }] : []));
+  const costs = projects.flatMap((p) => (p.stats.cost ? [p.stats.cost] : []));
+  const money = costs.filter((c) => c.money !== undefined);
   const looked = projects.flatMap((p) => (p.stats.estimates ? [p.stats.estimates] : []));
   const weighed = looked.filter((e) => e.factor !== undefined && e.samples > 0);
   const weight = weighed.reduce((n, e) => n + e.samples, 0);
@@ -281,6 +299,8 @@ export function combineStats(projects: { id: string; name: string; stats: Projec
       factor: weight > 0 ? weighed.reduce((n, e) => n + e.factor! * e.samples, 0) / weight : undefined,
       samples: looked.reduce((n, e) => n + e.samples, 0),
     },
+    ...(withInsights.length > 0 ? { insights: combineInsights(withInsights, range) } : {}),
+    ...(costs.length > 0 ? { cost: { tokens: costs.reduce((n, c) => n + c.tokens, 0), ...(money.length > 0 ? { money: money.reduce((n, c) => n + c.money!, 0) } : {}) } } : {}),
     goals: { finished: sum((s) => s.goals.finished), open: sum((s) => s.goals.open), cancelled: sum((s) => s.goals.cancelled) },
     steps: { done: sum((s) => s.steps.done), open: sum((s) => s.steps.open), cancelled: sum((s) => s.steps.cancelled) },
     time: {
@@ -317,6 +337,8 @@ export function combineStats(projects: { id: string; name: string; stats: Projec
         sideTrips: s.drift.sideTrips,
         lastTwoWeeks: s.perDay.reduce((n, d) => n + d.count, 0),
         lastWeek: s.perDay.slice(-7).reduce((n, d) => n + d.count, 0),
+        trend: s.insights?.weekly.map((w) => w.count) ?? [],
+        ...(s.cost ? { cost: s.cost } : {}),
       }))
       .sort((a, b) => b.lastTwoWeeks - a.lastTwoWeeks || b.done - a.done),
   };

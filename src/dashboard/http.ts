@@ -48,6 +48,9 @@ import { defaultLinksFile } from "../sync/identity.js";
 import { type Background, startBackgroundSync } from "../sync/run.js";
 import { allProjects, findProjects } from "./workspace.js";
 import { calibration, combineStats, projectStats } from "../stats.js";
+import type { Prices } from "../cost.js";
+import { costPrices, costView } from "./routes/cost.js";
+import { type StatsRange, insights as rangeInsights, parseRange } from "../statsInsights.js";
 import { type RevealRunner, insideProject, revealCommand, runReveal } from "./reveal.js";
 
 export const DEFAULT_PORT = 4747;
@@ -146,6 +149,7 @@ export function dashboardApi(
   sessionOf?: (pid: number) => string | undefined,
   estimates: () => EstimateSettings = () => ({ learn: false, window: 20 }),
   lookup?: GoalLookup,
+  prices?: () => Prices,
 ) {
   const roadmapFile = `${PROGRESSOR_DIR}/${ROADMAP_FILE}`;
   // `roadmap` is passed in when the caller already read it, so a list of goals reads it once, not once per goal.
@@ -271,7 +275,7 @@ export function dashboardApi(
     },
     item: (ref: string) => project.getItem(ref),
     /** Statistics over every goal's steps and side trips (stats.ts); a goal whose plan cannot be read counts as empty. */
-    stats: () => {
+    stats: (range: StatsRange = 30) => {
       const goals = project.roadmap().goals.map((g) => {
         try {
           const plan = project.plan(g.id);
@@ -283,7 +287,24 @@ export function dashboardApi(
       const { learn, window } = estimates();
       // How far the estimates have run off, with or without the setting that adjusts the schedule by it.
       const looked = calibration(goals, new Date(), { window, min: MIN_SAMPLES });
-      return { ...projectStats(goals, new Date(), project.activity()), estimates: { learn, window, factor: looked.factor, samples: looked.samples } };
+      const now = new Date();
+      const activity = project.activity();
+      // Tokens the hooks counted, all time (the book keeps no dates); none until some were counted.
+      let cost: { tokens: number; money?: number } | undefined;
+      try {
+        const view = costView(project.costBook(), prices?.() ?? { input: 0, output: 0 });
+        const lines = [...Object.values(view.goals), view.other];
+        const tokens = lines.reduce((n, l) => n + l.tokens, 0);
+        if (tokens > 0) cost = { tokens, ...(view.priced ? { money: lines.reduce((n, l) => n + (l.money ?? 0), 0) } : {}) };
+      } catch {
+        cost = undefined;
+      }
+      return {
+        ...projectStats(goals, now, activity),
+        estimates: { learn, window, factor: looked.factor, samples: looked.samples },
+        insights: rangeInsights(goals, now, activity, range),
+        ...(cost ? { cost } : {}),
+      };
     },
   };
 }
@@ -589,7 +610,7 @@ class Hub {
           this.planSync?.changed();
         });
         this.projects.set(entry.id, {
-          api: dashboardApi(project, (pid) => sessionOfProcess(this.serversDir, pid), () => readSettings(this.settingsFile, project.root).estimates, this.goalLookup),
+          api: dashboardApi(project, (pid) => sessionOfProcess(this.serversDir, pid), () => readSettings(this.settingsFile, project.root).estimates, this.goalLookup, () => costPrices(project, this.settingsFile)),
           project,
           stop,
         });
@@ -619,22 +640,24 @@ class Hub {
 
   /** Every project with its Goals' progress, for the overview page. */
   /** Every project's statistics added up, for Home; a project whose plan cannot be read is left out. */
-  allStats() {
+  allStats(range: StatsRange = 30) {
     return combineStats(
       this.sync().flatMap((entry) => {
         try {
-          const stats = this.statsOf(entry);
+          const stats = this.statsOf(entry, range);
           return stats ? [{ id: entry.id, name: entry.name, stats }] : [];
         } catch {
           return [];
         }
       }),
+      range,
     );
   }
 
-  private statsOf(entry: ProjectEntry) {
+  /** One project's statistics for a range, kept per project and range while its plan does not change. */
+  private statsOf(entry: ProjectEntry, range: StatsRange = 30) {
     const api = this.projects.get(entry.id)?.api;
-    return api ? this.cachedFor("stats", entry.id, () => api.stats()) : undefined;
+    return api ? this.cachedFor(`stats:${range}`, entry.id, () => api.stats(range)) : undefined;
   }
 
   /** One project's milestones, planned beside actual (milestones.ts); none when they cannot be read. */
@@ -1237,7 +1260,7 @@ class Hub {
       if (path === "/api/projects") return json(res, 200, this.sync(url.searchParams.has("rescan") && !isCrossSite(req)));
       if (path === "/api/workspaces") return json(res, 200, listWorkspaces(this.registryFile));
       if (path === "/api/overview") return json(res, 200, this.overview());
-      if (path === "/api/stats") return json(res, 200, this.allStats());
+      if (path === "/api/stats") return json(res, 200, this.allStats(parseRange(url.searchParams.get("range"))));
       if (path === "/api/milestones") return json(res, 200, this.allMilestones());
       if (path === "/api/events") {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
@@ -1278,7 +1301,11 @@ class Hub {
         const api = this.projects.get(id)?.api;
         if (!api) return json(res, 404, { error: "No such project on the dashboard." });
         if (m[2] === "roadmap") return json(res, 200, api.roadmap());
-        if (m[2] === "stats") return json(res, 200, api.stats());
+        if (m[2] === "stats") {
+          const range = parseRange(url.searchParams.get("range"));
+          const entry = this.entries.find((e) => e.id === id);
+          return json(res, 200, entry ? this.statsOf(entry, range) : api.stats(range));
+        }
         if (m[2] === "item") {
           try {
             return json(res, 200, api.item(url.searchParams.get("ref") ?? ""));

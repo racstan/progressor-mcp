@@ -122,8 +122,8 @@ describe("statistics across every project", () => {
 
   it("gives a line per project, busiest first", () => {
     expect(all.perProject).toEqual([
-      { id: "a", name: "Shop", done: 4, open: 2, goalsFinished: 1, goalsOpen: 1, spent: shop.time.spent, sideTrips: 3, lastTwoWeeks: 3, lastWeek: 3 },
-      { id: "b", name: "Blog", done: 1, open: 0, goalsFinished: 0, goalsOpen: 1, spent: 30, sideTrips: 1, lastTwoWeeks: 1, lastWeek: 1 },
+      { id: "a", name: "Shop", done: 4, open: 2, goalsFinished: 1, goalsOpen: 1, spent: shop.time.spent, sideTrips: 3, lastTwoWeeks: 3, lastWeek: 3, trend: [] },
+      { id: "b", name: "Blog", done: 1, open: 0, goalsFinished: 0, goalsOpen: 1, spent: 30, sideTrips: 1, lastTwoWeeks: 1, lastWeek: 1, trend: [] },
     ]);
   });
 

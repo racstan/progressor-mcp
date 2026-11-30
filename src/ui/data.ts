@@ -1,5 +1,6 @@
 import { REMOVE_TIMED_OUT } from "./words.js";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { StatsRange } from "../statsInsights.js";
 import type { AllMilestonesView, AllStatsView, GoalView, InfoView, OverviewView, RoadmapView, SearchView, ServersView, StatsView } from "../dashboard/http.js";
 import type { CalendarEvent } from "../calendar.js";
 import type { FeedItem } from "../feed.js";
@@ -522,8 +523,8 @@ export function usePageStaleness(info: InfoView | undefined, connection: Connect
  * A project's statistics, fetched again whenever `version` changes (the page passes the roadmap it
  * shows, which is loaded again on every change); undefined while loading, null when it failed.
  */
-export function useStats(projectId: string, version: unknown): StatsView | null | undefined {
-  return useStatsAt<StatsView>(`/api/projects/${encodeURIComponent(projectId)}/stats`, version);
+export function useStats(projectId: string, version: unknown, range?: StatsRange): StatsView | null | undefined {
+  return useStatsAt<StatsView>(`/api/projects/${encodeURIComponent(projectId)}/stats${range === undefined ? "" : `?range=${range}`}`, version);
 }
 
 /** What happened in a project, newest first (feed.ts); fetched again whenever `version` changes. undefined while loading, null when it failed. */
@@ -533,8 +534,8 @@ export function useFeed(projectId: string, version: unknown): FeedItem[] | null 
 }
 
 /** Every project's statistics added up, for Home; fetched again whenever `version` (the overview Home shows) changes. */
-export function useAllStats(version: unknown): AllStatsView | null | undefined {
-  return useStatsAt<AllStatsView>("/api/stats", version);
+export function useAllStats(version: unknown, range?: StatsRange): AllStatsView | null | undefined {
+  return useStatsAt<AllStatsView>(range === undefined ? "/api/stats" : `/api/stats?range=${range}`, version);
 }
 
 /** Every project's milestones, for Home's Coming up; fetched again whenever `version` (the overview Home shows) changes. */

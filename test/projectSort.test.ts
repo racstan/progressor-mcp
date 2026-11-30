@@ -29,6 +29,6 @@ describe("the per-project table's order", () => {
     expect(nextSort({ key: "name", dir: "asc" }, "done")).toEqual({ key: "done", dir: "desc" });
   });
   it("names every column once", () => {
-    expect(PROJECT_COLUMNS.map((c) => c.key)).toEqual(["name", "done", "open", "spent", "lastTwoWeeks", "sideTrips"]);
+    expect(PROJECT_COLUMNS.map((c) => c.key)).toEqual(["name", "done", "open", "spent", "lastTwoWeeks", "sideTrips", "cost"]);
   });
 });
