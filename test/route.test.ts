@@ -121,6 +121,17 @@ describe("the pages for every project (moved off Home)", () => {
 
 import { initialRoute } from "../src/ui/route.js";
 
+describe("the Statistics page for every project", () => {
+  it("has its own address and title, and belongs to no one project", () => {
+    expect(routeFromHash("#/statistics")).toEqual({ page: "statistics" });
+    expect(PAGE_TITLE.statistics).toBe("Statistics");
+    expect(everyProjectPage("statistics")).toBe(true);
+    expect(projectPage("statistics")).toBe(false);
+    expect(pageHeading("statistics", "Bindery")).toBe("Statistics");
+    expect(breadcrumbs({ page: "statistics" })).toEqual([{ label: "Home", to: "home" }, { label: "Statistics" }]);
+  });
+});
+
 describe("the page a link opens", () => {
   it("is the project's Dashboard for a link to a project with no hash, not a goal picked by itself", () => {
     expect(initialRoute("", "progressor-8a0c1b")).toEqual({ page: "dashboard" });

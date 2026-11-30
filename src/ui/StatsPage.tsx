@@ -41,7 +41,7 @@ export function StatsPage({ projectId, roadmap, onOpenGoal, heading }: { project
         <p className="quiet">The numbers could not be loaded. Try Refresh.</p>
       ) : (
         <>
-          <Stats stats={stats} onOpenGoal={onOpenGoal} />
+          <Stats stats={stats} onOpenGoal={onOpenGoal} onOpenLongest={(l) => onOpenGoal(l.goal)} />
           <GoalCosts projectId={projectId} roadmap={roadmap} onOpenGoal={onOpenGoal} />
         </>
       )}
@@ -77,13 +77,16 @@ function GoalCosts({ projectId, roadmap, onOpenGoal }: { projectId: string; road
   );
 }
 
-function Stats({ stats: s, onOpenGoal }: { stats: StatsView; onOpenGoal: (id: string) => void }) {
+/** What the numbers need: a project's StatsView, or every project's (which has no goal list, and says which project each long step is in). */
+export type ShownStats = Omit<StatsView, "perGoal" | "longest"> & { perGoal?: StatsView["perGoal"]; longest: (StatsView["longest"][number] & { project?: string; projectId?: string })[] };
+
+export function Stats({ stats: s, onOpenGoal, onOpenLongest, scope = "goal" }: { stats: ShownStats; onOpenGoal?: (id: string) => void; onOpenLongest?: (l: ShownStats["longest"][number]) => void; scope?: "goal" | "project" }) {
   const fortnight = s.perDay.reduce((n, d) => n + d.count, 0);
   return (
     <>
       <div className="stat-tiles">
         <Tile value={String(s.steps.done)} label="Steps done" sub={`${s.steps.open} to go · ${s.steps.cancelled} cancelled`} />
-        <Tile value={time(s.time.spent)} label="Time worked" sub="While work was going on; overlaps once" />
+        <Tile value={time(s.time.spent)} label="Time worked" sub={scope === "project" ? "Added up per project; overlaps once in each" : "While work was going on; overlaps once"} />
         <Tile value={String(s.goals.finished)} label="Goals finished" sub={`${s.goals.open} open · ${s.goals.cancelled} cancelled`} />
         <Tile value={String(s.drift.sideTrips)} label={s.drift.sideTrips === 1 ? "Side trip" : "Side trips"} sub={`In ${s.drift.goalsWithSideTrips} of ${plural(s.drift.goals, "goal")}`} />
       </div>
@@ -123,8 +126,8 @@ function Stats({ stats: s, onOpenGoal }: { stats: StatsView; onOpenGoal: (id: st
           <ol className="stat-list">
             {s.longest.map((l) => (
               <li key={`${l.goal}/${l.id}`}>
-                <button className="linkrow" onClick={() => onOpenGoal(l.goal)} title={`Open the goal "${l.goalTitle}"`}>
-                  <span className="t">{l.title}<small>{l.goalTitle}</small></span>
+                <button className="linkrow" onClick={() => onOpenLongest?.(l)} title={`Open the goal "${l.goalTitle}"${l.project ? ` in ${l.project}` : ""}`}>
+                  <span className="t">{l.title}<small>{l.project ? `${l.project} · ` : ""}{l.goalTitle}</small></span>
                   <span className="v">{time(l.spent)}{l.estimate !== undefined && <small>estimated {time(l.estimate)}</small>}</span>
                 </button>
               </li>
@@ -133,7 +136,7 @@ function Stats({ stats: s, onOpenGoal }: { stats: StatsView; onOpenGoal: (id: st
         </section>
       )}
 
-      {s.perGoal.length > 0 && <EachGoal goals={s.perGoal} onOpenGoal={onOpenGoal} />}
+      {s.perGoal && s.perGoal.length > 0 && onOpenGoal && <EachGoal goals={s.perGoal} onOpenGoal={onOpenGoal} />}
     </>
   );
 }

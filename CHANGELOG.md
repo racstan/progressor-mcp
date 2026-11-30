@@ -4,6 +4,7 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 
 ## Unreleased
 
+- **Statistics for every project.** A **Statistics** page under **For every project** in the sidebar adds up every project's numbers: time worked, steps finished each day, how the estimates held up, side trips and the longest steps. **Each project** below it is a table (steps done, steps to go, time worked, the last two weeks, side trips) you can sort by any column, and a project's name opens its own Dashboard.
 - **A smaller coffee button and a Help link to GitHub.** **Buy me a coffee** in the top bar is now a small icon; a click opens a little box with the link and a **Go** button (Escape or a click outside closes it). The **?** Help menu gets **Progressor on GitHub**, for the README and features.
 - **Work on other projects from any folder.** With the new setting **Work on other projects from any folder** (Settings › Other projects, on by default), your AI can claim, work on and finish a goal in another project without opening that folder, and start a plan in a folder you name (`start_project`, which refuses a folder that does not exist). A goal a live chat in that project holds is never taken. Turn it off and only the old limits apply.
 - **A goal with every step done no longer reads as paused.** If a chat ended or let go of a goal whose steps are all done, it now reads as built and waiting on your tests (or as finished when there is nothing left to try), so your AI does not think work is left.

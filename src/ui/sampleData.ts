@@ -120,6 +120,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
    }
   ],
   "/api/stats": {
+   "estimates": { "learn": true, "window": 20, "factor": 0.9, "samples": 8 },
    "goals": {
     "finished": 3,
     "open": 3,

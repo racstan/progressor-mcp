@@ -170,6 +170,10 @@ A goal that finishes turns green and gets a green dot until you've looked at it;
 
 If you use Progressor in several projects, click the project name at the top of the sidebar to switch, or pick **🗂 All projects** for an overview of every project at once.
 
+## Statistics for every project
+
+**Statistics**, in the sidebar under **For every project** (`#/statistics`), shows what a project's own Dashboard shows, added up across every project on the dashboard: steps done, time worked, goals finished, side trips, steps finished each day for two weeks, how the estimates held up (each project weighed by the steps it looked at), how the side trips ended, and the five longest steps (each with its project; a click opens that goal). Below is **Each project**, a table with a line per project: steps done, steps to go, time worked, steps finished in the last two weeks and side trips. A click on a column heading sorts by it (a second click flips the order; your choice is kept in this browser), and a project's name opens its own Dashboard. The numbers are worked out once per project and kept until its plan changes, so the page opens at once however many projects there are.
+
 ## Rules and notes for every project
 
 Three pages in the sidebar under **For every project** (below Home and Settings) hold what your AI should remember in every project and anywhere it uses Progressor on this computer, even in a folder with no plan yet:

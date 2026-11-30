@@ -249,19 +249,37 @@ export function calibration(goals: StatsGoal[], now: Date, { window, min }: { wi
 }
 
 /** Every project's statistics added up, for Home. */
+export interface Estimates {
+  learn: boolean;
+  window: number;
+  factor: number | undefined;
+  samples: number;
+}
+
 export interface AllStats extends Omit<ProjectStats, "longest" | "perGoal"> {
+  /** How far estimates have run off across the projects: each project's factor weighed by the steps it looked at. */
+  estimates: Estimates;
   longest: (ProjectStats["longest"][number] & { project: string; projectId: string })[];
   /** One line per project, the busiest of the last two weeks first. */
   perProject: { id: string; name: string; done: number; open: number; goalsFinished: number; goalsOpen: number; spent: number; sideTrips: number; lastTwoWeeks: number; /** Steps finished in the last seven days. */ lastWeek: number }[];
 }
 
-export function combineStats(projects: { id: string; name: string; stats: ProjectStats }[]): AllStats {
+export function combineStats(projects: { id: string; name: string; stats: ProjectStats & { estimates?: Estimates } }[]): AllStats {
+  const looked = projects.flatMap((p) => (p.stats.estimates ? [p.stats.estimates] : []));
+  const weighed = looked.filter((e) => e.factor !== undefined && e.samples > 0);
+  const weight = weighed.reduce((n, e) => n + e.samples, 0);
   const sum = (f: (s: ProjectStats) => number) => projects.reduce((n, p) => n + f(p.stats), 0);
   const days = new Map<string, number>();
   for (const p of projects) for (const d of p.stats.perDay) days.set(d.day, (days.get(d.day) ?? 0) + d.count);
   const endings: Record<DetourStatus, number> = { "merged back": 0, returned: 0, recalibrated: 0, open: 0 };
   for (const p of projects) for (const k of Object.keys(endings) as DetourStatus[]) endings[k] += p.stats.drift.endings[k];
   return {
+    estimates: {
+      learn: looked.some((e) => e.learn),
+      window: Math.max(0, ...looked.map((e) => e.window)),
+      factor: weight > 0 ? weighed.reduce((n, e) => n + e.factor! * e.samples, 0) / weight : undefined,
+      samples: looked.reduce((n, e) => n + e.samples, 0),
+    },
     goals: { finished: sum((s) => s.goals.finished), open: sum((s) => s.goals.open), cancelled: sum((s) => s.goals.cancelled) },
     steps: { done: sum((s) => s.steps.done), open: sum((s) => s.steps.open), cancelled: sum((s) => s.steps.cancelled) },
     time: {

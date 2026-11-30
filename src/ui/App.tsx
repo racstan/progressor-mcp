@@ -18,6 +18,7 @@ import { HandoffsPage } from "./HandoffsPage.js";
 import { CalendarPage } from "./CalendarPage.js";
 import { PAGE_HASH, PAGE_TITLE, type Page, type Route, breadcrumbs, everyProjectPage, initialRoute, newHash, pageHeading, routeFromHash, tabTitle } from "./route.js";
 import { EverywherePage } from "./EverywherePage.js";
+import { AllStatsPage } from "./AllStatsPage.js";
 import { Breadcrumbs } from "./Breadcrumbs.js";
 import { ErrorBoundary } from "./ErrorBoundary.js";
 import { describeSystem, ISSUES_URL, REPO_URL, issueUrl } from "./feedback.js";
@@ -535,6 +536,8 @@ export function App() {
   const heading = page === "goal" ? "" : pageHeading(page, project?.name);
   const main = page === "settings" ? (
     <Settings ctx={settingsContext} />
+  ) : page === "statistics" ? (
+    <AllStatsPage onOpenProject={(id) => { pickProject(id); openPage("dashboard"); }} onOpenGoal={(id, goal) => pickProject(id, goal)} version={overview} />
   ) : page === "rules" || page === "computer" || page === "me" ? (
     <EverywherePage page={page} />
   ) : error && !projects ? (
@@ -746,6 +749,9 @@ export function App() {
                 <h3>For every project</h3>
                 <button className="side-link" aria-current={page === "rules"} onClick={() => openPage("rules")} title="Rules your AI follows in every project, before each project's own">
                   <Icon name="list" /> {PAGE_TITLE.rules}
+                </button>
+                <button className="side-link" aria-current={page === "statistics"} onClick={() => openPage("statistics")} title="Time worked, steps per day, estimates and side trips across all your projects">
+                  <Icon name="chart" /> {PAGE_TITLE.statistics}
                 </button>
                 <button className="side-link" aria-current={page === "computer"} onClick={() => openPage("computer")} title="Facts about your setup your AI should know everywhere">
                   <Icon name="computer" /> {PAGE_TITLE.computer}

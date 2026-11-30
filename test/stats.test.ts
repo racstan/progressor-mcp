@@ -127,6 +127,18 @@ describe("statistics across every project", () => {
     ]);
   });
 
+  it("weighs how far estimates ran off by the steps each project looked at", () => {
+    const withEst = (factor: number | undefined, samples: number, learn = true) => ({ ...blog, estimates: { learn, window: 20, factor, samples } });
+    const mixed = combineStats([
+      { id: "a", name: "Shop", stats: withEst(2, 10) },
+      { id: "b", name: "Blog", stats: withEst(1, 30) },
+      { id: "c", name: "New", stats: withEst(undefined, 2, false) },
+    ]);
+    expect(mixed.estimates).toEqual({ learn: true, window: 20, factor: 1.25, samples: 42 });
+    expect(combineStats([{ id: "c", name: "New", stats: withEst(undefined, 2) }]).estimates.factor).toBeUndefined();
+    expect(all.estimates).toEqual({ learn: false, window: 0, factor: undefined, samples: 0 });
+  });
+
   it("is all zeros with no projects", () => {
     const none = combineStats([]);
     expect(none.steps).toEqual({ done: 0, open: 0, cancelled: 0 });
