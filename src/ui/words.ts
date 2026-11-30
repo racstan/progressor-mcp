@@ -498,7 +498,9 @@ export function estimateWords(c: { steps: number; estimated: number; spent: numb
  * How good the estimates have been, for the card on the Dashboard page, in plain words: how far off
  * they run, and whether Progressor allows for it. `factor` is undefined until enough steps are finished.
  */
-export function estimateQuality(e: { learn: boolean; window: number; factor: number | undefined; samples: number }): string[] {
+export function estimateQuality(e: { learn: boolean; window: number; factor: number | undefined; samples: number } | undefined): string[] {
+  // a dashboard still running an older version sends statistics without this part
+  if (!e) return ["Not known yet: restart your AI's app so the dashboard runs the new version."];
   if (e.factor === undefined) return [`Too early to say: ${e.samples} of the 5 finished steps needed have both an estimate and a time.`];
   const f = e.factor;
   const how =

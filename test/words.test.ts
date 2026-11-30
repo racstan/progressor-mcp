@@ -237,6 +237,8 @@ describe("the schedule in plain words", () => {
   it("tells in plain words how good the estimates are", () => {
     expect(estimateQuality({ learn: true, window: 20, factor: undefined, samples: 3 })).toEqual(["Too early to say: 3 of the 5 finished steps needed have both an estimate and a time."]);
     expect(estimateQuality({ learn: true, window: 20, factor: 1.4, samples: 20 }).join(" ")).toContain("about 1.4× as long as estimated");
+    // a dashboard still running an older version sends statistics without this part: say so, don't fail the page
+    expect(estimateQuality(undefined)).toEqual(["Not known yet: restart your AI's app so the dashboard runs the new version."]);
     expect(estimateQuality({ learn: false, window: 20, factor: 1.4, samples: 20 }).join(" ")).toContain("switched off");
     expect(estimateQuality({ learn: true, window: 20, factor: 1.1, samples: 8 })[0]).toBe("Estimates have been about right.");
   });
