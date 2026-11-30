@@ -248,7 +248,7 @@ export function calibration(goals: StatsGoal[], now: Date, { window, min }: { wi
   return { factor: Math.min(3, Math.max(0.5, median)), samples: recent.length };
 }
 
-/** Every project's statistics added up, for Home. */
+/** How a project's estimates are learned and how far they run off (calibration). */
 export interface Estimates {
   learn: boolean;
   window: number;
@@ -256,6 +256,7 @@ export interface Estimates {
   samples: number;
 }
 
+/** Every project's statistics added up, for Home and the Statistics page for every project. */
 export interface AllStats extends Omit<ProjectStats, "longest" | "perGoal"> {
   /** How far estimates have run off across the projects: each project's factor weighed by the steps it looked at. */
   estimates: Estimates;
