@@ -6,7 +6,8 @@ import type { Usage } from "./cost.js";
 export function tokenWords(n: number): string {
   if (n < 1000) return `${n} tokens`;
   if (n < 1_000_000) return `${Math.round(n / 1000)}k tokens`;
-  return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M tokens`;
+  if (n < 1_000_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M tokens`;
+  return `${(n / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}B tokens`;
 }
 
 /** Prices per million tokens, as the AI's provider charges them. */

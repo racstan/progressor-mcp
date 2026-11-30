@@ -103,6 +103,8 @@ describe("in plain words", () => {
     expect(tokenWords(950)).toBe("950 tokens");
     expect(tokenWords(12_400)).toBe("12k tokens");
     expect(tokenWords(3_450_000)).toBe("3.5M tokens");
+    expect(tokenWords(3_991_400_000)).toBe("4B tokens");
+    expect(tokenWords(12_300_000_000)).toBe("12.3B tokens");
   });
 
   it("prices tokens like the API: cache writes at 1.25 times input, cache reads at a tenth", () => {

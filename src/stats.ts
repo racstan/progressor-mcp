@@ -202,11 +202,14 @@ export function projectStats(goals: StatsGoal[], now: Date, activity?: number[])
       stepsCancelled: tasks.filter(({ t }) => t.status === "dropped").length,
     },
     perDay: days.map((day) => ({ day, count: perDay.get(day)! })),
+    // each step's working time (as time worked counts it), not the clock from start to finish, which runs through nights
     longest: tasks
       .filter(({ t }) => isDone(t) && t.spent > 0)
-      .sort((a, b) => b.t.spent - a.t.spent)
+      .map(({ goal, t }) => ({ goal, t, spent: timeOn([t]) }))
+      .filter((x) => x.spent > 0)
+      .sort((a, b) => b.spent - a.spent)
       .slice(0, LONGEST)
-      .map(({ goal, t }) => ({ goal: goal.id, goalTitle: goal.title, id: t.id, title: t.title, spent: t.spent, estimate: t.estimate })),
+      .map(({ goal, t, spent }) => ({ goal: goal.id, goalTitle: goal.title, id: t.id, title: t.title, spent, estimate: t.estimate })),
     perGoal: kept.map((g) => {
       const live = g.tasks.filter((t) => t.status !== "dropped");
       const estimates = live.filter((t) => t.estimate !== undefined);

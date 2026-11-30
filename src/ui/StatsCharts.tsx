@@ -165,7 +165,7 @@ export function EstimateChart({ fit }: { fit: ShownInsights["estimateFit"] }) {
       <ul className="fit" aria-label="Steps by how they came out against their estimates">
         {fit.buckets.map((b) => (
           <li key={b.id} title={`${plural(b.count, "step")} finished ${b.id === "about right" ? "about right" : `${b.id} than estimated`}`}>
-            <span className="l">{b.id}</span>
+            <span className="l">{b.id[0]!.toUpperCase() + b.id.slice(1)}</span>
             <span className="t"><i className={`fit-bar k${BUCKETS.indexOf(b.id)}`} style={{ width: `${(100 * b.count) / max}%` }} data-empty={b.count === 0 || undefined} /></span>
             <span className="v">{b.count}</span>
           </li>

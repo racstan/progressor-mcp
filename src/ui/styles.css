@@ -1741,7 +1741,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 
 .fit { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: var(--s2); }
 .fit li { display: grid; grid-template-columns: 96px 1fr 28px; gap: var(--s3); align-items: center; font-size: var(--t-s); }
-.fit .l { color: var(--ink); font-weight: 600; text-transform: capitalize; }
+.fit .l { color: var(--ink); font-weight: 600; }
 .fit .t { display: block; height: 16px; border-bottom: 1px solid var(--line); }
 .fit .v { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
 .fit-bar { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; transition: width .4s var(--ease); }

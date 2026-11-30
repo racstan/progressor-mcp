@@ -68,6 +68,16 @@ describe("time worked on the Dashboard page", () => {
     expect(s.time.spent).toBe(120);
     expect(s.perGoal.map((g) => g.spent)).toEqual([120, 60]);
   });
+
+  it("lists the longest steps by their working time, not the clock from start to finish", () => {
+    // a: 600 minutes on the clock but only 120 of work; b: 90 minutes of steady work
+    const goals: StatsGoal[] = [
+      { id: "a", title: "A", status: "done", detours: [], tasks: [{ id: "t1", title: "Overnight", status: "done", spent: 600, startedAt: iso(0), finishedAt: iso(600) }] },
+      { id: "b", title: "B", status: "done", detours: [], tasks: [{ id: "t1", title: "Steady", status: "done", spent: 90, startedAt: iso(1000), finishedAt: iso(1090) }] },
+    ];
+    const s = projectStats(goals, new Date(min(2000)), [...every5(0, 55), ...every5(540, 595), ...every5(1000, 1090)]);
+    expect(s.longest.map((l) => [l.title, l.spent])).toEqual([["Overnight", 120], ["Steady", 90]]);
+  });
 });
 
 describe("the clock while a step waits", () => {
