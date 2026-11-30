@@ -36,6 +36,8 @@ export interface CostBook {
   other: Usage;
   /** When the AI was replying in this project: 5-minute marks (ms since 1970, each the start of its 5 minutes), sorted, each once. */
   active?: number[];
+  /** Tokens used each day (all kinds, as totalTokens counts them), by local day "2026-11-30". Kept from the version that added it; older days are read back from the chats once (pastDaily). */
+  daily?: Record<string, number>;
 }
 
 /** How long one activity mark covers. */
@@ -71,6 +73,60 @@ export function pastActivity(book: CostBook): number[] | undefined {
     for (const line of text.split("\n")) if (ASSISTANT.test(line)) addActivity(found, TIMESTAMP.exec(line)?.[1]);
   }
   return found.active!;
+}
+
+/** A time's local day as "2026-11-30". */
+export function localDay(ms: number): string {
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/** Adds a reply's tokens to its day; a time that cannot be read adds nothing. */
+export function addDaily(book: CostBook, at: unknown, tokens: number): void {
+  const ms = typeof at === "string" ? Date.parse(at) : NaN;
+  if (Number.isNaN(ms) || tokens <= 0) return;
+  const daily = (book.daily ??= {});
+  const day = localDay(ms);
+  daily[day] = (daily[day] ?? 0) + tokens;
+}
+
+/**
+ * For a book from before tokens per day were kept: each day's tokens, read back once from the chats it
+ * lists (up to where each was read), a reply counted once. Undefined when the book has them already.
+ * Done outside the plan's lock, like pastActivity.
+ */
+export function pastDaily(book: CostBook): Record<string, number> | undefined {
+  if (book.daily !== undefined) return undefined;
+  const found: CostBook = emptyBook();
+  for (const [file, place] of Object.entries(book.chats)) {
+    let text: string;
+    try {
+      const fd = openSync(file, "r");
+      try {
+        const buf = Buffer.alloc(Math.min(place.offset, fstatSync(fd).size));
+        readSync(fd, buf, 0, buf.length, 0);
+        text = buf.toString("utf8");
+      } finally {
+        closeSync(fd);
+      }
+    } catch {
+      continue;
+    }
+    let lastId: string | undefined;
+    for (const line of text.split("\n")) {
+      if (!ASSISTANT.test(line)) continue;
+      try {
+        const entry = JSON.parse(line) as { timestamp?: unknown; message?: { id?: unknown; usage?: Record<string, unknown> } };
+        const id = typeof entry.message?.id === "string" ? entry.message.id : undefined;
+        if (entry.message?.usage && (!id || id !== lastId)) addDaily(found, entry.timestamp, totalTokens(usageOf(entry.message.usage)));
+        if (id) lastId = id;
+      } catch {
+        // a line that cannot be read adds nothing
+      }
+    }
+  }
+  return found.daily ?? {};
 }
 
 /** Records that the AI replied at `at` (an ISO time); a time that cannot be read records nothing. */
@@ -116,6 +172,13 @@ export function goalCost(book: CostBook, goalId: string): Usage {
 }
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+
+const usageOf = (u: Record<string, unknown>): Usage => ({
+  input: num(u.input_tokens),
+  output: num(u.output_tokens),
+  cacheWrite: num(u.cache_creation_input_tokens),
+  cacheRead: num(u.cache_read_input_tokens),
+});
 
 /** The Progressor tool a tool call is, such as "start_task" from "mcp__progressor__start_task". */
 function progressorTool(name: unknown): string | undefined {
@@ -186,12 +249,8 @@ function addLine(book: CostBook, place: ChatPlace, line: string, fallback?: Cost
   const m = entry.message;
   const id = typeof m.id === "string" ? m.id : undefined;
   if (m.usage && (!id || id !== place.lastId)) {
-    const u: Usage = {
-      input: num(m.usage.input_tokens),
-      output: num(m.usage.output_tokens),
-      cacheWrite: num(m.usage.cache_creation_input_tokens),
-      cacheRead: num(m.usage.cache_read_input_tokens),
-    };
+    const u = usageOf(m.usage);
+    addDaily(book, entry.timestamp, totalTokens(u));
     const at = place.goal ? place : fallback?.goal ? fallback : undefined;
     if (at?.goal) {
       const g = (book.goals[at.goal] ??= { usage: noUsage(), steps: {} });
@@ -255,7 +314,11 @@ export function readBook(file: string): CostBook {
     const data = JSON.parse(readFileSync(file, "utf8")) as Partial<CostBook>;
     if (data?.version !== 1 || typeof data.goals !== "object" || typeof data.chats !== "object") return emptyBook();
     const active = Array.isArray(data.active) ? data.active.filter((n): n is number => typeof n === "number" && Number.isFinite(n)) : undefined;
-    return { version: 1, chats: data.chats ?? {}, goals: data.goals ?? {}, other: { ...noUsage(), ...data.other }, ...(active ? { active } : {}) };
+    const daily =
+      data.daily && typeof data.daily === "object" && !Array.isArray(data.daily)
+        ? Object.fromEntries(Object.entries(data.daily).filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === "number" && Number.isFinite(v) && v >= 0))
+        : undefined;
+    return { version: 1, chats: data.chats ?? {}, goals: data.goals ?? {}, other: { ...noUsage(), ...data.other }, ...(active ? { active } : {}), ...(daily ? { daily } : {}) };
   } catch {
     return emptyBook();
   }

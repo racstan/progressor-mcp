@@ -808,7 +808,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .stat-tile .s { font-size: var(--t-s); color: var(--muted); }
 .stat-lead { margin: 0 0 var(--s2); }
 .bars { display: grid; grid-template-columns: repeat(var(--bar-days, 14), 1fr); gap: 2px; height: 180px; padding: 0 0 0; border-bottom: 2px solid var(--ink); margin-top: var(--s3); }
-.bar-col { display: grid; grid-template-rows: 18px 1fr; min-width: 0; position: relative; cursor: default; }
+.bar-col { display: grid; grid-template-rows: 18px 1fr; grid-template-columns: minmax(0, 1fr); min-width: 0; position: relative; cursor: default; }
 .bar-col .n { font-size: var(--t-s); font-weight: 600; text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; }
 .bar-col .track { display: flex; align-items: flex-end; justify-content: center; }
 .bar-col .bar { width: min(28px, 70%); background: var(--ink); border-radius: 4px 4px 0 0; transform-origin: bottom; animation: grow .45s var(--ease) backwards; transition: opacity .15s; }
@@ -817,7 +817,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .bars:hover .bar-col:hover .bar { opacity: 1; }
 .bar-col.today .bar { background: repeating-linear-gradient(135deg, var(--ink) 0 3px, var(--muted) 3px 6px); }
 .bar-col .d { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: var(--t-s); color: var(--muted); }
-.bar-col:hover::after { content: attr(title); position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 5;
+.bar-col:hover::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 5;
   background: var(--ink); color: var(--bg); font-size: var(--t-s); padding: 3px 8px; border-radius: var(--r-s); pointer-events: none; }
 .stats .section:has(.bars) { padding-bottom: var(--s5); }
 @keyframes grow { from { transform: scaleY(0); } to { transform: none; } }
@@ -1769,3 +1769,12 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 :root[data-theme="vibrant"] .spark circle { fill: var(--ch1); }
 @media (max-width: 560px) { .fit li { grid-template-columns: 78px 1fr 24px; } .range-pick .choice button { padding: 6px 6px; } }
 @media (prefers-reduced-motion: reduce) { .stack, .fit-bar { animation: none; transition: none; } }
+
+/* The daily chart (Show picker): up to a year of bars, so a thinner gap and labels that may run over their bar */
+.show-pick { margin-top: var(--s3); }
+.stats .section .show-pick + .stat-lead { margin-top: var(--s3); }
+.bars.daily { gap: 1px; }
+.bars.daily .bar-col .n { white-space: nowrap; overflow: visible; }
+.bars.daily .bar-col .d { font-size: 11px; }
+/* a long number above the tallest bar must not make its column wider than the others (it widened and shifted that bar): centred on the bar, running over both sides */
+.bar-col .n { display: flex; justify-content: center; white-space: nowrap; }

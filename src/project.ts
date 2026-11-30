@@ -50,7 +50,7 @@ import { unsafeRoot } from "./root.js";
 import { type Routine, dueRoutines, formatEvery, nextAfter, nextDue, parseEvery, splitStep } from "./routines.js";
 import { formatDuration, parseDuration } from "./estimate.js";
 import { type Readiness, readiness } from "./readiness.js";
-import { COST_DIR, COST_FILE, type CostBook, type CostFallback, collectChat, pastActivity, readBook, writeBook } from "./cost.js";
+import { COST_DIR, COST_FILE, type CostBook, type CostFallback, collectChat, pastActivity, pastDaily, readBook, writeBook } from "./cost.js";
 import { type Claim, type Goal, GOAL_BUNDLES, GOAL_FOR_LAUNCH, GOAL_FROM_ROUTINE, GOAL_RELEASE, GOAL_WAITS_ON, GOALS, IDEAS, type Idea, ROADMAP_REF, STANDING_INSTRUCTIONS, Roadmap, type StandingInstruction, helperLimit, ruleLimit } from "./roadmap.js";
 import { type Actor, type DateScope, stampDates } from "./dates.js";
 import { type Schedule, computeSchedule, helperCount } from "./schedule.js";
@@ -90,6 +90,9 @@ export interface SessionIdentity {
 export function hostName(name: string = hostname()): string {
   return name.trim().replace(/\s+/g, "-") || "unknown";
 }
+
+/** History labels of changes Progressor makes by itself: left out of the signs of work (Project.activity). */
+const AUTOMATIC_LABELS = new Set(["get_status", "status", "check-up"]);
 
 export interface ProjectOptions {
   /** The project folder; progress lives in `<root>/.progressor`. */
@@ -920,23 +923,57 @@ export class Project {
   }
 
   /**
+   * Tokens used each day (local day "2026-11-30" to total), from the cost book. A book from before they
+   * were kept has them read back from its chats once (pastDaily) and saved.
+   */
+  dailyTokens(): Record<string, number> {
+    const book = this.costBook();
+    if (book.daily) return book.daily;
+    const past = pastDaily(book);
+    if (!past || Object.keys(book.chats).length === 0) return past ?? {};
+    try {
+      withLock(
+        this.root,
+        () => {
+          const now = this.costBook();
+          if (now.daily) return;
+          now.daily = past;
+          writeBook(this.path(COST_DIR, COST_FILE), now);
+        },
+        { timeoutMs: 1000 },
+      );
+    } catch {
+      // a busy plan: saved another time
+    }
+    return past;
+  }
+
+  /**
    * Every sign that work was going on in this project, as ms times, sorted: the AI's replies (5-minute
    * marks the hooks keep), the plan's history, and when goals, steps, decisions, notes and hand tests
    * were added, started, changed or finished. Time worked counts only time near these (stats.ts).
    */
   activity(): number[] {
     const times: number[] = [];
+    // Dates the plan stamps on its own pages; kept apart so those made by Progressor itself can go.
+    const stamps: number[] = [];
     const add = (s: string | undefined) => {
       const ms = s ? Date.parse(s) : NaN;
-      if (!Number.isNaN(ms)) times.push(ms);
+      if (!Number.isNaN(ms)) stamps.push(ms);
     };
+    // What a status call changes by itself (routines, repeating goals, stale claims, helper states) is
+    // no sign that anyone was working: it happens when a chat opens or the dashboard starts.
+    const automatic: number[] = [];
     try {
       times.push(...this.replyActivity());
     } catch {
       // no marks from replies
     }
     try {
-      for (const h of listHistory(this.historyDir)) add(h.at);
+      for (const h of listHistory(this.historyDir)) {
+        if (AUTOMATIC_LABELS.has(h.label)) automatic.push(Date.parse(h.at));
+        else add(h.at);
+      }
     } catch {
       // no history
     }
@@ -955,6 +992,9 @@ export class Project {
         add(item.updated?.at);
       }
     }
+    // the pages a housekeeping change stamped carry the same moment as its history entry
+    const own = (ms: number) => automatic.some((x) => Math.abs(x - ms) <= 2000);
+    times.push(...stamps.filter((ms) => !own(ms)));
     return times.sort((a, b) => a - b);
   }
 
@@ -966,8 +1006,11 @@ export class Project {
     try {
       // reply times from before they were kept, read back once outside the lock (pastActivity)
       let past: number[] | undefined;
+      let pastDays: Record<string, number> | undefined;
       try {
-        past = pastActivity(this.costBook());
+        const old = this.costBook();
+        past = pastActivity(old);
+        pastDays = pastDaily(old);
       } catch {
         past = undefined;
       }
@@ -976,6 +1019,7 @@ export class Project {
         () => {
           const book = this.costBook();
           book.active ??= past ?? [];
+          book.daily ??= pastDays ?? {};
           collectChat(book, transcript, fallback);
           writeBook(this.path(COST_DIR, COST_FILE), book);
           this.ignoreLocal(COST_DIR, "How many tokens each goal used, counted on this computer");

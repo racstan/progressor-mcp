@@ -25,6 +25,18 @@ export interface Pair {
 export const BUCKETS = ["much faster", "faster", "about right", "slower", "much slower"] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
+/** One day on the daily chart: steps and goals finished, minutes of work going on, tokens used. */
+export interface DayRow {
+  day: string;
+  steps: number;
+  goals: number;
+  minutes: number;
+  tokens: number;
+}
+
+/** The longest stretch the daily chart shows for all time. */
+const MAX_DAILY_DAYS = 366;
+
 export interface Insights {
   range: StatsRange;
   tiles: { steps: Pair; time: Pair; goals: Pair };
@@ -34,6 +46,8 @@ export interface Insights {
   calendar: { day: string; minutes: number; steps: number }[];
   /** Minutes of work going on in each hour of the day (0 to 23), over the period. */
   hours: number[];
+  /** Every day of the period, oldest first, ending today (for all time: from the first day with anything, at most a year back): what happened each day. */
+  daily: DayRow[];
   estimateFit: {
     total: number;
     buckets: { id: Bucket; count: number }[];
@@ -105,7 +119,7 @@ function timeBetween(stretches: [number, number][], activity: number[] | undefin
   return Math.round(ms / 60_000);
 }
 
-export function insights(goals: StatsGoal[], now: Date, activity: number[] | undefined, range: StatsRange): Insights {
+export function insights(goals: StatsGoal[], now: Date, activity: number[] | undefined, range: StatsRange, tokensPerDay?: Record<string, number>): Insights {
   const tomorrow = addDays(startOfDay(now), 1).getTime();
   const from = range === "all" ? -Infinity : addDays(startOfDay(now), -(range - 1)).getTime();
   const before = range === "all" ? undefined : { from: addDays(startOfDay(now), -(2 * range - 1)).getTime(), to: from };
@@ -169,6 +183,28 @@ export function insights(goals: StatsGoal[], now: Date, activity: number[] | und
     if (row) row.steps++;
   }
 
+  // The daily chart: each day of the period with its steps, goals, minutes (5-minute slots, as the calendar) and tokens.
+  const tally = (times: Iterable<number>) => {
+    const m = new Map<string, number>();
+    for (const ms of times) m.set(dayOf(new Date(ms)), (m.get(dayOf(new Date(ms))) ?? 0) + 1);
+    return m;
+  };
+  const stepDays = tally(finishes);
+  const goalDays = tally(goalEnds);
+  const minuteDays = tally([...slots].map((slot) => slot * SLOT_MS));
+  const today = startOfDay(now);
+  let firstDay = from;
+  if (range === "all") {
+    const known = [...stepDays.keys(), ...goalDays.keys(), ...minuteDays.keys(), ...Object.keys(tokensPerDay ?? {})].sort();
+    const first = known[0] ? new Date(Number(known[0].slice(0, 4)), Number(known[0].slice(5, 7)) - 1, Number(known[0].slice(8, 10))) : today;
+    firstDay = Math.max(first.getTime(), addDays(today, -(MAX_DAILY_DAYS - 1)).getTime());
+  }
+  const daily: DayRow[] = [];
+  for (let d = new Date(firstDay); d.getTime() < tomorrow; d = addDays(d, 1)) {
+    const key = dayOf(d);
+    daily.push({ day: key, steps: stepDays.get(key) ?? 0, goals: goalDays.get(key) ?? 0, minutes: (minuteDays.get(key) ?? 0) * 5, tokens: Math.round(tokensPerDay?.[key] ?? 0) });
+  }
+
   // Finished steps with an estimate and a time that says something.
   const compared = tasks.flatMap((t) => {
     const ms = finishedMs(t);
@@ -205,6 +241,7 @@ export function insights(goals: StatsGoal[], now: Date, activity: number[] | und
     weekly,
     calendar,
     hours,
+    daily,
     estimateFit: {
       total: inRange.length,
       buckets,
@@ -263,6 +300,16 @@ export function combineInsights(projects: { id: string; name: string; insights: 
       row.steps += d.steps;
       days.set(d.day, row);
     }
+  const dayRows = new Map<string, DayRow>();
+  for (const p of projects)
+    for (const d of p.insights.daily ?? []) {
+      const row = dayRows.get(d.day) ?? { day: d.day, steps: 0, goals: 0, minutes: 0, tokens: 0 };
+      row.steps += d.steps;
+      row.goals += d.goals;
+      row.minutes += d.minutes;
+      row.tokens += d.tokens;
+      dayRows.set(d.day, row);
+    }
   const buckets = BUCKETS.map((id) => ({ id, count: projects.reduce((n, p) => n + (p.insights.estimateFit.buckets.find((b) => b.id === id)?.count ?? 0), 0) }));
   const factorWeeks = weekStarts.map((weekStart, i) => {
     const looked = projects.flatMap((p) => {
@@ -283,6 +330,7 @@ export function combineInsights(projects: { id: string; name: string; insights: 
     projectWeeks: Object.fromEntries(projects.map((p) => [p.id, p.insights.weekly.map((w) => w.count)])),
     calendar: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)),
     hours: Array.from({ length: 24 }, (_, h) => projects.reduce((n, p) => n + (p.insights.hours[h] ?? 0), 0)),
+    daily: [...dayRows.values()].sort((a, b) => a.day.localeCompare(b.day)),
     estimateFit: { total: buckets.reduce((n, b) => n + b.count, 0), buckets, weekly: factorWeeks },
     pace: {
       leadTime: { goals: samples.length, ...(samples.length ? { median: median(samples) } : {}), ...(slowest ? { slowest } : {}), samples },

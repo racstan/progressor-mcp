@@ -289,6 +289,13 @@ export function dashboardApi(
       const looked = calibration(goals, new Date(), { window, min: MIN_SAMPLES });
       const now = new Date();
       const activity = project.activity();
+      // Tokens for each day (the cost book keeps them from the version that added them, and reads older days back from the chats once).
+      let tokensPerDay: Record<string, number> | undefined;
+      try {
+        tokensPerDay = project.dailyTokens();
+      } catch {
+        tokensPerDay = undefined;
+      }
       // Tokens the hooks counted, all time (the book keeps no dates); none until some were counted.
       let cost: { tokens: number; money?: number } | undefined;
       try {
@@ -302,7 +309,7 @@ export function dashboardApi(
       return {
         ...projectStats(goals, now, activity),
         estimates: { learn, window, factor: looked.factor, samples: looked.samples },
-        insights: rangeInsights(goals, now, activity, range),
+        insights: rangeInsights(goals, now, activity, range, tokensPerDay),
         ...(cost ? { cost } : {}),
       };
     },

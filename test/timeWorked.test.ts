@@ -149,3 +149,20 @@ describe("the project's signs of activity", () => {
     expect(p.costBook().active).toEqual([Date.parse("2026-11-01T09:00:00.000Z")]);
   });
 });
+
+describe("the plan's own housekeeping is no sign of work", () => {
+  it("leaves out what a status call changes by itself (routines, stale claims), but keeps real changes", async () => {
+    const { Project } = await import("../src/project.js");
+    const root = tempDir("progressor-activity-auto-");
+    let at = new Date("2026-11-01T09:00:00.000Z");
+    const p = new Project({ root, session: { id: "s", pid: process.pid }, now: () => at });
+    p.addGoal("Real work", [{ title: "Step" }]); // a change the AI made: counts
+    at = new Date("2026-11-02T03:10:00.000Z"); // 08:40 in India, when the dashboard started
+    p.transaction("get_status", () => {
+      p.addGoal("Routine copy", [{ title: "Step" }]);
+    });
+    const marks = p.activity();
+    expect(marks.some((m) => Math.abs(m - Date.parse("2026-11-01T09:00:00.000Z")) < 60_000)).toBe(true);
+    expect(marks.some((m) => Math.abs(m - at.getTime()) < 60_000)).toBe(false);
+  });
+});

@@ -1,6 +1,6 @@
 // The words and small sums behind the Statistics charts. Pure, so they are tested.
 import { sayDuration } from "../estimate.js";
-import { BUCKETS, type Bucket, type StatsRange } from "../statsInsights.js";
+import { BUCKETS, type Bucket, type DayRow, type StatsRange } from "../statsInsights.js";
 
 /** How dark a calendar day is, 0 (nothing) to 4, by the minutes of work against the busiest day; a day with only finished steps is 1. */
 export function levelOf(minutes: number, steps: number, busiest: number): 0 | 1 | 2 | 3 | 4 {
@@ -69,6 +69,77 @@ export function storedRange(): StatsRange {
 export function keepRange(r: StatsRange): void {
   try {
     localStorage.setItem(KEY, String(r));
+  } catch {
+    // not remembered, but the page still follows it
+  }
+}
+
+/** What the daily chart can show for each day. */
+export type DailyShow = "steps" | "goals" | "time" | "tokens";
+export const DAILY_SHOWS: { id: DailyShow; label: string }[] = [
+  { id: "steps", label: "Steps finished" },
+  { id: "goals", label: "Goals finished" },
+  { id: "time", label: "Time worked" },
+  { id: "tokens", label: "Tokens used" },
+];
+
+const plain = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+/** One bar: the number it stands for, how it reads on hover, and the short form above the tallest bars. */
+export interface DailyValue {
+  day: string;
+  value: number;
+  words: string;
+  short: string;
+}
+
+/** Each day's number for the choice made, with the words for it. */
+export function dailyValues(rows: readonly DayRow[], show: DailyShow): DailyValue[] {
+  return rows.map((r) => {
+    switch (show) {
+      case "steps":
+        return { day: r.day, value: r.steps, words: `${plain(r.steps, "step")} finished`, short: String(r.steps) };
+      case "goals":
+        return { day: r.day, value: r.goals, words: `${plain(r.goals, "goal")} finished`, short: String(r.goals) };
+      case "time":
+        return { day: r.day, value: r.minutes, words: `${r.minutes ? spanWords(r.minutes) : "no time"} worked`, short: spanWords(r.minutes) };
+      case "tokens":
+        return { day: r.day, value: r.tokens, words: `${tokensShort(r.tokens)} tokens used`, short: tokensShort(r.tokens) };
+    }
+  });
+}
+
+export const dailySum = (rows: readonly DayRow[], show: DailyShow): number => dailyValues(rows, show).reduce((n, d) => n + d.value, 0);
+
+/** The line above the daily chart; `when` is "in the last 30 days" or "over all time". */
+export function dailyLead(rows: readonly DayRow[], show: DailyShow, when: string): string {
+  const n = dailySum(rows, show);
+  switch (show) {
+    case "steps":
+      return n === 0 ? `No steps finished ${when}.` : `${plain(n, "step")} finished ${when}.`;
+    case "goals":
+      return n === 0 ? `No goals finished ${when}.` : `${plain(n, "goal")} finished ${when}.`;
+    case "time":
+      return n === 0 ? `No work recorded ${when}.` : `${spanWords(n)} of work ${when}.`;
+    case "tokens":
+      return n === 0 ? `No tokens used ${when}.` : `${tokensShort(n)} tokens used ${when}.`;
+  }
+}
+
+const SHOW_KEY = "progressor.stats-show";
+/** A kept choice read back; anything else is steps. */
+export const readShow = (v: string | null | undefined): DailyShow => (v === "goals" || v === "time" || v === "tokens" ? v : "steps");
+/** The choice kept in this browser. */
+export function storedShow(): DailyShow {
+  try {
+    return readShow(localStorage.getItem(SHOW_KEY));
+  } catch {
+    return "steps";
+  }
+}
+export function keepShow(show: DailyShow): void {
+  try {
+    localStorage.setItem(SHOW_KEY, show);
   } catch {
     // not remembered, but the page still follows it
   }

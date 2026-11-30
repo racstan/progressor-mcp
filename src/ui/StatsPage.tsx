@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { sayDuration } from "../estimate.js";
 import { type StatsRange, trendWords } from "../statsInsights.js";
-import { CalendarChart, EstimateChart, HoursChart, RangePicker, type ShownInsights, WeeklyChart } from "./StatsCharts.js";
-import { inRange, keepRange, rangeWords, spanWords, storedRange, tokensShort } from "./statsView.js";
+import { CalendarChart, DailyChart, EstimateChart, HoursChart, RangePicker, type ShownInsights, ShowPicker, WeeklyChart } from "./StatsCharts.js";
+import { type DailyShow, dailyLead, inRange, keepRange, keepShow, rangeWords, spanWords, storedRange, storedShow, tokensShort } from "./statsView.js";
 import { CheckupCard } from "./CheckupCard.js";
 import { SinceLook } from "./SinceLook.js";
 import { costSummary } from "./costStats.js";
@@ -86,6 +86,7 @@ export type ShownStats = Omit<StatsView, "perGoal" | "longest" | "insights"> & {
 
 export function Stats({ stats: s, onOpenGoal, onOpenLongest, scope = "goal", range, onRange }: { stats: ShownStats; range?: StatsRange; onRange?: (r: StatsRange) => void; onOpenGoal?: (id: string) => void; onOpenLongest?: (l: ShownStats["longest"][number]) => void; scope?: "goal" | "project" }) {
   const fortnight = s.perDay.reduce((n, d) => n + d.count, 0);
+  const [show, setShow] = useState<DailyShow>(storedShow);
   // Pages served by an older hub have no `insights`: they show the numbers as before.
   const ins = s.insights;
   const r = ins?.range ?? range ?? 30;
@@ -106,9 +107,19 @@ export function Stats({ stats: s, onOpenGoal, onOpenLongest, scope = "goal", ran
       </div>
 
       <section className="section">
-        <h2>Finished each day</h2>
-        <p className="stat-lead">{fortnight === 0 ? "Nothing finished in the last two weeks." : `${plural(fortnight, "step")} finished in the last two weeks.`}</p>
-        <Bars days={s.perDay} />
+        <h2>{ins?.daily ? "Each day" : "Finished each day"}</h2>
+        {ins?.daily ? (
+          <>
+            <ShowPicker show={show} onPick={(v) => { setShow(v); keepShow(v); }} />
+            <p className="stat-lead">{dailyLead(ins.daily, show, inRange(r))}</p>
+            <DailyChart days={ins.daily} show={show} />
+          </>
+        ) : (
+          <>
+            <p className="stat-lead">{fortnight === 0 ? "Nothing finished in the last two weeks." : `${plural(fortnight, "step")} finished in the last two weeks.`}</p>
+            <Bars days={s.perDay} />
+          </>
+        )}
       </section>
 
       {ins && (
@@ -282,7 +293,7 @@ export function Bars({ days }: { days: StatsView["perDay"] }) {
       {days.map((d, i) => {
         const words = `${i === last ? "Today" : dayWords(d.day)}: ${plural(d.count, "step")} finished`;
         return (
-          <div key={d.day} className={`bar-col ${i === last ? "today" : ""}`} title={words}>
+          <div key={d.day} className={`bar-col ${i === last ? "today" : ""}`} data-tip={words}>
             <span className="n">{d.count > 0 && (i === busiest || i === last) ? d.count : ""}</span>
             <span className="track"><span className="bar" style={{ height: `${(100 * d.count) / max}%`, animationDelay: `${i * 25}ms` }} data-empty={d.count === 0 || undefined} /></span>
             <span className="d">{i === last ? "Today" : i === 0 || i === 7 ? dayWords(d.day) : ""}</span>

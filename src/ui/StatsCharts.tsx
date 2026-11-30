@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { BUCKETS, type AllInsights, type Insights, type StatsRange } from "../statsInsights.js";
-import { RANGE_LABEL, fitWords, hoursWords, levelOf, spanWords } from "./statsView.js";
+import { DAILY_SHOWS, type DailyShow, RANGE_LABEL, dailyValues, fitWords, hoursWords, levelOf, spanWords } from "./statsView.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "28 Oct" from "2026-10-28". */
@@ -11,7 +11,7 @@ const dayWords = (day: string) => {
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** What every chart shows: the insights of one project, or added up over all of them. */
-export type ShownInsights = Omit<Insights, "weekly" | "pace"> & { weekly: Weekly[]; pace?: Insights["pace"] };
+export type ShownInsights = Omit<Insights, "weekly" | "pace" | "daily"> & { weekly: Weekly[]; pace?: Insights["pace"]; /** Missing from a hub older than the Show picker. */ daily?: Insights["daily"] };
 type Weekly = { weekStart: string; count?: number; total?: number; parts?: { id: string; name: string; count: number }[] };
 export type { AllInsights, Insights };
 
@@ -25,6 +25,40 @@ export function RangePicker({ range, onPick }: { range: StatsRange; onPick: (r: 
           <button key={r} role="radio" aria-checked={range === r} onClick={() => onPick(r)}>{RANGE_LABEL[String(r)]}</button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** What the daily chart shows: the choice, kept in this browser. */
+export function ShowPicker({ show, onPick }: { show: DailyShow; onPick: (s: DailyShow) => void }) {
+  return (
+    <div className="range-pick show-pick" role="radiogroup" aria-label="What the daily chart shows">
+      <span className="quiet">Show</span>
+      <div className="choice">
+        {DAILY_SHOWS.map((s) => (
+          <button key={s.id} role="radio" aria-checked={show === s.id} onClick={() => onPick(s.id)}>{s.label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A bar for each day of the range: steps or goals finished, time worked, or tokens used. */
+export function DailyChart({ days, show }: { days: NonNullable<ShownInsights["daily"]>; show: DailyShow }) {
+  const values = dailyValues(days, show);
+  const max = Math.max(1, ...values.map((d) => d.value));
+  const busiest = values.reduce((b, d, i) => (d.value > values[b]!.value ? i : b), 0);
+  const last = values.length - 1;
+  const mid = Math.floor(last / 2);
+  return (
+    <div className="bars daily" style={{ "--bar-days": values.length } as CSSProperties} role="img" aria-label={values.map((d) => `${dayWords(d.day)}: ${d.words}`).join(", ")}>
+      {values.map((d, i) => (
+        <div key={d.day} className={`bar-col ${i === last ? "today" : ""}`} data-tip={`${i === last ? "Today" : dayWords(d.day)}: ${d.words}`}>
+          <span className="n">{d.value > 0 && (i === busiest || i === last) ? d.short : ""}</span>
+          <span className="track"><span className="bar" style={{ height: `${(100 * d.value) / max}%`, animationDelay: `${Math.min(i, 40) * 15}ms` }} data-empty={d.value === 0 || undefined} /></span>
+          <span className="d">{i === last ? "Today" : i === 0 || i === mid ? dayWords(d.day) : ""}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -62,7 +96,7 @@ export function WeeklyChart({ weeks, stacked }: { weeks: Weekly[]; stacked: bool
             ? [...series.map((s, k) => ({ k: k + 1, n: r.parts.find((p) => p.id === s.id)?.count ?? 0 })), { k: SERIES + 1, n: other }].filter((s) => s.n > 0)
             : [{ k: 0, n: r.total }];
           return (
-            <div key={r.weekStart} className={`bar-col ${i === last ? "today" : ""}`} title={words}>
+            <div key={r.weekStart} className={`bar-col ${i === last ? "today" : ""}`} data-tip={words}>
               <span className="n">{r.total > 0 ? r.total : ""}</span>
               <span className="track">
                 <span className="stack" style={{ height: `${(100 * r.total) / max}%`, animationDelay: `${i * 25}ms` }} data-empty={r.total === 0 || undefined}>
@@ -136,7 +170,7 @@ export function HoursChart({ hours }: { hours: number[] }) {
     <>
       <div className="bars hours" style={{ "--bar-days": 24 } as CSSProperties} role="img" aria-label={hours.map((m, h) => `${label(h)}: ${spanWords(m)}`).join(", ")}>
         {hours.map((m, h) => (
-          <div key={h} className="bar-col" title={`${label(h)} to ${label((h + 1) % 24)}: ${m ? spanWords(m) : "no"} work`}>
+          <div key={h} className="bar-col" data-tip={`${label(h)} to ${label((h + 1) % 24)}: ${m ? spanWords(m) : "no"} work`}>
             <span className="n">{m > 0 && h === busiest ? spanWords(m) : ""}</span>
             <span className="track"><span className="bar" style={{ height: `${(100 * m) / max}%`, animationDelay: `${h * 15}ms` }} data-empty={m === 0 || undefined} /></span>
             <span className="d">{h % 6 === 0 ? label(h) : ""}</span>

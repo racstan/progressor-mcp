@@ -226,3 +226,41 @@ describe("every project together", () => {
     expect(both.estimateFit.weekly).toHaveLength(12);
   });
 });
+
+describe("each day in the range, for the daily chart", () => {
+  const plan: StatsGoal[] = [
+    goal("g", "done", [task("a", "done", { finishedAt: at(27, 10) }), task("b", "done", { finishedAt: at(27, 11) }), task("c", "done", { finishedAt: at(28, 9) })]),
+    goal("h", "active", [task("d", "pending")]),
+  ];
+  const day = (n: number) => `2026-10-${String(n).padStart(2, "0")}`;
+
+  it("has one row per day of the range, oldest first, ending today", () => {
+    const d = insights(plan, NOW, [], 7).daily;
+    expect(d).toHaveLength(7);
+    expect(d[0]!.day).toBe(day(22));
+    expect(d.at(-1)!.day).toBe(day(28));
+  });
+
+  it("counts steps, goals finished, minutes of work and tokens on each day", () => {
+    const tokens = { [day(27)]: 1500, [day(28)]: 20, [day(1)]: 99 };
+    const d = insights(plan, NOW, marks(27, 9, 10), 7, tokens).daily;
+    const d27 = d.find((r) => r.day === day(27))!;
+    expect(d27).toMatchObject({ steps: 2, goals: 0, minutes: 60, tokens: 1500 });
+    expect(d.find((r) => r.day === day(28))).toMatchObject({ steps: 1, goals: 1, minutes: 0, tokens: 20 });
+    expect(d.some((r) => r.tokens === 99)).toBe(false); // outside the range
+  });
+
+  it("starts at the first day with anything for all time, and has no tokens without a book", () => {
+    const d = insights(plan, NOW, [], "all").daily;
+    expect(d[0]!.day).toBe(day(27));
+    expect(d.every((r) => r.tokens === 0)).toBe(true);
+  });
+
+  it("is added up across projects, day by day", () => {
+    const a = insights(plan, NOW, [], 7, { [day(27)]: 5 });
+    const b = insights(plan, NOW, [], 7, { [day(27)]: 7 });
+    const all = combineInsights([{ id: "a", name: "A", insights: a }, { id: "b", name: "B", insights: b }], 7);
+    expect(all.daily.find((r) => r.day === day(28))).toMatchObject({ steps: 2, goals: 2 });
+    expect(all.daily.find((r) => r.day === day(27))).toMatchObject({ steps: 4, tokens: 12 });
+  });
+});
