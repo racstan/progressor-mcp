@@ -33,11 +33,10 @@ export async function runSyncCommand(args: string[], cwd = process.cwd(), settin
   const save = (projects: string[]) => void writeSettings(settingsFile, "sync", { projects });
   try {
     if (what === "connect") {
+      // the choice is saved before sync is turned on, so no round can sync every project in between
+      if (onlyThis) save([syncKey(cwd)]);
       const c = await connectSync(arg);
-      if (onlyThis) {
-        save([syncKey(cwd)]);
-        console.log(`Only this project (${syncKey(cwd)}) will sync. Use "sync add" in other projects to add them, or "sync all" for every project.`);
-      }
+      if (onlyThis) console.log(`Only this project (${syncKey(cwd)}) will sync. Use "sync add" in other projects to add them, or "sync all" for every project.`);
       console.log(`${c.created ? "Made your private plans repo and connected" : "Connected"} this computer to ${c.repo}. Sync is on.`);
       console.log("Plans sync while Progressor or its background dashboard runs. Run the same command on your other computers.");
       return 0;
