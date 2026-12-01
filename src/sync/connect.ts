@@ -108,6 +108,6 @@ export function syncOff(places: SyncPlaces = {}): void {
 }
 
 /** Whether sync is on, and with which repo. */
-export function syncSettings(settingsFile = defaultSettingsFile()): { enabled: boolean; repo: string; talk: boolean } {
+export function syncSettings(settingsFile = defaultSettingsFile()): { enabled: boolean; repo: string; talk: boolean; projects: string[] } {
   return readSettings(settingsFile).sync;
 }

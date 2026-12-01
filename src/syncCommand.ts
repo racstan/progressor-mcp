@@ -3,35 +3,47 @@
 import { hostname } from "node:os";
 import { defaultRegistryFile } from "./dashboard/registry.js";
 import { allProjects } from "./dashboard/workspace.js";
-import { defaultSettingsFile } from "./settings.js";
+import { defaultSettingsFile, readSettings, writeSettings } from "./settings.js";
 import { connectSync, defaultPlansDir, syncOff, syncSettings } from "./sync/connect.js";
 import { readSyncState, syncOnce, syncStateFileFor } from "./sync/run.js";
+import { addChosen, isChosen, removeChosen } from "./sync/choice.js";
 import { linkProject, syncKey, unlinkProject } from "./sync/identity.js";
 
-const USAGE = `Usage: progressor-mcp sync <connect [owner/repo | URL] | now | off | status | link <key> | unlink>
+const USAGE = `Usage: progressor-mcp sync <connect [owner/repo | URL] [--only-this] | now | off | status | add | remove | all | link <key> | unlink>
 
 Keeps every project's plan in one private GitHub repo, the same on each of your computers.
   connect [repo]  turn sync on for this computer. With no repo, finds or makes your private
-                  progressor-plans repo with the GitHub CLI (gh); run it once on each computer
+                  progressor-plans repo with the GitHub CLI (gh); run it once on each computer.
+                  Add --only-this to sync just the project in this folder
   now             sync once right now (it also runs by itself while Progressor is open)
   off             turn sync off on this computer (your plans stay where they are)
-  status          say whether sync is on, with which repo, and which plan this folder is
+  status          say whether sync is on, with which repo, which projects sync, and which
+                  plan this folder is
+  add             sync this folder's project (from "every project", only this one)
+  remove          stop syncing this folder's project
+  all             sync every project again (clears the choice)
   link <key>      sync this folder with the plan named <key> (such as github.com/owner/repo),
                   for a project whose git address differs between computers
   unlink          forget this folder's link`;
 
-export async function runSyncCommand(args: string[], cwd = process.cwd()): Promise<number> {
-  const [what, arg] = args;
+export async function runSyncCommand(args: string[], cwd = process.cwd(), settingsFile = defaultSettingsFile()): Promise<number> {
+  const onlyThis = args.includes("--only-this");
+  const [what, arg] = args.filter((a) => a !== "--only-this");
+  const chosenNow = () => readSettings(settingsFile).sync.projects;
+  const save = (projects: string[]) => void writeSettings(settingsFile, "sync", { projects });
   try {
     if (what === "connect") {
       const c = await connectSync(arg);
+      if (onlyThis) {
+        save([syncKey(cwd)]);
+        console.log(`Only this project (${syncKey(cwd)}) will sync. Use "sync add" in other projects to add them, or "sync all" for every project.`);
+      }
       console.log(`${c.created ? "Made your private plans repo and connected" : "Connected"} this computer to ${c.repo}. Sync is on.`);
       console.log("Plans sync while Progressor or its background dashboard runs. Run the same command on your other computers.");
       return 0;
     }
     if (what === "now") {
       const registry = defaultRegistryFile();
-      const settingsFile = defaultSettingsFile();
       const r = await syncOnce({
         settingsFile,
         plansDir: defaultPlansDir(registry),
@@ -50,9 +62,42 @@ export async function runSyncCommand(args: string[], cwd = process.cwd()): Promi
       return 0;
     }
     if (what === "status") {
-      const s = syncSettings();
+      const s = syncSettings(settingsFile);
       console.log(s.enabled ? `Sync is on, with ${s.repo}.` : "Sync is off on this computer. Turn it on with: progressor-mcp sync connect");
-      console.log(`This folder's plan: ${syncKey(cwd)}`);
+      const key = syncKey(cwd);
+      if (s.projects.length === 0) console.log("Which projects sync: every project.");
+      else console.log(`Which projects sync: only the ones chosen (${s.projects.join(", ")}).`);
+      console.log(`This folder's plan: ${key}${isChosen(s.projects, key) ? "" : " (this folder is not chosen, so it does not sync; run: progressor-mcp sync add)"}`);
+      return 0;
+    }
+    if (what === "add") {
+      const key = syncKey(cwd);
+      save(addChosen(chosenNow(), key));
+      console.log(`This project (${key}) now syncs. Only the projects you have added sync; run "sync all" to sync every project again.`);
+      return 0;
+    }
+    if (what === "remove") {
+      const key = syncKey(cwd);
+      const list = chosenNow();
+      if (list.length === 0) {
+        console.log(`Right now every project syncs, so there is no choice to remove this one from. To sync only some projects, run "progressor-mcp sync add" in each project you want to sync.`);
+        return 0;
+      }
+      if (!list.includes(key)) {
+        console.log("This project wasn't chosen, so it already doesn't sync.");
+        return 0;
+      }
+      if (list.length === 1) {
+        console.log(`This is the only chosen project; taking it out would make every project sync. To stop syncing everything run "progressor-mcp sync off"; to sync every project run "progressor-mcp sync all".`);
+        return 0;
+      }
+      save(removeChosen(list, key));
+      console.log(`This project (${key}) no longer syncs. Its plan stays in the plans repo as it is.`);
+      return 0;
+    }
+    if (what === "all") {
+      save([]);
+      console.log("Every project syncs now.");
       return 0;
     }
     if (what === "link" && arg) {

@@ -47,8 +47,9 @@ const SCHEMA = {
   // Asking npm once a day whether a newer Progressor is out (updateCheck.ts); off asks nothing.
   updates: z.object({ check: flag }),
   // Keeping every project's plan in one private git repo, shared by the Developer's computers (sync/).
-  // repo is that repo's address; talk also syncs messages and screenshots, which stay local unless on.
-  sync: z.object({ enabled: flag, repo: z.string(), talk: flag }),
+  // repo is that repo's address; talk also syncs messages and screenshots, which stay local unless on;
+  // projects are the sync keys of the projects to sync (empty = every project).
+  sync: z.object({ enabled: flag, repo: z.string(), talk: flag, projects: z.array(z.string()) }),
   // The dashboard on this computer's network too, for a phone, tablet or other computer (dashboard/network.ts).
   // key is behind the sign-in link, the code and the device cookie; a new one signs every device out.
   network: z.object({ enabled: flag, key: z.string().regex(/^(?:[0-9a-f]{48})?$/) }),
@@ -82,7 +83,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   cost: { inputPrice: 0, outputPrice: 0 },
   ci: { enabled: true },
   updates: { check: true },
-  sync: { enabled: false, repo: "", talk: false },
+  sync: { enabled: false, repo: "", talk: false, projects: [] },
   network: { enabled: false, key: "" },
   anyFolder: { enabled: true },
 };

@@ -45,6 +45,7 @@ import type { GoalLookup } from "../dependencies.js";
 import { watchProgress } from "./watch.js";
 import { defaultPlansDir } from "../sync/connect.js";
 import { defaultLinksFile } from "../sync/identity.js";
+import { syncView } from "./routes/sync.js";
 import { type Background, startBackgroundSync } from "../sync/run.js";
 import { allProjects, findProjects } from "./workspace.js";
 import { calibration, combineStats, projectStats } from "../stats.js";
@@ -491,6 +492,8 @@ class Hub {
       linksFile: defaultLinksFile(this.registryFile),
       globalFile: globalFileFor(this.registryFile),
       projects: () => this.entries.map((e) => e.root),
+      onStart: () => this.send("sync", syncView(this.settingsFile, this.registryFile, true)),
+      onRound: () => this.send("sync", syncView(this.settingsFile, this.registryFile)),
     });
     this.timer = setInterval(() => {
       this.sync();

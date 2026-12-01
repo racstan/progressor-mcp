@@ -23,6 +23,7 @@ import { Breadcrumbs } from "./Breadcrumbs.js";
 import { ErrorBoundary } from "./ErrorBoundary.js";
 import { describeSystem, ISSUES_URL, REPO_URL, issueUrl } from "./feedback.js";
 import { CoffeeButton } from "./Coffee.js";
+import { SyncBadge } from "./SyncBadge.js";
 import { type Finished, type FinishedSort, type GroupBy, type Seen, FINISHED_SORT_DEFAULT, FINISHED_SORT_KEY, FINISHED_SORT_WORDS, GROUP_BY_DEFAULT, GROUP_BY_KEY, GROUP_BY_WORDS, addedOf, dayGroups, doneMark, finishedOf, groupGoals, groupOpen, hideAll, isFinishedSort, isGroupBy, seenOnFirstVisit, sortFinished } from "./goalList.js";
 import { GoalPage } from "./GoalPage.js";
 import { Home } from "./HomePage.js";
@@ -663,6 +664,7 @@ export function App() {
             : "Lost touch with Progressor. It comes back by itself once your AI chat is open again."
           }
           aria-label={connection === "live" ? "Live" : connection === "connecting" ? "Connecting" : "Reconnecting"} />
+        <SyncBadge onOpen={() => { openPage("settings"); setTimeout(() => document.querySelector('[data-section="sync"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 150); }} />
         <CoffeeButton />
         <button className={`iconbtn menu-btn ${panel === "help" ? "on" : ""}`} aria-haspopup="dialog" aria-expanded={panel === "help"}
           title={unseen ? "Help · What's new in this version" : "Help"} aria-label="Help" onClick={() => openPanel("help")}>
