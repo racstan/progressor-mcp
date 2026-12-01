@@ -19,12 +19,15 @@ let project: Project;
 let dash: Dashboard | undefined;
 let checks: "success" | "failure";
 const asked: string[] = [];
+/** The fake GitHub answers only once this opens, so a test can see the first answer before any refresh lands. */
+let gate: Promise<void> = Promise.resolve();
 
 const fakeCi: CiDeps = {
   async run(cmd, args) {
     asked.push(`${cmd} ${args.join(" ")}`);
     if (cmd === "git" && args[0] === "remote") return "origin\thttps://github.com/me/app.git (fetch)\n";
     if (cmd === "git") return undefined;
+    await gate;
     const path = args[args.length - 1]!;
     if (path.endsWith("/pulls")) return JSON.stringify([{ number: 12, title: "Login page", html_url: "https://github.com/me/app/pull/12", state: "open", head: { ref: "login", sha: "fff1234" } }]);
     if (path.endsWith("/check-runs")) return JSON.stringify({ check_runs: [{ status: "completed", conclusion: checks }] });
@@ -39,6 +42,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 beforeEach(() => {
   asked.length = 0;
+  gate = Promise.resolve();
   checks = "failure";
   registry = join(tempDir("progressor-registry-"), "projects.json");
   project = new Project({ root: tempDir("progressor-ci-route-"), session: { id: "s", pid: process.pid }, git: fakeGit });
@@ -65,12 +69,15 @@ async function getJson<T>(d: Dashboard, path: string): Promise<{ status: number;
 
 describe("pull requests and checks on the dashboard", () => {
   it("answers from the kept file at once, then shows what the background refresh found", async () => {
+    let open!: () => void;
+    gate = new Promise<void>((r) => (open = r));
     const d = await start();
     const id = d.project!.id;
     const path = `/api/projects/${encodeURIComponent(id)}/goals/login/ci`;
     const first = await getJson<{ prs: unknown[]; steps: object }>(d, path);
     expect(first.status).toBe(200);
     expect(first.body).toEqual({ prs: [], steps: {} });
+    open();
     let body: { prs: { number: number; checks?: string }[]; checks?: string; steps: Record<string, unknown> } = { prs: [], steps: {} };
     for (let i = 0; i < 40 && body.prs.length === 0; i++) {
       await sleep(50);
