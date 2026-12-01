@@ -42,7 +42,7 @@ export function remoteKey(remote: string): string | undefined {
 /** The project's `origin` remote, as git reports it; undefined when there is none or git is missing. */
 export function gitRemote(root: string): string | undefined {
   try {
-    const out = execFileSync("git", ["remote", "get-url", "origin"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 });
+    const out = execFileSync("git", ["remote", "get-url", "origin"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000, windowsHide: true });
     return out.trim() || undefined;
   } catch {
     return undefined;

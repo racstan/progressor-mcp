@@ -22,6 +22,7 @@ export interface Branches {
 function lines(root: string, args: string[]): Set<string> {
   const out = execFileSync("git", ["for-each-ref", "--format=%(refname:lstrip=2)", ...args, "refs/heads"], {
     cwd: root,
+    windowsHide: true,
     timeout: GIT_TIMEOUT_MS,
     maxBuffer: 4 * 1024 * 1024,
     stdio: ["ignore", "pipe", "ignore"],

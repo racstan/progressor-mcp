@@ -53,6 +53,7 @@ function run(root: string, args: string[]): string | undefined {
   try {
     return execFileSync("git", args, {
       cwd: root,
+      windowsHide: true,
       timeout: GIT_TIMEOUT_MS,
       maxBuffer: 4 * 1024 * 1024,
       stdio: ["ignore", "pipe", "ignore"],
