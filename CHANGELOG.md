@@ -2,6 +2,17 @@
 
 All notable changes to progressor-mcp. Each release is a Goal on Progressor's own plan, which is kept on the maintainer's computer; from 0.2.0 on, one release bundles several finished Goals.
 
+## 1.6.1 · Your plans, the same on every computer
+
+Plans made with earlier versions keep working as they are. Plan sync is off until you turn it on. Restart your AI's app after updating so it picks up the new version.
+
+- **Plan sync between your computers.** Ask your AI to *turn on plan sync for this computer*. It runs `npx progressor-mcp sync connect`, which finds or makes a **private** `progressor-plans` repository on your GitHub, and keeps each project's goals, steps, notes and hand tests the same on every computer you connect. It works when a project's repository is public or its `.progressor` folder is kept out of git, because the plans live in their own private repository. A project is matched by its GitHub address, so the same project in different folders on Windows and Linux shares one plan. Sync runs by itself a few seconds after a change and every few minutes. With no internet, changes wait until you're back online. Messages and screenshots stay on each computer unless you turn on *Sync messages and screenshots* in Settings › Sync.
+- **Two computers changing the same thing.** Changes to different goals or different steps are both kept. If the same step changed on both computers before they synced, the newer change is kept, and the other one is saved under Settings › Sync, so nothing is lost.
+- **Choose which projects sync.** Sync every project, or only the ones you tick in **Settings › Sync › Which projects sync**. Your AI can do it from a project's folder: `sync connect --only-this` turns sync on for just that project, `sync add` and `sync remove` pick projects, and `sync all` goes back to every project.
+- **A sync badge in the top bar.** While sync is on, a small badge says *Synced 3 min ago*, *Syncing…*, *Offline · 2 waiting*, *Sync problem* or *1 new clash*. Click it to open Settings › Sync.
+- **Worktrees don't take a project's place.** When a project has extra git worktrees with the same GitHub address, the main folder's plan is the one that syncs.
+- **No more flashing windows on Windows.** Progressor's calls to git no longer flash a console window.
+
 ## 1.6.0 · Milestones, richer statistics, true time worked, the dashboard on your phone, and a fuller Home
 
 Plans made with earlier versions keep working as they are. Restart your AI's app after updating so it picks up the new tools.
