@@ -25,13 +25,14 @@ export interface SyncView {
   syncing?: boolean;
 }
 
-/** What GET /api/sync answers; also what the `sync` event carries after each background round. */
-export function syncView(settingsFile: string, registryFile: string, syncing?: boolean): SyncView {
+/** What GET /api/sync answers; with light, what the `sync` event carries around each background round (projects left empty). */
+export function syncView(settingsFile: string, registryFile: string, syncing?: boolean, light = false): SyncView {
   const { enabled, repo, talk, projects: list } = readSettings(settingsFile).sync;
   const links = defaultLinksFile(registryFile);
   const seen = new Set<string>();
   const projects: SyncView["projects"] = [];
-  for (const p of allProjects(registryFile)) {
+  // light (the event after each background round, for the badge): no project list, which asks git for every project's address
+  for (const p of light ? [] : allProjects(registryFile)) {
     const key = syncKey(p.root, { links });
     if (seen.has(key)) continue;
     seen.add(key);

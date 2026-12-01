@@ -492,8 +492,8 @@ class Hub {
       linksFile: defaultLinksFile(this.registryFile),
       globalFile: globalFileFor(this.registryFile),
       projects: () => this.entries.map((e) => e.root),
-      onStart: () => this.send("sync", syncView(this.settingsFile, this.registryFile, true)),
-      onRound: () => this.send("sync", syncView(this.settingsFile, this.registryFile)),
+      onStart: () => this.send("sync", syncView(this.settingsFile, this.registryFile, true, true)),
+      onRound: () => this.send("sync", syncView(this.settingsFile, this.registryFile, false, true)),
     });
     this.timer = setInterval(() => {
       this.sync();
