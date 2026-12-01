@@ -81,6 +81,21 @@ code { font: .92em ui-monospace, "Cascadia Code", Consolas, monospace; backgroun
 .live.off { background: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18); }
 /* Buy me a coffee, beside Help: a small icon button; a click opens a popover with the link and a Go button. */
 .coffee-wrap { position: relative; flex: none; display: inline-flex; }
+.sync-badge { flex: none; height: 24px; padding: 0 var(--s2); border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: var(--t-s); white-space: nowrap; cursor: pointer; }
+.sync-badge:hover, .sync-badge:focus-visible { background: var(--hover); color: var(--ink); }
+.sync-badge.busy { border-style: dashed; }
+.sync-badge.clash { border: 2px solid var(--ink); color: var(--ink); }
+.sync-badge.problem { border: 2px solid var(--ink); color: var(--ink); font-weight: 700; }
+[data-theme="vibrant"] .sync-badge.problem { border-color: #b45309; color: #b45309; }
+@media (max-width: 640px) { .sync-badge { max-width: 110px; overflow: hidden; text-overflow: ellipsis; } }
+.sync-badge { flex: none; height: 24px; padding: 0 var(--s2); border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: var(--t-s); white-space: nowrap; cursor: pointer; }
+.sync-badge:hover, .sync-badge:focus-visible { background: var(--hover); color: var(--ink); }
+.sync-badge.busy { border-style: dashed; }
+.sync-badge.clash { border: 2px solid var(--ink); color: var(--ink); }
+.sync-badge.problem { border: 2px solid var(--ink); color: var(--ink); font-weight: 700; }
+[data-theme="vibrant"] .sync-badge.problem { border-color: #b45309; color: #b45309; }
+.sync-projects { list-style: none; margin: 0 0 var(--s3); padding: 0 0 0 var(--s4); }
+@media (max-width: 640px) { .sync-badge { max-width: 110px; overflow: hidden; text-overflow: ellipsis; } }
 .coffee-btn { border: 2px solid var(--ink); border-radius: 999px; color: var(--ink); background: var(--panel); }
 .coffee-btn:hover, .coffee-btn:focus-visible, .coffee-btn.on { background: var(--ink); color: var(--bg); }
 [data-theme="vibrant"] .coffee-btn { border-color: var(--accent); color: var(--accent); }

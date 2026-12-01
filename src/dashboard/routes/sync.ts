@@ -1,11 +1,12 @@
 // Plan sync on this computer (sync/): Settings › Sync.
-//   GET  /api/sync       {enabled, repo, talk, state}: whether it is on, with which repo, and how the last round went
+//   GET  /api/sync       {enabled, repo, talk, state, all, projects}: whether it is on, with which repo, and how the last round went
 //   POST /api/sync/now   runs one round now and answers the same
 //   POST /api/sync/off   turns it off on this computer (turning it on needs `progressor-mcp sync connect`)
 import { hostname } from "node:os";
 import { readSettings, writeSettings } from "../../settings.js";
 import { defaultPlansDir } from "../../sync/connect.js";
-import { defaultLinksFile } from "../../sync/identity.js";
+import { isChosen } from "../../sync/choice.js";
+import { defaultLinksFile, syncKey } from "../../sync/identity.js";
 import { type SyncState, readSyncState, syncOnce, syncStateFileFor } from "../../sync/run.js";
 import { globalFileFor } from "../../globalRules.js";
 import type { FeatureRoute, RouteContext } from "../routes.js";
@@ -16,11 +17,31 @@ export interface SyncView {
   repo: string;
   talk: boolean;
   state: SyncState;
+  /** True when every project syncs (no choice made). */
+  all: boolean;
+  /** Every project on the dashboard, once per plan, and whether it syncs. */
+  projects: { name: string; key: string; chosen: boolean }[];
+  /** A round is running right now (only known to the server that runs the background sync). */
+  syncing?: boolean;
+}
+
+/** What GET /api/sync answers; also what the `sync` event carries after each background round. */
+export function syncView(settingsFile: string, registryFile: string, syncing?: boolean): SyncView {
+  const { enabled, repo, talk, projects: list } = readSettings(settingsFile).sync;
+  const links = defaultLinksFile(registryFile);
+  const seen = new Set<string>();
+  const projects: SyncView["projects"] = [];
+  for (const p of allProjects(registryFile)) {
+    const key = syncKey(p.root, { links });
+    if (seen.has(key)) continue;
+    seen.add(key);
+    projects.push({ name: p.name, key, chosen: isChosen(list, key) });
+  }
+  return { enabled, repo, talk, state: readSyncState(syncStateFileFor(settingsFile)), all: list.length === 0, projects, ...(syncing ? { syncing } : {}) };
 }
 
 function view(ctx: RouteContext): SyncView {
-  const { enabled, repo, talk } = readSettings(ctx.settingsFile).sync;
-  return { enabled, repo, talk, state: readSyncState(syncStateFileFor(ctx.settingsFile)) };
+  return syncView(ctx.settingsFile, ctx.registryFile);
 }
 
 export const syncRoutes: FeatureRoute[] = [

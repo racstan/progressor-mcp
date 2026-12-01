@@ -47,3 +47,25 @@ describe("Settings › Sync on the dashboard", () => {
     expect(((await res.json()) as { error: string }).error).toMatch(/turn it on/);
   });
 });
+
+describe("Settings › Sync: which projects sync", () => {
+  it("lists the dashboard's projects with who is chosen, and saves a chosen list through the settings route", async () => {
+    const settingsFile = join(tempDir("progressor-set-"), "settings.json");
+    const d = await start(settingsFile);
+    const first = (await (await fetch(new URL("/api/sync", d.url))).json()) as { all: boolean; projects: { name: string; key: string; chosen: boolean }[] };
+    expect(first.all).toBe(true);
+    expect(first.projects.length).toBeGreaterThan(0);
+    expect(first.projects.every((p) => p.chosen)).toBe(true);
+    const key = first.projects[0]!.key;
+    const saved = await fetch(new URL("/api/settings", d.url), {
+      method: "POST",
+      headers: { origin: new URL(d.url).origin, "x-progressor": "settings", "content-type": "application/json" },
+      body: JSON.stringify({ section: "sync", values: { projects: [key] } }),
+    });
+    expect(saved.status).toBe(200);
+    expect(readSettings(settingsFile).sync.projects).toEqual([key]);
+    const after = (await (await fetch(new URL("/api/sync", d.url))).json()) as { all: boolean; projects: { key: string; chosen: boolean }[] };
+    expect(after.all).toBe(false);
+    expect(after.projects.find((p) => p.key === key)?.chosen).toBe(true);
+  });
+});

@@ -18,7 +18,7 @@ npx progressor-mcp sync connect
 
 That command uses the [GitHub CLI](https://cli.github.com) (`gh`) to find your private repository called `progressor-plans`, or makes it the first time. If `gh` isn't installed or signed in, it says so: install it and run `gh auth login`, then try again.
 
-Do the same on each of your other computers. There is no step per project: every project on the computer syncs.
+Do the same on each of your other computers. There is no step per project: by default every project on the computer syncs (to pick only some, see below).
 
 Prefer a repository you already have? Give it instead: `npx progressor-mcp sync connect your-name/your-repo` (or its full address).
 
@@ -43,6 +43,23 @@ While Progressor or the background dashboard is running, it fetches other comput
 ## When two computers change the same thing
 
 Changes to different goals, or different steps of one goal, are both kept. If the same step was changed on both computers before they synced, the newer change is kept, and the other one is saved under Settings › Sync so nothing is lost.
+
+## Choose which projects sync
+
+By default every project syncs. To sync only some, use **Settings › Sync › Which projects sync** (choose *Only the ones ticked* and tick the projects), or ask your AI to do it from each project's folder:
+
+- `npx progressor-mcp sync add` syncs this project. From "every project" it switches to *only this one*; run it in each project you want.
+- `npx progressor-mcp sync remove` stops syncing this project. (Taking out the last chosen project is refused, because an empty choice would mean every project. Use `sync off` to stop everything.)
+- `npx progressor-mcp sync all` goes back to every project.
+- `npx progressor-mcp sync connect --only-this` turns sync on with just this project.
+
+A project that isn't chosen is left completely alone: Progressor doesn't read, change or upload it, and anything of it already in the repository stays there as it is. Your rules for every project always sync. `sync status` shows which projects sync and whether this folder does.
+
+If a project and its git worktrees (extra folders of the same repository) are all on the dashboard, they share one plan, and Progressor syncs the main folder's copy.
+
+## The sync badge
+
+While sync is on, a small grey badge sits in the top bar of the dashboard: *Synced 3 min ago*, *Syncing…*, *Offline · 2 waiting*, *Sync problem*, or *1 new clash* (a clash settled since you last opened Settings › Sync). Click it to open Settings › Sync. Problems are shown with a heavier border and bold text; in the Vibrant theme they are amber.
 
 ## Check it or turn it off
 

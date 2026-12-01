@@ -17,6 +17,7 @@ import { withLock, withLockAsync } from "../lock.js";
 import { PROGRESSOR_DIR } from "../project.js";
 import { readSettings } from "../settings.js";
 import { type Run, realRun } from "./connect.js";
+import { isChosen } from "./choice.js";
 import { syncKey } from "./identity.js";
 import { mergePlanFolder } from "./merge.js";
 
@@ -210,18 +211,37 @@ function readSynced(plansDir: string): Set<string> {
   }
 }
 
-async function oneRound(deps: SyncDeps, talk: boolean, host: string, now: () => number): Promise<Round> {
+/** Whether a folder is a main checkout (its .git is a folder), not a git worktree (its .git is a file). */
+function isMainCheckout(root: string): boolean {
+  try {
+    return statSync(join(root, ".git")).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Of two folders with one key (a repo and its worktrees) the one to use: the main checkout, else the shorter path. */
+function preferred(a: string, b: string): string {
+  const ma = isMainCheckout(a);
+  if (ma !== isMainCheckout(b)) return ma ? a : b;
+  return b.length < a.length ? b : a;
+}
+
+async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: string, now: () => number): Promise<Round> {
   const run = deps.run ?? realRun;
   const plansDir = deps.plansDir;
   const g = (args: string[]) => run("git", ["-c", "core.autocrlf=false", "-c", "core.safecrlf=false", ...args], plansDir);
   const globalFile = deps.globalFile ?? join(dirname(deps.settingsFile), GLOBAL_NAME);
   const at = new Date(now()).toISOString();
 
-  // Every project, by key (two folders with the same key: the first one is used).
+  // Every chosen project, by key (two folders with the same key: the main checkout, not a worktree).
+  // A project that is not chosen is left out entirely: its folder in the clone stays as it is.
   const byKey = new Map<string, string>();
   for (const root of deps.projects) {
     const key = syncKey(root, { links: deps.linksFile, remote: deps.remote });
-    if (!byKey.has(key)) byKey.set(key, root);
+    if (!isChosen(chosen, key)) continue;
+    const had = byKey.get(key);
+    byKey.set(key, had === undefined ? root : preferred(had, root));
   }
   // A key this computer has never merged has no agreed base: what the repo holds and what is here are
   // merged as two versions (so neither side is overwritten), whatever the clone says.
@@ -456,13 +476,13 @@ async function round(deps: SyncDeps): Promise<SyncResult> {
     const last = await withLockAsync(
       deps.plansDir,
       async () => {
-        let r = await oneRound(deps, settings.talk, host, now);
+        let r = await oneRound(deps, settings.talk, settings.projects, host, now);
         const found = [...r.conflicts];
         const seen = new Set(found.map((c) => `${c.project}|${c.file}|${c.section}|${c.id}|${c.lost}`));
         let changed = r.changed;
         if (r.rejected) {
           // another computer pushed between our fetch and our push: merge with what it pushed and try once more
-          r = await oneRound(deps, settings.talk, host, now);
+          r = await oneRound(deps, settings.talk, settings.projects, host, now);
           found.push(...r.conflicts.filter((c) => !seen.has(`${c.project}|${c.file}|${c.section}|${c.id}|${c.lost}`)));
           changed ||= r.changed;
         }
@@ -495,6 +515,8 @@ export interface BackgroundOptions extends Omit<SyncDeps, "projects" | "host"> {
   /** How often to look for other computers' changes (default 5 minutes). */
   everyMs?: number;
   onRound?: (result: SyncResult) => void;
+  /** A round is about to start. */
+  onStart?: () => void;
 }
 
 export interface Background {
@@ -520,6 +542,7 @@ export function startBackgroundSync(options: BackgroundOptions): Background {
       try {
         // settings are read each round, so `sync off` and `sync connect` take effect with no restart
         if (!readSettings(options.settingsFile).sync.enabled) return;
+        options.onStart?.();
         const result = await syncOnce({ ...options, host: options.host ?? hostname(), projects: options.projects() });
         options.onRound?.(result);
       } catch {

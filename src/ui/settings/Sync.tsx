@@ -3,6 +3,7 @@
 // with one command; nothing here is needed for it to work.
 import { useEffect, useState } from "react";
 import type { SyncView } from "../../dashboard/routes/sync.js";
+import { markSyncSeen } from "../SyncBadge.js";
 import type { SettingsContext, SettingsSection } from "./types.js";
 
 async function load(): Promise<SyncView | null | undefined> {
@@ -27,6 +28,7 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
   const [shown, setShown] = useState<SyncView | null>();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
+    markSyncSeen();
     let live = true;
     const look = () => void load().then((v) => live && v !== undefined && setShown(v));
     look();
@@ -49,6 +51,11 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
     }
   };
   const { state } = shown;
+  const ticked = shown.projects.filter((p) => p.chosen).map((p) => p.key);
+  const choose = (projects: string[]) => {
+    if (!shown.all && projects.length === 0 && shown.projects.length > 0) return ctx.toast("Tick at least one project, or choose Every project.");
+    void ctx.save("sync", { projects }).then(() => load().then((v) => v && setShown(v))).catch((err: Error) => ctx.toast(err.message));
+  };
   if (!shown.enabled)
     return (
       <>
@@ -92,6 +99,36 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
           <small>Off, your messages with your AI, its screenshots and attached files stay on this computer. Goals and steps always sync.</small>
         </span>
       </label>
+      <h4>Which projects sync</h4>
+      <label className="option">
+        <input type="radio" name="sync-which" checked={shown.all} onChange={() => choose([])} />
+        <span>
+          <b>Every project</b>
+          <small>All the projects on this computer, including new ones.</small>
+        </span>
+      </label>
+      <label className="option">
+        <input type="radio" name="sync-which" checked={!shown.all} onChange={() => choose(shown.projects.slice(0, 1).map((p) => p.key))} />
+        <span>
+          <b>Only the ones ticked</b>
+          <small>The others stay on this computer and are left alone in the repository.</small>
+        </span>
+      </label>
+      {!shown.all ? (
+        <ul className="sync-projects">
+          {shown.projects.map((p) => (
+            <li key={p.key}>
+              <label className="option">
+                <input type="checkbox" checked={p.chosen} onChange={(e) => choose(e.target.checked ? [...ticked, p.key] : ticked.filter((k) => k !== p.key))} />
+                <span>
+                  <b>{p.name}</b>
+                  <small>{p.key}</small>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {state.conflicts.length > 0 ? (
         <>
           <h4>When two computers changed the same thing</h4>
