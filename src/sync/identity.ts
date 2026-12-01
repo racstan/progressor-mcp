@@ -39,14 +39,27 @@ export function remoteKey(remote: string): string | undefined {
   return validKey(key) ? key : undefined;
 }
 
-/** The project's `origin` remote, as git reports it; undefined when there is none or git is missing. */
-export function gitRemote(root: string): string | undefined {
+/** How long a project's remote is remembered: the dashboard and each sync round ask for every project's. */
+const REMOTE_MS = 5 * 60_000;
+const remotes = new Map<string, { at: number; value: string | undefined }>();
+
+/** Forgets the remembered remotes (for tests, and after a link changes). */
+export const forgetRemotes = () => remotes.clear();
+
+/** The project's `origin` remote, as git reports it; undefined when there is none or git is missing. Remembered for 5 minutes. */
+export function gitRemote(root: string, now: () => number = Date.now): string | undefined {
+  const t = now();
+  const had = remotes.get(root);
+  if (had && t - had.at < REMOTE_MS) return had.value;
+  let value: string | undefined;
   try {
     const out = execFileSync("git", ["remote", "get-url", "origin"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000, windowsHide: true });
-    return out.trim() || undefined;
+    value = out.trim() || undefined;
   } catch {
-    return undefined;
+    value = undefined;
   }
+  remotes.set(root, { at: t, value });
+  return value;
 }
 
 /** `~/.progressor/sync-links.json`: projects linked to a key by hand, by folder. */
@@ -108,7 +121,7 @@ export function unlinkProject(root: string, file = defaultLinksFile()): boolean 
 export function syncKey(root: string, options: { links?: string; remote?: (root: string) => string | undefined } = {}): string {
   const linked = readLinks(options.links ?? defaultLinksFile())[pathKey(root)];
   if (linked) return linked;
-  const remote = (options.remote ?? gitRemote)(root);
+  const remote = options.remote ? options.remote(root) : gitRemote(root);
   const fromRemote = remote ? remoteKey(remote) : undefined;
   if (fromRemote) return fromRemote;
   const name = slugify(basename(resolve(root).replace(/[\\/]+$/, "")) || "project") || "project";

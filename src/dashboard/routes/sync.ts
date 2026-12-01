@@ -1,5 +1,5 @@
 // Plan sync on this computer (sync/): Settings › Sync.
-//   GET  /api/sync       {enabled, repo, talk, state, all, projects}: whether it is on, with which repo, and how the last round went
+//   GET  /api/sync       (?light=1: projects left empty) {enabled, repo, talk, state, all, projects}: whether it is on, with which repo, and how the last round went
 //   POST /api/sync/now   runs one round now and answers the same
 //   POST /api/sync/off   turns it off on this computer (turning it on needs `progressor-mcp sync connect`)
 import { hostname } from "node:os";
@@ -50,7 +50,8 @@ export const syncRoutes: FeatureRoute[] = [
     method: "GET",
     pattern: /^\/api\/sync$/,
     handle(ctx) {
-      ctx.json(200, view(ctx));
+      // ?light=1 (the top-bar badge): no project list
+      ctx.json(200, ctx.url.searchParams.get("light") === "1" ? syncView(ctx.settingsFile, ctx.registryFile, false, true) : view(ctx));
     },
   },
   {

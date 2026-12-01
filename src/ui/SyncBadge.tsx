@@ -34,7 +34,7 @@ export function SyncBadge({ onOpen }: { onOpen: () => void }) {
     let alive = true;
     const load = () => {
       if (sampleOn()) return;
-      getJson<SyncView>("/api/sync")
+      getJson<SyncView>("/api/sync?light=1")
         .then((v) => alive && v && setView(v))
         .catch(() => undefined);
     };
