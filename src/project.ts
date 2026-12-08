@@ -1862,7 +1862,7 @@ export class Project {
       if (held.length === 0) return undefined;
       const at = this.now().getTime();
       const due = !(at - this.lastGitSync < GIT_SYNC_EVERY_MS && at >= this.lastGitSync);
-      const fresh = this.gitLook !== undefined && !this.gitLook.used;
+      const fresh = this.gitLook !== undefined;
       if (!due && !fresh) return undefined;
       if (due) this.lastGitSync = at;
       const said: string[] = [];
@@ -1876,9 +1876,9 @@ export class Project {
       let view: GitSnapshot | undefined;
       if (this.git.snapshot) {
         if (due) this.lookAtGit((all) => [...new Set(goals.flatMap((g) => g.open.flatMap((s) => linkedBranch(s, all) ?? [])))]);
-        if (!this.gitLook || this.gitLook.used) return undefined;
-        this.gitLook.used = true;
-        view = this.gitLook.snapshot;
+        if (!this.gitLook) return undefined;
+        view = this.gitLook;
+        this.gitLook = undefined; // acted on once, then dropped: nothing is kept between looks
       }
       const known = view ? view.branches : this.git.branches?.(this.root);
       const branches = known ? [...known.exists] : [];
@@ -1941,8 +1941,8 @@ export class Project {
     }
   }
 
-  /** The last look at git taken in the background (syncWithGit), and whether it was acted on yet. */
-  private gitLook: { snapshot: GitSnapshot; used: boolean } | undefined;
+  /** The look at git taken in the background (syncWithGit) and not acted on yet. */
+  private gitLook: GitSnapshot | undefined;
   private gitLooking = false;
 
   /** Starts a look at git in the background (GitFacts.snapshot), one at a time; a failed look is just not there. */
@@ -1952,7 +1952,7 @@ export class Project {
     this.git
       .snapshot(this.root, wanted)
       .then((snapshot) => {
-        if (snapshot) this.gitLook = { snapshot, used: false };
+        if (snapshot) this.gitLook = snapshot;
       })
       .catch(() => undefined)
       .finally(() => (this.gitLooking = false));
