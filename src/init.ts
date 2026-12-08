@@ -33,9 +33,12 @@ export const startedViaUvx = (env: NodeJS.ProcessEnv = process.env) => env.PROGR
  * wrapped one goes in Claude Code's local settings for this folder, which win over .mcp.json and
  * stay on this computer. Hooks run in a shell, so they need no wrapper.
  */
-export function launchFor({ viaNpx, viaUvx = false, platform }: { viaNpx: boolean; viaUvx?: boolean; platform: NodeJS.Platform }): Launch {
+export function launchFor({ viaNpx, viaUvx = false, platform, installed = false }: { viaNpx: boolean; viaUvx?: boolean; platform: NodeJS.Platform; installed?: boolean }): Launch {
   const base = viaUvx ? ["uvx", "progressor-mcp"] : viaNpx ? ["npx", "-y", "progressor-mcp"] : ["progressor-mcp"];
-  const launch: Launch = { server: { command: base[0]!, args: base.slice(1) }, hook: `${base.join(" ")} hook` };
+  // A hook runs on every message: npx spends about two seconds looking the package up each time, so
+  // the installed program runs it when there is one (installedProgram), whatever started the server.
+  const hookBase = viaNpx && !viaUvx && installed ? ["progressor-mcp"] : base;
+  const launch: Launch = { server: { command: base[0]!, args: base.slice(1) }, hook: `${hookBase.join(" ")} hook` };
   // uvx is a real program, not an npm launcher script, so Windows starts it without cmd /c.
   if (platform === "win32" && !viaUvx) launch.local = { command: "cmd", args: ["/c", ...base] };
   return launch;
@@ -101,6 +104,18 @@ export function onPath(command: string, env: Record<string, string | undefined>,
   const exts = platform === "win32" ? ["", ...(env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean)] : [""];
   const dirs = isAbsolute(command) ? [""] : (env.PATH ?? env.Path ?? "").split(delimiter).filter(Boolean);
   return dirs.some((dir) => exts.some((ext) => existsSync(join(dir, command + ext))));
+}
+
+/** PATH folders that hold a copy only one run can see: npx's own (in its cache) and a project's node_modules/.bin. */
+const borrowedBin = (dir: string) => /[\\/]_npx[\\/]/.test(dir) || /[\\/]node_modules[\\/]\.bin[\\/]?$/.test(dir);
+
+/**
+ * Whether progressor-mcp is installed as a program of its own (npm install -g), so a hook can run it
+ * directly. npx puts its temporary copy on PATH for the run, so those folders don't count.
+ */
+export function installedProgram(env: Record<string, string | undefined>, platform: NodeJS.Platform): boolean {
+  const dirs = (env.PATH ?? env.Path ?? "").split(delimiter).filter((d) => d && !borrowedBin(d));
+  return onPath("progressor-mcp", { ...env, PATH: dirs.join(delimiter), Path: undefined }, platform);
 }
 
 /**
@@ -243,6 +258,34 @@ function hasHooks(dir: string, file: string): boolean | "unreadable" {
 }
 
 /**
+ * A line for the Agent when this project's hooks start Progressor through npx (about two seconds on
+ * every message) while it is installed here, so the installed program could run them (launchFor).
+ * A hook pinned to a version (progressor-mcp@1.2.0) was chosen on purpose and is left alone.
+ */
+function slowHooksAdvice(root: string, launch: Launch): string | undefined {
+  if (/^npx\b/.test(launch.hook)) return undefined;
+  const settings = readSettings(root, SETTINGS_FILE);
+  if (!settings || settings === "unreadable") return undefined;
+  const viaNpx = Object.entries(NEEDED_HOOKS).some(([event, name]) =>
+    (Array.isArray(settings.hooks?.[event]) ? settings.hooks[event] : []).some(
+      (e: any) => Array.isArray(e?.hooks) && e.hooks.some((h: any) => isProgressorHook(h, name) && /^npx\b.*\bprogressor-mcp hook\b/.test(h.command)),
+    ),
+  );
+  if (!viaNpx) return undefined;
+  let inMcpJson = false;
+  try {
+    inMcpJson = readJson(root, MCP_FILE)?.mcpServers?.[SERVER_NAME] !== undefined;
+  } catch {
+    // a broken .mcp.json: the init without the server is the safe advice
+  }
+  const command = `${launch.hook.replace(/ hook$/, "")} init${inMcpJson ? "" : " --no-server"}`;
+  return (
+    "This project's hooks start Progressor through npx, which adds about two seconds to every message, while Progressor is installed on this computer. " +
+    `Offer to run \`${command}\` in this folder, which points them at the installed program.`
+  );
+}
+
+/**
  * A line for the Agent when Claude Code has no Progressor hooks for this folder (in the project's
  * settings, its local settings or the user's), saying how to add them; undefined when they are there.
  * Without the prompt hook, the Developer's dashboard messages reach the Agent only at its next call.
@@ -253,7 +296,7 @@ export function hooksAdvice(root: string, home: string, launch: Launch): string 
     { name: display(LOCAL_SETTINGS_FILE), has: hasHooks(root, LOCAL_SETTINGS_FILE) },
     { name: "your own ~/.claude/settings.json", has: hasHooks(home, SETTINGS_FILE) },
   ];
-  if (found.some((f) => f.has === true)) return undefined;
+  if (found.some((f) => f.has === true)) return slowHooksAdvice(root, launch);
   const unreadable = found.filter((f) => f.has === "unreadable").map((f) => f.name);
   if (unreadable.length > 0)
     return `Progressor couldn't read ${unreadable.join(" or ")}, so it can't tell whether its hooks are set up. If Claude Code reads that file fine, ignore this; otherwise fix the file.`;

@@ -51,7 +51,7 @@ import { unsafeRoot } from "./root.js";
 import { type Routine, dueRoutines, formatEvery, nextAfter, nextDue, parseEvery, splitStep } from "./routines.js";
 import { formatDuration, parseDuration } from "./estimate.js";
 import { type Readiness, readiness } from "./readiness.js";
-import { COST_DIR, COST_FILE, type CostBook, type CostFallback, collectChat, pastActivity, pastDaily, readBook, writeBook } from "./cost.js";
+import { COST_DIR, COST_FILE, type CostBook, type CostFallback, chatHasNews, collectChat, pastActivity, pastDaily, pruneBook, readBook, writeBook } from "./cost.js";
 import { type Claim, type Goal, GOAL_BUNDLES, GOAL_FOR_LAUNCH, GOAL_FROM_ROUTINE, GOAL_RELEASE, GOAL_WAITS_ON, GOALS, IDEAS, type Idea, ROADMAP_REF, STANDING_INSTRUCTIONS, Roadmap, type StandingInstruction, helperLimit, ruleLimit } from "./roadmap.js";
 import { type Actor, type DateScope, stampDates } from "./dates.js";
 import { type Schedule, computeSchedule, helperCount } from "./schedule.js";
@@ -1035,6 +1035,9 @@ export class Project {
       let pastDays: Record<string, number> | undefined;
       try {
         const old = this.costBook();
+        // Nothing new since the last message (say, the prompt right after a reply's Stop hook): no lock
+        // and no write, so the dashboard has nothing to refresh either.
+        if (old.active && old.daily && !chatHasNews(old, transcript)) return;
         past = pastActivity(old);
         pastDays = pastDaily(old);
       } catch {
@@ -1044,10 +1047,13 @@ export class Project {
         this.root,
         () => {
           const book = this.costBook();
+          const before = JSON.stringify(book);
           book.active ??= past ?? [];
           book.daily ??= pastDays ?? {};
           collectChat(book, transcript, fallback);
-          writeBook(this.path(COST_DIR, COST_FILE), book);
+          pruneBook(book, this.now().getTime());
+          // Another hook may have read the same lines first.
+          if (JSON.stringify(book) !== before) writeBook(this.path(COST_DIR, COST_FILE), book);
           this.ignoreLocal(COST_DIR, "How many tokens each goal used, counted on this computer");
         },
         { timeoutMs: 1000 },

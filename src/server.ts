@@ -16,7 +16,7 @@ import { stepWaitLine, stepWaits, waitLine, waitTotals } from "./waits.js";
 import { resolveProject, sameFolder, seenFile, takeElsewhereLine } from "./elsewhere.js";
 import { type GoalLookup, waitsText } from "./dependencies.js";
 import { checkUp, checkupLine } from "./checkup.js";
-import { hooksAdvice, launchFor, startedViaNpx, startedViaUvx } from "./init.js";
+import { hooksAdvice, installedProgram, launchFor, startedViaNpx, startedViaUvx } from "./init.js";
 import { parseDuration, roughDuration, sayDuration, timeText } from "./estimate.js";
 import { type Decision, type Detour, type HelperInfo, type NewTask, type Note, type Task, type TaskStatus, TIMED, timeSpent } from "./planFile.js";
 import { type DetourEnding, type FoundItem, HANDED_TO_NEXT, MAX_CONTEXT_LENGTH, PROJECT_TALK, Project, type SessionStatus, type Status, type TaskOperation } from "./project.js";
@@ -1090,7 +1090,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   const hooksLine = (): string | undefined => {
     if (hooksChecked || !isClaudeCode(server)) return undefined;
     hooksChecked = true;
-    const advice = hooksAdvice(project.root, options.claudeHome ?? homedir(), launchFor({ viaNpx: startedViaNpx(), viaUvx: startedViaUvx(), platform: process.platform }));
+    const advice = hooksAdvice(project.root, options.claudeHome ?? homedir(), launchFor({ viaNpx: startedViaNpx(), viaUvx: startedViaUvx(), platform: process.platform, installed: installedProgram(process.env, process.platform) }));
     if (advice) hooksMissing = true;
     return advice;
   };
@@ -2265,7 +2265,7 @@ Try it yourself and mark it with id and result; whatever only the Developer can 
   server.registerPrompt(
     "setup",
     { title: "Set up this project", description: "Add Progressor's hooks, its notes in CLAUDE.md and AGENTS.md and a Roadmap to this folder." },
-    () => message(setupPrompt(project.root, launchFor({ viaNpx: startedViaNpx(), viaUvx: startedViaUvx(), platform: process.platform }))),
+    () => message(setupPrompt(project.root, launchFor({ viaNpx: startedViaNpx(), viaUvx: startedViaUvx(), platform: process.platform, installed: installedProgram(process.env, process.platform) }))),
   );
 
   server.registerPrompt(

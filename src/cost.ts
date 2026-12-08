@@ -3,7 +3,7 @@
 // tool calls (claim_goal, update_tasks...; older chats used start_task and complete_task) say which goal and step it was on. The hooks
 // read what is new in the transcript on each message (collectTranscript) and add it up in
 // .progressor/cost/tokens.json. Nothing needs setting up; a price in Settings turns tokens into money.
-import { closeSync, copyFileSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { keepBrokenCopy } from "./brokenCopy.js";
 
@@ -315,14 +315,68 @@ export function collectChat(book: CostBook, file: string, fallback?: CostFallbac
   collectTranscript(book, file, fallback);
   const place = book.chats[file];
   const parent: CostFallback = place?.goal ? { goal: place.goal, task: place.task } : (fallback ?? {});
+  for (const sub of subagentFiles(file)) collectTranscript(book, sub, parent);
+}
+
+/** The sub-agent transcripts Claude Code keeps beside a chat's (`<transcript>/subagents/*.jsonl`). */
+function subagentFiles(file: string): string[] {
   const dir = join(file.replace(/\.jsonl$/i, ""), "subagents");
-  let subs: string[] = [];
   try {
-    subs = readdirSync(dir).filter((n) => n.endsWith(".jsonl"));
+    return readdirSync(dir)
+      .filter((n) => n.endsWith(".jsonl"))
+      .map((n) => join(dir, n));
   } catch {
-    return; // no sub-agents
+    return []; // no sub-agents
   }
-  for (const name of subs) collectTranscript(book, join(dir, name), parent);
+}
+
+const sizeOf = (file: string): number | undefined => {
+  try {
+    return statSync(file).size;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Whether collectChat would read anything: the chat or one of its sub-agents has grown (or shrunk,
+ * when it started over) since the book's place. Only sizes are looked at, so a hook can skip the
+ * lock and the write when a message adds nothing.
+ */
+export function chatHasNews(book: CostBook, file: string): boolean {
+  for (const f of [file, ...subagentFiles(file)]) {
+    const size = sizeOf(f);
+    if (size !== undefined && size !== (book.chats[f]?.offset ?? 0)) return true;
+  }
+  return false;
+}
+
+/** Chats read to the end whose transcript has not changed for this many days are forgotten. */
+export const OLD_CHAT_DAYS = 90;
+/** Activity marks are kept this many days: the dashboard's longest view is a year. */
+export const KEEP_MARKS_DAYS = 366;
+const DAY_MS = 86_400_000;
+
+/**
+ * Drops what the book no longer needs: chats whose transcript is gone (Claude Code deletes old ones),
+ * chats read to the end that have not changed for OLD_CHAT_DAYS, and activity marks older than
+ * KEEP_MARKS_DAYS. A chat not read to the end is kept, so its lines are still counted once.
+ */
+export function pruneBook(book: CostBook, now = Date.now()): void {
+  for (const [file, place] of Object.entries(book.chats)) {
+    let stat: { size: number; mtimeMs: number } | undefined;
+    try {
+      stat = statSync(file);
+    } catch {
+      stat = undefined;
+    }
+    if (!stat || (place.offset >= stat.size && stat.mtimeMs < now - OLD_CHAT_DAYS * DAY_MS)) delete book.chats[file];
+  }
+  if (book.active?.length) {
+    const from = now - KEEP_MARKS_DAYS * DAY_MS;
+    const first = book.active.findIndex((m) => m >= from);
+    if (first !== 0) book.active.splice(0, first < 0 ? book.active.length : first);
+  }
 }
 
 /** The version a book on disk says it is: 0 before versions; undefined when there is none or it can't be read. */

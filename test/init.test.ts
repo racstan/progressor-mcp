@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { type Launch, applyChanges, hooksAdvice, launchFor, onPath, planInit, planLocal, planLocalRemove, planRemove, startedViaNpx, startedViaUvx, typedCommand } from "../src/init.js";
+import { type Launch, applyChanges, hooksAdvice, installedProgram, launchFor, onPath, planInit, planLocal, planLocalRemove, planRemove, startedViaNpx, startedViaUvx, typedCommand } from "../src/init.js";
 import { tempDir } from "./tmp.js";
 
 let root: string;
@@ -59,6 +59,40 @@ describe("started from the Python package", () => {
     expect(typedCommand(launchFor({ viaNpx: false, viaUvx: true, platform: "win32" }))).toBe("uvx progressor-mcp");
     expect(typedCommand(npx)).toBe("npx -y progressor-mcp");
     expect(typedCommand(windows)).toBe("progressor-mcp");
+  });
+});
+
+describe("a hook that starts fast", () => {
+  it("runs the installed program instead of npx when Progressor is installed, on Linux and Windows", () => {
+    const linux = launchFor({ viaNpx: true, platform: "linux", installed: true });
+    expect(linux.hook).toBe("progressor-mcp hook");
+    expect(linux.server).toEqual({ command: "npx", args: ["-y", "progressor-mcp"] }); // the server entry is left as it was started
+    const win = launchFor({ viaNpx: true, platform: "win32", installed: true });
+    expect(win.hook).toBe("progressor-mcp hook"); // hooks run in a shell: no cmd /c
+    expect(launchFor({ viaNpx: true, platform: "linux", installed: false }).hook).toBe("npx -y progressor-mcp hook");
+  });
+
+  it("knows an installed program from the npx copy npx puts on PATH for itself", () => {
+    write("npm/progressor-mcp.cmd", "");
+    write("npm-cache/_npx/1a2b/node_modules/.bin/progressor-mcp.cmd", "");
+    write("proj/node_modules/.bin/progressor-mcp", "");
+    write("bin/progressor-mcp", "");
+    const npxBin = join(root, "npm-cache", "_npx", "1a2b", "node_modules", ".bin");
+    const localBin = join(root, "proj", "node_modules", ".bin");
+    expect(installedProgram({ Path: `${npxBin}${delimiter}${join(root, "npm")}`, PATHEXT: ".CMD" }, "win32")).toBe(true);
+    expect(installedProgram({ Path: npxBin, PATHEXT: ".CMD" }, "win32")).toBe(false);
+    expect(installedProgram({ PATH: localBin }, "linux")).toBe(false);
+    expect(installedProgram({ PATH: `${localBin}${delimiter}${join(root, "bin")}` }, "linux")).toBe(true);
+    expect(installedProgram({}, "linux")).toBe(false);
+  });
+
+  it("replaces an npx hook with the installed program's when set up again", () => {
+    init(npx);
+    expect(json(".claude/settings.json").hooks.UserPromptSubmit[0].hooks[0].command).toBe("npx -y progressor-mcp hook prompt");
+    init(launchFor({ viaNpx: true, platform: "linux", installed: true }));
+    const hooks = json(".claude/settings.json").hooks;
+    expect(hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "command", command: "progressor-mcp hook prompt" }] }]);
+    expect(hooks.SessionStart).toEqual([{ hooks: [{ type: "command", command: "progressor-mcp hook session-start" }] }]);
   });
 });
 
@@ -242,6 +276,18 @@ describe("the hooks check", () => {
     write(".mcp.json", JSON.stringify({ mcpServers: { progressor: { command: "progressor-mcp" } } }));
     expect(hooksAdvice(root, home, global)).toMatch(/`progressor-mcp init`/);
     expect(hooksAdvice(root, home, npx)).toMatch(/`npx -y progressor-mcp init`/);
+  });
+
+  it("offers to set the hooks up again when they start through npx and Progressor is installed", () => {
+    const home = tempDir("progressor-home-");
+    write(".mcp.json", JSON.stringify({ mcpServers: { progressor: { command: "npx", args: ["-y", "progressor-mcp"] } } }));
+    init(npx);
+    const installed = launchFor({ viaNpx: true, platform: "linux", installed: true });
+    expect(hooksAdvice(root, home, installed)).toMatch(/npx/);
+    expect(hooksAdvice(root, home, installed)).toMatch(/`progressor-mcp init`/);
+    expect(hooksAdvice(root, home, npx)).toBeUndefined(); // not installed: npx is the only way
+    init(installed);
+    expect(hooksAdvice(root, home, installed)).toBeUndefined();
   });
 
   it("is quiet when the project, its local settings or the user's settings have both hooks", () => {
