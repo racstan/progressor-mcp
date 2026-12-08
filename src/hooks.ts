@@ -6,7 +6,7 @@ import { PROGRESSOR_DIR, Project, type ProjectOverview, type Status } from "./pr
 import { launcherWarning, onPath } from "./init.js";
 import { promptToldFile, seenFile, takeElsewhereLine, toldChanged } from "./elsewhere.js";
 import { hardFirst, hotfixLine, ruleText } from "./roadmap.js";
-import { type GlobalNotes, contextLines, defaultGlobalFile, globalFileFor, globalRuleText, notEverywhere, readGlobal } from "./globalRules.js";
+import { CONTEXT_PARTS, PART_TITLE, type GlobalNotes, defaultGlobalFile, globalFileFor, globalRuleText, notEverywhere, readGlobal } from "./globalRules.js";
 import { takeGlobalNotice } from "./globalNotice.js";
 import { handTestLines } from "./handTestText.js";
 import { promptNewsLine, talkLines } from "./talkText.js";
@@ -17,6 +17,8 @@ import { planRootFor } from "./worktree.js";
 import { liveSessions } from "./liveSessions.js";
 import { defaultServersDir, listServers } from "./servers.js";
 import { join } from "node:path";
+import { clearStartTold, markStartTold, rulesFingerprint, startToldFile } from "./startTold.js";
+import { type Part, fitParts, fixed, linesPart, listPart, textPart } from "./sessionParts.js";
 
 const PREFIX = "[Progressor]";
 const task = (t: Task) => `${t.id} ${t.title}`;
@@ -36,52 +38,76 @@ function goalLine(s: Status): string {
   return `- ${s.goal?.title}: ${[now, ...(s.nextTask ? [`next ${task(s.nextTask)}`] : []), ...elsewhere(s)].join("; ")}`;
 }
 
-function instructions(o: ProjectOverview, global?: GlobalNotes): string[] {
+/** Limits of their own for the parts that can grow without end, in characters. */
+export const CAPS = { decisions: 1500, notes: 1200, goals: 1500, paused: 1000 };
+
+/**
+ * The rules and context: hard rules are never shortened (rank 0 inside the rules lines), the other
+ * rules are shortened before the Important context, which is shortened last.
+ */
+function instructions(o: ProjectOverview, global?: GlobalNotes): Part[] {
   const everywhere = global ? hardFirst(global.rules) : [];
   const own = notEverywhere(hardFirst(o.standingInstructions), global);
+  const rules = (label: string, list: { hard: boolean }[], text: string[]): Part =>
+    listPart(label, text, 2, Number.POSITIVE_INFINITY, list.filter((r) => r.hard).length);
   return [
     // The rules and context for everything (globalRules.ts) come before the project's own.
-    ...(everywhere.length > 0 ? [`Rules for everything: ${everywhere.map(globalRuleText).join("; ")}`] : []),
-    ...(global ? contextLines(global) : []),
-    ...(own.length > 0 ? [`Standing Instructions: ${own.map(ruleText).join("; ")}`] : []),
-    ...(o.context ? ["Important context:", o.context] : []),
+    rules("Rules for everything", everywhere, everywhere.map(globalRuleText)),
+    ...(global ? CONTEXT_PARTS.filter((part) => global[part]).map((part) => textPart(`${PART_TITLE[part]} (for everything):`, global[part], 1)) : []),
+    rules("Standing Instructions", own, own.map(ruleText)),
+    ...(o.context ? [textPart("Important context:", o.context, 1)] : []),
   ];
 }
 
-function fullStatus(s: Status): string[] {
+function fullStatus(s: Status): Part[] {
   const d = s.openDetour;
   return [
-    `Goal: ${s.goal?.title} (${s.goal?.ref}), ${s.done} of ${s.total} Tasks done`,
-    ...(s.goal?.outcome ? [`Outcome: ${s.goal.outcome}`] : []),
-    s.currentTask ? `Current Task: ${task(s.currentTask)} (${s.planFile}:${s.currentTask.line})` : "Current Task: none started",
-    ...(s.currentTask?.summary ? [`  Summary: ${s.currentTask.summary}`] : []),
-    ...(d ? [`Open Detour: ${d.id} ${d.title}${d.branchedFrom ? `, branched from ${d.branchedFrom}` : ""}. Reason: ${d.reason ?? "none given"}`] : []),
-    ...(s.withHelper.length > 0 ? [`With a helper: ${s.withHelper.map(task).join("; ")}`] : []),
-    ...(s.waitingOnYou.length > 0 ? [`Waiting on the Developer: ${s.waitingOnYou.map(task).join("; ")}`] : []),
-    ...(s.checked.length > 0 ? [`Checked, not yet released: ${s.checked.map(task).join("; ")}`] : []),
-    s.nextTask
-      ? `Next Task: ${task(s.nextTask)}`
-      : s.withHelper.length + s.waitingOnYou.length + s.checked.length > 0
-        ? "Next Task: none pending"
-        : "Next Task: none; every Task is done or dropped",
-    ...(s.decisions.length > 0 ? [`Decisions: ${s.decisions.map((d) => `${d.id} ${d.text}`).join("; ")}`] : []),
-    ...(s.notes.length > 0 ? [`Notes: ${s.notes.map((n) => `${n.id} ${n.text}${n.from ? ` (from ${n.from})` : ""}`).join("; ")}`] : []),
-    ...handTestLines(s.handTests),
-    ...talkLines(s),
-    ...[promptNewsLine(s.messages.filter((m) => m.state === "new"), s.answers)].filter((l): l is string => l !== undefined),
+    fixed([
+      `Goal: ${s.goal?.title} (${s.goal?.ref}), ${s.done} of ${s.total} Tasks done`,
+      ...(s.goal?.outcome ? [`Outcome: ${s.goal.outcome}`] : []),
+      s.currentTask ? `Current Task: ${task(s.currentTask)} (${s.planFile}:${s.currentTask.line})` : "Current Task: none started",
+      ...(s.currentTask?.summary ? [`  Summary: ${s.currentTask.summary}`] : []),
+      ...(d ? [`Open Detour: ${d.id} ${d.title}${d.branchedFrom ? `, branched from ${d.branchedFrom}` : ""}. Reason: ${d.reason ?? "none given"}`] : []),
+      ...(s.withHelper.length > 0 ? [`With a helper: ${s.withHelper.map(task).join("; ")}`] : []),
+      ...(s.waitingOnYou.length > 0 ? [`Waiting on the Developer: ${s.waitingOnYou.map(task).join("; ")}`] : []),
+      ...(s.checked.length > 0 ? [`Checked, not yet released: ${s.checked.map(task).join("; ")}`] : []),
+      s.nextTask
+        ? `Next Task: ${task(s.nextTask)}`
+        : s.withHelper.length + s.waitingOnYou.length + s.checked.length > 0
+          ? "Next Task: none pending"
+          : "Next Task: none; every Task is done or dropped",
+    ]),
+    listPart("Decisions", s.decisions.map((d) => `${d.id} ${d.text}`), 5, CAPS.decisions),
+    listPart("Notes", s.notes.map((n) => `${n.id} ${n.text}${n.from ? ` (from ${n.from})` : ""}`), 5, CAPS.notes),
+    linesPart(handTestLines(s.handTests), 4),
+    linesPart([...talkLines(s), ...[promptNewsLine(s.messages.filter((m) => m.state === "new"), s.answers)].filter((l): l is string => l !== undefined)], 3),
   ];
+}
+
+/** The session-start text, and whether it gave every rule and the whole Important context. */
+export interface SessionStart {
+  text: string;
+  rulesInFull: boolean;
 }
 
 /**
- * The status added at session start and after context compaction. Undefined for a project that has
- * no Goals, so projects that don't use Progressor get nothing.
+ * The status added at session start and after context compaction, in at most `budget` characters
+ * whenever the hard rules fit. Undefined for a project that has no Goals, so projects that don't use
+ * Progressor get nothing.
  */
-export function sessionStatus(o: ProjectOverview, global?: GlobalNotes): string | undefined {
+export function sessionStart(o: ProjectOverview, global?: GlobalNotes, budget = MAX_CONTEXT): SessionStart | undefined {
   const everywhere = !!global && (global.rules.length > 0 || !!global.computer || !!global.me);
   if (o.active.length === 0 && o.paused.length === 0 && o.planned.length === 0 && !o.context && !everywhere) return undefined;
   const hotfix = hotfixOf(o);
-  const text = sessionText(o, global);
-  return hotfix ? `${PREFIX} ${hotfix}\n${text}` : text;
+  const head = hotfix ? `${PREFIX} ${hotfix}` : undefined;
+  const rules = instructions(o, global);
+  const { first, status, last } = sessionText(o);
+  const text = fitParts([fixed([...(head ? [head] : []), first]), ...rules, ...status, fixed([last])], budget);
+  return { text, rulesInFull: !rules.some((p) => p.shortened) };
+}
+
+export function sessionStatus(o: ProjectOverview, global?: GlobalNotes, budget = MAX_CONTEXT): string | undefined {
+  return sessionStart(o, global, budget)?.text;
 }
 
 /** The hotfix line, while one is not started or was let go (see hotfixLine). */
@@ -89,41 +115,42 @@ function hotfixOf(o: ProjectOverview): string | undefined {
   return hotfixLine([...o.planned, ...o.paused.flatMap((s) => (s.goal ? [s.goal] : []))]);
 }
 
-function sessionText(o: ProjectOverview, global?: GlobalNotes): string {
+/** The opening line, the status parts and the closing line; the rules and context go between the first two. */
+function sessionText(o: ProjectOverview): { first: string; status: Part[]; last: string } {
   const [only] = o.active;
   if (only && o.active.length === 1)
-    return [
-      `${PREFIX} The plan for this project, kept in .progressor/ by the progressor MCP server:`,
-      ...fullStatus(only),
-      ...instructions(o, global),
-      "Call get_status before you start. Declare a Detour (start_detour) before doing anything that isn't the current Task.",
-    ].join("\n");
+    return {
+      first: `${PREFIX} The plan for this project, kept in .progressor/ by the progressor MCP server:`,
+      status: fullStatus(only),
+      last: "Call get_status before you start. Declare a Detour (start_detour) before doing anything that isn't the current Task.",
+    };
   // One Session holding them all is most likely this conversation, picking up after compaction.
   if (o.active.length > 1 && new Set(o.active.map((s) => s.goal?.claim?.session)).size === 1)
-    return [
-      `${PREFIX} One Session is working on ${o.active.length} Goals in this project:`,
-      ...o.active.flatMap(fullStatus),
-      ...instructions(o, global),
-      "Call get_status before you start, and pass goal (the Goal ID) to the tools that change one. Declare a Detour (start_detour) before doing anything that isn't the current Task.",
-    ].join("\n");
+    return {
+      first: `${PREFIX} One Session is working on ${o.active.length} Goals in this project:`,
+      status: o.active.flatMap(fullStatus),
+      last: "Call get_status before you start, and pass goal (the Goal ID) to the tools that change one. Declare a Detour (start_detour) before doing anything that isn't the current Task.",
+    };
   if (o.active.length > 1)
-    return [
-      `${PREFIX} ${o.active.length} Goals are being worked on in this project:`,
-      ...o.active.map(goalLine),
-      ...instructions(o, global),
-      "Call get_status to see which Goal is yours before you start. Declare a Detour (start_detour) before doing anything that isn't the current Task.",
-    ].join("\n");
+    return {
+      first: `${PREFIX} ${o.active.length} Goals are being worked on in this project:`,
+      status: [linesPart(o.active.map(goalLine), 4)],
+      last: "Call get_status to see which Goal is yours before you start. Declare a Detour (start_detour) before doing anything that isn't the current Task.",
+    };
   const at = (s: Status) => (s.currentTask ? `at ${task(s.currentTask)}` : s.nextTask ? `next ${task(s.nextTask)}` : "no Tasks left");
-  return [
-    `${PREFIX} No Goal is being worked on in this project right now.`,
-    ...(o.paused.length > 0 ? [`Paused: ${o.paused.map((s) => `${s.goal?.title} (${at(s)})`).join("; ")}`] : []),
-    ...(o.planned.length > 0 ? [`Planned: ${o.planned.map((g) => g.title).join("; ")}`] : []),
-    ...(o.paused.some((s) => s.currentTask)
-      ? ["A Goal paused with a step under way was most likely left by this chat before a restart or by one that ended: claim it (claim_goal) and carry on."]
-      : []),
-    ...instructions(o, global),
-    "Before starting work, call get_status, then claim the Goal the Developer wants to work on (claim_goal) or add one (add_goal).",
-  ].join("\n");
+  return {
+    first: `${PREFIX} No Goal is being worked on in this project right now.`,
+    status: [
+      listPart("Paused", o.paused.map((s) => `${s.goal?.title} (${at(s)})`), 6, CAPS.paused),
+      listPart("Planned", o.planned.map((g) => g.title), 6, CAPS.goals),
+      fixed(
+        o.paused.some((s) => s.currentTask)
+          ? ["A Goal paused with a step under way was most likely left by this chat before a restart or by one that ended: claim it (claim_goal) and carry on."]
+          : [],
+      ),
+    ],
+    last: "Before starting work, call get_status, then claim the Goal the Developer wants to work on (claim_goal) or add one (add_goal).",
+  };
 }
 
 /**
@@ -288,9 +315,19 @@ export function runHook({ event, input, env, isAlive, canRun = (c) => onPath(c, 
     // A rule or context for everything changed while a chat here was running (globalNotice.ts): said
     // once, at the next message. A chat just starting reads them in full, so it leaves the notice.
     const ruleNotice = kind === "prompt" ? takeGlobalNotice(globalFile, root) : undefined;
-    const status = kind === "session-start" ? sessionStatus(overview, global) : promptReminder(overview, now());
     // Changes an AI chat in another project made to this plan, told once (elsewhere.ts).
     const elsewhere = takeElsewhereLine(project, env.PROGRESSOR_REGISTRY ? seenFile(env.PROGRESSOR_REGISTRY) : seenFile());
+    let status: string | undefined;
+    if (kind === "session-start") {
+      // The status gets what the other lines leave of the budget, so it is fitted, not cut (sessionParts.ts).
+      const others = [warning, elsewhere].reduce((n, l) => n + (l ? PREFIX.length + l.length + 2 : 0), 0);
+      const start = sessionStart(overview, global, MAX_CONTEXT - others);
+      status = start?.text;
+      // So this chat's first get_status needn't send the same rules and context again (startTold.ts).
+      const told = startToldFile(env.PROGRESSOR_REGISTRY);
+      if (start?.rulesInFull) markStartTold(told, root, rulesFingerprint(overview.standingInstructions, overview.context, global), now());
+      else clearStartTold(told, root);
+    } else status = promptReminder(overview, now());
     // More helpers at work than the project allows: said on every message until one comes back.
     let overLimit: string | undefined;
     if (kind === "prompt") {

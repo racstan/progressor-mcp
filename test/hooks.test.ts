@@ -78,12 +78,12 @@ describe("sessionStatus", () => {
     expect(sessionStatus(reader().overview())).toBe(
       [
         "[Progressor] The plan for this project, kept in .progressor/ by the progressor MCP server:",
+        "Standing Instructions: s1 Ask me before recalibrating",
         "Goal: Ship OAuth login (progressor://ship-oauth-login), 1 of 3 Tasks done",
         "Current Task: t2 Fix callback redirect loop (.progressor/goals/ship-oauth-login.md:10)",
         "  Summary: Only set the session cookie after token exchange.",
         "Open Detour: d1 Fix flaky CI test, branched from t2. Reason: CI blocks every push",
         "Next Task: t3 End-to-end tests",
-        "Standing Instructions: s1 Ask me before recalibrating",
         "Call get_status before you start. Declare a Detour (start_detour) before doing anything that isn't the current Task.",
       ].join("\n"),
     );
@@ -339,9 +339,18 @@ describe("runHook", () => {
     expect(out).toContain("Next Task: t3 End-to-end tests\nDecisions: c1 Keep the old cookie name\nNotes: n1 Logout button overlaps on mobile");
   });
 
-  it("keeps the text under Claude Code's context limit", () => {
+  it("keeps the text under Claude Code's context limit by shortening a rule that isn't hard", () => {
     const a = oauthInProgress();
     a.addStandingInstruction("x".repeat(MAX_CONTEXT + 500));
+    const out = run("session-start", sessionStart());
+    expect(out.length).toBeLessThanOrEqual(MAX_CONTEXT);
+    expect(out).toContain("Standing Instructions: 1 more in get_status");
+    expect(out).not.toMatch(/cut short/);
+  });
+
+  it("cuts the tail only when the hard rules alone are over the limit", () => {
+    const a = oauthInProgress();
+    a.addStandingInstruction("x".repeat(MAX_CONTEXT + 500), true);
     const out = run("session-start", sessionStart());
     expect(out.length).toBeLessThanOrEqual(MAX_CONTEXT);
     expect(out).toMatch(/cut short; call get_status for the rest\]$/);

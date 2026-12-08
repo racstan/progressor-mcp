@@ -1,3 +1,4 @@
+import { rulesFingerprint, startTold, startToldFile } from "./startTold.js";
 import { backlogNudge } from "./backlog.js";
 import { upkeepAtFinish } from "./planUpkeep.js";
 import { collapseWaiting } from "./statusList.js";
@@ -51,7 +52,7 @@ const BUILD = { version: VERSION, seal: BUILD_SEAL } as const;
 
 export const INSTRUCTIONS = `Progressor keeps the plan for this project in .progressor/ and shows it to the Developer on a live dashboard. Change the plan only with these tools, never by editing those files. The Developer may not be a programmer: you run the plan, they watch.
 
-1. At the start of every conversation and after context compression, call get_status and follow the Standing Instructions it lists. If it says one Goal is paused, claim it (claim_goal) and carry on. If tools are deferred, load them once: ToolSearch "select:mcp__progressor__get_status,mcp__progressor__claim_goal,mcp__progressor__add_goal,mcp__progressor__add_tasks,mcp__progressor__update_tasks,mcp__progressor__save_hand_test,mcp__progressor__save_decision,mcp__progressor__complete_goal".
+1. At the start of every conversation and after context compression, call get_status and follow its Standing Instructions (brief if the chat began with them). If one Goal is paused, claim it (claim_goal) and carry on. If tools are deferred, load them once: ToolSearch "select:mcp__progressor__get_status,mcp__progressor__claim_goal,mcp__progressor__add_goal,mcp__progressor__add_tasks,mcp__progressor__update_tasks,mcp__progressor__save_hand_test,mcp__progressor__save_decision,mcp__progressor__complete_goal".
 2. When the Developer asks for work no Goal covers, plan it as a Goal: a short title, an Outcome (one sentence) and Tasks, each with the files it touches, a one-line summary and an estimate ("45m", "2h"). Tell the Developer the plan in a few plain lines, then add_goal with claim: true. A quick question needs no Goal.
 3. Before code for a Task longer than a few minutes, start it with update_tasks. One step is one update_tasks call: complete it (files touched, new summary if it differs, hand_tests, decisions) and start the next in the same call; drop what is not needed. Record a small finished change in one call: add_tasks with done: true (and hand_test). Keep summaries and estimates true with update_task. set_task_state records Tasks in other hands (with a helper, waiting on you, checked, released); keep to any helper limit get_status shows.
 4. To change several Tasks at once, give update_tasks several operations (applied in order, all or nothing). move_task moves a Task to another Goal. To hold several Goals, claim each one and pass goal (its ID) to the tools that change a Goal.
@@ -389,6 +390,13 @@ export function instructionLines(session: SessionStatus, global?: GlobalNotes): 
   instructions.push(...wishlistLines(session.wishes));
   return instructions;
 }
+
+/** Said instead of the rules and context when the session-start hook just gave this chat the same ones (startTold.ts). */
+export const INSTRUCTIONS_AT_START =
+  "Standing Instructions and Important context: given at the start of this chat and unchanged (get_status with full: true shows them again).";
+
+/** How long before this server started the session-start hook may have run for the same chat. */
+const HOOK_SLACK_MS = 2 * 60_000;
 
 /** Said instead of the rules, context and wishlist when this chat was already sent them unchanged. */
 export const INSTRUCTIONS_UNCHANGED =
@@ -838,13 +846,24 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   // The rules, context and wishlist this chat was last sent; tools that end with a status leave them
   // out while they are unchanged. get_status leaves them out too, but only in Claude Code with the hooks set up.
   let sentInstructions: string | undefined;
-  const status = (brief = false) => {
+  const started = Date.now();
+  const status = (brief = false, afterHook = false) => {
     const news = takeNews();
     const session = project.sessionStatus();
     const global = readGlobal(globalFile);
     const instructions = instructionLines(session, global);
     const said = instructions.join("\n");
-    const shown = brief && instructions.length > 0 && said === sentInstructions ? [INSTRUCTIONS_UNCHANGED] : instructions;
+    // The first status in a Claude Code chat whose session-start hook just gave the same rules and context in full.
+    const fromHook =
+      afterHook &&
+      sentInstructions === undefined &&
+      instructions.length > 0 &&
+      startTold(startToldFile(options.registryFile), project.root, rulesFingerprint(session.standingInstructions, session.context, global), new Date(started - HOOK_SLACK_MS));
+    const shown = fromHook
+      ? [INSTRUCTIONS_AT_START, ...wishlistLines(session.wishes)]
+      : brief && instructions.length > 0 && said === sentInstructions
+        ? [INSTRUCTIONS_UNCHANGED]
+        : instructions;
     sentInstructions = said;
     const held = new Set(session.held.map((s) => s.goal!.id));
     // Goals nobody is working on: said, but left unseen for the Session that claims them.
@@ -1151,7 +1170,8 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         try {
           // The rules are repeated in full only the first time, when they changed, or when asked. Only Claude Code
           // with the hooks set up gets them back after context compression; every other app always gets them in full.
-          now = status(!full && !hooksMissing && isClaudeCode(server));
+          const quiet = !full && !hooksMissing && isClaudeCode(server);
+          now = status(quiet, quiet);
         } catch (e) {
           // A plan that can't be read still gets what the check-up found, which says why.
           throw checked.length > 0 ? new Error(`${(e as Error).message}\n${checked.join("\n")}`) : e;
