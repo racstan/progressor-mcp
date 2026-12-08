@@ -53,7 +53,7 @@ Windows, init also asks Claude Code to start Progressor through cmd /c in this f
 computer only (claude mcp add --scope local).`;
 
 /** Claude Code's own settings, only read: init changes them through the claude command. */
-function claudeConfig(): Record<string, any> | undefined {
+export function claudeConfig(): Record<string, any> | undefined {
   try {
     return JSON.parse(readFileSync(join(homedir(), ".claude.json"), "utf8"));
   } catch {
@@ -62,7 +62,7 @@ function claudeConfig(): Record<string, any> | undefined {
 }
 
 /** Runs the step's claude commands; on failure, says what to run by hand. Windows needs a shell to find claude.cmd. */
-function runLocal(root: string, step: LocalStep): boolean {
+export function runLocal(root: string, step: LocalStep): boolean {
   for (const args of step.commands) {
     const r = spawnSync("claude", args, { cwd: root, stdio: "inherit", shell: process.platform === "win32" });
     if (r.error || r.status !== 0) {
@@ -96,7 +96,7 @@ export function checkServer(launch: Launch, run: Runner = spawnRunner): { ok: tr
   return { ok: true, version: r.stdout.trim() };
 }
 
-async function confirm(question: string): Promise<boolean> {
+export async function confirm(question: string): Promise<boolean> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
     return /^y(es)?$/i.test((await rl.question(question)).trim());

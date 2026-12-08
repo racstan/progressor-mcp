@@ -4,6 +4,7 @@
 // list before anything is written; running it again changes nothing, and --remove undoes it all
 // except the progress record.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { jsoncSet, stripJsonComments } from "./jsonc.js";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { PRIVATE_GITIGNORE, PROGRESSOR_DIR, ROADMAP_FILE } from "./project.js";
 
@@ -260,13 +261,14 @@ function fail(message: string): never {
 const display = (file: string) => file.split("\\").join("/");
 const text = (data: Json) => `${JSON.stringify(data, null, 2)}\n`;
 
-function readJson(root: string, file: string): Json | undefined {
+/** `comments`: for a file whose text is only edited in place (editSettings), so comments are fine. */
+function readJson(root: string, file: string, comments = false): Json | undefined {
   const path = join(root, file);
   if (!existsSync(path)) return undefined;
   const raw = readFileSync(path, "utf8");
   if (!raw.trim()) return {};
   try {
-    const data = JSON.parse(raw) as unknown;
+    const data = JSON.parse(comments ? stripJsonComments(raw) : raw) as unknown;
     if (data && typeof data === "object" && !Array.isArray(data)) return data as Json;
   } catch {
     // reported below
@@ -274,38 +276,7 @@ function readJson(root: string, file: string): Json | undefined {
   throw new Error(`${file} is not valid JSON; fix it (or move it aside) and run init again.`);
 }
 
-/**
- * JSON with comments (line and block comments) and trailing commas, as Claude Code allows in its settings files,
- * turned into plain JSON. Text inside strings is left alone. Only for reading: files Progressor writes
- * are read strictly, so a comment is never lost by rewriting the file.
- */
-export function stripJsonComments(raw: string): string {
-  let out = "";
-  let i = 0;
-  while (i < raw.length) {
-    const c = raw[i]!;
-    if (c === '"') {
-      let j = i + 1;
-      while (j < raw.length && raw[j] !== '"') j += raw[j] === "\\" ? 2 : 1;
-      out += raw.slice(i, j + 1);
-      i = j + 1;
-    } else if (c === "/" && raw[i + 1] === "/") {
-      while (i < raw.length && raw[i] !== "\n") i++;
-    } else if (c === "/" && raw[i + 1] === "*") {
-      const end = raw.indexOf("*/", i + 2);
-      i = end < 0 ? raw.length : end + 2;
-    } else if (c === ",") {
-      let j = i + 1;
-      while (j < raw.length && /\s/.test(raw[j]!)) j++;
-      if (raw[j] !== "}" && raw[j] !== "]") out += c;
-      i++;
-    } else {
-      out += c;
-      i++;
-    }
-  }
-  return out;
-}
+export { stripJsonComments };
 
 /** A settings file read the way Claude Code reads it; undefined when missing, "unreadable" when it can't be parsed. */
 function readSettings(dir: string, file: string): Json | undefined | "unreadable" {
@@ -333,9 +304,15 @@ const isProgressorHook = (h: any, event: string) =>
 export function hookEntry(launch: Launch, event: keyof typeof HOOKS): Json {
   const name = HOOKS[event];
   return event === "SessionStart" || !launch.shared
-    ? { type: "command", command: `${launch.hook} ${name}` }
+    ? { type: "command", command: `${launch.hook} ${name}${QUIET}` }
     : { type: "http", url: `${launch.hub}/hook/${name}`, timeout: 10 };
 }
+
+/**
+ * Added to a hook's command so a hook left behind after Progressor is gone (the program uninstalled, npx offline)
+ * ends quietly with success instead of showing "command not found" on every message. Works in sh, cmd and PowerShell 7.
+ */
+export const QUIET = " || exit 0";
 
 /** How a hook entry is said in the list of changes. */
 const hookSaid = (h: Json) => (h.type === "http" ? `posting to ${h.url}` : String(h.command));
@@ -430,6 +407,23 @@ export function hooksAdvice(root: string, home: string, launch: Launch): string 
   );
 }
 
+/**
+ * The new text of .claude/settings.json: only the changed hook events are rewritten, so the user's
+ * comments and spacing stay. `next` is what the file holds afterwards; null (delete the file) when
+ * that is nothing and there is no comment to keep.
+ */
+const NL = String.fromCharCode(10);
+
+function editSettings(root: string, next: Json, touched: { event: string; value: unknown }[], dropHooks = false): string | null {
+  const path = join(root, SETTINGS_FILE);
+  const raw = existsSync(path) ? readFileSync(path, "utf8") : "";
+  let out = raw;
+  for (const t of touched) out = jsoncSet(out, ["hooks", t.event], t.value);
+  if (dropHooks) out = jsoncSet(out, ["hooks"], undefined);
+  if (Object.keys(next).length === 0 && !/\/\/|\/\*/.test(out)) return null;
+  return out.trim() === "" ? text(next) : out.endsWith(NL) ? out : out + NL;
+}
+
 const change = (root: string, file: string, what: string, contents: string | null): Change => ({
   file: display(file),
   what,
@@ -453,9 +447,10 @@ export function planInit(root: string, launch: Launch, { server = true }: { serv
     changes.push(change(root, MCP_FILE, `${current ? "update" : "add"} the "${SERVER_NAME}" MCP server (${how})`, text(next)));
   }
 
-  const settings = readJson(root, SETTINGS_FILE) ?? {};
+  const settings = readJson(root, SETTINGS_FILE, true) ?? {};
   const hooks: Json = { ...(settings.hooks ?? {}) };
   const edits: string[] = [];
+  const touched: string[] = [];
   for (const [event, name] of Object.entries(HOOKS)) {
     const wanted = hookEntry(launch, event as keyof typeof HOOKS);
     const entries: any[] = Array.isArray(hooks[event]) ? hooks[event] : [];
@@ -466,9 +461,10 @@ export function planInit(root: string, launch: Launch, { server = true }: { serv
       .map((e) => (Array.isArray(e?.hooks) ? { ...e, hooks: e.hooks.filter((h: any) => !isProgressorHook(h, name)) } : e))
       .filter((e) => !Array.isArray(e?.hooks) || e.hooks.length > 0);
     hooks[event] = [...kept, { hooks: [wanted] }];
+    touched.push(event);
     edits.push(`${ours.length > 0 ? "update" : "add"} the ${event} hook (${hookSaid(wanted)})`);
   }
-  if (edits.length > 0) changes.push(change(root, SETTINGS_FILE, edits.join("; "), text({ ...settings, hooks })));
+  if (edits.length > 0) changes.push(change(root, SETTINGS_FILE, edits.join("; "), editSettings(root, { ...settings, hooks }, touched.map((event) => ({ event, value: hooks[event] })))));
 
   for (const file of NOTE_FILES) {
     const notePath = join(root, file);
@@ -508,10 +504,11 @@ export function planRemove(root: string): Change[] {
     changes.push(change(root, MCP_FILE, `remove the "${SERVER_NAME}" MCP server`, empty(next) ? null : text(next)));
   }
 
-  const settings = readJson(root, SETTINGS_FILE);
+  const settings = readJson(root, SETTINGS_FILE, true);
   if (settings?.hooks) {
     const hooks: Json = { ...settings.hooks };
     let removed = false;
+    const touched: { event: string; value: unknown }[] = [];
     for (const [event, name] of Object.entries(HOOKS)) {
       if (!Array.isArray(hooks[event])) continue;
       const kept = (hooks[event] as any[])
@@ -522,13 +519,16 @@ export function planRemove(root: string): Change[] {
           return { ...e, hooks: left };
         })
         .filter((e) => !Array.isArray(e?.hooks) || e.hooks.length > 0);
+      const before = (settings.hooks[event] as any[]).length;
+      const same = kept.length === before && kept.every((e, n) => JSON.stringify(e) === JSON.stringify(settings.hooks[event][n]));
       if (kept.length > 0) hooks[event] = kept;
       else delete hooks[event];
+      if (!same) touched.push({ event, value: kept.length > 0 ? kept : undefined });
     }
     if (removed) {
       const next: Json = { ...settings, hooks };
       if (empty(hooks)) delete next.hooks;
-      changes.push(change(root, SETTINGS_FILE, "remove Progressor's hooks", empty(next) ? null : text(next)));
+      changes.push(change(root, SETTINGS_FILE, "remove Progressor's hooks", editSettings(root, next, touched, empty(hooks))));
     }
   }
 
@@ -573,7 +573,7 @@ function readDesktop(path: string): Json {
   const raw = readFileSync(path, "utf8");
   if (!raw.trim()) return {};
   try {
-    const data = JSON.parse(raw) as unknown;
+    const data = JSON.parse(stripJsonComments(raw)) as unknown;
     if (data && typeof data === "object" && !Array.isArray(data)) return data as Json;
   } catch {
     // reported below
@@ -764,8 +764,8 @@ export function planApp(root: string, launch: Launch, target: AppTarget): Change
 }
 
 /** Takes Progressor out of an app's file in the project; an app's settings for every project stay. */
-export function planAppRemove(target: AppTarget): Change | undefined {
-  if (target.scope !== "project" || !existsSync(target.path)) return undefined;
+export function planAppRemove(target: AppTarget, { user = false }: { user?: boolean } = {}): Change | undefined {
+  if ((target.scope !== "project" && !user) || !existsSync(target.path)) return undefined;
   const what = `remove the "${SERVER_NAME}" server for ${target.name}`;
   if (target.app === "codex") {
     const before = readFileSync(target.path, "utf8");

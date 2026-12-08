@@ -34,11 +34,19 @@ If you added Progressor to an app's MCP settings by hand, remove the `progressor
 
 ## Removing it from your computer
 
+One command takes out everything Progressor added, in every project it knows and in every app:
+
+```bash
+progressor-mcp uninstall
+```
+
+It lists what it will do and asks once. It removes the hooks, the notes in `CLAUDE.md` and `AGENTS.md` and the server entries in this folder and in each project on the dashboard; the entries in Claude Code, Claude Desktop, VS Code, Cursor, Windsurf and Codex; and the background process with its start at login. Your own settings, comments and other hooks in those files stay, and so do your plans in `.progressor/`. Add `--delete-settings` to also delete Progressor's own settings folder (`~/.progressor/`, with its list of projects), or `--yes` to skip the question. Last, remove the program itself:
+
 ```bash
 npm uninstall -g progressor-mcp
 ```
 
-Progressor also keeps a short list of your projects for the dashboard in a `.progressor` folder in your home folder (`~/.progressor/`). You can delete it.
+If you remove the program first, the hooks left behind in a project do nothing and show no error, so nothing breaks in the meantime.
 
 ## Working with others
 

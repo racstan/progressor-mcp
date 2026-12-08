@@ -1,7 +1,9 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type Launch, applyChanges, hooksAdvice, usesSharedProcess, installedProgram, launchFor, localUrl, sharedWanted, onPath, planInit, planLocal, planLocalRemove, planRemove, startedViaNpx, startedViaUvx, typedCommand } from "../src/init.js";
+import { stripJsonComments } from "../src/jsonc.js";
 import { tempDir } from "./tmp.js";
 
 let root: string;
@@ -96,11 +98,11 @@ describe("a hook that starts fast", () => {
 
   it("replaces an npx hook with the installed program's when set up again", () => {
     init(npx);
-    expect(json(".claude/settings.json").hooks.SessionStart[0].hooks[0].command).toBe("npx -y progressor-mcp hook session-start");
+    expect(json(".claude/settings.json").hooks.SessionStart[0].hooks[0].command).toBe("npx -y progressor-mcp hook session-start || exit 0");
     init(launchFor({ viaNpx: true, platform: "linux", installed: true }));
     const hooks = json(".claude/settings.json").hooks;
     expect(hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "http", url: "http://localhost:4747/hook/prompt", timeout: 10 }] }]);
-    expect(hooks.SessionStart).toEqual([{ hooks: [{ type: "command", command: "progressor-mcp hook session-start" }] }]);
+    expect(hooks.SessionStart).toEqual([{ hooks: [{ type: "command", command: "progressor-mcp hook session-start || exit 0" }] }]);
   });
 });
 
@@ -168,9 +170,9 @@ describe("init", () => {
     expect(json(".mcp.json")).toEqual({ mcpServers: { progressor: { command: "progressor-mcp", args: [] } } });
     expect(json(".claude/settings.json")).toEqual({
       hooks: {
-        SessionStart: [{ hooks: [{ type: "command", command: "progressor-mcp hook session-start" }] }],
-        UserPromptSubmit: [{ hooks: [{ type: "command", command: "progressor-mcp hook prompt" }] }],
-        Stop: [{ hooks: [{ type: "command", command: "progressor-mcp hook stop" }] }],
+        SessionStart: [{ hooks: [{ type: "command", command: "progressor-mcp hook session-start || exit 0" }] }],
+        UserPromptSubmit: [{ hooks: [{ type: "command", command: "progressor-mcp hook prompt || exit 0" }] }],
+        Stop: [{ hooks: [{ type: "command", command: "progressor-mcp hook stop || exit 0" }] }],
       },
     });
     expect(read("CLAUDE.md")).toMatch(/^<!-- progressor:start -->\n## Progressor\n[\s\S]*get_status[\s\S]*<!-- progressor:end -->\n$/);
@@ -207,7 +209,7 @@ describe("init", () => {
     expect(settings.model).toBe("opus");
     expect(settings.hooks.SessionStart).toEqual([
       { matcher: "startup", hooks: [{ type: "command", command: "echo hi" }] },
-      { hooks: [{ type: "command", command: "progressor-mcp hook session-start" }] },
+      { hooks: [{ type: "command", command: "progressor-mcp hook session-start || exit 0" }] },
     ]);
     expect(read("CLAUDE.md")).toMatch(/^# My project\n\nUse tabs\.\n\n<!-- progressor:start -->/);
     expect(read(".progressor/roadmap.md")).toContain("^a");
@@ -233,7 +235,7 @@ describe("init", () => {
     applyChanges(changes);
     expect(json(".mcp.json").mcpServers.progressor.command).toBe("progressor-mcp");
     expect(json(".claude/settings.json").hooks.SessionStart).toEqual([
-      { hooks: [{ type: "command", command: "progressor-mcp hook session-start" }] },
+      { hooks: [{ type: "command", command: "progressor-mcp hook session-start || exit 0" }] },
     ]);
   });
 
@@ -310,7 +312,7 @@ describe("moving a project to the shared process (memory rule s11)", () => {
     applyChanges(changes);
     expect(usesSharedProcess(root, home)).toBe(true);
     const hooks = json(".claude/settings.json").hooks;
-    expect(hooks.SessionStart).toEqual([{ hooks: [{ type: "command", command: "progressor-mcp hook session-start" }] }]);
+    expect(hooks.SessionStart).toEqual([{ hooks: [{ type: "command", command: "progressor-mcp hook session-start || exit 0" }] }]);
     expect(hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "http", url: "http://localhost:4747/hook/prompt", timeout: 10 }] }]);
   });
 
@@ -318,7 +320,7 @@ describe("moving a project to the shared process (memory rule s11)", () => {
     init(shared);
     applyChanges(planInit(root, global));
     expect(json(".mcp.json").mcpServers.progressor).toEqual({ command: "progressor-mcp", args: [] });
-    expect(json(".claude/settings.json").hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "command", command: "progressor-mcp hook prompt" }] }]);
+    expect(json(".claude/settings.json").hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "command", command: "progressor-mcp hook prompt || exit 0" }] }]);
   });
 
   it("gives this computer's entry the folder in its address, read back exactly, Windows paths too", () => {
@@ -441,5 +443,56 @@ describe("the hooks check", () => {
     ].join("\n");
     write(".claude/settings.json", withComments);
     expect(hooksAdvice(root, home, global)).toBeUndefined();
+  });
+});
+
+describe("a hook left behind after Progressor is gone", () => {
+  it("is written to end quietly with success, and is still found and replaced by init and --remove", () => {
+    init(shared);
+    const command = json(".claude/settings.json").hooks.SessionStart[0].hooks[0].command as string;
+    expect(command).toBe("progressor-mcp hook session-start || exit 0");
+    // an older plain command hook is replaced by the quiet one
+    write(".claude/settings.json", JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: "command", command: "progressor-mcp hook session-start" }] }] } }));
+    init(shared);
+    expect(json(".claude/settings.json").hooks.SessionStart[0].hooks).toEqual([{ type: "command", command }]);
+    applyChanges(planRemove(root));
+    expect(existsSync(join(root, ".claude", "settings.json"))).toBe(false);
+  });
+
+  it("prints nothing and exits 0 when the program does not exist", () => {
+    const r = spawnSync("definitely-not-installed-progressor hook session-start || exit 0", { shell: true, encoding: "utf8" });
+    expect(r.status).toBe(0);
+  });
+});
+
+describe("settings.json with comments", () => {
+  const withComments = '{\n  // my settings\n  "theme": "dark", /* keep */\n  "hooks": {\n    // mine\n    "Stop": [{ "hooks": [{ "type": "command", "command": "echo mine" }] }],\n  },\n}\n';
+
+  it("init adds the hooks and keeps every comment", () => {
+    write(".claude/settings.json", withComments);
+    init(shared);
+    const text = read(".claude/settings.json");
+    for (const c of ["// my settings", "/* keep */", "// mine"]) expect(text).toContain(c);
+    const hooks = JSON.parse(stripJsonComments(text)).hooks;
+    expect(hooks.Stop[0].hooks[0].command).toBe("echo mine");
+    expect(hooks.SessionStart).toBeDefined();
+    expect(hooks.UserPromptSubmit).toBeDefined();
+  });
+
+  it("--remove takes the hooks out, keeps the comments and the user's own hook, and deletes nothing else", () => {
+    write(".claude/settings.json", withComments);
+    init(shared);
+    applyChanges(planRemove(root));
+    const text = read(".claude/settings.json");
+    for (const c of ["// my settings", "/* keep */", "// mine"]) expect(text).toContain(c);
+    expect(JSON.parse(stripJsonComments(text))).toEqual({ theme: "dark", hooks: { Stop: [{ hooks: [{ type: "command", command: "echo mine" }] }] } });
+    expect(planRemove(root).find((c) => c.file === ".claude/settings.json")).toBeUndefined();
+  });
+
+  it("--remove leaves the file with its comments when only comments remain", () => {
+    write(".claude/settings.json", "{\n  // mine\n}\n");
+    init(shared);
+    applyChanges(planRemove(root));
+    expect(read(".claude/settings.json")).toContain("// mine");
   });
 });

@@ -3,6 +3,7 @@
 // (forward.ts), starting it if needed; `progressor-mcp serve` runs the MCP server in this process instead.
 // `progressor-mcp hook <event>` is the Claude Code
 // hook: it reads the hook's JSON on stdin, prints text for the Agent's context and exits.
+// `progressor-mcp uninstall [folder]` takes out everything Progressor added on this computer.
 // `progressor-mcp dashboard [folder]` opens the dashboard on a Workspace with no Agent running.
 // `progressor-mcp init [folder]` sets a project up for Progressor and Claude Code.
 // `progressor-mcp daemon <start|stop|status|install|uninstall>` runs the dashboard in the background.
@@ -33,6 +34,9 @@ if (process.argv[2] === "--version" || process.argv[2] === "-v") {
 } else if (process.argv[2] === "init") {
   const { runInitCommand } = await import("./initCommand.js");
   process.exit(await runInitCommand(process.argv.slice(3)));
+} else if (process.argv[2] === "uninstall") {
+  const { runUninstall } = await import("./uninstallCommand.js");
+  process.exit(await runUninstall(process.argv.slice(3)));
 } else if (process.argv[2] === "dashboard") {
   const { runDashboardCommand } = await import("./dashboardCommand.js");
   process.exit(await runDashboardCommand(process.argv.slice(3)));
