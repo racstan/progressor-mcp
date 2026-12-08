@@ -41,6 +41,7 @@ import { formatRules } from "./helperRules.js";
 export { formatRules };
 import { type ServerRecord, defaultServersDir, listServers } from "./servers.js";
 import { liveSessions } from "./liveSessions.js";
+import { takeGlobalNotice } from "./globalNotice.js";
 import { type GlobalNotes, PART_TITLE, addGlobalRule, contextLines, globalFileFor, globalInstructions, globalStatusLines, notEverywhere, readGlobal, setGlobalContext, updateGlobalRule } from "./globalRules.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
@@ -1124,6 +1125,8 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
           throw checked.length > 0 ? new Error(`${(e as Error).message}\n${checked.join("\n")}`) : e;
         }
         const elsewhere = takeElsewhereLine(project, seenFile(registryFile));
+        // A rule or context for everything changed while this project had a chat running (globalNotice.ts).
+        const ruleNotice = takeGlobalNotice(globalFile, project.root);
         const reminder = untriedReminder();
         const risky = riskReminder();
         const milestone = milestoneReminder();
@@ -1140,6 +1143,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
           ...(reminder ? [reminder] : []),
           ...(risky ? [risky] : []),
           ...(milestone ? [milestone] : []),
+          ...(ruleNotice ? [ruleNotice] : []),
           ...(elsewhere ? [elsewhere] : []),
           ...(hooks ? [hooks] : []),
           ...(update ? [update] : []),

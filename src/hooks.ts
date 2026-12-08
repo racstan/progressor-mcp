@@ -7,6 +7,7 @@ import { launcherWarning, onPath } from "./init.js";
 import { promptToldFile, seenFile, takeElsewhereLine, toldChanged } from "./elsewhere.js";
 import { hardFirst, hotfixLine, ruleText } from "./roadmap.js";
 import { type GlobalNotes, contextLines, defaultGlobalFile, globalFileFor, globalRuleText, notEverywhere, readGlobal } from "./globalRules.js";
+import { takeGlobalNotice } from "./globalNotice.js";
 import { handTestLines } from "./handTestText.js";
 import { promptNewsLine, talkLines } from "./talkText.js";
 import { existsSync } from "node:fs";
@@ -282,7 +283,11 @@ export function runHook({ event, input, env, isAlive, canRun = (c) => onPath(c, 
       return `${PREFIX} Progressor can't read this project's plan right now, so this message has no status. Call get_status: it says what is wrong.`;
     }
     const warning = kind === "session-start" ? launcherWarning(root, canRun) : undefined;
-    const global = readGlobal(env.PROGRESSOR_REGISTRY ? globalFileFor(env.PROGRESSOR_REGISTRY) : defaultGlobalFile());
+    const globalFile = env.PROGRESSOR_REGISTRY ? globalFileFor(env.PROGRESSOR_REGISTRY) : defaultGlobalFile();
+    const global = readGlobal(globalFile);
+    // A rule or context for everything changed while a chat here was running (globalNotice.ts): said
+    // once, at the next message. A chat just starting reads them in full, so it leaves the notice.
+    const ruleNotice = kind === "prompt" ? takeGlobalNotice(globalFile, root) : undefined;
     const status = kind === "session-start" ? sessionStatus(overview, global) : promptReminder(overview, now());
     // Changes an AI chat in another project made to this plan, told once (elsewhere.ts).
     const elsewhere = takeElsewhereLine(project, env.PROGRESSOR_REGISTRY ? seenFile(env.PROGRESSOR_REGISTRY) : seenFile());
@@ -308,6 +313,7 @@ export function runHook({ event, input, env, isAlive, canRun = (c) => onPath(c, 
     const text = [
       ...(warning ? [`${PREFIX} ${warning}`] : []),
       ...(shownStatus ? [shownStatus] : []),
+      ...(ruleNotice ? [`${PREFIX} ${ruleNotice}`] : []),
       ...(overLimit ? [`${PREFIX} ${overLimit}`] : []),
       ...(elsewhere ? [`${PREFIX} ${elsewhere}`] : []),
     ].join("\n");
