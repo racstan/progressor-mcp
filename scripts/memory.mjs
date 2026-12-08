@@ -21,7 +21,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { DAEMON_ENV, nodeArgs } from "../dist/daemon.js";
 import { registerProject } from "../dist/dashboard/registry.js";
-import { MEMORY_BUDGET_MB, MEMORY_LIMIT_MB, describeReport, listProcesses, memoryReport, progressorProcesses } from "../dist/memoryUse.js";
+import { MEMORY_BUDGET_MB, MEMORY_LIMIT_MB, describeReport, listProcesses, memoryReport, progressorKind, progressorProcesses } from "../dist/memoryUse.js";
 
 const args = process.argv.slice(2);
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
@@ -126,8 +126,17 @@ try {
   for (const c of clients) await c.callTool({ name: "get_status", arguments: {} });
   await sleep(2000);
 
+  // The processes this check started, found by pid: their folder need not be named like Progressor's.
   const ours = new Set(children.map((c) => c.pid).filter(Boolean));
-  const report = memoryReport(progressorProcesses(listProcesses().filter((p) => ours.has(p.pid))));
+  const measured = listProcesses(process.platform, [...ours])
+    .filter((p) => ours.has(p.pid))
+    .map((p) => ({ pid: p.pid, kind: progressorKind(p.command) ?? (p.pid === daemon.pid ? "background" : "chat"), memory: p.memory, command: p.command }))
+    .sort((a, b) => b.memory - a.memory);
+  if (measured.length < ours.size) {
+    console.error(`Measured ${measured.length} of the ${ours.size} processes this check started: the check can't be trusted.`);
+    await finish(1);
+  }
+  const report = memoryReport(measured);
   console.log(`${old ? "Old way (a server per chat)" : forward ? "Shared process, chats through the stdio forwarder" : "Shared process"}, ${chats} chats, ${chats + extra} projects listed:`);
   console.log(describeReport(report));
   await finish(report.verdict === "fits" ? 0 : 1);

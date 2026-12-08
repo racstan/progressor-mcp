@@ -75,13 +75,13 @@ export function parsePsList(text: string): RawProcess[] {
   });
 }
 
-function linuxList(): RawProcess[] {
+function linuxList(also: readonly number[]): RawProcess[] {
   const out: RawProcess[] = [];
   for (const name of readdirSync("/proc")) {
     if (!/^\d+$/.test(name)) continue;
     try {
       const command = readFileSync(`/proc/${name}/cmdline`, "utf8").split("\0").filter(Boolean).join(" ");
-      if (!PROGRESSOR.test(command)) continue;
+      if (!PROGRESSOR.test(command) && !also.includes(Number(name))) continue;
       const memory = privateFromSmaps(readFileSync(`/proc/${name}/smaps_rollup`, "utf8")) ?? 0;
       out.push({ pid: Number(name), command, memory });
     } catch {
@@ -91,19 +91,25 @@ function linuxList(): RawProcess[] {
   return out;
 }
 
-function windowsList(): RawProcess[] {
+function windowsList(also: readonly number[]): RawProcess[] {
   // Filtered in PowerShell, so only Progressor's rows come back.
+  const pids = also.length > 0 ? ` -or @(${also.map(Number).join(",")}) -contains $_.ProcessId` : "";
   const script =
-    "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'progressor[-_]mcp|daemon-launch\\.mjs|progressor[^\\\\/]*[\\\\/]dist[\\\\/]cli\\.js' } | " +
+    "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'progressor[-_]mcp|daemon-launch\\.mjs|progressor[^\\\\/]*[\\\\/]dist[\\\\/]cli\\.js'" +
+    pids +
+    " } | " +
     "Select-Object ProcessId,CommandLine,PrivatePageCount | ConvertTo-Json -Compress";
   const json = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", windowsHide: true, timeout: 30_000 });
   return parseWindowsList(json);
 }
 
-/** Every running process that could be Progressor, with its own memory. */
-export function listProcesses(platform: NodeJS.Platform = process.platform): RawProcess[] {
-  if (platform === "win32") return windowsList();
-  if (platform === "linux") return linuxList();
+/**
+ * Every running process that could be Progressor, with its own memory, and the processes in `also`
+ * whatever they are called (a check finds the ones it started by pid, wherever the code sits).
+ */
+export function listProcesses(platform: NodeJS.Platform = process.platform, also: readonly number[] = []): RawProcess[] {
+  if (platform === "win32") return windowsList(also);
+  if (platform === "linux") return linuxList(also);
   return parsePsList(execFileSync("ps", ["-axo", "pid=,rss=,command="], { encoding: "utf8" }));
 }
 
