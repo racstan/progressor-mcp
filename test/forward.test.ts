@@ -110,3 +110,14 @@ describe("the folder the forwarder sends", () => {
     expect(forwardRoot({}, homedir())).toBeUndefined();
   });
 });
+
+describe("the forwarder stays small (memory rule s11)", () => {
+  // An ES import of node:http builds its whole namespace, which loads Node's fetch and WebSocket code:
+  // about 7 MB more in every forwarder (measured 2026-12-08, Node 22, Windows). getBuiltinModule doesn't.
+  it("loads node:http without an ES import, in the forwarder and in what it imports", () => {
+    for (const file of ["forward.ts", "forwardCommand.ts", "root.ts", "paths.ts"]) {
+      const text = readFileSync(join(__dirname, "..", "src", file), "utf8");
+      expect(text, file).not.toMatch(/^import (?!type )[^;]*from "node:(http|https|net)"/m);
+    }
+  });
+});

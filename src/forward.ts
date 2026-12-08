@@ -3,8 +3,13 @@
 // each message the app writes to the shared process's /mcp (mcpSessions.ts) and writes the answers
 // back. It loads no MCP library, only node:http, so it stays small. When there is no shared process
 // and none can be started, it says so before reading anything, and the caller serves by itself.
-import { type IncomingMessage, request } from "node:http";
+import type { IncomingMessage } from "node:http";
+import { createRequire } from "node:module";
 import type { Readable, Writable } from "node:stream";
+
+// Not `import ... from "node:http"`: an ES import builds the module's whole namespace, which loads Node's
+// fetch and WebSocket code, about 7 MB more in every forwarder (test/forward.test.ts).
+const { request } = createRequire(import.meta.url)("node:http") as typeof import("node:http");
 
 export interface ForwardOptions {
   input: Readable;
