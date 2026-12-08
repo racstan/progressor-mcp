@@ -3,6 +3,7 @@ import { upkeepAtFinish } from "./planUpkeep.js";
 import { collapseWaiting } from "./statusList.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync } from "node:fs";
+import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { homedir } from "node:os";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
@@ -64,16 +65,16 @@ export const INSTRUCTIONS = `Progressor keeps the plan for this project in .prog
 12. Work that belongs to another project using Progressor goes in that project's plan: pass project (its name on the dashboard) to get_status, add_goal and the other tools that take it.
 13. A * line in .progressor/.gitignore keeps the plan out of git; delete it to keep it in git.`;
 
-const resourceName = z.string().max(80).describe("The shared thing's name, such as 'dev-window' or 'plasmashell'. Case and spaces do not matter.");
+const resourceName = z.string().max(80).describe("The shared thing's name, such as 'dev-window'; case and spaces don't matter.");
 const resourceLabel = z
   .string()
   .max(100)
   .optional()
-  .describe("Who it is held for when that is not this Session itself, such as 'helper: media run'. Claim and release a helper's lock with the same label.");
+  .describe("Who it is held for when not this Session, such as 'helper: media run'; claim and release with the same label.");
 
 const estimateText = z
   .string()
-  .describe("How long it should take, such as '45m', '2h' or '1h 30m'; an empty string removes the estimate.");
+  .describe("Such as '45m', '2h' or '1h 30m'; empty removes it.");
 
 /** Minutes in an estimate given to a tool; null for an empty one (which removes it), undefined when left out. */
 function readEstimate(text: string | undefined): number | null | undefined {
@@ -93,22 +94,22 @@ function newTasks(tasks: { title: string; summary?: string; code?: string[]; don
 }
 
 const taskInput = z.object({
-  title: z.string().trim().min(1).describe("A short title for the Task, a few words, such as 'Fix callback redirect loop'."),
+  title: z.string().trim().min(1).describe("A few words, such as 'Fix callback redirect loop'."),
   summary: z
     .string()
     .optional()
-    .describe("One or two sentences on the fix or change the Task makes, such as 'Callback re-sets the session cookie on every hit; only set it after token exchange.'"),
-  code: z.array(z.string()).optional().describe("Files the Task touches, optionally with :line."),
-  estimate: z.string().optional().describe("How long it should take, such as '45m', '2h' or '1h 30m'. Give one for every Task you plan; the dashboard's schedule is built from them."),
+    .describe("One or two sentences on the change the Task makes."),
+  code: z.array(z.string()).optional().describe("Files it touches, optionally with :line."),
+  estimate: z.string().optional().describe("Such as '45m' or '2h'. Give one for every Task; the schedule is built from them."),
 });
 
 /** A Task being added, which may already be done when past work is recorded. */
 const newTaskInput = taskInput.extend({
-  done: z.boolean().optional().describe("Add the Task already done, for work finished before it was recorded."),
+  done: z.boolean().optional().describe("Add it already done, for finished work."),
 });
 
-const handTestsInput = z.array(z.string()).optional().describe("Things only the Developer can try by hand, each saved as save_hand_test would (about this Task).");
-const decisionsInput = z.array(z.string()).optional().describe("Choices that would surprise a later session, each saved as save_decision would (on this Goal).");
+const handTestsInput = z.array(z.string()).optional().describe("Things to try by hand, saved as hand tests on this Task.");
+const decisionsInput = z.array(z.string()).optional().describe("Choices a later session would not expect, saved as decisions.");
 /** The non-empty texts of a list, or an error naming what is empty: checked before anything is changed. */
 function filled(texts: string[] | undefined, what: string): string[] {
   const list = texts ?? [];
@@ -122,7 +123,7 @@ const addTaskInput = newTaskInput.extend({
   hand_test: z
     .string()
     .optional()
-    .describe("Something only the Developer can try by hand for this Task; added as a hand test about it, as with save_hand_test."),
+    .describe("One thing only the Developer can try by hand for this Task, saved as a hand test."),
 });
 
 const goalId = z.string().describe("The Goal ID, such as 'ship-oauth-login'.");
@@ -131,45 +132,45 @@ const otherProject = z
   .string()
   .optional()
   .describe(
-    "Another project's plan to use instead of this one's: its name or ID on the dashboard, or its folder's full path. Changes there are marked as made from this project. Leave out for this project.",
+    "Another project's dashboard name, ID or folder path, to use its plan instead of this one's.",
   );
 /** The claimed Goal a tool acts on; only needed while the Session holds several. */
 const heldGoal = z
   .string()
   .optional()
-  .describe("The claimed Goal's ID, such as 'ship-oauth-login'. Needed only when this Session holds several Goals.");
-const helperBranch = z.string().max(200).optional().describe("With state 'with a helper': the git branch the helper works on, such as 'feat/export'. Not needed when the branch name holds the step's ID (t3-export): the step follows that branch by itself.");
-const helperFolder = z.string().max(500).optional().describe("With state 'with a helper': the helper's worktree folder (its path).");
-const helperLabel = z.string().max(100).optional().describe("With state 'with a helper': a label for the helper, such as the model it runs on ('Sonnet').");
+  .describe("The claimed Goal's ID, if this Session holds several.");
+const helperBranch = z.string().max(200).optional().describe("With 'with a helper': its git branch, unless named with the step's ID (t3-export).");
+const helperFolder = z.string().max(500).optional().describe("With 'with a helper': its worktree path.");
+const helperLabel = z.string().max(100).optional().describe("With 'with a helper': a label, such as its model ('Sonnet').");
 const evidence = z
   .string()
   .max(300)
   .optional()
-  .describe("With state 'checked': one short line on what you checked, such as '715 passed, live send OK'. Give it: the Developer sees it on the dashboard step.");
+  .describe("With 'checked': one line on what you checked ('715 passed'), shown on the step.");
 const taskId = z.string().describe("The Task ID, such as 't3'.");
 const states = ["pending", "in progress", "with a helper", "waiting on you", "waiting on someone", "checked", "done", "released"] as const satisfies readonly TaskStatus[];
 /** Who a step waits on, and what they need to do, with the state 'waiting on someone'. */
-const personInput = z.string().optional().describe("With state 'waiting on someone': who it waits on, by name (or ID, such as 'p2'), such as 'Priya', 'Stripe support' or 'CI' (for a CI run); how long steps wait on each is kept and shown. Someone new is added to the project's people.");
-const needInput = z.string().optional().describe("With state 'waiting on someone': what they need to do, in one line, such as 'Sign and send back the contract'.");
+const personInput = z.string().optional().describe("With 'waiting on someone': who, by name or ID ('Priya', 'CI'); someone new is added to the people.");
+const needInput = z.string().optional().describe("With 'waiting on someone': what they need to do, in one line.");
 const helpersAtOnce = z
   .number()
   .int()
   .min(0)
   .optional()
   .describe(
-    "Makes this rule the helper limit (in every project, with global): the most helper chats at work at once, such as 1 when the Developer says 'one helper at a time'. Progressor counts the chats running in the project. 0 removes it.",
+    "Makes this rule the helper limit (in every project, with global): the most helper chats at once, such as 1 for 'one helper at a time'. 0 removes it.",
   );
 const hardFlag = z
   .boolean()
   .optional()
-  .describe("true for a rule that must never be broken (not just a preference); get_status and the session start list those first as HARD RULE.");
+  .describe("true for a rule that must never be broken; listed first as HARD RULE.");
 const globalFlag = z
   .boolean()
   .optional()
-  .describe("true for a rule for everything: the Developer says it holds in all their projects ('in all my projects...'). Saved once for this computer; shown wherever Progressor runs.");
+  .describe("true for a rule for all the Developer's projects ('in all my projects...'); saved once for this computer.");
 const outcome = z
   .string()
-  .describe("What done looks like, in one sentence, such as 'Users can sign in with Google and stay signed in for 30 days'.");
+  .describe("What done looks like, in one sentence.");
 
 /** The locks held now, for get_status; nothing when none is. */
 export function resourceLines(locks: ResourceLock[], now: Date): string[] {
@@ -326,18 +327,27 @@ export function scheduleLines(schedule: Schedule, held: string[]): string[] {
 const hiddenWaitingLine = (n: number) =>
   `- and ${n} more built, waiting on the Developer's hand tests (not listed: the oldest are above; get_item progressor://<goal> looks one up, and the dashboard's Try them one by one lists them all)`;
 
-/** The Goals to pick from, with the finished and cancelled ones only counted. */
-function goalListLines(goals: Goal[], waits?: Map<string, string>): string[] {
-  if (goals.length === 0) return ["The Roadmap has no Goals yet."];
-  const { shown: open, hidden } = collapseWaiting(goals.filter((g) => g.status !== "done" && g.status !== "dropped"));
+const isClosed = (g: Goal) => g.status === "done" || g.status === "dropped";
+
+/** How many Goals are finished and cancelled, counted instead of listed. */
+function closedGoalLines(goals: Goal[]): string[] {
   const finished = goals.filter((g) => g.status === "done").length;
   const cancelled = goals.filter((g) => g.status === "dropped").length;
   const noun = (n: number) => (n === 1 ? "goal" : "goals");
   return [
-    ...(open.length > 0 ? ["Goals:", ...open.map((g) => goalLine(g, waits?.get(g.id)))] : []),
-    ...(hidden > 0 ? [hiddenWaitingLine(hidden)] : []),
     ...(finished > 0 ? [`Finished: ${finished} ${noun(finished)} (not listed; get_item progressor://<goal> to look one up).`] : []),
     ...(cancelled > 0 ? [`Cancelled: ${cancelled} ${noun(cancelled)} (not listed).`] : []),
+  ];
+}
+
+/** The Goals to pick from, with the finished and cancelled ones only counted. */
+function goalListLines(goals: Goal[], waits?: Map<string, string>): string[] {
+  if (goals.length === 0) return ["The Roadmap has no Goals yet."];
+  const { shown: open, hidden } = collapseWaiting(goals.filter((g) => !isClosed(g)));
+  return [
+    ...(open.length > 0 ? ["Goals:", ...open.map((g) => goalLine(g, waits?.get(g.id)))] : []),
+    ...(hidden > 0 ? [hiddenWaitingLine(hidden)] : []),
+    ...closedGoalLines(goals),
   ];
 }
 
@@ -660,6 +670,24 @@ function withExamples(server: McpServer): void {
 }
 
 /**
+ * Leaves the JSON Schema version line ("$schema") out of every tool's input schema in the tool list:
+ * it tells the AI nothing and costs every app tokens on each tool. The SDK sets the tool-list handler
+ * through setRequestHandler the first time a tool is registered, so call this before any is.
+ */
+function withoutSchemaVersion(server: McpServer): void {
+  const inner = server.server;
+  const set = inner.setRequestHandler.bind(inner) as (schema: unknown, handler: (...args: unknown[]) => unknown) => void;
+  (inner as { setRequestHandler: unknown }).setRequestHandler = (schema: unknown, handler: (...args: unknown[]) => unknown) => {
+    if (schema !== ListToolsRequestSchema) return set(schema, handler);
+    return set(schema, async (...args: unknown[]) => {
+      const result = (await handler(...args)) as { tools: { inputSchema?: Record<string, unknown> }[] };
+      for (const tool of result.tools) delete tool.inputSchema?.$schema;
+      return result;
+    });
+  };
+}
+
+/**
  * A tool's fields as a strict object: a field it doesn't take (a typo such as goall, or project on a
  * tool that only works on this plan) is refused instead of quietly dropped while the change goes ahead.
  */
@@ -701,10 +729,10 @@ const isClaudeCode = (server: McpServer) => /^claude[- ]?code/i.test(server.serv
 /** Another project's plan, as get_status shows it when given project: read-only, for changing it from here. */
 export function formatOtherProject(other: Project, name: string): string {
   const roadmap = other.roadmap();
-  const { shown, hidden } = collapseWaiting(roadmap.goals);
+  const { shown, hidden } = collapseWaiting(roadmap.goals.filter((g) => !isClosed(g)));
   const lines = shown.map((g) => {
     if (other.heldElsewhere(g)) return `- ${g.id}: ${g.title} (${g.status}; an AI chat in that project is working on it, so only save_note can change it)`;
-    if (g.status === "done" || g.status === "dropped" || g.status === "testing") return goalLine(g);
+    if (g.status === "testing") return goalLine(g);
     let tasks: Task[] = [];
     try {
       tasks = other.plan(g.id).tasks.filter((t) => t.status !== "dropped");
@@ -716,7 +744,10 @@ export function formatOtherProject(other: Project, name: string): string {
   const rules = hardFirst(roadmap.standingInstructions);
   return [
     `Project ${name} (${other.root}): another project's plan, seen from ${other.from}. Changes you make to it are marked as made from ${other.from}.`,
-    ...(lines.length > 0 ? ["Goals:", ...lines, ...(hidden > 0 ? [hiddenWaitingLine(hidden)] : [])] : ["Its Roadmap has no Goals yet."]),
+    ...(roadmap.goals.length === 0 ? ["Its Roadmap has no Goals yet."] : []),
+    ...(lines.length > 0 ? ["Goals:", ...lines] : []),
+    ...(hidden > 0 ? [hiddenWaitingLine(hidden)] : []),
+    ...closedGoalLines(roadmap.goals),
     ...(rules.length > 0 ? ["Its Standing Instructions (they apply to work on it):", ...rules.map((r) => `- ${ruleText(r)}`)] : []),
   ].join("\n");
 }
@@ -762,6 +793,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   const globalFile = globalFileFor(options.registryFile ?? defaultRegistryFile());
   const server = new McpServer({ name: "progressor", version: BUILD.version }, { instructions: serverInstructions(readGlobal(globalFile)) });
   withExamples(server);
+  withoutSchemaVersion(server);
   // Steps follow pull requests (stepSync.ts): the kept answers beside the project list, as the dashboard keeps them.
   const ciDeps = options.ci ?? (process.env.VITEST ? undefined : realCiDeps());
   if (ciDeps) {
@@ -934,7 +966,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     }
   };
   const waitsOnInput = z.array(z.string()).optional().describe("Goals it waits on: IDs here, or <project>/<goal-id>.");
-  const commitsInput = z.array(z.string()).optional().describe("Short hashes of its commits; found from git when left out.");
+  const commitsInput = z.array(z.string()).optional().describe("Its commits' short hashes; found from git when left out.");
   const testsInput = z.string().optional().describe("The test run behind it, in a few words ('715 passed').");
   const withNow = (text: string) => `${text}\n${nowLine(project.sessionStatus())}`;
   const { dashboard, registryFile } = options;
@@ -1085,12 +1117,12 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Get status",
       description:
-        "Compact summary of every Goal this Session holds (current Task, open Detour, Tasks with a helper or waiting on the Developer, next Task, decisions and open notes) and the Developer's Standing Instructions. Call it at the start of every conversation and after context compression. With project, another project's Goals and Tasks instead, to change them from here. With for_helper, only the Developer's rules as a block for a helper agent's brief (a helper chat in a git worktree of the project gets it by itself in Claude Code).",
+        "Summary of the Goals this Session holds (current, waiting and next Tasks, open Detour, decisions, open notes) and the Standing Instructions. Call it at the start of every conversation and after context compression. With project: another project's Goals and Tasks, to change them from here. With for_helper: only the rules, for a helper agent's brief.",
       inputSchema: {
         project: otherProject,
         check: z.boolean().optional().describe("Also run the plan check-up and list everything it found."),
-        for_helper: z.boolean().optional().describe("Only the rules, as a block for a helper agent's brief: the rules and context for everything, then this project's Standing Instructions, hard rules first."),
-        full: z.boolean().optional().describe("Print the Standing Instructions, Important context and wishlist in full even if they are unchanged since this Session last saw them."),
+        for_helper: z.boolean().optional().describe("Only the rules (for everything, then this project's, hard rules first), as a block for a helper's brief."),
+        full: z.boolean().optional().describe("Print the Standing Instructions, Important context and wishlist in full even if unchanged."),
       },
       annotations: { readOnlyHint: true },
     },
@@ -1163,10 +1195,10 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Get item",
       description:
-        "Look up one Goal, Task, Detour, decision, note or Standing Instruction by its ref (progressor://<goal>/<item>, or progressor://roadmap/<instruction>), with its file and line. Use it when the Developer pastes a ref or you need one item's details; for where the work stands overall, use get_status.",
+        "Look up one Goal, Task, Detour, decision, note or Standing Instruction by its ref (progressor://<goal>/<item> or progressor://roadmap/<instruction>), with its file and line. For where the work stands overall, use get_status.",
       inputSchema: {
         ref: z.string().optional().describe("A ref such as progressor://login/t2 or progressor://roadmap/i1."),
-        refs: z.array(z.string()).max(10).optional().describe("Several refs (at most 10) instead of ref: each item's text, separated by a blank line; a bad ref reports its own error."),
+        refs: z.array(z.string()).max(10).optional().describe("Up to 10 refs instead of ref; a bad one reports its own error."),
         project: otherProject,
       },
       annotations: { readOnlyHint: true },
@@ -1195,32 +1227,32 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Add Goal",
       description:
-        "Add a Goal to the end of the Roadmap, with an optional Task list and Outcome; with claim: true, also claim it to start work. A title another Goal already has is refused unless allow_duplicate is set. To record work already finished, set done on the Goal and on every Task. Plan each Goal with an Outcome (one sentence on what done looks like) and Tasks that each have a short title, the files they touch, a one-line summary and an estimate. Tell the Developer the plan in a few plain lines first. With claim: true the answer is the brief status of the claimed Goal; otherwise only the new Goal's ID, title, step count and estimate.",
+        "Add a Goal to the end of the Roadmap, with an Outcome and Tasks that each have a short title, files, a one-line summary and an estimate; tell the Developer the plan in a few plain lines first. claim: true also claims it. A title another Goal has is refused unless allow_duplicate. For finished work, set done on the Goal and every Task.",
       inputSchema: {
-        title: z.string().trim().min(1).describe("A few words naming the Goal, such as 'Ship OAuth login'."),
+        title: z.string().trim().min(1).describe("A few words, such as 'Ship OAuth login'."),
         id: z
           .string()
           .optional()
-          .describe("A short ID for the Goal's refs, such as 'web-ui': lowercase letters, digits and dashes. Made from the title when left out."),
+          .describe("A short ID for refs, such as 'web-ui' (lowercase, digits, dashes); made from the title when left out."),
         outcome: outcome.optional(),
         estimate: z
           .string()
           .optional()
-          .describe("How long the whole Goal should take, such as '6h', when its Tasks are not estimated one by one yet. Without it, the Goal's estimate is the sum of its Tasks'."),
+          .describe("The whole Goal's estimate, such as '6h', while its Tasks have none; else the sum of its Tasks'."),
         tasks: z.array(newTaskInput).optional(),
-        allow_duplicate: z.boolean().optional().describe("Add the Goal even though another Goal has the same title."),
-        done: z.boolean().optional().describe("Record a Goal that is already finished. Every Task must then have done: true."),
-        claim: z.boolean().optional().describe("Claim the new Goal straight away, to start working on it. With project, only while Settings' 'Work on other projects from any folder' is on."),
+        allow_duplicate: z.boolean().optional().describe("Add it even if another Goal has the same title."),
+        done: z.boolean().optional().describe("Record a finished Goal; every Task then needs done: true."),
+        claim: z.boolean().optional().describe("Claim it now to start work. With project, only while Settings' 'Work on other projects from any folder' is on."),
         waits_on: waitsOnInput,
         release: z
           .boolean()
           .optional()
-          .describe("Make it a release goal: it bundles the finished goals no earlier release took, and the reply gives the facts to write the changelog entry and version bump from."),
-        bundles: z.array(z.string()).optional().describe("For a release goal: the finished goals it bundles, by ID, instead of all the unreleased ones."),
+          .describe("A release goal: it bundles the finished goals no earlier release took; the reply gives the facts for the changelog and version bump."),
+        bundles: z.array(z.string()).optional().describe("For a release goal: the goals it bundles, instead of all unreleased ones."),
         repeat: z
           .string()
           .optional()
-          .describe("Make it come back: 1d, 1w, 2w, 1mo or a weekday (monday). A goal like it is added by itself when due, once the last one is finished or dropped."),
+          .describe("Make it recur: 1d, 1w, 2w, 1mo or a weekday (monday); the next is added when due, once the last is finished or dropped."),
         project: otherProject,
       },
     },
@@ -1264,11 +1296,11 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Add hotfix",
       description:
-        "Add a hotfix: a bug the Developer wants fixed before any other work, often from a customer report. Pass the report word for word. It goes at the top of the Roadmap with two Tasks (a test that shows the bug, then the fix), and every Session is told it is waiting until one claims it. With claim: true, claim it now; otherwise finish the step you are on first, then claim it.",
+        "Add a hotfix: a bug the Developer wants fixed before any other work, often from a customer. Pass the report word for word. It goes to the top of the Roadmap with two Tasks (a test that shows the bug, then the fix), and every Session is told until one claims it. claim: true claims it now; otherwise finish your current step first, then claim it.",
       inputSchema: {
-        report: z.string().min(1).describe("The bug report as the Developer or customer wrote it: what goes wrong, and how to make it happen if known."),
-        title: z.string().optional().describe("A few words naming the bug; the report's first line when left out."),
-        claim: z.boolean().optional().describe("Claim the hotfix straight away, to start on it now. With project, only while Settings' 'Work on other projects from any folder' is on."),
+        report: z.string().min(1).describe("The bug report as written: what goes wrong and how to make it happen."),
+        title: z.string().optional().describe("A few words; the report's first line when left out."),
+        claim: z.boolean().optional().describe("Claim it now. With project, only while Settings' 'Work on other projects from any folder' is on."),
         project: otherProject,
       },
     },
@@ -1293,19 +1325,19 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Update Goal",
       description:
-        "Rename a Goal, set its Outcome or its estimate, or mark it needed for the launch (for_launch). Its ID, refs and Plan File stay the same, and it needs no Claim. To change a Goal's Tasks, claim it and use add_tasks, update_task or update_tasks.",
+        "Rename a Goal or set its Outcome, estimate, waits_on or for_launch. It needs no Claim; its ID, refs and Plan File stay. To change its Tasks, claim it and use add_tasks, update_task or update_tasks.",
       inputSchema: {
         goal: goalId,
         title: z.string().trim().min(1).optional().describe("The new title."),
-        outcome: outcome.optional().describe("The new Outcome; an empty string removes it."),
+        outcome: outcome.optional().describe("The new Outcome; empty removes it."),
         estimate: estimateText
           .optional()
-          .describe("How long the whole Goal should take, such as '6h'; it covers the open Tasks that have no estimate of their own. An empty string removes it, so the Goal's estimate is the sum of its Tasks'."),
-        waits_on: waitsOnInput.describe("The goals it waits on, replacing any it had (empty: none): IDs here, or <project>/<goal-id>."),
+          .describe("The whole Goal's estimate, such as '6h', covering open Tasks without one; empty removes it."),
+        waits_on: waitsOnInput.describe("Goals it waits on, replacing any (empty: none): IDs here, or <project>/<goal-id>."),
         for_launch: z
           .boolean()
           .optional()
-          .describe("true: the Goal is needed for the launch, so the dashboard's Ready to launch? page and launch_readiness count it; false: no longer. Mark the goals a launch needs as soon as you know; nobody has to ask."),
+          .describe("true: needed for the launch (Ready to launch? and launch_readiness count it); false: no longer. Mark them as soon as you know, unasked."),
         project: otherProject,
       },
     },
@@ -1324,7 +1356,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Launch readiness",
       description:
-        "Answer 'are we ready to launch?': what still stands before the launch or the next release, grouped by who it waits on (you, the Developer, other people), with serious risks nothing is reducing. It is the same summary as the dashboard's Ready to launch? page, so answer from it. It counts the next open release goal and what it bundles, else the goals marked for launch (update_goal for_launch), else every open goal.",
+        "Answer 'are we ready to launch?': what still stands before the launch or next release, by who it waits on, with serious risks nothing is reducing; the same as the dashboard's Ready to launch? page. It counts the next open release goal's bundle, else goals marked for_launch, else every open goal.",
       inputSchema: { project: otherProject },
     },
     ({ project: wanted }) => respondIn(wanted, (p) => readinessText(p.readiness())),
@@ -1335,11 +1367,11 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Move Goal",
       description:
-        "Move a Goal right before or after another Goal, so the Roadmap lists the work in the order it should happen. Give exactly one of before and after. The dashboard lists the Goals that need the Developer (things to try, steps to check, questions) in this order too, so put the one they should check first in front.",
+        "Move a Goal right before or after another Goal (give exactly one of before and after). The dashboard lists the Goals that need the Developer in this order too, so put the one they should check first in front.",
       inputSchema: {
         goal: goalId,
-        before: z.string().optional().describe("The ID of the Goal to move it in front of."),
-        after: z.string().optional().describe("The ID of the Goal to move it behind."),
+        before: z.string().optional().describe("The Goal to move it in front of."),
+        after: z.string().optional().describe("The Goal to move it behind."),
         project: otherProject,
       },
     },
@@ -1355,11 +1387,11 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Drop Goal",
       description:
-        "Drop a Goal that will not be done, with the reason; its Plan File stays as a record. Releases this Session's Claim on it. A Goal another running Session holds, or one already done, cannot be dropped. To drop a single Task, use update_tasks (action drop).",
+        "Drop a Goal that will not be done, with the reason; its Plan File stays as a record and this Session's Claim is released. Not for a done Goal or one another running Session holds. To drop one Task, use update_tasks (action drop).",
       inputSchema: {
         goal: goalId,
         reason: z.string().min(1).describe("Why the Goal will not be done."),
-        stop_repeating: z.boolean().optional().describe("For a goal a routine made: also stop the routine, so it won't come back."),
+        stop_repeating: z.boolean().optional().describe("For a routine's goal: also stop the routine."),
       },
     },
     ({ goal, reason, stop_repeating }) =>
@@ -1377,13 +1409,13 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Claim Goal",
       description:
-        "Claim a Goal for this Session, so only this Session works on it. The Session keeps any other Goals it holds; while it holds several, pass goal to the tools that change one. Fails if another running Session holds it. Claiming a done Goal reopens it: its finished Tasks stay done, and add_tasks adds the new work to the same list.",
+        "Claim a Goal so only this Session works on it; other Goals it holds stay held (then pass goal to the tools that change one). Fails if another running Session holds it. Claiming a done Goal reopens it: its finished Tasks stay done and add_tasks adds to the same list.",
       inputSchema: {
         goal: goalId,
         takeover: z
           .boolean()
           .optional()
-          .describe("Take the Goal from another running Session. Only when the Developer asks for it. Not with project."),
+          .describe("Take it from another running Session; only when the Developer asks. Not with project."),
         project: otherProject,
       },
     },
@@ -1408,8 +1440,8 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Start a project's plan",
       description:
-        "Start a Progressor plan in a folder that has none yet (like init), from a chat opened in another folder, so you can plan and work on that project from here with project. Give the folder's full path; it must exist already (nothing is created for a missing folder). The reply confirms the full path. Only while Settings' 'Work on other projects from any folder' is on.",
-      inputSchema: { folder: z.string().min(1).describe("The full path of the project's folder, such as C:/Code/shop or /home/me/shop.") },
+        "Start a Progressor plan (like init) in a folder that has none, from a chat opened elsewhere, to then work on it with project. The folder must already exist; the reply confirms its full path. Only while Settings' 'Work on other projects from any folder' is on.",
+      inputSchema: { folder: z.string().min(1).describe("The folder's full path, such as /home/me/shop.") },
     },
     ({ folder }) =>
       respondIn(undefined, () => {
@@ -1425,18 +1457,15 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Shared resource",
       description:
-        "A named shared resource that only one session or helper can use at a time (a dev window that allows a single instance, plasmashell, a port). " +
-        "claim it before you or a helper start something that needs it: refused, saying who holds it, since when and why, when someone else has it; then do not start it, do other work and try again later (nothing waits for you). Claiming your own again refreshes its time. It frees itself after `minutes` (30 unless given, at most 240) from the last claim, when its Session ends, or when you release it. A helper usually cannot call Progressor: claim on its behalf with label such as 'helper: media run'. " +
-        "release it as soon as the work that needed it ends (a helper's too), with the same label; another holder's is refused unless force, only when the Developer says the holder is gone. " +
-        "list says who holds what (get_status shows the same).",
+        "A shared thing only one session or helper can use at a time (a single-instance dev window, plasmashell, a port). claim it before you or a helper start what needs it; if someone else holds it you are told who, since when and why: don't start it, do other work and try later. Claiming again refreshes it. It frees itself `minutes` after the last claim (default 30, at most 240), when its Session ends, or on release. Claim for a helper with label ('helper: media run'). release it as soon as the work ends, with the same label; another's only with force, when the Developer says the holder is gone. list shows who holds what.",
       inputSchema: {
         action: z.enum(["claim", "release", "list"]).describe("claim, release or list."),
         resource: resourceName.optional(),
-        reason: z.string().max(300).optional().describe("To claim: why you need it, in a few words, such as 'running the UI test'. Shown to whoever is refused."),
+        reason: z.string().max(300).optional().describe("To claim: why, in a few words; shown to whoever is refused."),
         label: resourceLabel,
-        task: z.string().max(40).optional().describe("To claim: the Task ID it is for, such as 't3'."),
-        minutes: z.number().min(1).max(240).optional().describe("To claim: how long to keep it before it frees itself, from now. 30 if omitted; claim again to extend."),
-        force: z.boolean().optional().describe("To release: even though someone else holds it. Only when the Developer asks."),
+        task: z.string().max(40).optional().describe("To claim: the Task it is for."),
+        minutes: z.number().min(1).max(240).optional().describe("To claim: minutes until it frees itself (30 if omitted)."),
+        force: z.boolean().optional().describe("To release someone else's; only when the Developer asks."),
       },
     },
     ({ action, resource, reason, label, task, minutes, force }) =>
@@ -1461,10 +1490,10 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Release Goal",
       description:
-        "Release this Session's Claim on a Goal, leaving it paused for a later Session. With to, hand it over in this one call instead: another chat's Session ID (get_status lists the chats in this project), which then holds it, or 'next' for the next chat whose get_status takes it.",
+        "Release this Session's Claim on a Goal, leaving it paused for a later Session. With to, hand it over instead: another chat's Session ID (get_status lists them), which then holds it, or 'next' for the next chat whose get_status takes it.",
       inputSchema: {
         goal: heldGoal,
-        to: z.string().max(40).optional().describe("Hand the Goal to this chat instead of pausing it: a running Session's ID such as 's-1a2b3c', or 'next'. Not with project."),
+        to: z.string().max(40).optional().describe("A running Session's ID such as 's-1a2b3c', or 'next'. Not with project."),
         project: otherProject,
       },
     },
@@ -1491,15 +1520,15 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     {
       title: "Complete Goal",
       description:
-        "Mark the claimed Goal done and release it, once its Outcome is true and its Tasks are done, released or dropped (not with a helper, waiting on the Developer or only checked). While the Developer still has hand tests (save_hand_test) to mark, the Goal is released as built and waiting on their tests instead: it finishes by itself when they mark the last one, and a failure reopens it with a new Task. unmarked_hand_tests_ok finishes it now, only when the Developer says to finish anyway. If more work turns up later, claim_goal reopens it.",
+        "Mark the claimed Goal done and release it, once its Outcome is true and its Tasks are done, released or dropped. While hand tests are unmarked it is released as built and finishes when the last is marked (a failure reopens it with a new Task); unmarked_hand_tests_ok finishes it now, only when the Developer says to. claim_goal reopens it later.",
       inputSchema: {
         goal: heldGoal,
-        hand_tests: z.array(z.string()).optional().describe("Things only the Developer can try by hand, saved before completing (so the Goal is released waiting on them), each as save_hand_test would."),
-        next: z.string().optional().describe("The ID of the Goal to claim right after; if that fails the completion still stands and the reply says why."),
+        hand_tests: z.array(z.string()).optional().describe("Things only the Developer can try by hand, saved as hand tests first."),
+        next: z.string().optional().describe("The Goal to claim right after; the completion stands even if that fails."),
         unmarked_hand_tests_ok: z
           .boolean()
           .optional()
-          .describe("Finish now even though some hand tests are still not marked by the Developer. Only when the Developer says to finish anyway."),
+          .describe("Finish despite unmarked hand tests; only when the Developer says to."),
         project: otherProject,
       },
     },
@@ -1548,7 +1577,7 @@ Could not claim ${next}: ${(e as Error).message}`;
     {
       title: "Add Tasks",
       description:
-        "Append Tasks to the claimed Goal's plan, each with an estimate of how long it takes. For work that is not part of the plan, declare a Detour instead. Set done on a Task that is already finished: a small change you have made is recorded in this one call, with hand_test for what the Developer should try. A quick fix that belongs to no Goal goes under Small fixes with add_small_fix instead.",
+        "Append Tasks to the claimed Goal, each with an estimate. Set done on a finished Task to record a small change in this one call, with hand_test for what to try. Work outside the plan is a Detour; a quick fix that belongs to no Goal goes in add_small_fix.",
       inputSchema: { goal: heldGoal, tasks: z.array(addTaskInput).min(1), decisions: decisionsInput, project: otherProject },
     },
     ({ goal, tasks, decisions, project: wanted }) =>
@@ -1568,7 +1597,7 @@ Could not claim ${next}: ${(e as Error).message}`;
     {
       title: "Add small fix",
       description:
-        "Record a small one-off fix you have made that belongs to no Goal (a dev-server speed-up, a typo, formatting) as a finished step of the project's standing Small fixes goal, made the first time. Nothing is claimed and the Goals you hold are untouched. hand_test adds what the Developer should try. For work that is part of a Goal, use add_tasks with done: true instead.",
+        "Record a small finished fix that belongs to no Goal (a typo, a dev-server speed-up, formatting) as a done step of the project's standing Small fixes goal. Nothing is claimed and held Goals are untouched. For a Goal's work use add_tasks with done: true.",
       inputSchema: {
         title: taskInput.shape.title,
         summary: taskInput.shape.summary,
@@ -1588,12 +1617,12 @@ Could not claim ${next}: ${(e as Error).message}`;
   );
 
   const riskFields = {
-    likelihood: z.enum(LEVELS).describe("How likely it is to happen: low, medium or high."),
-    impact: z.enum(LEVELS).describe("How bad it would be: low, medium or high."),
-    mitigation: z.string().optional().describe("What would reduce it, in one line; an empty string removes it."),
-    owner: z.string().optional().describe("Who looks after it, such as 'your AI' or 'the Developer'; an empty string removes it."),
-    goals: z.array(z.string()).optional().describe("IDs of the goals whose work reduces it; replaces the ones it has."),
-    status: z.enum(RISK_STATUSES).optional().describe("open (the usual), reduced (the work that lowers it is done) or closed (it can no longer happen)."),
+    likelihood: z.enum(LEVELS).describe("How likely: low, medium or high."),
+    impact: z.enum(LEVELS).describe("How bad: low, medium or high."),
+    mitigation: z.string().optional().describe("What would reduce it; empty removes it."),
+    owner: z.string().optional().describe("Who looks after it, such as 'your AI'; empty removes it."),
+    goals: z.array(z.string()).optional().describe("Goals whose work reduces it; replaces the ones it has."),
+    status: z.enum(RISK_STATUSES).optional().describe("open, reduced or closed."),
   };
   const riskSaid = (r: Risk) => `risk ${r.id} ${r.title}: ${r.status}, ${r.likelihood} likelihood, ${r.impact} impact${r.goals.length ? `, reduced by ${r.goals.join(", ")}` : ""}`;
 
@@ -1602,11 +1631,10 @@ Could not claim ${next}: ${(e as Error).message}`;
     {
       title: "Save risk",
       description:
-        "Add a risk to the project's risks list: something that could go wrong, how likely and how bad, what would reduce it, who owns it and the goals that reduce it. Add the ones you notice as you work, without being asked; the Developer sees the list on the dashboard. " +
-        "With risk (its ID): change any of its fields, or its status (reduced once the work that lowers it is done, closed when it can no longer happen). Keep the list true as goals finish.",
+        "Add a risk to the project's risks list (on the dashboard): what could go wrong, how likely, how bad, what would reduce it, its owner and the goals that reduce it. Add the ones you notice, unasked. With risk (its ID): change any field or its status (reduced once the work that lowers it is done, closed when it can no longer happen); keep the list true as goals finish.",
       inputSchema: {
-        risk: z.string().optional().describe("A risk's ID, such as 'r2', to change it; leave out to add one (then title, likelihood and impact are needed)."),
-        title: taskInput.shape.title.optional().describe("What could go wrong, in a few words, such as 'Windows paths break setup'."),
+        risk: z.string().optional().describe("A risk's ID ('r2') to change; leave out to add one (with title, likelihood and impact)."),
+        title: taskInput.shape.title.optional().describe("What could go wrong, in a few words."),
         likelihood: riskFields.likelihood.optional(),
         impact: riskFields.impact.optional(),
         mitigation: riskFields.mitigation,
@@ -1633,16 +1661,15 @@ Could not claim ${next}: ${(e as Error).message}`;
     {
       title: "Save milestone",
       description:
-        "Add a milestone to the project's roadmap above its goals: a title, why it matters, a target date and the goals under it (a goal belongs to one milestone at most). Plan them yourself once the project's direction is clear, without being asked; the Developer sees them on the dashboard's Milestones page, the plan as first made beside what really happened. " +
-        "With milestone (its ID): change any of its fields, or cancel it (status dropped). On the day it was added it is still being planned and changes freely; after that its first plan is kept, and a change to its target, goals or status is recorded with reason, which is then needed.",
+        "Add a milestone above the goals: a title, why it matters, a target date and its goals (a goal is in one milestone at most). Plan them yourself once the direction is clear; the dashboard sets the first plan beside what happened. With milestone (its ID): change any field, or cancel it (status dropped). After the day it was added, a change to its target, goals or status needs reason.",
       inputSchema: {
-        milestone: z.string().optional().describe("A milestone's ID, such as 'm2', to change it; leave out to add one (then title is needed)."),
-        title: taskInput.shape.title.optional().describe("What reaching it means, in a few words, such as 'First public release'."),
-        why: z.string().optional().describe("Why it matters, in one line; an empty string removes it."),
-        target: z.string().optional().describe("The day it should be reached by, as YYYY-MM-DD; an empty string removes it."),
-        goals: z.array(z.string()).optional().describe("IDs of the goals under it; replaces the ones it has."),
+        milestone: z.string().optional().describe("A milestone's ID ('m2') to change; leave out to add one (with title)."),
+        title: taskInput.shape.title.optional().describe("What reaching it means, in a few words."),
+        why: z.string().optional().describe("Why it matters; empty removes it."),
+        target: z.string().optional().describe("Target day, YYYY-MM-DD; empty removes it."),
+        goals: z.array(z.string()).optional().describe("Goals under it; replaces the ones it has."),
         status: z.enum(MILESTONE_STATUSES).optional().describe("open (the usual) or dropped (cancelled)."),
-        reason: z.string().optional().describe("Why its target, goals or status changed: needed once the day it was planned is over."),
+        reason: z.string().optional().describe("Why its target, goals or status changed; needed after the day it was added."),
         project: otherProject,
       },
     },
@@ -1660,7 +1687,7 @@ Could not claim ${next}: ${(e as Error).message}`;
     {
       title: "Set Task state",
       description:
-        "Set a Task's state. 'with a helper': handed to a helper agent that is working on it (several Tasks can be). 'waiting on you': you are waiting on the Developer, such as for them to test something by hand; the dashboard shows the Goal as waiting on them, so tell them what you need. 'waiting on someone': waiting on a person other than the Developer (a team member, a lawyer, a provider): give person and need; it is shown apart from what waits on the Developer. 'checked': you checked a helper's work (tests, review) but it is not merged or released yet; give evidence, one short line on what you checked (\"715 passed, live send OK\"), which the Developer sees on the step. With 'with a helper', give helper_branch, helper_folder (the worktree path) and helper_label: they are recorded with the Task and shown in get_status and on the dashboard, and get_status warns when a finished Task's helper branch still has unmerged work. 'released': merged and out (shipped, installed or published); counts as done. 'pending', 'in progress' and 'done' work too (in progress allows one Task of a Goal at a time). Set a state as soon as it changes, such as 'checked' right after you check a helper's work, so the Developer's dashboard keeps moving. If the project has a helper limit (get_status shows it), keep at most that many Tasks with a helper: one more is still set, with a warning. To drop a Task, use update_tasks (action drop).",
+        "Set a Task's state as soon as it changes. 'with a helper': a helper agent works on it (several can); give helper_branch, helper_folder and helper_label (get_status warns when a finished Task's helper branch has unmerged work). 'waiting on you': waiting on the Developer; tell them what you need. 'waiting on someone': on another person; give person and need. 'checked': you checked a helper's work, not merged yet; give evidence. 'released': merged and out (shipped, installed, published); counts as done. Also pending, in progress (one per Goal) and done. Keep within the helper limit get_status shows (one more is set, with a warning). To drop a Task, use update_tasks.",
       inputSchema: {
         goal: heldGoal,
         task: taskId,
@@ -1671,7 +1698,7 @@ Could not claim ${next}: ${(e as Error).message}`;
         evidence,
         person: personInput,
         need: needInput,
-        role: z.string().optional().describe("With person: what they are to the project, such as 'payments lawyer'; kept on the project's people (an empty role removes it)."),
+        role: z.string().optional().describe("With person: their role, such as 'payments lawyer', kept on the project's people (empty removes it)."),
         project: otherProject,
       },
     },
@@ -1695,25 +1722,25 @@ Could not claim ${next}: ${(e as Error).message}`;
     need: needInput,
     action: z
       .enum(["start", "complete", "state", "drop", "estimate"])
-      .describe("start: mark in progress. complete: mark done. state: set the state given in state. drop: drop it, with reason. estimate: only set its estimate."),
+      .describe("start, complete, state (to state), drop (with reason) or estimate."),
     task: taskId,
     goal: heldGoal,
-    state: z.enum(states).optional().describe("For action 'state': the new state, as in set_task_state."),
-    reason: z.string().optional().describe("For action 'drop': why the Task is no longer needed."),
-    code: z.array(z.string()).optional().describe("For action 'complete': files the Task touched, optionally with :line."),
+    state: z.enum(states).optional().describe("For 'state': the new state."),
+    reason: z.string().optional().describe("For 'drop': why it is no longer needed."),
+    code: z.array(z.string()).optional().describe("For 'complete': files it touched, optionally with :line."),
     commits: commitsInput,
     tests: testsInput,
     hand_tests: handTestsInput,
     decisions: decisionsInput,
     summary: taskInput.shape.summary,
-    estimate: estimateText.optional().describe("The Task's new estimate, such as '45m' or '2h' (any action; needed for 'estimate'); an empty string removes it."),
+    estimate: estimateText.optional().describe("New estimate, such as '45m' (any action; needed for 'estimate'); empty removes it."),
   }).strict();
   server.registerTool(
     "update_tasks",
     {
       title: "Update Tasks",
       description:
-        "Start, complete or drop Tasks, one or several in one call: start one before you change code for it (only one Task of a Goal is in progress at a time); complete it when done, with the files it touched (code), and the new summary when what you built differs from it; drop one that is no longer needed, with the reason. Also sets states and estimates. The operations are applied in order, so a start can follow the complete of the Task that was in progress; if any one fails, none is applied. A 'state' operation takes the same helper_branch, helper_folder, helper_label (with 'with a helper') and evidence (with 'checked') as set_task_state. Each operation can name its own claimed Goal with goal, else the call's goal (or the only Goal held) is used. Answers briefly, with the time a completed Task took and where the work stands, not the whole status.",
+        "Start, complete, drop or re-estimate Tasks, or set their state, several in one call. Start one before you change code for it (one in progress per Goal); complete it with the files it touched (code), and the new summary when what you built differs from it; drop one with the reason. Operations apply in order, all or nothing. 'state' takes set_task_state's fields. An operation can name its own goal.",
       inputSchema: { goal: heldGoal, operations: z.array(operation).min(1).max(25), project: otherProject },
     },
     ({ goal, operations, project: wanted }) =>
@@ -1798,13 +1825,13 @@ Could not claim ${next}: ${(e as Error).message}`;
     {
       title: "Move Task",
       description:
-        "Move a Task of a claimed Goal to another Goal when it belongs there. It keeps its title, summary, files and state, gets a new ID at the end of the other Goal's list (or right before or after the Task given in before or after) and a 'moved from' line. In the old Goal it stays as a dropped Task whose reason is where it went, so refs and history still work. The other Goal must not be dropped, done or held by another running Session; a Task in progress can move only if the other Goal has none in progress.",
+        "Move a Task of a claimed Goal to another Goal, keeping its title, summary, files and state; it gets a new ID there (at the end, or before or after the Task given) and stays in the old Goal as dropped, saying where it went. The other Goal must not be dropped, done or held by another running Session; a Task in progress moves only if the other Goal has none in progress.",
       inputSchema: {
-        goal: heldGoal.describe("The claimed Goal the Task is in. Needed only when this Session holds several Goals."),
+        goal: heldGoal.describe("The claimed Goal the Task is in, if this Session holds several."),
         task: taskId,
-        to_goal: goalId.describe("The ID of the Goal to move the Task to."),
-        before: z.string().optional().describe("A Task ID in the other Goal to put it in front of."),
-        after: z.string().optional().describe("A Task ID in the other Goal to put it behind."),
+        to_goal: goalId.describe("The Goal to move it to."),
+        before: z.string().optional().describe("A Task there to put it in front of."),
+        after: z.string().optional().describe("A Task there to put it behind."),
       },
     },
     ({ goal, task, to_goal, before, after }) =>
@@ -1828,8 +1855,8 @@ Could not claim ${next}: ${(e as Error).message}`;
         task: taskId,
         title: taskInput.shape.title.optional(),
         summary: taskInput.shape.summary,
-        code: z.array(z.string()).optional().describe("The Task's files, optionally with :line; replaces the ones it has."),
-        estimate: estimateText.optional().describe("The Task's new estimate, such as '45m' or '2h'; an empty string removes it."),
+        code: z.array(z.string()).optional().describe("Its files, optionally with :line; replaces them."),
+        estimate: estimateText.optional().describe("New estimate, such as '45m'; empty removes it."),
         project: otherProject,
       },
     },
@@ -1890,10 +1917,10 @@ Could not claim ${next}: ${(e as Error).message}`;
     {
       title: "Save decision",
       description:
-        "Record a choice made for a claimed Goal along the way, such as 'old models get thinking on/off only', so it survives context compression; get_status shows it with its ID (c1, c2...). With id: reword it, or remove it with an empty text. Not for lasting project rules (save_standing_instruction) or project-wide background (update_context).",
+        "Record a choice made for a claimed Goal, such as 'old models get thinking on/off only', so it survives context compression (get_status shows it as c1, c2...). With id: reword it, or remove it with an empty text. Not for lasting rules (save_standing_instruction) or project background (update_context).",
       inputSchema: {
         goal: heldGoal,
-        id: z.string().optional().describe("A decision's ID, such as 'c2', to change it; leave out to add one."),
+        id: z.string().optional().describe("A decision's ID ('c2') to change; leave out to add one."),
         text: z.string().describe("The decision, in one line; with id, empty removes it."),
         project: otherProject,
       },
@@ -1916,12 +1943,12 @@ Could not claim ${next}: ${(e as Error).message}`;
     {
       title: "Save note",
       description:
-        "Note something you spotted that belongs to a Goal, such as a bug found during cleanup that belongs to the Voice Goal, instead of dealing with it now. Any Goal on the Roadmap that is not dropped, claimed or not. get_status shows the open notes of the Goals this Session holds. With id: resolve it once dealt with (resolved: true), reopen it (false), reword it, or remove it with an empty text.",
+        "Note something that belongs to a Goal (any not dropped, claimed or not) instead of dealing with it now, such as a bug found during cleanup. get_status shows the open notes of held Goals. With id: resolve it (resolved: true), reopen it (false), reword it, or remove it with an empty text.",
       inputSchema: {
-        goal: goalId.describe("The ID of the Goal the note belongs to."),
-        id: z.string().optional().describe("A note's ID, such as 'n2', to change it; leave out to add one."),
-        text: z.string().optional().describe("What you spotted, in one line; with id, the new wording, and empty removes the note."),
-        resolved: z.boolean().optional().describe("With id: true once the note is dealt with; false to reopen it."),
+        goal: goalId.describe("The Goal it belongs to."),
+        id: z.string().optional().describe("A note's ID ('n2') to change; leave out to add one."),
+        text: z.string().optional().describe("What you spotted, in one line; with id, new wording (empty removes it)."),
+        resolved: z.boolean().optional().describe("With id: true once dealt with, false to reopen."),
         project: otherProject,
       },
     },
@@ -1944,20 +1971,20 @@ Could not claim ${next}: ${(e as Error).message}`;
     {
       title: "Ask the Developer",
       description:
-        "Ask the Developer a question on the dashboard, with 2 to 4 short choices they can click (they can also answer in their own words), instead of stopping in the chat. Use it for product and UX choices only they can make; carry on with other work meanwhile. Their answer reaches you at your next Progressor call, under 'New from the Developer', and is kept as a decision on the Goal. While a question is open the dashboard shows the Goal as waiting on them. To offer ways to go instead, give alternatives and recommended: nobody has to pick, you go ahead with yours. To take back a question that no longer needs an answer, pass withdraw with its ID instead.",
+        "Ask the Developer on the dashboard instead of stopping in the chat, with 2 to 4 short choices (they can also answer in their own words), for product and UX choices only they can make; carry on meanwhile. The answer arrives at your next Progressor call under 'New from the Developer' and is kept as a decision; until then the Goal shows as waiting on them. Or give alternatives and recommended: nobody has to pick, you go ahead with yours. withdraw takes a question back.",
       inputSchema: {
         goal: heldGoal,
-        question: z.string().max(500).optional().describe("The question, in one plain sentence a non-programmer understands."),
-        choices: z.array(z.string().max(200)).max(4).optional().describe("2 to 4 short answers to pick from, such as ['On by default', 'Follow the computer']."),
+        question: z.string().max(500).optional().describe("One plain sentence a non-programmer understands."),
+        choices: z.array(z.string().max(200)).max(4).optional().describe("2 to 4 short answers, such as ['On by default', 'Follow the computer']."),
         alternatives: z
           .array(z.object({ title: z.string().max(200), about: z.string().max(300).optional(), picture: z.string().optional() }))
           .max(4)
           .optional()
-          .describe("2 to 4 ways to go, instead of choices: a title, a line about it, a picture ID from attach_picture."),
-        recommended: z.number().int().optional().describe("The alternative you would pick (1-based; default 1)."),
-        wait: z.string().optional().describe('How long to wait for a pick before going ahead with yours, such as "10m"; default from the settings ("0m": at once).'),
-        task: z.string().optional().describe("The ID of the Task it is about, such as 't3'."),
-        withdraw: z.string().optional().describe("The ID of an open question to withdraw (such as 'q2'), instead of asking a new one."),
+          .describe("2 to 4 ways to go instead of choices: title, a line about it, a picture ID from attach_picture."),
+        recommended: z.number().int().optional().describe("Your pick among alternatives (1-based; default 1)."),
+        wait: z.string().optional().describe('How long to wait for a pick before going ahead, such as "10m"; default from settings ("0m": at once).'),
+        task: z.string().optional().describe("The Task it is about ('t3')."),
+        withdraw: z.string().optional().describe("An open question's ID ('q2') to withdraw instead."),
       },
     },
     ({ goal, question, choices, alternatives, recommended, wait, task, withdraw }) =>
@@ -1993,12 +2020,12 @@ Could not claim ${next}: ${(e as Error).message}`;
     {
       title: "Reply to the Developer",
       description:
-        "Answer a message the Developer sent you on the dashboard (shown under 'New from the Developer' with its ID, such as m2): say in a sentence or two, in plain words, what you did or will do about it. The reply shows under their message on the dashboard. Reply to every message, even if only to say you will do it later. A message to the whole project is answered with whole_project: true and needs no Goal.",
+        "Answer a dashboard message from the Developer (under 'New from the Developer', such as m2) in a sentence or two of plain words: what you did or will do. Reply to every message. One to the whole project takes whole_project: true and needs no Goal.",
       inputSchema: {
         goal: heldGoal,
-        message: z.string().describe("The message ID, such as 'm2'."),
-        reply: z.string().max(2000).describe("Your answer, in plain words for someone who doesn't code."),
-        whole_project: z.boolean().optional().describe("True for a message to the whole project rather than to a Goal."),
+        message: z.string().describe("The message ID ('m2')."),
+        reply: z.string().max(2000).describe("Your answer, in plain words for a non-programmer."),
+        whole_project: z.boolean().optional().describe("True for a whole-project message."),
       },
     },
     ({ goal, message, reply, whole_project }) =>
@@ -2013,18 +2040,16 @@ Could not claim ${next}: ${(e as Error).message}`;
     {
       title: "Save hand test",
       description:
-        "Add a hand test to a claimed Goal, such as 'OpenCode may ask permission to read an attached file: allow it and check the reply', and TRY EACH HAND TEST YOURSELF: do it (the dashboard in the browser pane, the tools, the CLI), then mark it with id plus result and a note. Only something that truly needs the Developer (their real accounts, another computer) waits for them. The Developer sees the Goal's hand-test list on the dashboard, with 'Tried by the AI' on yours, and can mark again to replace yours. A failure adds a Task to the Goal by itself (and reopens a finished Goal); a Goal waiting on its tests finishes when the last one is marked. get_status shows what is still open and the Developer's new marks. " +
-        "With id and no result: reword it, change which Task it is about, or remove it with an empty text (for one that turned out not to need testing); its mark stays. " +
-        "With id and result: MARK it as the AI, on any Goal on the plan (claimed or not, and with project in another project's plan); give goal when the test's Goal is not the only one this Session holds. note says what you did and saw; picture is a screenshot file as proof.",
+        "Add a hand test to a claimed Goal (such as 'Allow OpenCode to read the attached file and check the reply'), then TRY IT YOURSELF (the dashboard in the browser pane, the tools, the CLI) and mark it with id, result and note. Only what truly needs the Developer (their real accounts, another computer) waits for them; they see the list with 'Tried by the AI' on yours and can mark again. A failure adds a Task (reopening a finished Goal); a Goal waiting on its tests finishes when the last is marked. With id and no result: reword it, change its Task, or remove it with an empty text (its mark stays). With id and result: mark it on any Goal (claimed or not, or with project); give goal unless it is the only one held. picture is a screenshot as proof.",
       inputSchema: {
         goal: heldGoal,
         project: otherProject,
-        id: z.string().optional().describe("A hand test's ID, such as 'h2', to change or mark it; leave out to add one."),
-        text: z.string().optional().describe("What to try and what to look for, in one or two short plain sentences; with id, empty removes it."),
-        task: z.string().optional().describe("The ID of the Task it is about, such as 't3'; with id, an empty string removes the link."),
-        result: z.enum(["works", "doesn't work", "won't test"]).optional().describe("With id: the AI's mark after trying it."),
-        note: z.string().optional().describe("With result: what you did and saw, in one or two lines (kept for every result)."),
-        picture: z.string().optional().describe("With result: the path of a screenshot (.png .jpg .jpeg .webp .gif) as proof, shown on the hand test."),
+        id: z.string().optional().describe("A hand test's ID ('h2') to change or mark; leave out to add one."),
+        text: z.string().optional().describe("What to try and look for, in one or two plain sentences; with id, empty removes it."),
+        task: z.string().optional().describe("The Task it is about; with id, empty removes the link."),
+        result: z.enum(["works", "doesn't work", "won't test"]).optional().describe("With id: your mark after trying it."),
+        note: z.string().optional().describe("With result: what you did and saw, in a line or two."),
+        picture: z.string().optional().describe("With result: a screenshot path (.png .jpg .jpeg .webp .gif) as proof."),
       },
     },
     ({ goal, project: wanted, id, text, task, result, note, picture }) =>
@@ -2059,14 +2084,14 @@ Try it yourself and mark it with id and result; whatever only the Developer can 
     {
       title: "Attach picture",
       description:
-        "Show the Developer a screenshot or a short screen recording on the dashboard instead of naming a file in chat. It is copied (not moved) next to the plan, stays on this computer and out of git, and appears on the Goal, on the step or on the hand test you name; the Developer clicks it to enlarge. Allowed: .png .jpg .jpeg .webp .gif and .webm .mp4, up to 10 MB, with a short caption. To take one back, pass remove with its ID (such as 'p2') instead.",
+        "Show the Developer a screenshot or short screen recording on the dashboard instead of naming a file in chat; it is copied next to the plan (local, out of git) onto the Goal, step or hand test you name. .png .jpg .jpeg .webp .gif .webm .mp4, up to 10 MB, with a short caption. remove takes one back by ID.",
       inputSchema: {
         goal: heldGoal,
-        path: z.string().optional().describe("The file's path, absolute or from the project's folder."),
-        caption: z.string().optional().describe("What it shows, in a few plain words (up to 200 characters)."),
-        task: z.string().optional().describe("The ID of the Task it is about, such as 't3'."),
-        hand_test: z.string().optional().describe("The ID of the hand test it is about, such as 'h2'."),
-        remove: z.string().optional().describe("The ID of a picture to remove (such as 'p2'), instead of attaching one."),
+        path: z.string().optional().describe("Absolute, or from the project's folder."),
+        caption: z.string().optional().describe("What it shows, in a few words (up to 200 characters)."),
+        task: z.string().optional().describe("The Task it is about ('t3')."),
+        hand_test: z.string().optional().describe("The hand test it is about ('h2')."),
+        remove: z.string().optional().describe("A picture's ID ('p2') to remove instead."),
       },
     },
     ({ goal, path, caption, task, hand_test, remove }) =>
@@ -2084,14 +2109,14 @@ Try it yourself and mark it with id and result; whatever only the Developer can 
     {
       title: "Attach report",
       description:
-        "Keep a write-up (a test run, a review, what you did) on a step, where the Developer and every chat can read it, instead of writing it to a file nobody finds. Works from any chat in the project, even one that holds no goal: then give goal. Give text (markdown) or the path of a .md or .txt file, up to 200 KB, and a short title. Read it with get_item progressor://<goal>/<id>. To take one back, pass remove with its ID (such as 'r2').",
+        "Keep a write-up (a test run, a review, what you did) on a step where the Developer and every chat can read it, instead of a file nobody finds. From any chat in the project; give goal if it holds none. text (markdown) or the path of a .md or .txt file, up to 200 KB, with a short title. Read it with get_item progressor://<goal>/<id>. remove takes one back by ID.",
       inputSchema: {
-        goal: z.string().optional().describe("The Goal's ID; needed unless this chat holds exactly one Goal."),
-        task: z.string().optional().describe("The ID of the step it is about, such as 't3'."),
+        goal: z.string().optional().describe("The Goal; needed unless this chat holds exactly one."),
+        task: z.string().optional().describe("The step it is about ('t3')."),
         title: z.string().optional().describe("A short title for the report."),
         text: z.string().optional().describe("The report, in markdown."),
-        path: z.string().optional().describe("Instead of text: a .md or .txt file, absolute or from the project's (or this chat's own worktree) folder."),
-        remove: z.string().optional().describe("The ID of a report to remove (such as 'r2'), instead of attaching one."),
+        path: z.string().optional().describe("Instead of text: a .md or .txt file, absolute or from the project's (or this worktree's) folder."),
+        remove: z.string().optional().describe("A report's ID ('r2') to remove instead."),
       },
     },
     ({ goal, task, title, text, path, remove }) =>
@@ -2112,12 +2137,10 @@ Try it yourself and mark it with id and result; whatever only the Developer can 
     {
       title: "Save Standing Instruction",
       description:
-        "Save a lasting rule from the Developer about how you should work in this project, such as 'ask me before changing the plan'. get_status lists it from then on. Use it only for rules meant to last; a one-off request is just done. " +
-        "A rule the Developer says holds in every project ('in all my projects...', 'always, everywhere...') goes in with global: true: it is saved once for this computer and every project's get_status shows it. " +
-        "With id (s1, s2... in get_status; g1, g2... for a rule for everything): reword it when the Developer changes it, make it hard (hard: true) or ordinary again (false), set the helper limit it holds, or remove it with an empty text. What you leave out stays.",
+        "Save a lasting rule from the Developer about how you work in this project, such as 'ask me before changing the plan'; get_status lists it. A one-off request is just done. A rule for all their projects ('in all my projects...') takes global: true. With id (s1..., or g1... for global): reword it, set hard, set its helper limit, or remove it with an empty text; what you leave out stays.",
       inputSchema: {
-        id: z.string().optional().describe("A rule's ID, such as 's2', or 'g1' for a rule for everything, to change it; leave out to add one."),
-        text: z.string().optional().describe("The rule, in the Developer's words where possible; with id, empty removes it and left out keeps the wording."),
+        id: z.string().optional().describe("A rule's ID ('s2', or 'g1' for everything) to change; leave out to add one."),
+        text: z.string().optional().describe("The rule, in the Developer's words; with id, empty removes it, left out keeps it."),
         hard: hardFlag,
         helpers_at_once: helpersAtOnce,
         global: globalFlag,
@@ -2148,21 +2171,21 @@ Try it yourself and mark it with id and result; whatever only the Developer can 
     {
       title: "Update Important context",
       description:
-        "Replace the project's Important context: lasting background you and the Developer need in every conversation, such as what the project is, key facts, where things live and choices that hold for the whole project. " +
-        "Not for rules (save_standing_instruction) or for one Goal's details. get_status shows the current text: send the whole new text, or an empty text to clear it. " +
+        "Replace the project's Important context: lasting background needed in every conversation, such as what the project is, key facts, where things live and project-wide choices. " +
+        "Not for rules (save_standing_instruction) or one Goal's details. Send the whole new text (get_status shows the current one), or an empty text to clear it. " +
         `At most ${MAX_CONTEXT_LENGTH} characters.`,
       inputSchema: {
-        text: z.string().describe("The whole Important context, in plain words; short paragraphs or a list."),
+        text: z.string().describe("The whole Important context, in plain words."),
         global: z
           .boolean()
           .optional()
           .describe(
-            "true to replace a part of the context for everything instead (every project, and anywhere Progressor runs on this computer). Only when the Developer asks for it. Give part too.",
+            "true to replace a part of the context for everything (every project) instead; only when the Developer asks. Give part too.",
           ),
         part: z
           .enum(["computer", "me"])
           .optional()
-          .describe("With global: \"computer\" for About this computer (setup facts: the operating system, tools, where CI runs, hardware), \"me\" for About me and how I work (the Developer's preferences)."),
+          .describe("With global: \"computer\" for About this computer (OS, tools, CI, hardware), \"me\" for About me and how I work."),
       },
     },
     ({ text, global, part }) =>

@@ -337,7 +337,8 @@ describe("the tools", () => {
     expect(existsSync(join(here, ".progressor", "goals", "v0-7-1.md"))).toBe(false);
     const status = await call("get_status", { project: there });
     expect(status.text).toContain(`Project progressor-mcp (${there}): another project's plan, seen from kdeaichat.`);
-    expect(status.text).toContain("- v0-7-1: Release 0.7.1 (done)");
+    expect(status.text).toContain("Finished: 1 goal (not listed; get_item progressor://<goal> to look one up).");
+    expect(status.text).not.toContain("v0-7-1: Release 0.7.1");
     await call("add_goal", { project: "progressor-mcp", title: "Release 0.7.0", id: "v0-7-0", done: true });
     const moved = await call("move_goal", { project: "progressor-mcp", goal: "v0-7-1", after: "v0-7-0" });
     expect(moved.text).toBe(

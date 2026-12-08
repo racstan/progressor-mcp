@@ -361,7 +361,7 @@ Most problems can be fixed by asking your AI. [Troubleshooting](docs/troubleshoo
 - [Questions](docs/faq.md) and [Troubleshooting](docs/troubleshooting.md)
 - [Updating and removing](docs/updating-and-removing.md)
 - [Plans on every computer](docs/sync.md): keep each project's plan the same on all your computers, through one private GitHub repo
-- [Tool index](docs/tools.md): all 31 tools your AI has, in one line each
+- [Tool index](docs/tools.md): all 34 tools your AI has, in one line each
 - [Reference](docs/reference.md): commands, the AI's tools, settings and the file format, for the technically curious
 - [Contributing](CONTRIBUTING.md): working on Progressor itself
 
