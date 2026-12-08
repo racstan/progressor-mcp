@@ -1,4 +1,5 @@
 import { backlogNudge } from "./backlog.js";
+import { upkeepAtFinish } from "./planUpkeep.js";
 import { collapseWaiting } from "./statusList.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync } from "node:fs";
@@ -1019,6 +1020,21 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
       return "";
     }
   };
+  /** After a goal is finished: ask the AI to draft milestones and risks when the project has none in use. */
+  const finishedGoalUpkeep = (p: Project): string => {
+    try {
+      const milestones = p.actualMilestones();
+      const risks = p.risks();
+      return upkeepAtFinish({
+        milestones: milestones.length,
+        milestonesAhead: milestones.filter((m) => m.status === "open" && !m.reached).length,
+        risks: risks.length,
+        risksOpen: risks.filter((r) => r.status !== "closed").length,
+      });
+    } catch {
+      return ""; // a nudge never fails the completion
+    }
+  };
   const hooksLine = (): string | undefined => {
     if (hooksChecked || !isClaudeCode(server)) return undefined;
     hooksChecked = true;
@@ -1506,7 +1522,7 @@ Could not claim ${next}: ${(e as Error).message}`;
           }
         };
         const unsavedLine =
-          (unsaved ? ` Warning: some files this goal's steps touched still have changes not saved in git.` : "") + finishedGoalRisks(p, goal.id) + finishedGoalMilestone(p, goal.id);
+          (unsaved ? ` Warning: some files this goal's steps touched still have changes not saved in git.` : "") + finishedGoalRisks(p, goal.id) + finishedGoalMilestone(p, goal.id) + finishedGoalUpkeep(p);
         if (goal.status === "testing") {
           const left = p.plan(goal.id).handTests.filter((h) => h.result === "pending").length;
           const said =
