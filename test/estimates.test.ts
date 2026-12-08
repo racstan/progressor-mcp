@@ -234,7 +234,8 @@ describe("the status line", () => {
   });
 });
 
-describe("learning from how long steps took", () => {
+// Each test here takes about a second alone; under a full parallel run that can pass the 5s default.
+describe("learning from how long steps took", { timeout: 30_000 }, () => {
   let client: Client;
   let settings: string;
   beforeEach(async () => {
