@@ -79,7 +79,7 @@ code { font: .92em ui-monospace, "Cascadia Code", Consolas, monospace; backgroun
    updates live, red while it has lost touch with Progressor. */
 .live { width: 10px; height: 10px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); flex: none; margin: 0 var(--s1); transition: background-color 0.3s ease, box-shadow 0.3s ease; }
 .live.off { background: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18); }
-/* Buy me a coffee, beside Help: a small icon button; a click opens a popover with the link and a Go button. */
+/* Buy me a coffee, beside Help: a small icon button; a click opens a popover with Buy me a coffee and GitHub Sponsors. */
 .coffee-wrap { position: relative; flex: none; display: inline-flex; }
 .sync-badge { flex: none; height: 24px; padding: 0 var(--s2); border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: var(--t-s); white-space: nowrap; cursor: pointer; }
 .sync-badge:hover, .sync-badge:focus-visible { background: var(--hover); color: var(--ink); }
@@ -95,9 +95,8 @@ code { font: .92em ui-monospace, "Cascadia Code", Consolas, monospace; backgroun
 [data-theme="vibrant"] .coffee-btn:hover, [data-theme="vibrant"] .coffee-btn:focus-visible, [data-theme="vibrant"] .coffee-btn.on { background: var(--accent); color: var(--on-accent); }
 .coffee-pop { position: absolute; top: calc(100% + var(--s2)); right: 0; z-index: 50; width: 260px; max-width: calc(100vw - 24px); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s2); }
 .coffee-pop p { margin: 0; color: var(--muted); font-size: var(--t-s); }
-.coffee-link { color: var(--ink); font-size: var(--t-s); word-break: break-all; }
-[data-theme="vibrant"] .coffee-link { color: var(--accent); }
-.coffee-go { align-self: flex-start; text-decoration: none; }
+.coffee-go { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.coffee-go a { text-decoration: none; }
 .live.connecting { background: var(--faint); box-shadow: 0 0 0 3px var(--line); }
 .menu-btn-phone { display: none; }
 

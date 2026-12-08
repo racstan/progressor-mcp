@@ -3,15 +3,12 @@
 // then Support, "Reset all settings to defaults", where settings are kept, and the free notice.
 import { useEffect, useRef, useState } from "react";
 import { FreeNotice } from "./FreeNotice.js";
-import { SUPPORT_URL } from "./feedback.js";
+import { COMMERCIAL_URL, SPONSORS_URL, SUPPORT_URL } from "./feedback.js";
 import { Icon } from "./Icon.js";
 import { resetAll } from "./settings/reset.js";
 import { groupSections } from "./settings/groups.js";
 import { SETTINGS_SECTIONS, type SettingsContext, type SettingsSection } from "./settings/index.js";
-import { RESET_ALL, RESET_ALL_CONFIRM, RESET_ALL_DONE, RESET_SECTION, SETTINGS_WHERE } from "./words.js";
-
-/** Where a business asks for a commercial license (LICENSE.md). */
-const COMMERCIAL_URL = "https://github.com/racstan/progressor-mcp/issues/new?template=commercial_license.yml";
+import { RESET_ALL, RESET_ALL_CONFIRM, RESET_ALL_DONE, RESET_SECTION, SETTINGS_WHERE, SUPPORT_LINE } from "./words.js";
 
 function storage(): { removeItem(key: string): void } {
   try {
@@ -157,11 +154,15 @@ export function Settings({ ctx }: { ctx: SettingsContext }) {
               <h3>Support Progressor</h3>
               <a className="card" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
                 Buy me a coffee
-                <small>Progressor is free for personal and noncommercial use. If it keeps you on track, a coffee keeps it going.</small>
+                <small>{SUPPORT_LINE}</small>
+              </a>
+              <a className="card" href={SPONSORS_URL} target="_blank" rel="noopener noreferrer">
+                GitHub Sponsors
+                <small>Sponsor Progressor on GitHub, once or every month.</small>
               </a>
               <a className="card" href={COMMERCIAL_URL} target="_blank" rel="noopener noreferrer">
                 Using it for a business?
-                <small>Using Progressor in or for a company, or selling, hosting or building a product on it, needs a commercial license. Ask for one here.</small>
+                <small>Using Progressor in or for a company, or selling, hosting or building a product on it, needs a commercial licence. Ask for one here.</small>
               </a>
             </section>
             <section className="settings-section reset-all">

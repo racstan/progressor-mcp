@@ -50,7 +50,11 @@ describe("resetting the dashboard's settings", () => {
 
 describe("the words", () => {
   it("says Progressor is free in the Developer's words", () => {
-    expect(FREE_NOTICE).toBe("Progressor is free. There is no paid version or subscription; anyone selling one is not us, so beware of impostors.");
+    expect(FREE_NOTICE).toMatch(/free for personal and noncommercial use/);
+    expect(FREE_NOTICE).toMatch(/commercial licence/);
+    expect(FREE_NOTICE).toMatch(/Pro version is coming/);
+    expect(FREE_NOTICE).toMatch(/impostors/);
+    expect(FREE_NOTICE).not.toMatch(/no paid version/);
   });
 
   it("says which settings are kept where", () => {

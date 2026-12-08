@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon.js";
-import { SUPPORT_URL } from "./feedback.js";
+import { SPONSORS_URL, SUPPORT_URL } from "./feedback.js";
+import { SUPPORT_LINE } from "./words.js";
 
 /**
- * The top bar's "Buy me a coffee": a small icon button. A click opens a popover with the link and a
- * Go button that opens it in a new tab; Escape or a click outside closes it.
+ * The top bar's "Buy me a coffee": a small icon button. A click opens a popover with two buttons, Buy me
+ * a coffee and GitHub Sponsors, each opening in a new tab; Escape or a click outside closes it.
  */
 export function CoffeeButton() {
   const [open, setOpen] = useState(false);
@@ -32,9 +33,11 @@ export function CoffeeButton() {
       </button>
       {open && (
         <div className="coffee-pop" role="dialog" aria-label="Buy me a coffee">
-          <p>Progressor is free. If it keeps you on track, a coffee keeps it going.</p>
-          <a className="coffee-link" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">{SUPPORT_URL.replace("https://", "")}</a>
-          <a className="btn small coffee-go" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>Go</a>
+          <p>{SUPPORT_LINE}</p>
+          <div className="coffee-go">
+            <a className="btn small" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>Buy me a coffee</a>
+            <a className="btn small ghost" href={SPONSORS_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>GitHub Sponsors</a>
+          </div>
         </div>
       )}
     </span>
