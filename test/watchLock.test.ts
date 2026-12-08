@@ -3,8 +3,8 @@
 // watched live; the rest are checked now and then with stat, which keeps nothing open.
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { VIEW_MS, pollProgress, watchLive, watchProject } from "../src/dashboard/watch.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { VIEW_MS, pollProgress, watchLive, watchProgress, watchProject } from "../src/dashboard/watch.js";
 import { type Dashboard, startDashboard } from "../src/dashboard/http.js";
 import { addWorkspace, listProjects, projectEntry, registerProject, removeProject } from "../src/dashboard/registry.js";
 import { allProjects } from "../src/dashboard/workspace.js";
@@ -157,6 +157,115 @@ describe("a project's watch, live only while the project is in use", () => {
     now += 30_001;
     w.setActive(true);
     expect(w.mode).toBe("live");
+  });
+});
+
+describe("a live watch that keeps failing", () => {
+  const failing = () => {
+    const errors: (() => void)[] = [];
+    let opened = 0;
+    const fsWatch = () => {
+      opened++;
+      return { on: (event: string, fn: () => void) => event === "error" && errors.push(fn), close: () => undefined } as never;
+    };
+    return { fsWatch: fsWatch as never, fail: () => errors[errors.length - 1]!(), opened: () => opened };
+  };
+
+  it("waits longer after each failure before watching live again", () => {
+    const { root } = scratch();
+    const f = failing();
+    let now = 1_000_000;
+    const w = watchProject(root, () => undefined, { active: true, fsWatch: f.fsWatch, now: () => now, retryMs: 1000, pollMs: 60_000 });
+    stops.push(() => w.stop());
+    f.fail(); // 1st failure: 1 s
+    now += 1001;
+    w.setActive(true);
+    expect(w.mode).toBe("live");
+    f.fail(); // 2nd failure: 2 s
+    now += 1500;
+    w.setActive(true);
+    expect(w.mode).toBe("poll");
+    now += 600;
+    w.setActive(true);
+    expect(w.mode).toBe("live");
+    f.fail(); // 3rd failure: 4 s
+    now += 3000;
+    w.setActive(true);
+    expect(w.mode).toBe("poll");
+    now += 1100;
+    w.setActive(true);
+    expect(w.mode).toBe("live");
+  });
+
+  it("stops trying after a limit, says it is not watched live, and keeps checking the folder", async () => {
+    const { root } = scratch();
+    const f = failing();
+    let now = 1_000_000;
+    const seen: string[] = [];
+    const w = watchProject(root, (files) => seen.push(...files), { active: true, fsWatch: f.fsWatch, now: () => now, retryMs: 10, pollMs: 30, maxFailures: 3 });
+    stops.push(() => w.stop());
+    for (let i = 0; i < 3; i++) {
+      expect(w.watchedLive).toBe(true);
+      f.fail();
+      now += 1_000_000;
+      w.setActive(true);
+    }
+    expect(w.mode).toBe("poll");
+    expect(w.watchedLive).toBe(false);
+    const opened = f.opened();
+    now += 1_000_000_000;
+    w.setActive(true);
+    expect(w.mode).toBe("poll");
+    expect(f.opened()).toBe(opened);
+    await wait(80);
+    save(join(root, ".progressor/roadmap.md"), "r2");
+    await wait(150);
+    expect(seen).toContain("roadmap.md");
+  });
+
+  it("forgets earlier failures once a live watch has held for a long while", () => {
+    const { root } = scratch();
+    const f = failing();
+    let now = 1_000_000;
+    const w = watchProject(root, () => undefined, { active: true, fsWatch: f.fsWatch, now: () => now, retryMs: 1000, maxFailures: 2, pollMs: 60_000 });
+    stops.push(() => w.stop());
+    f.fail();
+    now += 1001;
+    w.setActive(true);
+    now += 3_600_000; // an hour of watching without trouble
+    f.fail();
+    now += 1001;
+    w.setActive(true);
+    expect(w.mode).toBe("live");
+    expect(w.watchedLive).toBe(true);
+  });
+});
+
+describe("watching a folder without a fallback", () => {
+  it("waits longer each time the folder keeps failing, instead of every second", () => {
+    vi.useFakeTimers();
+    try {
+      const { root } = scratch();
+      const errors: (() => void)[] = [];
+      let opened = 0;
+      const fsWatch = () => {
+        opened++;
+        return { on: (event: string, fn: () => void) => event === "error" && errors.push(fn), close: () => undefined } as never;
+      };
+      const stop = watchProgress(root, () => undefined, 20, fsWatch as never);
+      const perFolder = opened; // .progressor, goals, checkup
+      errors[errors.length - 1]!();
+      vi.advanceTimersByTime(1000);
+      expect(opened).toBe(2 * perFolder);
+      errors[errors.length - 1]!();
+      vi.advanceTimersByTime(1000);
+      expect(opened).toBe(2 * perFolder); // the second wait is longer
+      vi.advanceTimersByTime(1000);
+      expect(opened).toBe(3 * perFolder);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

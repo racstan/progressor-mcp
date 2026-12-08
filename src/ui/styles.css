@@ -147,6 +147,7 @@ h2 .inline-confirm { font-weight: 400; font-size: var(--t-s); color: var(--ink);
 .side-project-row { position: relative; display: flex; align-items: center; }
 .side-project-row .side-link { padding-right: 30px; }
 .side-project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-not-watched { flex: none; font-size: 11px; color: var(--muted); border: 1px dashed var(--line); border-radius: 4px; padding: 0 4px; }
 /* A project's letter tile: says which project at a glance; pulses gently while the AI works on it. */
 .side-tile { flex: none; width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; letter-spacing: -.02em; background: var(--panel2); color: var(--ink); border: 1px solid var(--line-strong); }
 .side-project-link[aria-current="true"] .side-tile, .side-project-link:hover .side-tile { background: var(--ink); color: var(--bg); border-color: var(--ink); }

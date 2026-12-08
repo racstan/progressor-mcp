@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { addWorkspace, registerProject } from "../src/dashboard/registry.js";
-import { allProjects, findProjects } from "../src/dashboard/workspace.js";
+import { WorkspaceScans, allProjects, findProjects, findProjectsAsync } from "../src/dashboard/workspace.js";
 import { tempDir } from "./tmp.js";
 
 /** Makes a folder a Project: it has a Roadmap in its own .progressor/. */
@@ -94,5 +94,59 @@ describe("allProjects", () => {
     registerProject(join(base, "app-two"), registry);
 
     expect(allProjects(registry)[0]!.workspace).toBeUndefined();
+  });
+});
+
+describe("scanning a Workspace without holding up the dashboard", () => {
+  it("finds the same Projects as findProjects, without blocking", async () => {
+    const root = tempDir("progressor-ws-");
+    initialize(root);
+    initialize(join(root, "shop"));
+    initialize(join(root, "node_modules", "pkg"));
+    initialize(join(root, "clients", "acme", "api"));
+    const rel = (roots: string[]) => roots.map((p) => relative(root, p).split("\\").join("/")).sort();
+    expect(rel(await findProjectsAsync(root))).toEqual(found(root));
+  });
+
+  it("answers from the last scan when it is old, and scans again in the background", async () => {
+    let scans = 0;
+    let finish!: (roots: string[]) => void;
+    let fresh = 0;
+    let now = 0;
+    const cache = new WorkspaceScans({
+      maxAgeMs: 1000,
+      now: () => now,
+      scan: () => {
+        scans++;
+        return ["a"];
+      },
+      scanAsync: () => new Promise((r) => (finish = r)),
+      onFresh: () => fresh++,
+    });
+    expect(cache.get("/w", false)).toEqual(["a"]); // the first look has nothing to show yet: it scans now
+    expect(scans).toBe(1);
+    now = 500;
+    expect(cache.get("/w", false)).toEqual(["a"]);
+    now = 2000;
+    expect(cache.get("/w", false)).toEqual(["a"]); // old: answered at once, a scan started behind
+    expect(cache.get("/w", false)).toEqual(["a"]); // only one scan at a time
+    expect(scans).toBe(1);
+    finish(["a", "b"]);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(cache.get("/w", false)).toEqual(["a", "b"]);
+    expect(fresh).toBe(1);
+    expect(cache.get("/w", true)).toEqual(["a"]); // a rescan asked for scans now
+    expect(scans).toBe(2);
+  });
+
+  it("does not call back when the background scan found nothing new", async () => {
+    let now = 0;
+    let fresh = 0;
+    const cache = new WorkspaceScans({ maxAgeMs: 10, now: () => now, scan: () => ["a"], scanAsync: async () => ["a"], onFresh: () => fresh++ });
+    cache.get("/w", false);
+    now = 100;
+    cache.get("/w", false);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fresh).toBe(0);
   });
 });

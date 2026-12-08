@@ -23,6 +23,8 @@ interface Props {
 }
 
 const DRAG_TYPE = "text/x-progressor-project";
+/** Said on a project whose folder could not be watched live (watch.ts gave up): changes still show, a few seconds late. */
+const NOT_WATCHED_WORDS = "Progressor could not keep watching this folder, so it checks it every few seconds instead: changes show a little late";
 
 export function SideProjects({ projects, facts, layout, saveLayout, canRemove, onPick, onRemoved, toast }: Props) {
   const [dragging, setDragging] = useState<string>();
@@ -179,9 +181,10 @@ function SideProject({ project: p, facts, canRemove, onPick, onRemoved, drag, dr
     <div className={`side-project ${asking ? "asking" : ""}${dragging ? " dragging" : ""}${over ? " drop-before" : ""}`} data-project-id={p.id} {...drag}>
       <div className="side-project-row">
         <button className={`side-link side-project-link${facts?.working ? " working" : ""}`} onClick={onPick} onKeyDown={onKeyDown}
-          title={[p.root, facts?.working && "Your AI is working on it now", facts?.needs && `${facts.needs} ${facts.needs === 1 ? "thing needs" : "things need"} you`, "Drag to move it, or Alt+Up / Alt+Down"].filter(Boolean).join(" · ")}>
+          title={[p.root, facts?.working && "Your AI is working on it now", facts?.needs && `${facts.needs} ${facts.needs === 1 ? "thing needs" : "things need"} you`, p.notWatchedLive && NOT_WATCHED_WORDS, "Drag to move it, or Alt+Up / Alt+Down"].filter(Boolean).join(" · ")}>
           <span className="side-tile" aria-hidden="true">{projectInitials(p.name)}</span>
           <span className="side-project-name">{p.name}</span>
+          {p.notWatchedLive && <span className="side-not-watched" aria-label={NOT_WATCHED_WORDS}>slow updates</span>}
           {facts?.working && <span className="side-working" aria-label="Your AI is working on it now" />}
           {facts && facts.needs > 0 && <span className="n" aria-label={`${facts.needs} need you`}>{facts.needs}</span>}
         </button>

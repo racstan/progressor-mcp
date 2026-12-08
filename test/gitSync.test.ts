@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type CiDeps, ciCacheFile } from "../src/ci.js";
-import type { GitFacts } from "../src/gitFacts.js";
+import type { GitFacts, GitSnapshot } from "../src/gitFacts.js";
 import type { LiveSession } from "../src/liveSessions.js";
 import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
@@ -151,6 +151,54 @@ describe("syncWithGit", () => {
       now: () => now,
       git: { ...fakeGit, branches: () => { throw new Error("boom"); } },
     });
+    expect(p.syncWithGit([])).toBeUndefined();
+  });
+});
+
+describe("git read in the background, never inside a tool call", () => {
+  /** A git that can only answer in the background, like the real one: its blocking questions fail the test. */
+  const backgroundGit = () => {
+    const asks: ((v: GitSnapshot | undefined) => void)[] = [];
+    let wanted: string[] = [];
+    const git: GitFacts = {
+      ...fakeGit,
+      branches: () => {
+        throw new Error("blocking git inside a tool call");
+      },
+      ahead: () => {
+        throw new Error("blocking git inside a tool call");
+      },
+      snapshot: (_root, want) =>
+        new Promise((r) => {
+          wanted = want([...exists]);
+          asks.push(r);
+        }),
+    };
+    return { git, asks, wanted: () => wanted };
+  };
+
+  it("starts a look at git and answers from it on the next call", async () => {
+    const { git, asks, wanted } = backgroundGit();
+    const p = new Project({ root, session: { id: "s-main", pid: process.pid }, now: () => now, git });
+    p.startTask("t1", "login");
+    expect(p.syncWithGit([])).toBeUndefined(); // nothing known yet: a look is started
+    expect(asks).toHaveLength(1);
+    expect(wanted()).toEqual(["t1-export", "t2-docs"]);
+    asks[0]!({ branches: { exists, merged: new Set(["main", "t1-export"]) }, ahead: {}, mergedInto: { "t1-export": { commits: ["abc1234"], at: "2026-11-27T10:00:02.000Z" } } });
+    await new Promise((r) => setTimeout(r, 0));
+    now = new Date("2026-11-27T10:00:05.000Z");
+    expect(p.syncWithGit([])).toBe("Kept in step with git: t1 is done (branch t1-export merged, commits abc1234).");
+    expect(asks).toHaveLength(1); // within 30 seconds of the last look, none is started
+    expect(p.syncWithGit([])).toBeUndefined(); // the same look is used once
+    now = new Date("2026-11-27T10:00:31.000Z");
+    p.syncWithGit([]);
+    expect(asks).toHaveLength(2);
+  });
+
+  it("says nothing when the look in the background fails", async () => {
+    const p = new Project({ root, session: { id: "s-main", pid: process.pid }, now: () => now, git: { ...fakeGit, snapshot: () => Promise.reject(new Error("no git")) } });
+    expect(p.syncWithGit([])).toBeUndefined();
+    await new Promise((r) => setTimeout(r, 0));
     expect(p.syncWithGit([])).toBeUndefined();
   });
 });

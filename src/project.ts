@@ -38,7 +38,7 @@ import { type MarkdownDoc, findSection, parseMarkdown } from "./markdown.js";
 import { gitBranches, orphanWarnings } from "./helperWork.js";
 import type { GlobalRule } from "./globalRules.js";
 import { selectToClose } from "./backlog.js";
-import { type GitFacts, type GitRange, realGit } from "./gitFacts.js";
+import { type GitFacts, type GitRange, type GitSnapshot, realGit } from "./gitFacts.js";
 import type { LiveSession } from "./liveSessions.js";
 import { type CiDeps, kickCiRefresh, readCiCache } from "./ci.js";
 import { type Report, listReports, readReport } from "./reports.js";
@@ -1861,15 +1861,26 @@ export class Project {
       const held = this.claimedGoals();
       if (held.length === 0) return undefined;
       const at = this.now().getTime();
-      if (at - this.lastGitSync < GIT_SYNC_EVERY_MS && at >= this.lastGitSync) return undefined;
-      this.lastGitSync = at;
+      const due = !(at - this.lastGitSync < GIT_SYNC_EVERY_MS && at >= this.lastGitSync);
+      const fresh = this.gitLook !== undefined && !this.gitLook.used;
+      if (!due && !fresh) return undefined;
+      if (due) this.lastGitSync = at;
       const said: string[] = [];
       const goals = held.map((goal) => {
         const steps = this.plan(goal.id).tasks.flatMap((t) => (t.id ? [{ id: t.id, status: t.status, helper: t.helper, startedAt: t.startedAt, commits: t.commits, branch: t.branch, finishedAt: t.finishedAt }] : []));
         return { goal, steps, open: steps.filter((s) => !FINISHED.includes(s.status)) };
       });
       if (goals.every((g) => g.open.length === 0)) return undefined;
-      const known = this.git.branches?.(this.root);
+      // A git that can look in the background (the real one) is never asked inside a tool call, which
+      // holds the plan's lock: a look is started now, and the next call acts on what it found.
+      let view: GitSnapshot | undefined;
+      if (this.git.snapshot) {
+        if (due) this.lookAtGit((all) => [...new Set(goals.flatMap((g) => g.open.flatMap((s) => linkedBranch(s, all) ?? [])))]);
+        if (!this.gitLook || this.gitLook.used) return undefined;
+        this.gitLook.used = true;
+        view = this.gitLook.snapshot;
+      }
+      const known = view ? view.branches : this.git.branches?.(this.root);
       const branches = known ? [...known.exists] : [];
       // Pull requests: what is already kept, and a refresh started in the background for next time.
       const source = this.pullRequests;
@@ -1891,12 +1902,12 @@ export class Project {
           if (!b || facts[b]) continue;
           const exists = known!.exists.has(b);
           const merged = exists && known!.merged.has(b);
-          const ahead = exists && !merged ? (this.git.ahead?.(this.root, b) ?? []) : [];
+          const ahead = exists && !merged ? ((view ? view.ahead[b] : this.git.ahead?.(this.root, b)) ?? []) : [];
           if (ahead.length > 0) this.aheadSeen.set(b, ahead);
           facts[b] = { exists, merged, ahead };
           // Merged with nothing seen ahead (nobody called Progressor while the helper worked): find the merge commit.
           if (merged && !this.aheadSeen.get(b)?.length) {
-            const found = this.git.mergedInto?.(this.root, b);
+            const found = view ? view.mergedInto[b] : this.git.mergedInto?.(this.root, b);
             if (found) facts[b]!.mergedInto = found;
           }
         }
@@ -1928,6 +1939,23 @@ export class Project {
     } catch {
       return undefined;
     }
+  }
+
+  /** The last look at git taken in the background (syncWithGit), and whether it was acted on yet. */
+  private gitLook: { snapshot: GitSnapshot; used: boolean } | undefined;
+  private gitLooking = false;
+
+  /** Starts a look at git in the background (GitFacts.snapshot), one at a time; a failed look is just not there. */
+  private lookAtGit(wanted: (branches: string[]) => string[]): void {
+    if (this.gitLooking || !this.git.snapshot) return;
+    this.gitLooking = true;
+    this.git
+      .snapshot(this.root, wanted)
+      .then((snapshot) => {
+        if (snapshot) this.gitLook = { snapshot, used: false };
+      })
+      .catch(() => undefined)
+      .finally(() => (this.gitLooking = false));
   }
 
   /** Where this chat finds pull requests for its steps (syncWithGit); set once by the server. */

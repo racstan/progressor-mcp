@@ -47,7 +47,7 @@ import { defaultPlansDir } from "../sync/connect.js";
 import { defaultLinksFile } from "../sync/identity.js";
 import { syncView } from "./routes/sync.js";
 import { type Background, startBackgroundSync } from "../sync/run.js";
-import { allProjects, findProjects } from "./workspace.js";
+import { WorkspaceScans, allProjects } from "./workspace.js";
 import { calibration, combineStats, projectStats } from "../stats.js";
 import type { Prices } from "../cost.js";
 import { costPrices, costView } from "./routes/cost.js";
@@ -437,7 +437,7 @@ class Hub {
   /** When each project's page on the dashboard last asked for something, so it is watched live while open (watch.ts). */
   private readonly viewedAt = new Map<string, number>();
   private readonly timer: NodeJS.Timeout;
-  private readonly scans = new Map<string, { at: number; roots: string[] }>();
+  private readonly scans: WorkspaceScans;
   private entries: ProjectEntry[] = [];
   /** The port this hub serves on, for the links in phone notifications. */
   port = DEFAULT_PORT;
@@ -476,7 +476,7 @@ class Hub {
     private readonly uiDir: string | undefined,
     private readonly editor: string,
     rescanMs: number,
-    private readonly workspaceScanMs: number,
+    workspaceScanMs: number,
     private readonly serversDir: string,
     /** Called once a newer Progressor, or the background dashboard, has asked this hub to hand the port over. */
     private readonly onStepDown: (toBackground: boolean) => void,
@@ -489,6 +489,8 @@ class Hub {
     /** How often a project not in use is checked for plan changes (watch.ts). */
     private readonly pollMs: number = POLL_MS,
   ) {
+    // a Workspace scanned again in the background that holds other projects now updates the list
+    this.scans = new WorkspaceScans({ maxAgeMs: workspaceScanMs, onFresh: () => this.sync() });
     this.sync();
     this.look = this.lookNow();
     // Plan sync (sync/run.js): does nothing until `progressor-mcp sync connect` has turned it on.
@@ -603,14 +605,13 @@ class Hub {
     for (const c of this.clients) c.write(message);
   }
 
-  /** A Workspace's projects, from the last scan while it is recent, so big folders are not walked on every request. */
-  private scan = (root: string, force: boolean): string[] => {
-    const last = this.scans.get(root);
-    if (last && !force && Date.now() - last.at < this.workspaceScanMs) return last.roots;
-    const roots = findProjects(root);
-    this.scans.set(root, { at: Date.now(), roots });
-    return roots;
-  };
+  /** The project list as pages get it: each project marked when its folder could not be watched live (watch.ts). */
+  private listed(entries: ProjectEntry[]): ProjectEntry[] {
+    return entries.map((e) => (this.projects.get(e.id)?.watch.watchedLive === false ? { ...e, notWatchedLive: true } : e));
+  }
+
+  /** A Workspace's projects, from the last scan; an old one is scanned again in the background (WorkspaceScans). */
+  private scan = (root: string, force: boolean): string[] => this.scans.get(root, force);
 
   /**
    * Re-reads the registry and the Workspaces: starts watching new projects and stops watching
@@ -648,7 +649,11 @@ class Hub {
           this.send("change", { project: entry.id, files });
           this.pushSoon();
           this.planSync?.changed();
-        }, { active: this.inUse(entry, (records ??= listServers(this.serversDir))), pollMs: this.pollMs });
+        }, {
+          active: this.inUse(entry, (records ??= listServers(this.serversDir))),
+          pollMs: this.pollMs,
+          onGiveUp: () => this.send("projects", this.listed(this.entries)),
+        });
         this.projects.set(entry.id, {
           api: dashboardApi(project, (pid) => sessionOfProcess(this.serversDir, pid), () => readSettings(this.settingsFile, project.root).estimates, this.goalLookup, () => costPrices(project, this.settingsFile)),
           project,
@@ -659,7 +664,7 @@ class Hub {
     // a project that moved into or out of a Workspace changes the list too
     if (!changed && JSON.stringify(entries) !== JSON.stringify(this.entries)) changed = true;
     this.entries = entries;
-    if (changed) this.send("projects", entries);
+    if (changed) this.send("projects", this.listed(entries));
     this.watchGlobal();
     return entries;
   }
@@ -1299,7 +1304,7 @@ class Hub {
       if (path === "/api/search") return json(res, 200, isCrossSite(req) ? [] : this.search(url.searchParams.get("q") ?? ""));
       if (path === "/api/info")
         return json(res, 200, { app: "progressor", hub: HUB_VERSION, version: VERSION, build: uiBuild(this.uiDir), editor: this.editor, pid: process.pid, stepDown: true, cli: CLI, background: this.background });
-      if (path === "/api/projects") return json(res, 200, this.sync(url.searchParams.has("rescan") && !isCrossSite(req)));
+      if (path === "/api/projects") return json(res, 200, this.listed(this.sync(url.searchParams.has("rescan") && !isCrossSite(req))));
       if (path === "/api/workspaces") return json(res, 200, listWorkspaces(this.registryFile));
       if (path === "/api/overview") return json(res, 200, this.overview());
       if (path === "/api/stats") return json(res, 200, this.allStats(parseRange(url.searchParams.get("range"))));

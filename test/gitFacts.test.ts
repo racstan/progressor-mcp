@@ -112,3 +112,29 @@ describe("finding a branch's merge", () => {
     expect(realGit.mergedInto?.(root, "nope")).toBeUndefined();
   });
 });
+
+describe("one look at the branches without blocking", () => {
+  it("gives the branches, the work ahead on an unmerged one and the merge of a merged one, as the blocking questions do", async () => {
+    commit("a.txt", "2026-11-01T09:00:00Z");
+    git(["checkout", "-q", "-b", "t3-export"]);
+    const one = commit("b.txt", "2026-11-02T09:00:00Z");
+    git(["checkout", "-q", "main"]);
+    git(["merge", "-q", "--no-ff", "-m", "merge", "t3-export"], "2026-11-04T12:00:00Z");
+    git(["checkout", "-q", "-b", "t4-docs"]);
+    const ahead = commit("c.txt", "2026-11-05T09:00:00Z");
+    git(["checkout", "-q", "main"]);
+    let offered: string[] = [];
+    const look = await realGit.snapshot!(root, (all) => {
+      offered = all;
+      return ["t3-export", "t4-docs", "gone"];
+    });
+    expect(offered.sort()).toEqual(["main", "t3-export", "t4-docs"]);
+    expect([...look!.branches.merged].sort()).toEqual(["main", "t3-export"]);
+    expect(look!.ahead).toEqual({ "t4-docs": [ahead] });
+    expect(look!.mergedInto).toEqual({ "t3-export": { commits: [one], at: "2026-11-04T12:00:00.000Z" } });
+  });
+
+  it("says nothing outside a repository", async () => {
+    expect(await realGit.snapshot!(tempDir(), () => [])).toBeUndefined();
+  });
+});

@@ -18,6 +18,8 @@ export interface ProjectEntry {
   root: string;
   /** The ID of the Workspace the project was found in, if any (the innermost one). */
   workspace?: string;
+  /** Set on the dashboard's list only: its folder kept failing to be watched live, so it is checked every few seconds instead. */
+  notWatchedLive?: boolean;
 }
 
 /** A folder the dashboard scans for projects. Same shape and IDs as a project's entry. */

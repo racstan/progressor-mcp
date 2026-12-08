@@ -2,6 +2,7 @@
 // folders with a Roadmap in their own .progressor/. Finding them only reads the disk; nothing is
 // ever created.
 import { type Dirent, existsSync, readdirSync } from "node:fs";
+import { access, readdir } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { PROGRESSOR_DIR, ROADMAP_FILE } from "../project.js";
 import { type ProjectEntry, defaultRegistryFile, hiddenProjectIds, listProjects, listWorkspaces, pathKey, projectEntry } from "./registry.js";
@@ -47,6 +48,78 @@ export function findProjects(workspace: string, { maxDepth = 5, maxFolders = 20_
     queue = next;
   }
   return found;
+}
+
+/** Like findProjects, but reads the folders without blocking, so the dashboard keeps answering during a big scan. */
+export async function findProjectsAsync(workspace: string, { maxDepth = 5, maxFolders = 20_000 }: FindOptions = {}): Promise<string[]> {
+  const found: string[] = [];
+  let queue = [resolve(workspace)];
+  let read = 0;
+  const projectAt = (dir: string) => access(join(dir, PROGRESSOR_DIR, ROADMAP_FILE)).then(() => true, () => false);
+  for (let depth = 0; depth <= maxDepth && queue.length > 0; depth++) {
+    const next: string[] = [];
+    for (const dir of queue) {
+      if (read++ >= maxFolders) return found;
+      if (await projectAt(dir)) found.push(dir);
+      if (depth === maxDepth) continue;
+      let entries: Dirent[];
+      try {
+        entries = await readdir(dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const e of entries)
+        if (e.isDirectory() && !e.name.startsWith(".") && !SKIPPED.has(e.name)) next.push(join(dir, e.name));
+    }
+    queue = next;
+  }
+  return found;
+}
+
+export interface WorkspaceScansOptions {
+  /** How long a scan is used before the Workspace is scanned again (in the background). */
+  maxAgeMs: number;
+  /** Called when a background scan found a different list, so the dashboard can update its pages. */
+  onFresh?: () => void;
+  scan?: (workspace: string) => string[];
+  scanAsync?: (workspace: string) => Promise<string[]>;
+  now?: () => number;
+}
+
+/**
+ * Each Workspace's Projects from its last scan. Only the first look (nothing to show yet) and a rescan
+ * that was asked for scan on the spot; a scan grown old is still used while a new one runs in the
+ * background, one at a time per Workspace, so no request waits for a big folder to be walked.
+ */
+export class WorkspaceScans {
+  private readonly last = new Map<string, { at: number; roots: string[] }>();
+  private readonly running = new Set<string>();
+  constructor(private readonly options: WorkspaceScansOptions) {}
+
+  get(workspace: string, force: boolean): string[] {
+    const { maxAgeMs, now = Date.now, scan = (w: string) => findProjects(w) } = this.options;
+    const last = this.last.get(workspace);
+    if (!last || force) {
+      const roots = scan(workspace);
+      this.last.set(workspace, { at: now(), roots });
+      return roots;
+    }
+    if (now() - last.at >= maxAgeMs && !this.running.has(workspace)) this.refresh(workspace);
+    return last.roots;
+  }
+
+  private refresh(workspace: string): void {
+    const { now = Date.now, scanAsync = (w: string) => findProjectsAsync(w) } = this.options;
+    this.running.add(workspace);
+    scanAsync(workspace)
+      .then((roots) => {
+        const before = this.last.get(workspace)?.roots;
+        this.last.set(workspace, { at: now(), roots });
+        if (JSON.stringify(before) !== JSON.stringify(roots)) this.options.onFresh?.();
+      })
+      .catch(() => undefined) // tried again at the next look
+      .finally(() => this.running.delete(workspace));
+  }
 }
 
 /** Whether a folder is the Workspace folder or inside it. */

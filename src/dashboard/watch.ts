@@ -24,6 +24,8 @@ export const unwatched = (rel: string) => rel === HISTORY_DIR || rel.startsWith(
  * folder while one inside it is open: use it only for a project in use (watchProject). Given
  * `onLost`, a watcher that fails (EPERM while the folder is being deleted) or a .progressor/ that is
  * removed closes the watch and calls it, instead of opening the folders again a second later.
+ * Without `onLost`, a watch that keeps failing is opened again after longer and longer waits (one
+ * second, then two, four... up to a minute), back to a second once it has held for a minute.
  */
 export function watchProgress(
   root: string,
@@ -37,6 +39,8 @@ export function watchProgress(
   let poll: NodeJS.Timeout | undefined;
   let flush: NodeJS.Timeout | undefined;
   let stopped = false;
+  let fails = 0;
+  let startedAt = 0;
   const pending = new Set<string>();
 
   const notify = (file: string) => {
@@ -96,11 +100,19 @@ export function watchProgress(
     }
     try {
       add("");
+      startedAt = Date.now();
       notify(""); // the folder may have just appeared
     } catch {
       closeAll();
-      poll = setTimeout(start, 1000);
+      poll = setTimeout(start, backoff());
     }
+  };
+  /** The wait before opening the folders again after a failure: doubling, unless the last watch held a good while. */
+  const backoff = () => {
+    if (startedAt && Date.now() - startedAt >= RESTART_MAX_MS) fails = 0;
+    startedAt = 0;
+    fails++;
+    return Math.min(1000 * 2 ** (fails - 1), RESTART_MAX_MS);
   };
   // A watched folder that is deleted or fails: start over once the folder is back, or hand over to onLost.
   function restart() {
@@ -113,7 +125,8 @@ export function watchProgress(
       onLost();
       return;
     }
-    poll = setTimeout(start, 1000);
+    clearTimeout(poll);
+    poll = setTimeout(start, backoff());
   }
 
   start();
@@ -125,12 +138,19 @@ export function watchProgress(
   };
 }
 
+/** The longest wait before a failing watchProgress without onLost opens its folders again. */
+const RESTART_MAX_MS = 60_000;
+
 /** How often a project not in use is checked for changes (pollProgress). */
 export const POLL_MS = 2000;
 /** How long a project stays in use after its page on the dashboard last asked for something. */
 export const VIEW_MS = 120_000;
-/** How long after a live watch failed before the project may be watched live again. */
+/** How long after a live watch first failed before the project may be watched live again; doubled after each further failure. */
 export const LIVE_RETRY_MS = 30_000;
+/** After this many failures in a row the project is no longer watched live, only checked (ProjectWatch.watchedLive). */
+export const MAX_LIVE_FAILURES = 5;
+/** A live watch that held this long before failing starts the count of failures over. */
+export const LIVE_HEALTHY_MS = 600_000;
 
 /** Each file under .progressor/ (relative, with /) with its modification time and size; undefined when there is no .progressor/. */
 function stock(dir: string): Map<string, string> | undefined {
@@ -188,7 +208,9 @@ export function pollProgress(root: string, onChange: (files: string[]) => void, 
 /** A project's watch: live (watchProgress) while the project is in use, checked (pollProgress) otherwise. */
 export interface ProjectWatch {
   readonly mode: "live" | "poll";
-  /** Whether the project is in use now; a live watch that failed lately stays checked until LIVE_RETRY_MS has passed. */
+  /** False once live watching failed MAX_LIVE_FAILURES times in a row and was given up: the project is only checked now. */
+  readonly watchedLive: boolean;
+  /** Whether the project is in use now; a live watch that failed lately stays checked for a while (LIVE_RETRY_MS, doubled per failure). */
   setActive(active: boolean): void;
   stop(): void;
 }
@@ -197,8 +219,12 @@ export interface ProjectWatchOptions {
   active?: boolean;
   pollMs?: number;
   debounceMs?: number;
-  /** How long after a failed live watch before watching live again. */
+  /** How long after a failed live watch before watching live again; doubled after each further failure. */
   retryMs?: number;
+  /** How many failures in a row before live watching is given up. */
+  maxFailures?: number;
+  /** Called when live watching is given up, so the dashboard can say so. */
+  onGiveUp?: () => void;
   fsWatch?: typeof watch;
   now?: () => number;
 }
@@ -207,13 +233,17 @@ export interface ProjectWatchOptions {
  * Watches one project's plan for the dashboard. Only a project in use is watched live, since a live
  * watch holds its folders open; the others are checked with stat, which leaves them free to rename,
  * move or delete. A live watch that fails (the folder renamed or deleted under it) falls back to
- * checking rather than opening the folders again.
+ * checking rather than opening the folders again; it is tried again after a wait that doubles with
+ * each failure in a row, and after MAX_LIVE_FAILURES of them the project is only checked from then on.
  */
 export function watchProject(root: string, onChange: (files: string[]) => void, options: ProjectWatchOptions = {}): ProjectWatch {
-  const { pollMs = POLL_MS, debounceMs = 80, retryMs = LIVE_RETRY_MS, fsWatch = watch, now = Date.now } = options;
+  const { pollMs = POLL_MS, debounceMs = 80, retryMs = LIVE_RETRY_MS, maxFailures = MAX_LIVE_FAILURES, fsWatch = watch, now = Date.now } = options;
   let mode: "live" | "poll" = "poll";
   let stopCurrent: () => void = () => undefined;
   let lostAt: number | undefined;
+  let liveSince = 0;
+  let failures = 0;
+  let gaveUp = false;
   let stopped = false;
 
   const checkNow = () => {
@@ -224,8 +254,15 @@ export function watchProject(root: string, onChange: (files: string[]) => void, 
   const goLive = () => {
     stopCurrent();
     mode = "live";
+    liveSince = now();
     stopCurrent = watchProgress(root, onChange, debounceMs, fsWatch, () => {
       lostAt = now();
+      if (lostAt - liveSince >= LIVE_HEALTHY_MS) failures = 0;
+      failures++;
+      if (failures >= maxFailures && !gaveUp) {
+        gaveUp = true;
+        options.onGiveUp?.();
+      }
       if (!stopped) checkNow();
     });
   };
@@ -236,7 +273,8 @@ export function watchProject(root: string, onChange: (files: string[]) => void, 
       if (mode === "live") checkNow();
       return;
     }
-    if (mode === "live" || (lostAt !== undefined && now() - lostAt < retryMs)) return;
+    if (mode === "live" || gaveUp) return;
+    if (lostAt !== undefined && now() - lostAt < retryMs * 2 ** (failures - 1)) return;
     goLive();
   };
 
@@ -245,6 +283,9 @@ export function watchProject(root: string, onChange: (files: string[]) => void, 
   return {
     get mode() {
       return mode;
+    },
+    get watchedLive() {
+      return !gaveUp;
     },
     setActive,
     stop() {
