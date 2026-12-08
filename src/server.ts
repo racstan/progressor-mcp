@@ -31,7 +31,7 @@ import { LEVELS, RISK_STATUSES, type Risk, unreducedSeriousRisks } from "./risks
 import { type ActualMilestone, MILESTONE_STATUSES, type Milestone, currentMilestone } from "./milestones.js";
 import type { GoalSchedule, Schedule } from "./schedule.js";
 import type { Wish } from "./wishlist.js";
-import { readSettings, settingsFileFor } from "./settings.js";
+import { readSettings, settingsFileFor, settingsProblem } from "./settings.js";
 import { howInstalled, refreshUpdate, takeUpdateLine, updateFileFor } from "./updateCheck.js";
 import { syncToldFileFor, takeSyncLine } from "./sync/notice.js";
 import { syncStateFileFor } from "./sync/run.js";
@@ -889,7 +889,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         session,
         project.schedule(estimatesOf(project)),
         [
-          ...[calibrationLine(project), session.held.length > 0 ? offerHint(readSettings(settingsFile, project.root).alternatives.offer) : undefined].filter((l): l is string => !!l),
+          ...[project.formatNote(), settingsProblem(settingsFile)?.message, calibrationLine(project), session.held.length > 0 ? offerHint(readSettings(settingsFile, project.root).alternatives.offer) : undefined].filter((l): l is string => !!l),
           ...project.helperWarnings(),
           ...resourceLines(project.resources().list(), project.now()),
         ],

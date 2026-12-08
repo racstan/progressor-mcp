@@ -31,6 +31,7 @@ import {
   parsePlanFile,
 } from "./planFile.js";
 import { pause, sweepTempFiles, withLock, withLockAsync } from "./lock.js";
+import { BACKUPS_DIR, FORMAT_FILE, PLAN_FORMAT, formatNote, upgradePlan } from "./planFormat.js";
 import { HISTORY_DIR, type HistoryItem, type HistorySettings, entryChanges, listHistory, recordEntry, restorePlan, tracked } from "./history.js";
 import { SETTINGS_DEFAULTS } from "./settings.js";
 import { type MarkdownDoc, findSection, parseMarkdown } from "./markdown.js";
@@ -458,6 +459,7 @@ export class Project {
   /** While a transaction runs: what it is, and each plan file's text before its first write in it. */
   private journal: { label: string; files: Map<string, string | null> } | undefined;
   private swept = false;
+  private upgraded = false;
 
   constructor(options: ProjectOptions) {
     this.folder = options.root;
@@ -593,6 +595,25 @@ export class Project {
         this.journal = undefined;
       }
     }
+  }
+
+  /**
+   * Before the plan's first write in this Session: runs the plan format's upgrade steps (planFormat.ts),
+   * keeping their backups out of git. Every write refuses a plan written by a newer Progressor.
+   */
+  private upgradeFormat(): void {
+    const dir = join(this.root, PROGRESSOR_DIR);
+    const note = formatNote(dir);
+    if (note) throw new Error(note);
+    if (this.upgraded) return;
+    this.upgraded = true;
+    const done = upgradePlan(dir, { now: this.now() });
+    if (done.backup) this.ignoreLocal(BACKUPS_DIR, "Copies of the plan from before a Progressor update changed it stay on this computer");
+  }
+
+  /** A warning for the AI when the plan was written by a newer Progressor, else undefined. */
+  formatNote(): string | undefined {
+    return formatNote(join(this.root, PROGRESSOR_DIR));
   }
 
   /** Once per Session: removes half-written `.pid.tmp` saves left by a process that was killed mid-save. */
@@ -786,9 +807,14 @@ export class Project {
             "Open the project's folder in the app, or set PROGRESSOR_ROOT to it in Progressor's MCP settings, then try again.",
         );
     }
+    if (!starting) this.upgradeFormat();
     this.journalBefore(path);
     mkdirSync(dirname(path), { recursive: true });
-    if (starting) writeFileSync(join(this.root, PROGRESSOR_DIR, ".gitignore"), PRIVATE_GITIGNORE);
+    if (starting) {
+      writeFileSync(join(this.root, PROGRESSOR_DIR, ".gitignore"), PRIVATE_GITIGNORE);
+      writeFileSync(join(this.root, PROGRESSOR_DIR, FORMAT_FILE), `Progressor plan format: ${PLAN_FORMAT}
+`);
+    }
     const tmp = `${path}.${process.pid}.tmp`;
     try {
       writeFileSync(tmp, text);

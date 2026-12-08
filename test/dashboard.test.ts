@@ -723,6 +723,22 @@ describe("settings", () => {
     expect((await get(d, "/api/settings")).body.settings.history.keepDays).toBe(30);
   });
 
+  it("warns about a settings file that can't be read, refuses to save over it, and lets a full reset replace it", async () => {
+    const d = await start(agent);
+    expect((await get(d, "/api/settings/problem")).body).toEqual({ problem: null });
+    writeFileSync(settingsFile(), "{ broken");
+    const { problem } = (await get(d, "/api/settings/problem")).body;
+    expect(problem.backup).toBe(`${settingsFile()}.broken`);
+    expect((await get(d, "/api/settings")).body.problem.backup).toBe(`${settingsFile()}.broken`);
+    const refused = await settingsPost(d, "/api/settings", { section: "history", values: { keepDays: 7 } });
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toMatch(/can't be read/);
+    expect(readFileSync(settingsFile(), "utf8")).toBe("{ broken");
+    expect((await settingsPost(d, "/api/settings/reset", {})).status).toBe(200);
+    expect((await get(d, "/api/settings/problem")).body).toEqual({ problem: null });
+    expect(readFileSync(`${settingsFile()}.broken`, "utf8")).toBe("{ broken");
+  });
+
   it("keeps one project's own settings apart, and never shows a secret", async () => {
     const d = await start(agent);
     const id = entry(agent).id;

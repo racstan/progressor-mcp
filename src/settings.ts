@@ -8,12 +8,18 @@
 // Progressor) are kept through reads and writes. Writes are whole-file, temp file then rename, under
 // a hold keyed on the settings folder (lock.ts), so two Progressor processes take turns.
 //
+// A file that can't be read (broken JSON, or JSON that is not names and values) is never wiped: it is
+// copied to settings.json.broken (or .broken-2, ... when an earlier, different copy is there), the
+// defaults are used meanwhile, the dashboard warns, and every save refuses until the file is fixed or
+// all settings are reset on purpose.
+//
 // How the page looks (theme, pop-ups, finished goals, editor) is not here: that stays in the browser.
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import * as z from "zod";
 import { defaultRegistryFile, pathKey } from "./dashboard/registry.js";
+import { keepBrokenCopy } from "./brokenCopy.js";
 import { withLock } from "./lock.js";
 
 const flag = z.boolean();
@@ -122,13 +128,51 @@ function layer(schema: z.ZodType, base: unknown, value: unknown): unknown {
   return value !== undefined && schema.safeParse(value).success ? copy(value) : copy(base);
 }
 
-function readRaw(file: string): Json {
+/** A settings file that can't be read: where its copy is kept, and what to tell the Developer. */
+export interface SettingsProblem {
+  backup: string;
+  message: string;
+}
+
+/** The stored settings, or, for a damaged file, nothing plus where its copy now is. */
+function load(file: string): { data: Json; problem?: SettingsProblem } {
+  let text: string;
   try {
-    const data = JSON.parse(readFileSync(file, "utf8")) as unknown;
-    return isObject(data) ? data : {};
+    text = readFileSync(file, "utf8");
   } catch {
-    return {};
+    return { data: {} };
   }
+  if (!text.trim()) return { data: {} };
+  try {
+    const data = JSON.parse(text) as unknown;
+    if (isObject(data)) return { data };
+  } catch {
+    // damaged: kept below
+  }
+  const backup = keepBrokenCopy(file, text);
+  return {
+    data: {},
+    problem: {
+      backup,
+      message: `The settings file ${file} can't be read, so the default settings are in use. A copy is kept in ${backup}. Fix the file, or reset all settings to start again; nothing is saved over it until then.`,
+    },
+  };
+}
+
+function readRaw(file: string): Json {
+  return load(file).data;
+}
+
+/** The stored settings for a change; throws, leaving the file alone, when it can't be read. */
+function readForChange(file: string): Json {
+  const { data, problem } = load(file);
+  if (problem) throw new Error(problem.message);
+  return data;
+}
+
+/** Whether the settings file can't be read (it is then copied to a .broken file). */
+export function settingsProblem(file: string): SettingsProblem | undefined {
+  return load(file).problem;
 }
 
 function writeRaw(file: string, data: Json): void {
@@ -194,7 +238,7 @@ export function writeSettings(file: string, section: string, values: Json, proje
   const name = sectionOf(section);
   check(SCHEMA[name], values, name);
   return hold(file, () => {
-    const data = readRaw(file);
+    const data = readForChange(file);
     let target = data;
     if (projectRoot) {
       const projects = projectsOf(data);
@@ -238,7 +282,9 @@ export function renewTopic(file: string): Settings {
 export function resetSettings(file: string, section?: string, projectRoot?: string): Settings {
   const name = section === undefined ? undefined : sectionOf(section);
   return hold(file, () => {
-    const data = readRaw(file);
+    // Only a full reset may replace a file that can't be read; its copy is kept first (load).
+    const whole = name === undefined && projectRoot === undefined;
+    const data = whole ? readRaw(file) : readForChange(file);
     const projects = projectsOf(data);
     const own = projectRoot ? projects[pathKey(projectRoot)] : undefined;
     if (projectRoot) {
