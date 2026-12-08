@@ -6,6 +6,25 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Project } from "../project.js";
 import { registerHistoryTools } from "./history.js";
 import { registerHandoffTools } from "./handoff.js";
+import { registerStatusTools } from "./status.js";
+import { registerGoalsTools } from "./goals.js";
+import { registerResourcesTools } from "./resources.js";
+import { registerStepsTools } from "./steps.js";
+import { registerPlanningTools } from "./planning.js";
+import { registerDetoursTools } from "./detours.js";
+import { registerDecisionsTools } from "./decisions.js";
+import { registerTalkTools } from "./talk.js";
+import { registerHandTestsTools } from "./handTests.js";
+import { registerAttachmentsTools } from "./attachments.js";
+import { registerRulesTools } from "./rules.js";
+import type { Goal } from "../roadmap.js";
+import type { GoalLookup } from "../dependencies.js";
+import type { Task } from "../planFile.js";
+import type { readSettings } from "../settings.js";
+import type { releaseFacts } from "../facts.js";
+import type { liveSessions } from "../liveSessions.js";
+import type { readGlobal } from "../globalRules.js";
+import type { ServerOptions } from "../server.js";
 
 /** What server.ts gives every feature's tools. */
 export interface FeatureToolContext {
@@ -21,6 +40,52 @@ export interface FeatureToolContext {
   withNow(text: string): string;
   /** What a change answers with: the Now line here, or which project it was in. */
   doneIn(p: Project, text: string): string;
+}
+
+/** What the core areas' tools need from createServer (server.ts): the closures over this chat's state. */
+export interface ToolContext extends FeatureToolContext {
+  options: ServerOptions;
+  dashboard: ServerOptions["dashboard"];
+  globalFile: string;
+  /** The status text; brief leaves unchanged rules out. */
+  status(brief?: boolean, afterHook?: boolean): string;
+  planOf(wanted: string | undefined): Project;
+  nameOf(p: Project): string;
+  requireAnyFolder(): void;
+  estimatesOf(p: Project): ReturnType<typeof readSettings>["estimates"];
+  releaseFor(p: Project, g: Goal, bundles?: string[]): ReturnType<typeof releaseFacts>;
+  calibrationLine(p: Project): string | undefined;
+  recordEvidence(p: Project, finished: { task: Task; goal?: string; commits?: string[]; tests?: string }[]): string[];
+  goalLookup: GoalLookup;
+  unknownWaits(p: Project, goalId: string): string[];
+  goalWaits(goals: Goal[]): Map<string, string>;
+  routineLines(p: Project): string[];
+  chatsHere(): ReturnType<typeof liveSessions>;
+  helperContext(p: Project): { chats?: ReturnType<typeof liveSessions>; global: ReturnType<typeof readGlobal>["rules"] };
+  takeNews(): string[];
+  untriedReminder(): string | undefined;
+  riskReminder(): string | undefined;
+  milestoneReminder(): string | undefined;
+  finishedGoalMilestone(p: Project, goalId: string): string;
+  finishedGoalRisks(p: Project, goalId: string): string;
+  finishedGoalUpkeep(p: Project): string;
+  updateLine(): string | undefined;
+  syncLine(): string | undefined;
+}
+
+/** Registers the core areas' tools, one register function each, in the order the tools are listed. */
+export function registerCoreTools(server: McpServer, ctx: ToolContext): void {
+  registerStatusTools(server, ctx);
+  registerGoalsTools(server, ctx);
+  registerResourcesTools(server, ctx);
+  registerStepsTools(server, ctx);
+  registerPlanningTools(server, ctx);
+  registerDetoursTools(server, ctx);
+  registerDecisionsTools(server, ctx);
+  registerTalkTools(server, ctx);
+  registerHandTestsTools(server, ctx);
+  registerAttachmentsTools(server, ctx);
+  registerRulesTools(server, ctx);
 }
 
 /** Registers every feature's tools. A feature adds one line: `registerMyFeatureTools(server, ctx);`. */
