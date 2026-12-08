@@ -88,6 +88,6 @@ if (process.env.PROGRESSOR_DASHBOARD !== "off") {
 
 // The dashboard lists this process and can ask it to stop (servers.ts).
 record = announceServer(
-  { kind: "session", root: project.root, session: project.session.id, worktree: where.worktree, branch: where.branch },
+  { kind: "session", root: project.root, session: project.session.id, worktree: where.worktree, branch: where.branch, ...(server.server.getClientVersion()?.name ? { app: server.server.getClientVersion()!.name } : {}) },
   { version: VERSION, onStop: () => releaseAndExit() },
 );

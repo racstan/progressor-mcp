@@ -1,6 +1,7 @@
 // The AI chats working on a project right now. Each chat's Progressor server keeps a heartbeat record
 // (servers.ts, refreshed every 15 s and dropped a minute after it stops); this joins the fresh records
 // for the project with the goals each chat holds and the step it is on. Reads only.
+import { type AppInfo, appFor } from "./apps.js";
 import { pathKey } from "./dashboard/registry.js";
 import type { Project } from "./project.js";
 import type { ServerRecord } from "./servers.js";
@@ -13,6 +14,8 @@ export interface LiveSession {
   /** For a helper chat working in a git worktree of the project: that folder and its branch. */
   worktree?: string;
   branch?: string;
+  /** The app the chat runs in, once it has said (apps.ts). */
+  app?: AppInfo;
   /** When its server started. */
   since: string;
   /** Its last heartbeat. */
@@ -50,6 +53,7 @@ export function liveSessions(project: Project, records: readonly ServerRecord[])
         pid: r.pid,
         ...(r.worktree ? { worktree: r.worktree } : {}),
         ...(r.branch ? { branch: r.branch } : {}),
+        ...(r.app ? { app: appFor(r.app) } : {}),
         since: r.startedAt,
         seen: r.beatAt,
         ...(helping ? { helper: true } : {}),

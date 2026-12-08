@@ -18,6 +18,7 @@ import { stepWaitLine, stepWaits, waitLine, waitTotals } from "./waits.js";
 import { resolveProject, sameFolder, seenFile, takeElsewhereLine } from "./elsewhere.js";
 import { type GoalLookup, waitsText } from "./dependencies.js";
 import { checkUp, checkupLine } from "./checkup.js";
+import { appFor, appNoticeLine } from "./apps.js";
 import { hooksAdvice, hubPort, installedProgram, launchFor, sharedWanted, startedViaNpx, startedViaUvx } from "./init.js";
 import { parseDuration, roughDuration, sayDuration, timeText } from "./estimate.js";
 import { type Decision, type Detour, type HelperInfo, type NewTask, type Note, type Task, type TaskStatus, TIMED, timeSpent } from "./planFile.js";
@@ -734,7 +735,7 @@ export interface ServerOptions {
 }
 
 /** Whether the app is Claude Code, the one app with hooks; it names itself "claude-code". */
-const isClaudeCode = (server: McpServer) => /^claude[- ]?code/i.test(server.server.getClientVersion()?.name ?? "");
+const isClaudeCode = (server: McpServer) => appFor(server.server.getClientVersion()?.name).id === "claude-code";
 
 /** Another project's plan, as get_status shows it when given project: read-only, for changing it from here. */
 export function formatOtherProject(other: Project, name: string): string {
@@ -1000,6 +1001,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   };
   // Told once per Session: each get_status after that would only repeat it.
   let hooksChecked = false;
+  let appNoticed = false;
   let hooksMissing = false;
   // The plan check-up runs by itself once per Session (see get_status).
   let checkedUp = false;
@@ -1183,6 +1185,12 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
           }
         }
         const hooks = hooksLine();
+        // An app without hooks is told once per chat what to do in their place (apps.ts); only when it has named itself.
+        let appNotice: string | undefined;
+        if (!appNoticed && server.server.getClientVersion()?.name) {
+          appNoticed = true;
+          appNotice = appNoticeLine(appFor(server.server.getClientVersion()?.name));
+        }
         let now: string;
         try {
           // The rules are repeated in full only the first time, when they changed, or when asked. Only Claude Code
@@ -1215,6 +1223,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
           ...(ruleNotice ? [ruleNotice] : []),
           ...(elsewhere ? [elsewhere] : []),
           ...(hooks ? [hooks] : []),
+          ...(appNotice ? [appNotice] : []),
           ...(update ? [update] : []),
           ...(synced ? [synced] : []),
           ...(chats ? [chats] : []),

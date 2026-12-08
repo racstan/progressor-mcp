@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { getJson } from "./data.js";
 
 interface SessionsView {
-  sessions: { session: string; pid: number; since: string; seen: string; helper?: boolean; goals: { id: string; title: string; step?: { id: string; title: string } }[] }[];
+  apps?: { label: string; works: string[]; missing: string[]; todo: string }[];
+  sessions: { session: string; pid: number; app?: { label: string }; since: string; seen: string; helper?: boolean; goals: { id: string; title: string; step?: { id: string; title: string } }[] }[];
   helpers: { busy: number; limit?: number };
 }
 
@@ -49,7 +50,7 @@ export function LiveSessions({ projectId, version, onOpenGoal }: { projectId: st
       <ul>
         {view.sessions.map((s) => (
           <li key={s.pid} className={s.goals.some((g) => g.step) ? "working" : ""}>
-            <span className="who">{s.helper ? "Helper chat" : "AI chat"} <small className="quiet">{sinceWords(s.since)}</small></span>
+            <span className="who">{s.helper ? "Helper chat" : "AI chat"}{s.app ? ` in ${s.app.label}` : ""} <small className="quiet">{sinceWords(s.since)}</small></span>
             {s.goals.length === 0 ? (
               <span className="quiet">Looking around, no goal yet</span>
             ) : (
@@ -63,6 +64,14 @@ export function LiveSessions({ projectId, version, onOpenGoal }: { projectId: st
           </li>
         ))}
       </ul>
+      {(view.apps ?? []).map((a) => (
+        <details key={a.label} className="app-card">
+          <summary>{a.label} has no hooks: what that means</summary>
+          <p className="quiet">Works: {a.works.join(" ")}</p>
+          <p className="quiet">Missing: {a.missing.join(" ")}</p>
+          <p className="quiet">{a.todo}</p>
+        </details>
+      ))}
       {(view.helpers.busy > 0 || view.helpers.limit !== undefined) && (
         <p className={`helpers${over ? " over" : ""}`} role={over ? "alert" : undefined}>{helpersWords(view.helpers)}</p>
       )}

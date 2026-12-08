@@ -19,6 +19,8 @@ export interface ServerRecord {
   /** For a chat started in a git worktree of the project (a helper chat): that folder and its branch. */
   worktree?: string;
   branch?: string;
+  /** The name the chat's app gave when it connected (the MCP client name), once it has. */
+  app?: string;
   version: string;
   startedAt: string;
   /** When the record was last refreshed. */
@@ -40,6 +42,7 @@ export interface ChatRecord {
   root: string;
   worktree?: string;
   branch?: string;
+  app?: string;
   /** When it connected. */
   since: string;
 }
@@ -87,7 +90,7 @@ function remove(file: string): void {
 
 /** Writes this process's record and keeps it fresh until `close()`. */
 export function announceServer(
-  info: Pick<ServerRecord, "kind" | "root" | "session" | "worktree" | "branch">,
+  info: Pick<ServerRecord, "kind" | "root" | "session" | "worktree" | "branch" | "app">,
   options: AnnounceOptions,
 ): { close(): void } {
   const dir = options.dir ?? defaultServersDir();
@@ -178,6 +181,7 @@ export function listServers(dir = defaultServersDir(), options: ListOptions = {}
           session: c.session,
           ...(c.worktree ? { worktree: c.worktree } : {}),
           ...(c.branch ? { branch: c.branch } : {}),
+          ...(c.app ? { app: c.app } : {}),
           version: record.version,
           startedAt: c.since,
           beatAt: record.beatAt,

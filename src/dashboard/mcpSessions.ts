@@ -132,6 +132,7 @@ export class McpSessions {
         root: c.project.root,
         ...(c.worktree ? { worktree: c.worktree } : {}),
         ...(c.branch ? { branch: c.branch } : {}),
+        ...(c.server.server.getClientVersion()?.name ? { app: c.server.server.getClientVersion()!.name } : {}),
         since: c.since,
       }));
   }

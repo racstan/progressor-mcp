@@ -1495,6 +1495,9 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .live-sessions li { display: flex; flex-direction: column; gap: 2px; padding-left: var(--s2); border-left: 2px solid var(--line); }
 .live-sessions li.working { border-left: var(--heavy); animation: pulse-edge 2.4s var(--ease) infinite; }
 .live-sessions .linkbtn { text-align: left; white-space: normal; }
+.live-sessions .app-card { margin: var(--s2) 0 0; padding: var(--s1) var(--s2); border: 1px solid var(--line); border-radius: var(--r-s); }
+.live-sessions .app-card summary { cursor: pointer; font-weight: 600; }
+.live-sessions .app-card p { margin: var(--s1) 0 0; white-space: normal; }
 .live-sessions .helpers { margin: var(--s2) 0 0; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 .live-sessions.over { border: var(--heavy); }
 .live-sessions .helpers.over { color: var(--ink); font-weight: 600; }
