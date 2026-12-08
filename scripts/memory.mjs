@@ -9,6 +9,7 @@
 //   --forward                         with --check: each chat starts the small stdio forwarder (apps without HTTP)
 //   --chats=N                         with --check: how many chats (4)
 //   --projects=N                      with --check: how many more projects the dashboard lists, with no chat (30)
+//   --flags="..."                     with --check: more node flags for the background process, to try one
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -75,7 +76,8 @@ async function finish(code) {
 
 try {
   // The shared background process, started the way its launcher starts it (daemon.ts).
-  const flags = nodeArgs(CLI).slice(0, -1);
+  const tried = args.find((a) => a.startsWith("--flags="))?.slice(8);
+  const flags = [...nodeArgs(CLI).slice(0, -1), ...(tried ? tried.split(" ").filter(Boolean) : [])];
   // Like a real project list: more projects than chats, each with a small plan.
   for (let i = 0; i < extra; i++) {
     const root = join(home, `listed-${i}`);

@@ -939,10 +939,10 @@ export class Project {
    * apart from the Plan File, because the Plan Files are usually committed and what people type to
    * their AI should not end up in git. Read with the same parser; it has no Tasks.
    */
-  talk(goalId: string): PlanFile {
+  talk(goalId: string, goalTitle?: string): PlanFile {
     const text = this.readText(this.path(TALK_DIR, `${goalId}.md`));
-    // The roadmap is read for the title only when there is no talk file yet.
-    const title = () => (goalId === PROJECT_TALK ? "The whole project" : (this.roadmap().goal(goalId)?.title ?? goalId));
+    // The roadmap is read for the title only when there is no talk file yet, and the caller didn't give it.
+    const title = () => (goalId === PROJECT_TALK ? "The whole project" : (goalTitle ?? this.roadmap().goal(goalId)?.title ?? goalId));
     const talk = parsePlanFile(text ?? `# ${title()}: talk with the Developer\n`, goalId);
     talk.now = this.now;
     return talk;

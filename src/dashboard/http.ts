@@ -512,6 +512,8 @@ class Hub {
     return value;
   }
   private look: Look | undefined;
+  /** Projects whose plan changed since the last look: only they are looked at again. */
+  private readonly lookStale = new Set<string>();
   private readonly planSync: Background;
   /** AI chats connected over HTTP (mcpSessions.ts), loaded with the first one. */
   private mcpSessions: Promise<McpSessions> | undefined;
@@ -615,10 +617,18 @@ class Hub {
     for (const e of this.entries) runRoutinesIn(e.root, this.settingsFile);
   }
 
-  /** Every project as it is now, for phone notifications; undefined when the list cannot be read. */
+  /**
+   * Every project as it is now, for phone notifications; undefined when the list cannot be read. A
+   * project whose plan has not changed since the last look keeps what that look saw: this runs after
+   * every plan change, and reading every project's plan each time kept the process busy.
+   */
   private lookNow(): Look | undefined {
+    const before = new Map((this.look ?? []).map((p) => [p.id, p]));
     try {
       return this.entries.flatMap((e) => {
+        const kept = before.get(e.id);
+        if (kept && !this.lookStale.has(e.id)) return [kept];
+        this.lookStale.delete(e.id);
         const project = this.projects.get(e.id)?.project;
         try {
           return project ? [lookAtProject(project, e.id, e.name)] : [];
@@ -695,7 +705,11 @@ class Hub {
           if (!files.every(onlyCounting)) this.planVersion.set(entry.id, (this.planVersion.get(entry.id) ?? 0) + 1);
           this.searchIndex.drop(entry.id);
           this.send("change", { project: entry.id, files });
-          this.pushSoon();
+          // the token book is no part of what phone notifications look at
+          if (!files.every(onlyCounting)) {
+            this.lookStale.add(entry.id);
+            this.pushSoon();
+          }
           this.planSync?.changed();
         }, {
           active: this.inUse(entry, (records ??= listServers(this.serversDir))),

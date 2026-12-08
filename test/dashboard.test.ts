@@ -25,9 +25,10 @@ function projectWith(title: string, sessionId: string): Project {
 
 async function start(
   project: Project | undefined,
-  options: { port?: number; uiDir?: string; editor?: string; workspace?: string } = {},
+  options: { port?: number; uiDir?: string; editor?: string; workspace?: string; pollMs?: number } = {},
 ): Promise<Dashboard> {
-  const d = await startDashboard({ project, registryFile: registry, port: options.port ?? freePort(), ...options });
+  // A project not in use is checked every POLL_MS (10 s); these tests wait on such checks, so check often.
+  const d = await startDashboard({ project, registryFile: registry, port: options.port ?? freePort(), pollMs: 200, ...options });
   open.push(d);
   return d;
 }

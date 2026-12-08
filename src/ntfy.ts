@@ -118,7 +118,8 @@ export function lookAtProject(project: Project, id: string, name: string): LookP
     let tests: string[] = [];
     let alternatives: string[] = [];
     try {
-      const asked = project.talk(g.id).questions;
+      // the goal's title is at hand: a goal with no talk yet costs no second read of the roadmap
+      const asked = project.talk(g.id, g.title).questions;
       const key = (q: (typeof asked)[number]) => q.id ?? q.ref ?? q.text;
       questions = asked.filter((q) => q.state === "open" && q.alternatives.length === 0).map(key);
       // Alternatives offered and not picked by the Developer, even once the AI has gone ahead with its own.

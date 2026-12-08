@@ -141,8 +141,12 @@ export function watchProgress(
 /** The longest wait before a failing watchProgress without onLost opens its folders again. */
 const RESTART_MAX_MS = 60_000;
 
-/** How often a project not in use is checked for changes (pollProgress). */
-export const POLL_MS = 2000;
+/**
+ * How often a project not in use (no AI chat, no page open) is checked for changes (pollProgress). Each
+ * check reads every file's time under .progressor/; with dozens of projects every 2 seconds that kept
+ * the shared process busy and its memory churning (memory rule s11), for plans that rarely change then.
+ */
+export const POLL_MS = 10_000;
 /** How long a project stays in use after its page on the dashboard last asked for something. */
 export const VIEW_MS = 120_000;
 /** How long after a live watch first failed before the project may be watched live again; doubled after each further failure. */
