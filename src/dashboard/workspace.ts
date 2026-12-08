@@ -2,7 +2,6 @@
 // folders with a Roadmap in their own .progressor/. Finding them only reads the disk; nothing is
 // ever created.
 import { type Dirent, existsSync, readdirSync } from "node:fs";
-import { access, readdir } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { PROGRESSOR_DIR, ROADMAP_FILE } from "../project.js";
 import { type ProjectEntry, defaultRegistryFile, hiddenProjectIds, listProjects, listWorkspaces, pathKey, projectEntry } from "./registry.js";
@@ -50,21 +49,28 @@ export function findProjects(workspace: string, { maxDepth = 5, maxFolders = 20_
   return found;
 }
 
-/** Like findProjects, but reads the folders without blocking, so the dashboard keeps answering during a big scan. */
+/** Folders read between pauses in findProjectsAsync. */
+const FOLDERS_PER_TURN = 50;
+
+/**
+ * Like findProjects, but pauses every few folders, so the dashboard keeps answering during a big scan.
+ * It reads each folder synchronously all the same: node's asynchronous file reads wake libuv's worker
+ * thread, whose 8 MB stack Windows commits for good (memory rule s11).
+ */
 export async function findProjectsAsync(workspace: string, { maxDepth = 5, maxFolders = 20_000 }: FindOptions = {}): Promise<string[]> {
   const found: string[] = [];
   let queue = [resolve(workspace)];
   let read = 0;
-  const projectAt = (dir: string) => access(join(dir, PROGRESSOR_DIR, ROADMAP_FILE)).then(() => true, () => false);
   for (let depth = 0; depth <= maxDepth && queue.length > 0; depth++) {
     const next: string[] = [];
     for (const dir of queue) {
       if (read++ >= maxFolders) return found;
-      if (await projectAt(dir)) found.push(dir);
+      if (read % FOLDERS_PER_TURN === 0) await new Promise((r) => setImmediate(r));
+      if (existsSync(join(dir, PROGRESSOR_DIR, ROADMAP_FILE))) found.push(dir);
       if (depth === maxDepth) continue;
       let entries: Dirent[];
       try {
-        entries = await readdir(dir, { withFileTypes: true });
+        entries = readdirSync(dir, { withFileTypes: true });
       } catch {
         continue;
       }

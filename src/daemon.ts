@@ -57,12 +57,14 @@ export interface DaemonState {
 
 /**
  * node's arguments for the background process (memory rule s11): a small heap, a 1 MB young
- * generation, and V8 told to favour size over speed, which keeps about 5 MB less with 4 chats.
+ * generation, V8 told to favour size over speed (about 5 MB less with 4 chats), and one V8 helper
+ * thread instead of four (Windows commits each one's stack).
  */
 export const nodeArgs = (launcher: string): string[] => [
   `--max-old-space-size=${MAX_OLD_SPACE_MB}`,
   "--max-semi-space-size=1",
   "--optimize-for-size",
+  "--v8-pool-size=1",
   launcher,
 ];
 

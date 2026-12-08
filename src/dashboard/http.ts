@@ -5,7 +5,7 @@
 // markdown straight from disk, and pushes server-sent events when those files change. It binds to
 // the loopback interface only. The Developer can change two things there, and nothing else: stop a
 // running Progressor server, and mark a hand test on a Goal (ADR 0004).
-import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { type Origin, latestOrigin } from "../origin.js";
@@ -424,7 +424,44 @@ function servePicture(req: IncomingMessage, res: ServerResponse, file: { path: s
     res.writeHead(206, { ...headers, "content-range": `bytes ${start}-${end}/${size}`, "content-length": end - start + 1 });
   } else res.writeHead(200, { ...headers, "content-length": size });
   if (req.method === "HEAD") return void res.end();
-  createReadStream(file.path, { start, end }).on("error", () => res.destroy()).pipe(res);
+  sendBytes(res, file.path, start, end);
+}
+
+/**
+ * Sends bytes start to end of a file, 64 KB at a time as the connection takes them. It reads them
+ * synchronously: a read stream would wake libuv's worker thread, whose 8 MB stack Windows commits for
+ * good (memory rule s11).
+ */
+function sendBytes(res: ServerResponse, path: string, start: number, end: number): void {
+  let fd: number | undefined;
+  try {
+    fd = openSync(path, "r");
+  } catch {
+    return void res.destroy();
+  }
+  const close = () => {
+    if (fd !== undefined) closeSync(fd);
+    fd = undefined;
+  };
+  res.on("close", close);
+  const chunk = Buffer.allocUnsafe(64 * 1024);
+  let at = start;
+  const pump = (): void => {
+    try {
+      while (at <= end && fd !== undefined) {
+        const n = readSync(fd, chunk, 0, Math.min(chunk.length, end - at + 1), at);
+        if (n === 0) break;
+        at += n;
+        if (!res.write(Buffer.from(chunk.subarray(0, n)))) return void res.once("drain", pump);
+      }
+      close();
+      res.end();
+    } catch {
+      close();
+      res.destroy();
+    }
+  };
+  pump();
 }
 
 /** The hub: serves every registered project, and watches each one's .progressor/ folder. */

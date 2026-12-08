@@ -161,6 +161,17 @@ describe("pictures on the dashboard", () => {
     expect((await get("goals/dark-mode/pictures/p2.mp4", { range: "bytes=50-" })).status).toBe(416);
   });
 
+  it("sends a recording bigger than one read, whole and in part, byte for byte", async () => {
+    const big = Buffer.alloc(200_000 + 123, 0);
+    for (let i = 0; i < big.length; i++) big[i] = (i * 7) % 251;
+    await call({ path: shot("long.mp4", big), caption: "Long clip" });
+    const whole = await get("goals/dark-mode/pictures/p2.mp4");
+    expect(Buffer.from(await whole.arrayBuffer()).equals(big)).toBe(true);
+    const part = await get("goals/dark-mode/pictures/p2.mp4", { range: "bytes=65530-140000" });
+    expect(part.status).toBe(206);
+    expect(Buffer.from(await part.arrayBuffer()).equals(big.subarray(65530, 140001))).toBe(true);
+  });
+
   it("answers 404 for a name that is not listed, for .. and for another goal's picture", async () => {
     writeFileSync(stored("secret.png"), PNG);
     agent.addGoal("Other goal", []);

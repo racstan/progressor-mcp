@@ -35,7 +35,7 @@ describe("the background dashboard's files", () => {
 
   it("start node with a small memory cap and the launcher", () => {
     expect(MAX_OLD_SPACE_MB).toBeLessThanOrEqual(64);
-    expect(nodeArgs("/x/daemon-launch.mjs")).toEqual([`--max-old-space-size=${MAX_OLD_SPACE_MB}`, "--max-semi-space-size=1", "--optimize-for-size", "/x/daemon-launch.mjs"]);
+    expect(nodeArgs("/x/daemon-launch.mjs")).toEqual([`--max-old-space-size=${MAX_OLD_SPACE_MB}`, "--max-semi-space-size=1", "--optimize-for-size", "--v8-pool-size=1", "/x/daemon-launch.mjs"]);
   });
 
   it("run with one libuv worker thread: on Windows each of the usual four commits 8 MB (memory rule s11)", () => {
@@ -127,7 +127,7 @@ describe("starting at login on Linux", () => {
 
   it("writes a systemd user unit", () => {
     expect(unit.path).toBe("/home/ada/.config/systemd/user/progressor-dashboard.service");
-    expect(unit.content).toContain(`ExecStart="/usr/bin/node" "--max-old-space-size=${MAX_OLD_SPACE_MB}" "--max-semi-space-size=1" "--optimize-for-size" "/home/ada/.progressor/daemon-launch.mjs"`);
+    expect(unit.content).toContain(`ExecStart="/usr/bin/node" "--max-old-space-size=${MAX_OLD_SPACE_MB}" "--max-semi-space-size=1" "--optimize-for-size" "--v8-pool-size=1" "/home/ada/.progressor/daemon-launch.mjs"`);
     expect(unit.content).toContain("Environment=UV_THREADPOOL_SIZE=1");
     expect(unit.content).toContain("WantedBy=default.target");
     expect(unit.content).toContain("Restart=on-failure");
@@ -145,7 +145,7 @@ describe("starting at login on Linux", () => {
     const fb = plan.fallback!;
     expect(fb.files[0]!.path).toBe("/home/ada/.config/autostart/progressor-dashboard.desktop");
     expect(fb.files[0]!.content).toContain("[Desktop Entry]");
-    expect(fb.files[0]!.content).toContain(`Exec=env UV_THREADPOOL_SIZE=1 "/usr/bin/node" "--max-old-space-size=${MAX_OLD_SPACE_MB}" "--max-semi-space-size=1" "--optimize-for-size" "/home/ada/.progressor/daemon-launch.mjs"`);
+    expect(fb.files[0]!.content).toContain(`Exec=env UV_THREADPOOL_SIZE=1 "/usr/bin/node" "--max-old-space-size=${MAX_OLD_SPACE_MB}" "--max-semi-space-size=1" "--optimize-for-size" "--v8-pool-size=1" "/home/ada/.progressor/daemon-launch.mjs"`);
     expect(fb.startsItself).toBe(false);
   });
 

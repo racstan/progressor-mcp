@@ -5,6 +5,7 @@
 // reached never gets in the way of the work.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fetchInChild } from "./childFetch.js";
 import { type EventKind, type Look, type LookProject, type PlanEvent, eventsBetween } from "./events.js";
 import { withLock } from "./lock.js";
 import type { Project } from "./project.js";
@@ -47,7 +48,8 @@ function withToken(headers: Record<string, string>, settings: NtfySettings): Rec
   return settings.token ? { ...headers, Authorization: `Bearer ${settings.token}` } : headers;
 }
 
-const defaultFetch: FetchFn = (url, init) => fetch(url, init);
+/** Sent from a child process: no DNS or TLS in the long-lived shared process (childFetch.ts). */
+const defaultFetch: FetchFn = (url, { method, headers, body }) => fetchInChild(url, { method, headers, body, timeoutMs: 10_000 });
 
 async function post(request: { url: string; headers: Record<string, string>; body: string }, fetchFn: FetchFn): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
