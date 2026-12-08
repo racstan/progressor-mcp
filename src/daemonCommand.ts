@@ -246,6 +246,13 @@ export function requestDaemonStop(registryFile = defaultRegistryFile()): void {
 /** The background process itself (`daemon run`, started by the launcher). */
 export async function runDaemon(): Promise<number> {
   const registryFile = defaultRegistryFile();
+  // Started from an AI chat, the process inherits that chat's project folder as its working folder,
+  // and Windows will not rename or delete a folder a running process works in: work in ~/.progressor.
+  try {
+    process.chdir(dirname(registryFile));
+  } catch {
+    // no such folder yet: the dashboard makes it; staying put only keeps that one folder busy
+  }
   const files = daemonFiles(registryFile);
   const others = listServers(defaultServersDir(registryFile)).filter((s) => s.kind === "background" && s.pid !== process.pid);
   if (others.length > 0) {

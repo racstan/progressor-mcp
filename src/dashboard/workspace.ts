@@ -66,10 +66,13 @@ export function allProjects(
 ): ProjectEntry[] {
   const workspaces = listWorkspaces(registryFile).sort((a, b) => b.root.length - a.root.length);
   const byId = new Map<string, ProjectEntry>();
-  for (const p of listProjects(registryFile)) byId.set(p.id, p);
-  // A project the Developer removed from the dashboard stays off it, though a Workspace still holds it.
+  // A project the Developer removed from the dashboard stays off it (and is no longer watched), though a
+  // Workspace still holds it or an older Progressor rewrote projects.json with it in; registerProject unhides it.
   const hidden = hiddenProjectIds(registryFile);
+  for (const p of listProjects(registryFile)) if (!hidden.has(p.id)) byId.set(p.id, p);
   for (const w of workspaces) for (const root of scan(w.root)) {
+    // a scan is reused for a while: a project folder renamed, moved or deleted since then is left out
+    if (!existsSync(join(root, PROGRESSOR_DIR))) continue;
     const entry = projectEntry(root);
     if (!byId.has(entry.id) && !hidden.has(entry.id)) byId.set(entry.id, entry);
   }

@@ -28,7 +28,7 @@ afterEach(async () => {
 });
 
 const start = async () => {
-  dash = await startDashboard({ project, registryFile: registry, port: 20000 + Math.floor(Math.random() * 20000), ntfyFetch: fakeFetch, rescanMs: 50 });
+  dash = await startDashboard({ project, registryFile: registry, port: 20000 + Math.floor(Math.random() * 20000), ntfyFetch: fakeFetch, rescanMs: 50, pollMs: 50 });
   return dash;
 };
 

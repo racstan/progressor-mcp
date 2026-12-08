@@ -15,7 +15,7 @@ import type { Roadmap } from "../roadmap.js";
 import { type EstimateSettings, MAX_ATTACHMENT_BYTES, MAX_PICTURE_BYTES, MIN_SAMPLES, PROGRESSOR_DIR, PROJECT_TALK, Project, ROADMAP_FILE, claimMayBeLive, processIsAlive } from "../project.js";
 import { DEFAULT_EDITOR } from "./editor.js";
 import { buildGoalGraph } from "./graph.js";
-import { defaultServersDir, listServers, requestStop, sessionOfProcess } from "../servers.js";
+import { type ServerRecord, defaultServersDir, listServers, requestStop, sessionOfProcess } from "../servers.js";
 import { type SearchableProject, SearchIndex, search } from "./search.js";
 import {
   type ProjectEntry,
@@ -42,7 +42,7 @@ import { readSettings, settingsFileFor, writeSettings } from "../settings.js";
 import { summarizeUntried } from "../untried.js";
 import { globalFileFor, readGlobal } from "../globalRules.js";
 import type { GoalLookup } from "../dependencies.js";
-import { watchProgress } from "./watch.js";
+import { POLL_MS, type ProjectWatch, watchLive, watchProject } from "./watch.js";
 import { defaultPlansDir } from "../sync/connect.js";
 import { defaultLinksFile } from "../sync/identity.js";
 import { syncView } from "./routes/sync.js";
@@ -89,6 +89,8 @@ export interface DashboardOptions {
   host?: string;
   /** How often the hub re-reads the registry, for projects it was not told about. */
   rescanMs?: number;
+  /** How often a project not in use (no AI chat, page not open) is checked for plan changes; 2 s unless set. */
+  pollMs?: number;
   /** How long a Workspace's scan for projects is reused before the folder is scanned again. */
   workspaceScanMs?: number;
   /** While another process serves the dashboard, how often to check it is still there and take over if not. */
@@ -431,7 +433,9 @@ const onlyCounting = (file: string) => file === "cost" || file.startsWith("cost/
 
 class Hub {
   private readonly clients = new Set<ServerResponse>();
-  private readonly projects = new Map<string, { api: ReturnType<typeof dashboardApi>; project: Project; stop: () => void }>();
+  private readonly projects = new Map<string, { api: ReturnType<typeof dashboardApi>; project: Project; watch: ProjectWatch }>();
+  /** When each project's page on the dashboard last asked for something, so it is watched live while open (watch.ts). */
+  private readonly viewedAt = new Map<string, number>();
   private readonly timer: NodeJS.Timeout;
   private readonly scans = new Map<string, { at: number; roots: string[] }>();
   private entries: ProjectEntry[] = [];
@@ -482,6 +486,8 @@ class Hub {
     private readonly settingsFile: string = settingsFileFor(registryFile),
     private readonly ntfyFetch?: FetchFn,
     private readonly ciDeps?: CiDeps,
+    /** How often a project not in use is checked for plan changes (watch.ts). */
+    private readonly pollMs: number = POLL_MS,
   ) {
     this.sync();
     this.look = this.lookNow();
@@ -497,6 +503,7 @@ class Hub {
     });
     this.timer = setInterval(() => {
       this.sync();
+      this.followUse();
       this.runRoutines();
     }, rescanMs);
     this.timer.unref();
@@ -529,6 +536,25 @@ class Hub {
       setImmediate(() => next(i + 1));
     };
     next(0);
+  }
+
+  /** Whether a project is in use now (an AI chat runs in it, or its page was open lately), so watched live. */
+  private inUse(entry: ProjectEntry, records: readonly ServerRecord[]): boolean {
+    return watchLive(entry.root, { records, viewedAt: this.viewedAt.get(entry.id), now: Date.now() });
+  }
+
+  /** Watches the projects in use live and only checks the others, as chats start and end and pages close. */
+  private followUse(): void {
+    const records = listServers(this.serversDir);
+    for (const entry of this.entries) this.projects.get(entry.id)?.watch.setActive(this.inUse(entry, records));
+  }
+
+  /** A project's page asked for something: watch it live from now on, while it stays open. */
+  private viewed(id: string): void {
+    const p = this.projects.get(id);
+    if (!p) return;
+    this.viewedAt.set(id, Date.now());
+    p.watch.setActive(true);
   }
 
   private routinesAt = 0;
@@ -593,10 +619,12 @@ class Hub {
   sync(force = false): ProjectEntry[] {
     const entries = allProjects(this.registryFile, (root) => this.scan(root, force));
     let changed = false;
+    let records: ServerRecord[] | undefined;
     for (const [id, p] of this.projects)
       if (!entries.some((e) => e.id === id)) {
-        p.stop();
+        p.watch.stop();
         this.projects.delete(id);
+        this.viewedAt.delete(id);
         this.planVersion.delete(id);
         for (const key of [...this.answers.keys()]) if (key.endsWith(`:${id}`)) this.answers.delete(key);
         changed = true;
@@ -611,18 +639,20 @@ class Hub {
           history: (root) => readSettings(this.settingsFile, root).history,
           claims: (root) => readSettings(this.settingsFile, root).claims,
         });
-        const stop = watchProgress(entry.root, (files) => {
+        // Live only while the project is in use (an AI chat, or its page open): a live watch keeps the
+        // folders open, and Windows then refuses to rename or delete the project folder (watch.ts).
+        const watch = watchProject(entry.root, (files) => {
           // the token book changes on every AI message and is no part of the plan Home shows
           if (!files.every(onlyCounting)) this.planVersion.set(entry.id, (this.planVersion.get(entry.id) ?? 0) + 1);
           this.searchIndex.drop(entry.id);
           this.send("change", { project: entry.id, files });
           this.pushSoon();
           this.planSync?.changed();
-        });
+        }, { active: this.inUse(entry, (records ??= listServers(this.serversDir))), pollMs: this.pollMs });
         this.projects.set(entry.id, {
           api: dashboardApi(project, (pid) => sessionOfProcess(this.serversDir, pid), () => readSettings(this.settingsFile, project.root).estimates, this.goalLookup, () => costPrices(project, this.settingsFile)),
           project,
-          stop,
+          watch,
         });
         changed = true;
       }
@@ -1241,6 +1271,8 @@ class Hub {
     if (!fromNetwork && !isLocalHost(req)) return json(res, 403, { error: "The dashboard only answers on localhost." });
     const url = new URL(`http://localhost${req.url ?? "/"}`);
     const path = url.pathname;
+    const opened = /^\/api\/projects\/([^/]+)\//.exec(path);
+    if (opened && req.method === "GET" && !isCrossSite(req)) this.viewed(decodeURIComponent(opened[1]!));
     if (runFeatureRoute(featureRoutes, req, res, url, this.hubContext())) return;
     const stop = /^\/api\/servers\/(\d+)\/stop$/.exec(path);
     if (req.method === "POST" && stop) return this.stopServer(req, res, Number(stop[1]));
@@ -1340,7 +1372,7 @@ class Hub {
     this.planSync.stop();
     clearInterval(this.timer);
     clearTimeout(this.lookTimer);
-    for (const p of this.projects.values()) p.stop();
+    for (const p of this.projects.values()) p.watch.stop();
     this.projects.clear();
     for (const c of this.clients) c.end();
     this.clients.clear();
@@ -1515,7 +1547,7 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
       // the background dashboard takes the port a moment after this lets it go: don't take it back meanwhile
       if (toBackground) holdOffUntil = Date.now() + 4000;
       void stopServing().then(() => options.onStepDown?.());
-    }, reveal, settingsFile, options.ntfyFetch, options.ciDeps);
+    }, reveal, settingsFile, options.ntfyFetch, options.ciDeps, options.pollMs);
     hub.onSettings = () => void syncNetwork();
     hub.port = p;
     hub.background = !!options.background;

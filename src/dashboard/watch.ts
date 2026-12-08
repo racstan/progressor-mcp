@@ -2,6 +2,8 @@ import { type FSWatcher, existsSync, readdirSync, statSync, watch } from "node:f
 import { join } from "node:path";
 import { HISTORY_DIR } from "../history.js";
 import { PROGRESSOR_DIR } from "../project.js";
+import type { ServerRecord } from "../servers.js";
+import { pathKey } from "./registry.js";
 
 /**
  * What changes in .progressor/ without changing what the dashboard shows: the plan's history (each
@@ -17,12 +19,18 @@ export const unwatched = (rel: string) => rel === HISTORY_DIR || rel.startsWith(
  * Each folder is watched on its own rather than with `recursive: true`: on Linux, Node's recursive
  * watcher loses a file once it is replaced by a rename, and every save is a write-then-rename, so
  * only the first save of a Plan File was ever reported. A folder's own watcher sees every rename.
+ *
+ * A live watch keeps every folder under .progressor/ open, and Windows will not rename or delete a
+ * folder while one inside it is open: use it only for a project in use (watchProject). Given
+ * `onLost`, a watcher that fails (EPERM while the folder is being deleted) or a .progressor/ that is
+ * removed closes the watch and calls it, instead of opening the folders again a second later.
  */
 export function watchProgress(
   root: string,
   onChange: (files: string[]) => void,
   debounceMs = 80,
   fsWatch: typeof watch = watch,
+  onLost?: () => void,
 ): () => void {
   const dir = join(root, PROGRESSOR_DIR);
   const watchers = new Map<string, FSWatcher>();
@@ -94,10 +102,18 @@ export function watchProgress(
       poll = setTimeout(start, 1000);
     }
   };
-  // A watched folder that is deleted or fails: start over once the folder is back.
+  // A watched folder that is deleted or fails: start over once the folder is back, or hand over to onLost.
   function restart() {
     closeAll();
-    if (!stopped) poll = setTimeout(start, 1000);
+    if (stopped) return;
+    if (onLost) {
+      stopped = true;
+      clearTimeout(poll);
+      clearTimeout(flush);
+      onLost();
+      return;
+    }
+    poll = setTimeout(start, 1000);
   }
 
   start();
@@ -107,4 +123,140 @@ export function watchProgress(
     clearTimeout(poll);
     clearTimeout(flush);
   };
+}
+
+/** How often a project not in use is checked for changes (pollProgress). */
+export const POLL_MS = 2000;
+/** How long a project stays in use after its page on the dashboard last asked for something. */
+export const VIEW_MS = 120_000;
+/** How long after a live watch failed before the project may be watched live again. */
+export const LIVE_RETRY_MS = 30_000;
+
+/** Each file under .progressor/ (relative, with /) with its modification time and size; undefined when there is no .progressor/. */
+function stock(dir: string): Map<string, string> | undefined {
+  const files = new Map<string, string>();
+  const walk = (sub: string): boolean => {
+    let entries;
+    try {
+      entries = readdirSync(sub ? join(dir, sub) : dir, { withFileTypes: true });
+    } catch {
+      return false;
+    }
+    for (const entry of entries) {
+      const rel = sub ? `${sub}/${entry.name}` : entry.name;
+      if (unwatched(rel) || entry.name.endsWith(".tmp")) continue;
+      if (entry.isDirectory()) walk(rel);
+      else {
+        try {
+          const s = statSync(join(dir, rel));
+          files.set(rel, `${s.mtimeMs}:${s.size}`);
+        } catch {
+          // gone between the listing and the look: the next look reports it
+        }
+      }
+    }
+    return true;
+  };
+  return walk("") ? files : undefined;
+}
+
+/**
+ * Calls `onChange` with the files (relative to .progressor/) that were saved, added or removed under
+ * `<root>/.progressor`, checking every `intervalMs`. Unlike watchProgress it keeps no folder open
+ * between two looks, so the project folder can be renamed or deleted at any time; a .progressor/ that
+ * is gone is looked for again on the next check. The first look only takes stock. Returns a function
+ * that stops checking.
+ */
+export function pollProgress(root: string, onChange: (files: string[]) => void, intervalMs = POLL_MS): () => void {
+  const dir = join(root, PROGRESSOR_DIR);
+  let last = stock(dir);
+  const timer = setInterval(() => {
+    const now = stock(dir);
+    const changed: string[] = [];
+    const before = last ?? new Map<string, string>();
+    const after = now ?? new Map<string, string>();
+    for (const [rel, stamp] of after) if (before.get(rel) !== stamp) changed.push(rel);
+    for (const rel of before.keys()) if (!after.has(rel)) changed.push(rel);
+    if (!last && now && changed.length === 0) changed.push(""); // the folder appeared, empty
+    last = now;
+    if (changed.length > 0) onChange(changed);
+  }, intervalMs);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
+/** A project's watch: live (watchProgress) while the project is in use, checked (pollProgress) otherwise. */
+export interface ProjectWatch {
+  readonly mode: "live" | "poll";
+  /** Whether the project is in use now; a live watch that failed lately stays checked until LIVE_RETRY_MS has passed. */
+  setActive(active: boolean): void;
+  stop(): void;
+}
+
+export interface ProjectWatchOptions {
+  active?: boolean;
+  pollMs?: number;
+  debounceMs?: number;
+  /** How long after a failed live watch before watching live again. */
+  retryMs?: number;
+  fsWatch?: typeof watch;
+  now?: () => number;
+}
+
+/**
+ * Watches one project's plan for the dashboard. Only a project in use is watched live, since a live
+ * watch holds its folders open; the others are checked with stat, which leaves them free to rename,
+ * move or delete. A live watch that fails (the folder renamed or deleted under it) falls back to
+ * checking rather than opening the folders again.
+ */
+export function watchProject(root: string, onChange: (files: string[]) => void, options: ProjectWatchOptions = {}): ProjectWatch {
+  const { pollMs = POLL_MS, debounceMs = 80, retryMs = LIVE_RETRY_MS, fsWatch = watch, now = Date.now } = options;
+  let mode: "live" | "poll" = "poll";
+  let stopCurrent: () => void = () => undefined;
+  let lostAt: number | undefined;
+  let stopped = false;
+
+  const checkNow = () => {
+    stopCurrent();
+    mode = "poll";
+    stopCurrent = pollProgress(root, onChange, pollMs);
+  };
+  const goLive = () => {
+    stopCurrent();
+    mode = "live";
+    stopCurrent = watchProgress(root, onChange, debounceMs, fsWatch, () => {
+      lostAt = now();
+      if (!stopped) checkNow();
+    });
+  };
+
+  const setActive = (active: boolean) => {
+    if (stopped) return;
+    if (!active) {
+      if (mode === "live") checkNow();
+      return;
+    }
+    if (mode === "live" || (lostAt !== undefined && now() - lostAt < retryMs)) return;
+    goLive();
+  };
+
+  checkNow();
+  setActive(options.active ?? false);
+  return {
+    get mode() {
+      return mode;
+    },
+    setActive,
+    stop() {
+      stopped = true;
+      stopCurrent();
+    },
+  };
+}
+
+/** Whether a project is in use, so worth watching live: an AI chat runs in it, or its page on the dashboard asked for something lately. */
+export function watchLive(root: string, at: { records: readonly ServerRecord[]; viewedAt: number | undefined; now: number }): boolean {
+  if (at.viewedAt !== undefined && at.now - at.viewedAt < VIEW_MS) return true;
+  const here = pathKey(root);
+  return at.records.some((r) => r.kind === "session" && pathKey(r.root) === here);
 }

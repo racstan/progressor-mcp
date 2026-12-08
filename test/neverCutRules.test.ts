@@ -130,7 +130,8 @@ describe("each part has its own limit", () => {
   });
 });
 
-describe("get_status after the session-start hook", () => {
+// A huge plan takes a few seconds under a full parallel run, past the 5 s default.
+describe("get_status after the session-start hook", { timeout: 30_000 }, () => {
   async function connect(app: string) {
     const p = agent();
     const server = createServer(p, { registryFile: registry, settingsFile: join(tempDir("progressor-settings-"), "settings.json"), claudeHome: tempDir("progressor-home-") });

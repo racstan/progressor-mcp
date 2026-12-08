@@ -16,7 +16,8 @@ let a: Project;
 let b: Project;
 let d: Dashboard;
 
-const settle = () => new Promise((r) => setTimeout(r, 400));
+// past the hub's look at every project for phone notifications, 400 ms after a change is seen
+const settle = () => new Promise((r) => setTimeout(r, 700));
 const get = async (path: string) => (await fetch(new URL(path, d.url))).json();
 
 beforeEach(async () => {
@@ -27,7 +28,7 @@ beforeEach(async () => {
   b.addGoal("Billing", [{ title: "Stripe" }]);
   registerProject(a.root, registry);
   registerProject(b.root, registry);
-  d = await startDashboard({ project: undefined, registryFile: registry, port: 20000 + Math.floor(Math.random() * 20000) });
+  d = await startDashboard({ project: undefined, registryFile: registry, port: 20000 + Math.floor(Math.random() * 20000), pollMs: 50 });
   await settle();
 });
 
