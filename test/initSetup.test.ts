@@ -165,14 +165,14 @@ describe("Claude Desktop setup", () => {
 describe("what one command sets up", () => {
   const found = ["/x/claude_desktop_config.json"];
   it("sets up the project, plus Desktop when it is installed, by default", () => {
-    expect(pickTargets([], found)).toEqual({ code: true, desktop: found });
-    expect(pickTargets([], [])).toEqual({ code: true, desktop: [] });
+    expect(pickTargets([], found)).toEqual({ code: true, desktop: found, apps: true });
+    expect(pickTargets([], [])).toEqual({ code: true, desktop: [], apps: true });
   });
   it("lets flags choose", () => {
-    expect(pickTargets(["--code"], found)).toEqual({ code: true, desktop: [] });
-    expect(pickTargets(["--desktop"], found)).toEqual({ code: false, desktop: found });
-    expect(pickTargets(["--all"], found)).toEqual({ code: true, desktop: found });
-    expect(pickTargets(["--code", "--desktop"], found)).toEqual({ code: true, desktop: found });
+    expect(pickTargets(["--code"], found)).toEqual({ code: true, desktop: [], apps: false });
+    expect(pickTargets(["--desktop"], found)).toEqual({ code: false, desktop: found, apps: false });
+    expect(pickTargets(["--all"], found)).toEqual({ code: true, desktop: found, apps: true });
+    expect(pickTargets(["--code", "--desktop"], found)).toEqual({ code: true, desktop: found, apps: false });
   });
 });
 

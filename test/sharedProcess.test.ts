@@ -68,6 +68,22 @@ describe("chats over HTTP share one process", () => {
     expect(await call(c.client, "get_status")).toContain(`Project folder: ${root}`);
   });
 
+  it("reads a folder an app put in the address as it is, as Cursor does with ${workspaceFolder}", async () => {
+    const root = project("cursor style");
+    const client = new Client({ name: "test-chat", version: "0" });
+    const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${dash!.port}/mcp?root=${root}`));
+    await client.connect(transport);
+    open.push({ client, transport });
+    expect(await call(client, "get_status")).toContain(`Project folder: ${root}`);
+  });
+
+  it("asks the app instead when the address names no full folder path (a placeholder the app didn't fill in)", async () => {
+    const root = project("placeholder");
+    const c = await chat("${workspaceFolder}", [root]);
+    await sleep(100);
+    expect(await call(c.client, "get_status")).toContain(`Project folder: ${root}`);
+  });
+
   it("starts no plan when it can't tell the folder", async () => {
     const c = await chat();
     const out = await call(c.client, "add_goal", { title: "Nowhere", tasks: [{ title: "x", estimate: "1h" }] });

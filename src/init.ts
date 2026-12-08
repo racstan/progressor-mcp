@@ -629,11 +629,155 @@ export function planDesktopRemove(configPath: string, root?: string): Change | u
   return { file: display(configPath), what: `remove the "${SERVER_NAME}" server from Claude Desktop`, contents: text(next), path: configPath };
 }
 
-/** What a run sets up: the project for Claude Code (always, unless --desktop alone), and Claude Desktop where it is installed. */
-export function pickTargets(flags: string[], found: string[]): { code: boolean; desktop: string[] } {
+/**
+ * What a run sets up: the project for Claude Code, Claude Desktop where it is installed, and the other
+ * apps found (appTargets). --code, --desktop and --apps pick some of them; none of them, or --all, means all.
+ */
+export function pickTargets(flags: string[], found: string[]): { code: boolean; desktop: string[]; apps: boolean } {
   const code = flags.includes("--code");
   const desktop = flags.includes("--desktop");
-  if (flags.includes("--all")) return { code: true, desktop: found };
-  if (!code && !desktop) return { code: true, desktop: found };
-  return { code, desktop: desktop ? found : [] };
+  const apps = flags.includes("--apps");
+  if (flags.includes("--all") || (!code && !desktop && !apps)) return { code: true, desktop: found, apps: true };
+  return { code, desktop: desktop ? found : [], apps };
+}
+
+// The other apps that can reach an MCP server over HTTP (from their docs, 2026-12). They get the shared
+// process's address, so none of them starts a stdio forwarder of its own (memory rule s11). Claude
+// Desktop is not one of them: its settings file takes only commands (planDesktop).
+
+export type AppName = "vscode" | "cursor" | "windsurf" | "codex";
+
+/** An app found on this computer, and the settings file init writes for it. */
+export interface AppTarget {
+  app: AppName;
+  /** The app's name, for the list of changes. */
+  name: string;
+  path: string;
+  /** "project": a file in the project (taken out again by --remove); "user": the app's settings for every project. */
+  scope: "project" | "user";
+}
+
+/**
+ * The other apps on this computer: VS Code where the project has a .vscode folder, Cursor and Codex
+ * where their folder is in the project or the home folder, Windsurf where its settings folder is.
+ */
+export function appTargets({ root, home }: { root: string; home: string }): AppTarget[] {
+  const found: AppTarget[] = [];
+  const has = (...parts: string[]) => existsSync(join(...parts));
+  if (has(root, ".vscode")) found.push({ app: "vscode", name: "VS Code", path: join(root, ".vscode", "mcp.json"), scope: "project" });
+  if (has(root, ".cursor") || has(home, ".cursor")) found.push({ app: "cursor", name: "Cursor", path: join(root, ".cursor", "mcp.json"), scope: "project" });
+  if (has(home, ".codeium", "windsurf"))
+    found.push({ app: "windsurf", name: "Windsurf", path: join(home, ".codeium", "windsurf", "mcp_config.json"), scope: "user" });
+  if (has(root, ".codex") || has(home, ".codex")) found.push({ app: "codex", name: "Codex", path: join(root, ".codex", "config.toml"), scope: "project" });
+  return found;
+}
+
+/** The list a JSON settings file keeps its servers in: VS Code calls it `servers`. */
+const listKey = (app: AppName) => (app === "vscode" ? "servers" : "mcpServers");
+
+function readAppJson(path: string): Json {
+  if (!existsSync(path)) return {};
+  const raw = readFileSync(path, "utf8");
+  if (!raw.trim()) return {};
+  try {
+    const data = JSON.parse(raw) as unknown;
+    if (data && typeof data === "object" && !Array.isArray(data)) return data as Json;
+  } catch {
+    // reported below
+  }
+  throw new Error(`${display(path)} is not plain JSON (it may have comments), so init leaves it alone. Add Progressor to it by hand: see docs/apps.md.`);
+}
+
+const TOML_TABLE = `mcp_servers.${SERVER_NAME}`;
+const tomlHeader = (line: string) => /^\s*\[\s*([^\]]+?)\s*\]\s*(#.*)?$/.exec(line)?.[1];
+const ownTable = (name: string | undefined, table: string) => name === table || !!name?.startsWith(`${table}.`);
+
+/** Where a TOML table and its sub-tables sit, as line numbers [start, end); undefined when it isn't there. */
+function findTomlTable(lines: string[], table: string): [number, number] | undefined {
+  const start = lines.findIndex((l) => tomlHeader(l) === table);
+  if (start < 0) return undefined;
+  let end = start + 1;
+  while (end < lines.length && (tomlHeader(lines[end]!) === undefined || ownTable(tomlHeader(lines[end]!), table))) end++;
+  return [start, end];
+}
+
+/** The text with the table (and its sub-tables) set to `body`, or added at the end; other text stays as it is. */
+export function setTomlTable(text: string, table: string, body: string): string {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const block = [`[${table}]`, ...body.split("\n")];
+  const lines = text.split(/\r?\n/);
+  const at = findTomlTable(lines, table);
+  if (!at) {
+    const before = text.replace(/\s+$/, "");
+    return `${before ? before + eol + eol : ""}${block.join(eol)}${eol}`;
+  }
+  const [start, end] = at;
+  const rest = lines.slice(end);
+  const first = rest.findIndex((l) => l.trim());
+  const after = first < 0 ? [] : ["", ...rest.slice(first)];
+  return [...lines.slice(0, start), ...block, ...after].join(eol).replace(/\s+$/, "") + eol;
+}
+
+/** The text without the table and its sub-tables. */
+export function removeTomlTable(text: string, table: string): string {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.split(/\r?\n/);
+  const at = findTomlTable(lines, table);
+  if (!at) return text;
+  const kept = [...lines.slice(0, at[0]), ...lines.slice(at[1])].join(eol).replace(/(\r?\n){3,}/g, eol + eol);
+  return kept.trim() ? kept.replace(/\s+$/, "") + eol : "";
+}
+
+/** The app's entry: the shared process's address, with the project folder where the app gives none (MCP roots). */
+function appEntry(app: AppName, launch: Launch, root: string, current: Json | undefined): Json {
+  const mcp = `${launch.hub}/mcp`;
+  if (app === "vscode") return { type: "http", url: mcp };
+  // Cursor fills in the folder that holds .cursor/mcp.json, so the file is the same on every computer.
+  if (app === "cursor") return { url: `${mcp}?root=\${workspaceFolder}` };
+  // Windsurf's settings are for every project; a folder an older entry was given stays its folder.
+  const kept = current?.env?.PROGRESSOR_ROOT;
+  if (app === "windsurf") return { serverUrl: typeof kept === "string" ? `${mcp}?root=${encodeURIComponent(kept)}` : mcp };
+  return { url: localUrl(launch, root) };
+}
+
+/**
+ * The change that gives an app the shared process's address, unless it has it already. Only where
+ * there is a shared process: without one, the app's own setup (a command) stays as it is.
+ */
+export function planApp(root: string, launch: Launch, target: AppTarget): Change | undefined {
+  if (!launch.shared) return undefined;
+  const what = (current: unknown) =>
+    `${current ? "update" : "add"} the "${SERVER_NAME}" server for ${target.name}, connecting to the shared background process`;
+  const change = (contents: string, current: unknown): Change => ({ file: display(target.path), what: what(current), contents, path: target.path });
+  if (target.app === "codex") {
+    const text = existsSync(target.path) ? readFileSync(target.path, "utf8") : "";
+    const body = `url = "${appEntry("codex", launch, root, undefined).url}"`;
+    const next = setTomlTable(text, TOML_TABLE, body);
+    return next === text ? undefined : change(next, findTomlTable(text.split(/\r?\n/), TOML_TABLE));
+  }
+  const config = readAppJson(target.path);
+  const key = listKey(target.app);
+  const current = config[key]?.[SERVER_NAME];
+  const entry = appEntry(target.app, launch, root, current);
+  if (JSON.stringify(current) === JSON.stringify(entry)) return undefined;
+  return change(text({ ...config, [key]: { ...(config[key] ?? {}), [SERVER_NAME]: entry } }), current);
+}
+
+/** Takes Progressor out of an app's file in the project; an app's settings for every project stay. */
+export function planAppRemove(target: AppTarget): Change | undefined {
+  if (target.scope !== "project" || !existsSync(target.path)) return undefined;
+  const what = `remove the "${SERVER_NAME}" server for ${target.name}`;
+  if (target.app === "codex") {
+    const before = readFileSync(target.path, "utf8");
+    const next = removeTomlTable(before, TOML_TABLE);
+    if (next === before) return undefined;
+    return { file: display(target.path), what, contents: next ? next : null, path: target.path };
+  }
+  const config = readAppJson(target.path);
+  const key = listKey(target.app);
+  if (config[key]?.[SERVER_NAME] === undefined) return undefined;
+  const { [SERVER_NAME]: _, ...servers } = config[key] as Json;
+  const next: Json = { ...config, [key]: servers };
+  if (Object.keys(servers).length === 0) delete next[key];
+  return { file: display(target.path), what, contents: Object.keys(next).length === 0 ? null : text(next), path: target.path };
 }

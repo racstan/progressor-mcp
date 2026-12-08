@@ -12,6 +12,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { homedir } from "node:os";
+import { isAbsolute } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Project } from "../project.js";
@@ -173,7 +174,9 @@ export class McpSessions {
       return chat.transport.handleRequest(req, res, body);
     }
     if (req.method !== "POST") return jsonError(res, 400, "Start a session first.");
-    const chat = await this.open(url.searchParams.get("root") || undefined);
+    // only a full folder path counts: a placeholder an app left unfilled (${workspaceFolder}) means ask the app
+    const named = url.searchParams.get("root") || undefined;
+    const chat = await this.open(named && isAbsolute(named) ? named : undefined);
     await chat.transport.handleRequest(req, res, body);
     // a first message that was not a proper start leaves nothing behind
     if (!chat.mcpId) void chat.server.close().catch(() => undefined);
