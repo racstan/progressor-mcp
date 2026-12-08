@@ -10,8 +10,8 @@
 // `progressor-mcp --version` prints the version, for bug reports.
 // Each part is loaded only when needed, so the hook (which runs on every prompt) starts fast.
 if (process.argv[2] === "--version" || process.argv[2] === "-v") {
-  const { readFileSync } = await import("node:fs");
-  console.log(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
+  const { VERSION } = await import("./paths.js");
+  console.log(VERSION);
 } else if (process.argv[2] === "hook") {
   const { runHook } = await import("./hooks.js");
   let input = "";

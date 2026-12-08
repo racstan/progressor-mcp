@@ -409,6 +409,55 @@ export function claimMayBeLive(
   return true;
 }
 
+/**
+ * Each plan file's text as last read, kept until its size or modified time changes: the dashboard reads
+ * the same plan files on every request, and a stat is much cheaper than a read. A change by another
+ * process changes the modified time, so it shows at once. One store for the whole process, so the
+ * dashboard's reader and every chat's Session in the shared process (memory rule s11) keep one copy
+ * of a file, and only the most recently used files up to TEXT_KEEP_CHARS.
+ */
+const keptTexts = new Map<string, { mtimeMs: number; size: number; text: string }>();
+let keptChars = 0;
+/** About 8 MB of text: every plan file of the projects in use, while those of the others are read again. */
+export const TEXT_KEEP_CHARS = 4_000_000;
+
+function forget(path: string): void {
+  const kept = keptTexts.get(path);
+  if (!kept) return;
+  keptTexts.delete(path);
+  keptChars -= kept.text.length;
+}
+
+/** A file's text through the store; undefined when there is no file. */
+export function readKept(path: string): string | undefined {
+  const st = statSync(path, { throwIfNoEntry: false });
+  if (!st) {
+    forget(path);
+    return undefined;
+  }
+  // Something that is not a file (a folder where the plan should be) fails to read, as it always did.
+  if (!st.isFile()) return readFileSync(path, "utf8");
+  const kept = keptTexts.get(path);
+  if (kept && kept.mtimeMs === st.mtimeMs && kept.size === st.size) {
+    // most recently used last
+    keptTexts.delete(path);
+    keptTexts.set(path, kept);
+    return kept.text;
+  }
+  forget(path);
+  const text = readFileSync(path, "utf8");
+  keptTexts.set(path, { mtimeMs: st.mtimeMs, size: st.size, text });
+  keptChars += text.length;
+  for (const [oldest] of keptTexts) {
+    if (keptChars <= TEXT_KEEP_CHARS || oldest === path) break;
+    forget(oldest);
+  }
+  return text;
+}
+
+/** How many characters the store keeps now, for tests. */
+export const keptTextChars = (): number => keptChars;
+
 /** The Session (or, for a process serving chats over HTTP, the Sessions) a process runs, when known. */
 export type SessionOf = (pid: number) => string | readonly string[] | undefined;
 
@@ -536,21 +585,8 @@ export class Project {
    * the same plan files on every request, and a stat is much cheaper than a read. A change by another
    * process changes the modified time, so it shows at once.
    */
-  private readonly texts = new Map<string, { mtimeMs: number; size: number; text: string }>();
-
   private readText(path: string): string | undefined {
-    const st = statSync(path, { throwIfNoEntry: false });
-    if (!st) {
-      this.texts.delete(path);
-      return undefined;
-    }
-    // Something that is not a file (a folder where the plan should be) fails to read, as it always did.
-    if (!st.isFile()) return readFileSync(path, "utf8");
-    const kept = this.texts.get(path);
-    if (kept && kept.mtimeMs === st.mtimeMs && kept.size === st.size) return kept.text;
-    const text = readFileSync(path, "utf8");
-    this.texts.set(path, { mtimeMs: st.mtimeMs, size: st.size, text });
-    return text;
+    return readKept(path);
   }
 
   // --- history -------------------------------------------------------------

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DAEMON_NAME,
+  DAEMON_ENV,
   MAX_OLD_SPACE_MB,
   daemonFiles,
   describeStatus,
@@ -33,8 +34,12 @@ describe("the background dashboard's files", () => {
   });
 
   it("start node with a small memory cap and the launcher", () => {
-    expect(MAX_OLD_SPACE_MB).toBeLessThanOrEqual(128);
-    expect(nodeArgs("/x/daemon-launch.mjs")).toEqual([`--max-old-space-size=${MAX_OLD_SPACE_MB}`, "/x/daemon-launch.mjs"]);
+    expect(MAX_OLD_SPACE_MB).toBeLessThanOrEqual(64);
+    expect(nodeArgs("/x/daemon-launch.mjs")).toEqual([`--max-old-space-size=${MAX_OLD_SPACE_MB}`, "--max-semi-space-size=1", "--optimize-for-size", "/x/daemon-launch.mjs"]);
+  });
+
+  it("run with one libuv worker thread: on Windows each of the usual four commits 8 MB (memory rule s11)", () => {
+    expect(DAEMON_ENV).toEqual({ UV_THREADPOOL_SIZE: "1" });
   });
 
   it("has a launcher that runs the Progressor daemon.json names, with the folder's project list", () => {
@@ -54,9 +59,11 @@ describe("starting at login on Windows", () => {
     expect(plan.kind).toBe("startup");
     expect(plan.files.map((f) => f.path)).toEqual([startup]);
     const vbs = plan.files[0]!.content;
-    expect(vbs).toContain('CreateObject("WScript.Shell").Run');
+    expect(vbs).toContain('Set shell = CreateObject("WScript.Shell")');
+    expect(vbs).toContain('shell.Run');
     expect(vbs).toContain('""C:\\Program Files\\nodejs\\node.exe""');
     expect(vbs).toContain(`--max-old-space-size=${MAX_OLD_SPACE_MB}`);
+    expect(vbs).toContain('.Environment("Process")("UV_THREADPOOL_SIZE") = "1"');
     expect(vbs).toMatch(/, 0, False\r?\n/);
   });
 
@@ -91,6 +98,7 @@ describe("starting at login on macOS", () => {
     expect(plist.content).toContain("<key>Label</key>\n  <string>com.progressor.dashboard</string>");
     expect(plist.content).toContain("<string>/usr/local/bin/node</string>");
     expect(plist.content).toContain(`<string>--max-old-space-size=${MAX_OLD_SPACE_MB}</string>`);
+    expect(plist.content).toContain("<key>EnvironmentVariables</key>\n  <dict>\n    <key>UV_THREADPOOL_SIZE</key>\n    <string>1</string>\n  </dict>");
     expect(plist.content).toContain("<string>/Users/ada/.progressor/daemon-launch.mjs</string>");
     expect(plist.content).toContain("<key>RunAtLoad</key>\n  <true/>");
     expect(plist.content).toContain("/Users/ada/.progressor/daemon.log");
@@ -119,7 +127,8 @@ describe("starting at login on Linux", () => {
 
   it("writes a systemd user unit", () => {
     expect(unit.path).toBe("/home/ada/.config/systemd/user/progressor-dashboard.service");
-    expect(unit.content).toContain(`ExecStart="/usr/bin/node" "--max-old-space-size=${MAX_OLD_SPACE_MB}" "/home/ada/.progressor/daemon-launch.mjs"`);
+    expect(unit.content).toContain(`ExecStart="/usr/bin/node" "--max-old-space-size=${MAX_OLD_SPACE_MB}" "--max-semi-space-size=1" "--optimize-for-size" "/home/ada/.progressor/daemon-launch.mjs"`);
+    expect(unit.content).toContain("Environment=UV_THREADPOOL_SIZE=1");
     expect(unit.content).toContain("WantedBy=default.target");
     expect(unit.content).toContain("Restart=on-failure");
   });
@@ -136,7 +145,7 @@ describe("starting at login on Linux", () => {
     const fb = plan.fallback!;
     expect(fb.files[0]!.path).toBe("/home/ada/.config/autostart/progressor-dashboard.desktop");
     expect(fb.files[0]!.content).toContain("[Desktop Entry]");
-    expect(fb.files[0]!.content).toContain(`Exec="/usr/bin/node" "--max-old-space-size=${MAX_OLD_SPACE_MB}" "/home/ada/.progressor/daemon-launch.mjs"`);
+    expect(fb.files[0]!.content).toContain(`Exec=env UV_THREADPOOL_SIZE=1 "/usr/bin/node" "--max-old-space-size=${MAX_OLD_SPACE_MB}" "--max-semi-space-size=1" "--optimize-for-size" "/home/ada/.progressor/daemon-launch.mjs"`);
     expect(fb.startsItself).toBe(false);
   });
 

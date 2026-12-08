@@ -8,7 +8,6 @@
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 import { type Origin, latestOrigin } from "../origin.js";
 import type { Decision, HandResult, HandTest, Message, Note, Question, TaskStatus } from "../planFile.js";
 import type { Roadmap } from "../roadmap.js";
@@ -54,6 +53,7 @@ import type { Prices } from "../cost.js";
 import { costPrices, costView } from "./routes/cost.js";
 import { type StatsRange, insights as rangeInsights, parseRange } from "../statsInsights.js";
 import { type RevealRunner, insideProject, revealCommand, runReveal } from "./reveal.js";
+import { CLI_PATH, VERSION } from "../paths.js";
 
 export const DEFAULT_PORT = 4747;
 /** The loopback address this process uses to reach a dashboard (its own or another Progressor's). */
@@ -142,9 +142,9 @@ const MIME: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
 };
 
-export const VERSION: string = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
+export { VERSION };
 /** This Progressor's command line program, so an older background dashboard can move to it (daemon.ts). */
-const CLI = fileURLToPath(new URL("../cli.js", import.meta.url));
+const CLI = CLI_PATH;
 
 /**
  * The JSON views of one project. Each call re-reads the markdown, which is the source of truth.

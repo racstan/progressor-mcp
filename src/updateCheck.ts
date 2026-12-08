@@ -3,6 +3,7 @@
 // installed. The dashboard shows a notice the Developer can dismiss for that version; the AI is told
 // once per version in get_status. Offline or turned off (Settings › Advanced › Updates), nothing breaks
 // and nothing is asked.
+import { execFile } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -85,6 +86,27 @@ const change = (file: string, edit: (s: UpdateState) => UpdateState) => writeUpd
 
 export type FetchLike = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
 
+/**
+ * Fetches a URL in a short-lived node process and hands back its answer. Looking a name up and
+ * opening an HTTPS connection loads DNS and TLS into a process for good (about 10 MB on Windows,
+ * plus the worker threads they wake); once a day the long-lived shared process (memory rule s11)
+ * asks npm this way instead.
+ */
+export const fetchInChild: FetchLike = (url) =>
+  new Promise((resolve, reject) => {
+    const script =
+      "fetch(process.argv[1],{signal:AbortSignal.timeout(5000)}).then(async r=>process.stdout.write(JSON.stringify({status:r.status,body:await r.text()}))).catch(()=>process.exit(1))";
+    execFile(process.execPath, ["-e", script, url], { timeout: 10_000, windowsHide: true, maxBuffer: 1_048_576 }, (err, stdout) => {
+      if (err) return reject(err);
+      try {
+        const { status, body } = JSON.parse(String(stdout)) as { status: number; body: string };
+        resolve(new Response(body, { status }));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  });
+
 /** Asks npm when the last answer is a day old (or a failure an hour old), and keeps what it said. */
 export async function refreshUpdate(file: string, opts: { now?: number; fetch?: FetchLike; enabled?: boolean } = {}): Promise<UpdateState> {
   const state = readUpdateState(file);
@@ -92,7 +114,7 @@ export async function refreshUpdate(file: string, opts: { now?: number; fetch?: 
   const now = opts.now ?? Date.now();
   if (state.checkedAt !== undefined && now - state.checkedAt < CHECK_EVERY_MS) return state;
   if (state.failedAt !== undefined && now - state.failedAt < RETRY_AFTER_MS) return state;
-  const fetchFn: FetchLike = opts.fetch ?? ((url, init) => fetch(url, init));
+  const fetchFn: FetchLike = opts.fetch ?? fetchInChild;
   let latest: string | undefined;
   try {
     const res = await fetchFn(LATEST_URL, { signal: AbortSignal.timeout(5000) });

@@ -3,11 +3,13 @@ import { backlogNudge } from "./backlog.js";
 import { upkeepAtFinish } from "./planUpkeep.js";
 import { collapseWaiting } from "./statusList.js";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { readFileSync } from "node:fs";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { homedir } from "node:os";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
+// No compiled parser for every schema in every chat: the shared process serves them all (memory rule s11),
+// and tool calls are few, so parsing without them costs nothing that shows.
+z.config({ jitless: true });
 import type { Dashboard } from "./dashboard/http.js";
 import { defaultRegistryFile, projectEntry, registerProject } from "./dashboard/registry.js";
 import { type CiDeps, ciCacheFile, realCiDeps } from "./ci.js";
@@ -46,7 +48,7 @@ import { liveSessions } from "./liveSessions.js";
 import { takeGlobalNotice } from "./globalNotice.js";
 import { type GlobalNotes, PART_TITLE, addGlobalRule, contextLines, globalFileFor, globalInstructions, globalStatusLines, notEverywhere, readGlobal, setGlobalContext, updateGlobalRule } from "./globalRules.js";
 
-const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+import { VERSION } from "./paths.js";
 const BUILD_SEAL = "368785021a7bdfc977b37e328e88f7750027fa2b92ecb8f73cfeeb2b2e433fa0";
 const BUILD = { version: VERSION, seal: BUILD_SEAL } as const;
 

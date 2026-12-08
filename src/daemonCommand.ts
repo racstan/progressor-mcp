@@ -10,8 +10,8 @@ import { execFile, spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
+  DAEMON_ENV,
   DAEMON_NAME,
   type DaemonState,
   type DaemonStatus,
@@ -27,6 +27,7 @@ import {
 import { DEFAULT_PORT, VERSION, hubInfo, startDashboard } from "./dashboard/http.js";
 import { defaultRegistryFile } from "./dashboard/registry.js";
 import { announceServer, defaultServersDir, listServers, requestStop } from "./servers.js";
+import { CLI_PATH, UI_DIR } from "./paths.js";
 
 const USAGE = `Usage: progressor-mcp daemon <start | stop | status | install | uninstall>
 
@@ -39,7 +40,7 @@ Runs the Progressor dashboard in a small background process, so it stays up when
 Without it, the dashboard runs while your AI's app is open, as usual. Both ways work the same.`;
 
 /** This Progressor's command line program. */
-const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
+const CLI = CLI_PATH;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -88,7 +89,7 @@ function spawnDetached(registryFile: string): void {
       detached: true,
       windowsHide: true,
       stdio: ["ignore", out, out],
-      env: { ...process.env, PROGRESSOR_REGISTRY: registryFile },
+      env: { ...process.env, ...DAEMON_ENV, PROGRESSOR_REGISTRY: registryFile },
     }).unref();
   } finally {
     closeSync(out);
@@ -268,7 +269,7 @@ export async function runDaemon(): Promise<number> {
     registryFile,
     port: process.env.PROGRESSOR_PORT ? Number(process.env.PROGRESSOR_PORT) : undefined,
     editor: process.env.PROGRESSOR_EDITOR || undefined,
-    uiDir: fileURLToPath(new URL("./ui/", import.meta.url)),
+    uiDir: UI_DIR,
     // it serves in place of the AI sessions' processes, which go on sharing it
     background: true,
     // A newer Progressor has taken the port over: move to it, if it says where it is.

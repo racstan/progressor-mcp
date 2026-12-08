@@ -1,12 +1,12 @@
 // Is a newer Progressor out? (updateCheck.ts)
 //   GET  /api/update                 {current, latest, available, install, command, enabled}; asks npm at most once a day
 //   POST /api/update/dismiss {version}  hides the notice until a newer version than that comes out
-import { readFileSync } from "node:fs";
 import { readSettings } from "../../settings.js";
 import { type FetchLike, dismissUpdate, howInstalled, readUpdateState, refreshUpdate, updateFileFor, updateView } from "../../updateCheck.js";
 import type { FeatureRoute, RouteContext } from "../routes.js";
+import { VERSION } from "../../paths.js";
 
-const CURRENT: string = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")).version;
+const CURRENT: string = VERSION;
 
 async function view(ctx: RouteContext, ask: boolean) {
   const file = updateFileFor(ctx.registryFile);

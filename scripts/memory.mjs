@@ -8,6 +8,7 @@
 //   --old                             with --check: each chat starts its own server, as before 1.7
 //   --forward                         with --check: each chat starts the small stdio forwarder (apps without HTTP)
 //   --chats=N                         with --check: how many chats (4)
+//   --projects=N                      with --check: how many more projects the dashboard lists, with no chat (30)
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -17,7 +18,8 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { nodeArgs } from "../dist/daemon.js";
+import { DAEMON_ENV, nodeArgs } from "../dist/daemon.js";
+import { registerProject } from "../dist/dashboard/registry.js";
 import { MEMORY_BUDGET_MB, MEMORY_LIMIT_MB, describeReport, listProcesses, memoryReport, progressorProcesses } from "../dist/memoryUse.js";
 
 const args = process.argv.slice(2);
@@ -38,6 +40,7 @@ if (!args.includes("--check")) {
 const old = args.includes("--old");
 const forward = args.includes("--forward");
 const chats = Number(args.find((a) => a.startsWith("--chats="))?.slice(8) ?? 4);
+const extra = Number(args.find((a) => a.startsWith("--projects="))?.slice(11) ?? 30);
 
 const freePort = () =>
   new Promise((resolve) => {
@@ -73,7 +76,14 @@ async function finish(code) {
 try {
   // The shared background process, started the way its launcher starts it (daemon.ts).
   const flags = nodeArgs(CLI).slice(0, -1);
-  const daemon = spawn(process.execPath, [...flags, CLI, "daemon", "run"], { env, stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
+  // Like a real project list: more projects than chats, each with a small plan.
+  for (let i = 0; i < extra; i++) {
+    const root = join(home, `listed-${i}`);
+    mkdirSync(root, { recursive: true });
+    cpSync(samplePlan, join(root, ".progressor"), { recursive: true });
+    registerProject(root, registry);
+  }
+  const daemon = spawn(process.execPath, [...flags, CLI, "daemon", "run"], { env: { ...env, ...DAEMON_ENV }, stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
   let log = "";
   daemon.stderr.on("data", (d) => (log += d));
   children.push(daemon);
@@ -116,7 +126,7 @@ try {
 
   const ours = new Set(children.map((c) => c.pid).filter(Boolean));
   const report = memoryReport(progressorProcesses(listProcesses().filter((p) => ours.has(p.pid))));
-  console.log(`${old ? "Old way (a server per chat)" : forward ? "Shared process, chats through the stdio forwarder" : "Shared process"}, ${chats} chats:`);
+  console.log(`${old ? "Old way (a server per chat)" : forward ? "Shared process, chats through the stdio forwarder" : "Shared process"}, ${chats} chats, ${chats + extra} projects listed:`);
   console.log(describeReport(report));
   await finish(report.verdict === "fits" ? 0 : 1);
 } catch (e) {

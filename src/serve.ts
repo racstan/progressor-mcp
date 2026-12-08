@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { fileURLToPath } from "node:url";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { type Dashboard, VERSION, startDashboard } from "./dashboard/http.js";
 import { Project } from "./project.js";
@@ -8,6 +7,7 @@ import { appRoots, createServer } from "./server.js";
 import { announceServer, defaultServersDir, sessionOfProcess } from "./servers.js";
 import { endWithApp } from "./lifecycle.js";
 import { planRootFor } from "./worktree.js";
+import { UI_DIR } from "./paths.js";
 
 // One server process serves one Agent conversation (and its sub-agents), so the
 // process is the Session: it gets a fresh ID, and its pid lets other Sessions
@@ -75,7 +75,7 @@ if (process.env.PROGRESSOR_DASHBOARD !== "off") {
       project,
       port: process.env.PROGRESSOR_PORT ? Number(process.env.PROGRESSOR_PORT) : undefined,
       editor: process.env.PROGRESSOR_EDITOR || undefined,
-      uiDir: fileURLToPath(new URL("./ui/", import.meta.url)),
+      uiDir: UI_DIR,
     });
     console.error(
       `progressor: dashboard at ${dashboard.url}${dashboard.role === "shared" ? " (the dashboard is served by another Progressor process)" : ""}`,

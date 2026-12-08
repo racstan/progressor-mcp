@@ -26,5 +26,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Memory check (all of Progressor in 50 MB with 4 chats)
+        # macOS counts shared system libraries in each process, so it is measured on Linux and Windows
+        if: runner.os != 'macOS'
+        run: node scripts/memory.mjs --check
       - name: Python launcher tests
         run: python -m unittest discover -s python/tests

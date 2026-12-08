@@ -3,9 +3,9 @@
 // dashboard's code so this process loads only node:http and a few small files.
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
-import { fileURLToPath } from "node:url";
 import { hubServesMcp, runForwarder } from "./forward.js";
 import { unsafeRoot } from "./root.js";
+import { CLI_PATH } from "./paths.js";
 
 const DEFAULT_PORT = 4747;
 
@@ -16,7 +16,7 @@ export function forwardRoot(env: Record<string, string | undefined>, cwd: string
   return unsafeRoot(folder, { home: homedir(), systemRoot: env.SystemRoot, platform }) ? undefined : folder;
 }
 
-const CLI = () => fileURLToPath(new URL("./cli.js", import.meta.url));
+const CLI = () => CLI_PATH;
 
 /** Starts the background dashboard (`progressor-mcp daemon start`) and waits until it serves chats. */
 async function startHub(port: number): Promise<boolean> {
