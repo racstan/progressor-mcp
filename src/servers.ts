@@ -25,6 +25,38 @@ export interface ServerRecord {
   beatAt: string;
   /** Resident memory in bytes, as of the last refresh. */
   memory: number;
+  /**
+   * The AI chats this process serves over HTTP (one process for every chat, mcpSessions.ts). listServers
+   * gives each one as a "session" record of its own, marked `shared`, with the process's pid.
+   */
+  chats?: ChatRecord[];
+  /** A chat served over HTTP by the process `pid`, listed from its record's `chats`; stopping it stops that process. */
+  shared?: boolean;
+}
+
+/** A chat served over HTTP by a shared process. */
+export interface ChatRecord {
+  session: string;
+  root: string;
+  worktree?: string;
+  branch?: string;
+  /** When it connected. */
+  since: string;
+}
+
+/** The chats this process serves over HTTP, written into its record (mcpSessions.ts sets it). */
+let chatsSource: (() => ChatRecord[]) | undefined;
+const writers = new Set<() => void>();
+
+/** Names where this process's HTTP chats come from, and writes its record now. */
+export function setChatsSource(source: (() => ChatRecord[]) | undefined): void {
+  chatsSource = source;
+  refreshRecord();
+}
+
+/** Writes this process's record now, such as when a chat has connected or left. */
+export function refreshRecord(): void {
+  for (const w of writers) w();
 }
 
 export interface AnnounceOptions {
@@ -70,6 +102,8 @@ export function announceServer(
       beatAt: new Date().toISOString(),
       memory: process.memoryUsage.rss(),
     };
+    const chats = chatsSource?.();
+    if (chats && chats.length > 0) record.chats = chats;
     const file = recordFile(dir, pid);
     const tmp = `${file}.tmp`;
     try {
@@ -82,6 +116,7 @@ export function announceServer(
   };
   remove(stopFile(dir, pid));
   write();
+  writers.add(write);
   const beat = setInterval(write, options.beatMs ?? 15_000);
   let stopped = false;
   const poll = setInterval(() => {
@@ -94,6 +129,7 @@ export function announceServer(
   poll.unref();
   return {
     close() {
+      writers.delete(write);
       clearInterval(beat);
       clearInterval(poll);
       remove(recordFile(dir, pid));
@@ -133,6 +169,21 @@ export function listServers(dir = defaultServersDir(), options: ListOptions = {}
     }
     if (now - Date.parse(record.beatAt) > STALE_MS) continue;
     live.push(record);
+    for (const c of Array.isArray(record.chats) ? record.chats : [])
+      if (typeof c?.session === "string" && typeof c.root === "string")
+        live.push({
+          pid: record.pid,
+          kind: "session",
+          root: c.root,
+          session: c.session,
+          ...(c.worktree ? { worktree: c.worktree } : {}),
+          ...(c.branch ? { branch: c.branch } : {}),
+          version: record.version,
+          startedAt: c.since,
+          beatAt: record.beatAt,
+          memory: 0,
+          shared: true,
+        });
   }
   return live.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.pid - b.pid);
 }
@@ -140,13 +191,16 @@ export function listServers(dir = defaultServersDir(), options: ListOptions = {}
 /**
  * The Session a process runs, from its record while that is fresh: "dashboard" for the dashboard
  * command, undefined when Progressor knows nothing about the process. Lets a Claim whose pid was
- * reused by another Progressor process be told apart from a live one.
+ * reused by another Progressor process be told apart from a live one. A process that serves chats
+ * over HTTP runs several Sessions: then all of them.
  */
-export function sessionOfProcess(dir: string, pid: number, now: () => Date = () => new Date()): string | undefined {
+export function sessionOfProcess(dir: string, pid: number, now: () => Date = () => new Date()): string | string[] | undefined {
   try {
     const record = JSON.parse(readFileSync(recordFile(dir, pid), "utf8")) as ServerRecord;
     if (record.pid !== pid || !(now().getTime() - Date.parse(record.beatAt) <= STALE_MS)) return undefined;
-    return record.kind === "session" ? record.session : "dashboard";
+    const own = record.kind === "session" ? record.session : "dashboard";
+    const chats = Array.isArray(record.chats) ? record.chats.map((c) => c.session) : [];
+    return chats.length > 0 ? [...(own ? [own] : []), ...chats] : own;
   } catch {
     return undefined;
   }

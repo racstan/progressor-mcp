@@ -12,7 +12,8 @@ import { fileURLToPath } from "node:url";
 import { type Origin, latestOrigin } from "../origin.js";
 import type { Decision, HandResult, HandTest, Message, Note, Question, TaskStatus } from "../planFile.js";
 import type { Roadmap } from "../roadmap.js";
-import { type EstimateSettings, MAX_ATTACHMENT_BYTES, MAX_PICTURE_BYTES, MIN_SAMPLES, PROGRESSOR_DIR, PROJECT_TALK, Project, ROADMAP_FILE, claimMayBeLive, processIsAlive } from "../project.js";
+import type { McpSessions, McpTimings } from "./mcpSessions.js";
+import { type EstimateSettings, MAX_ATTACHMENT_BYTES, MAX_PICTURE_BYTES, MIN_SAMPLES, PROGRESSOR_DIR, PROJECT_TALK, Project, ROADMAP_FILE, type SessionOf, claimMayBeLive, processIsAlive } from "../project.js";
 import { DEFAULT_EDITOR } from "./editor.js";
 import { buildGoalGraph } from "./graph.js";
 import { type ServerRecord, defaultServersDir, listServers, requestStop, sessionOfProcess } from "../servers.js";
@@ -68,7 +69,7 @@ export function dashboardHost(env: Record<string, string | undefined> = process.
   return env.PROGRESSOR_HOST?.trim() || HOST;
 }
 /** Bumped when the hub's API changes, so a hub from an older version is not shared. */
-const HUB_VERSION = 10;
+const HUB_VERSION = 11;
 
 export interface DashboardOptions {
   /** This Session's project; it is added to the registry. Absent when only a Workspace is opened. */
@@ -112,6 +113,8 @@ export interface DashboardOptions {
   background?: boolean;
   /** This computer's network addresses, for the dashboard on the network (network.ts); tests pass their own. */
   networkAddresses?: () => string[];
+  /** How long AI chats connected over HTTP (/mcp) stay without a word; tests shorten it (mcpSessions.ts). */
+  mcp?: McpTimings;
 }
 
 export interface Dashboard {
@@ -149,7 +152,7 @@ const CLI = fileURLToPath(new URL("../cli.js", import.meta.url));
  */
 export function dashboardApi(
   project: Project,
-  sessionOf?: (pid: number) => string | undefined,
+  sessionOf?: SessionOf,
   estimates: () => EstimateSettings = () => ({ learn: false, window: 20 }),
   lookup?: GoalLookup,
   prices?: () => Prices,
@@ -469,6 +472,10 @@ class Hub {
   }
   private look: Look | undefined;
   private readonly planSync: Background;
+  /** AI chats connected over HTTP (mcpSessions.ts), loaded with the first one. */
+  private mcpSessions: Promise<McpSessions> | undefined;
+  /** How long those chats stay without a word (tests shorten it). */
+  mcpTimings: McpTimings | undefined;
   private lookTimer: NodeJS.Timeout | undefined;
 
   constructor(
@@ -1276,6 +1283,10 @@ class Hub {
     if (!fromNetwork && !isLocalHost(req)) return json(res, 403, { error: "The dashboard only answers on localhost." });
     const url = new URL(`http://localhost${req.url ?? "/"}`);
     const path = url.pathname;
+    if (path === "/mcp") {
+      if (fromNetwork) return json(res, 403, { error: "AI apps connect to Progressor on this computer only." });
+      return void this.mcp(req, res, url);
+    }
     const opened = /^\/api\/projects\/([^/]+)\//.exec(path);
     if (opened && req.method === "GET" && !isCrossSite(req)) this.viewed(decodeURIComponent(opened[1]!));
     if (runFeatureRoute(featureRoutes, req, res, url, this.hubContext())) return;
@@ -1303,7 +1314,7 @@ class Hub {
       // Another site's page may not make the dashboard do work: its searches and rescans are not carried out.
       if (path === "/api/search") return json(res, 200, isCrossSite(req) ? [] : this.search(url.searchParams.get("q") ?? ""));
       if (path === "/api/info")
-        return json(res, 200, { app: "progressor", hub: HUB_VERSION, version: VERSION, build: uiBuild(this.uiDir), editor: this.editor, pid: process.pid, stepDown: true, cli: CLI, background: this.background });
+        return json(res, 200, { app: "progressor", hub: HUB_VERSION, version: VERSION, build: uiBuild(this.uiDir), editor: this.editor, pid: process.pid, stepDown: true, cli: CLI, background: this.background, mcp: "/mcp" });
       if (path === "/api/projects") return json(res, 200, this.listed(this.sync(url.searchParams.has("rescan") && !isCrossSite(req))));
       if (path === "/api/workspaces") return json(res, 200, listWorkspaces(this.registryFile));
       if (path === "/api/overview") return json(res, 200, this.overview());
@@ -1371,8 +1382,28 @@ class Hub {
     }
   }
 
+  /** An AI chat's MCP message (one process for every chat, mcpSessions.ts). */
+  private async mcp(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+    try {
+      this.mcpSessions ??= import("./mcpSessions.js").then(
+        ({ McpSessions }) =>
+          new McpSessions({
+            registryFile: this.registryFile,
+            serversDir: this.serversDir,
+            dashboardUrl: (root) => `http://localhost:${this.port}/?project=${encodeURIComponent(projectEntry(root).id)}`,
+            ...(this.mcpTimings ? { timings: this.mcpTimings } : {}),
+          }),
+      );
+      await (await this.mcpSessions).handle(req, res, url);
+    } catch {
+      if (res.headersSent) res.destroy();
+      else json(res, 500, { error: "Something went wrong with that request." });
+    }
+  }
+
   close(): void {
     this.closed = true;
+    void this.mcpSessions?.then((m) => m.close());
     clearTimeout(this.warmTimer);
     this.planSync.stop();
     clearInterval(this.timer);
@@ -1556,6 +1587,7 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
     hub.onSettings = () => void syncNetwork();
     hub.port = p;
     hub.background = !!options.background;
+    hub.mcpTimings = options.mcp;
     http.on("request", hub.handle);
     const previous = servers;
     [servers, port, role] = [[http], p, "serving"];

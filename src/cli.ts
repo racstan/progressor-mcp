@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// `progressor-mcp` runs the MCP server on stdio. `progressor-mcp hook <event>` is the Claude Code
+// `progressor-mcp` connects an app that starts MCP servers on stdio to the one shared Progressor process
+// (forward.ts), starting it if needed; `progressor-mcp serve` runs the MCP server in this process instead.
+// `progressor-mcp hook <event>` is the Claude Code
 // hook: it reads the hook's JSON on stdin, prints text for the Agent's context and exits.
 // `progressor-mcp dashboard [folder]` opens the dashboard on a Workspace with no Agent running.
 // `progressor-mcp init [folder]` sets a project up for Progressor and Claude Code.
@@ -29,6 +31,13 @@ if (process.argv[2] === "--version" || process.argv[2] === "-v") {
 } else if (process.argv[2] === "sync") {
   const { runSyncCommand } = await import("./syncCommand.js");
   process.exit(await runSyncCommand(process.argv.slice(3)));
-} else {
+} else if (process.argv[2] === "serve" || process.env.PROGRESSOR_DASHBOARD === "off" || process.env.PROGRESSOR_CONTAINER) {
+  // `serve`, or no shared dashboard to use: the MCP server in this process, as before 1.7
   await import("./serve.js");
+} else {
+  // Every chat shares one process (memory rule s11): pass the app's messages to it (forward.ts),
+  // starting it when it isn't running. Only if that can't be done does this process serve by itself.
+  const { forwardFromStdio } = await import("./forwardCommand.js");
+  if ((await forwardFromStdio()) === "no hub") await import("./serve.js");
+  else process.exit(0);
 }

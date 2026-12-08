@@ -107,7 +107,7 @@ export interface ProjectOptions {
    * The Session a running Progressor process has announced (see servers.ts), when it is known; a
    * Claim whose pid now runs another Session is stale, because the pid was reused.
    */
-  sessionOf?: (pid: number) => string | undefined;
+  sessionOf?: SessionOf;
   /**
    * Whether reading the status clears Claims whose Session has ended (on by default). Off for
    * readers that are not a Session, such as the dashboard, which only shows what is in the files.
@@ -377,7 +377,7 @@ export function claimMayBeLive(
   claim: Claim,
   options: {
     isAlive: (pid: number) => boolean;
-    sessionOf?: (pid: number) => string | undefined;
+    sessionOf?: SessionOf;
     self?: SessionIdentity;
     /** When the claimed Goal's plan last changed, and the time now: see CLAIM_IDLE_MS. */
     lastActive?: number;
@@ -394,15 +394,23 @@ export function claimMayBeLive(
   if (claim.host !== undefined && claim.host !== (options.host ?? hostName())) {
     return !(options.lastActive !== undefined && options.now !== undefined && options.now - options.lastActive > (options.idleMs ?? CLAIM_IDLE_MS));
   }
-  if (options.self && claim.pid === options.self.pid) return claim.session === options.self.id;
+  if (options.self && claim.pid === options.self.pid) {
+    if (claim.session === options.self.id) return true;
+    // a process that serves several chats over HTTP (mcpSessions.ts) says which of its Sessions are live
+    const here = options.sessionOf?.(claim.pid);
+    return Array.isArray(here) && here.includes(claim.session);
+  }
   if (!options.isAlive(claim.pid)) return false;
   const running = options.sessionOf?.(claim.pid);
-  if (running !== undefined) return running === claim.session;
+  if (running !== undefined) return Array.isArray(running) ? running.includes(claim.session) : running === claim.session;
   // Some process has that number, but nothing says it is this Session: the number may have been
   // reused after the chat closed. A claim on a plan nobody has changed for a day is taken as ended.
   if (options.lastActive !== undefined && options.now !== undefined && options.now - options.lastActive > (options.idleMs ?? CLAIM_IDLE_MS)) return false;
   return true;
 }
+
+/** The Session (or, for a process serving chats over HTTP, the Sessions) a process runs, when known. */
+export type SessionOf = (pid: number) => string | readonly string[] | undefined;
 
 /** The claim's session for a Goal handed to whichever chat starts next (Project.handGoal). */
 export const HANDED_TO_NEXT = "next";
@@ -443,7 +451,7 @@ export class Project {
   /** This computer's name, recorded on claims and used to judge them (see claimMayBeLive). */
   readonly host: string;
   private readonly isAlive: (pid: number) => boolean;
-  private readonly sessionOf: ((pid: number) => string | undefined) | undefined;
+  private readonly sessionOf: SessionOf | undefined;
   private readonly tidy: boolean;
   readonly now: () => Date;
   /** Who the dates on the plan say made a change (see ProjectOptions.actor). */
@@ -799,7 +807,8 @@ export class Project {
     if (this.from && !existsSync(join(this.root, PROGRESSOR_DIR)))
       throw new Error(`${this.root} has no Progressor plan, and a plan is never started from another project.`);
     const starting = !existsSync(join(this.root, PROGRESSOR_DIR));
-    if (starting) {
+    // The home folder's .progressor is Progressor's own folder (the project list), never a plan.
+    if (starting || resolve(this.root) === resolve(homedir())) {
       const why = this.unsafe(this.root);
       if (why)
         throw new Error(
@@ -1327,7 +1336,7 @@ export class Project {
    * The locks on shared resources (see resources.ts). A reader that is not a Session (the
    * dashboard) has no `self`, so a lock held by this very process still shows as held.
    */
-  resources(sessionOf: ((pid: number) => string | undefined) | undefined = this.sessionOf): ResourceLocks {
+  resources(sessionOf: SessionOf | undefined = this.sessionOf): ResourceLocks {
     const self = this.tidy ? this.session : undefined;
     return new ResourceLocks({
       root: this.root,

@@ -6,6 +6,7 @@
 //                                     4 AI chats to it the way init sets them up, has each call a few
 //                                     tools, and fails (exit 1) when they use more than the budget together
 //   --old                             with --check: each chat starts its own server, as before 1.7
+//   --forward                         with --check: each chat starts the small stdio forwarder (apps without HTTP)
 //   --chats=N                         with --check: how many chats (4)
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -35,6 +36,7 @@ if (!args.includes("--check")) {
 }
 
 const old = args.includes("--old");
+const forward = args.includes("--forward");
 const chats = Number(args.find((a) => a.startsWith("--chats="))?.slice(8) ?? 4);
 
 const freePort = () =>
@@ -96,12 +98,12 @@ try {
     writeFileSync(join(root, "README.md"), "# A project\n");
     cpSync(PLAN, join(root, ".progressor"), { recursive: true, filter: (src) => !/[\\/](pictures|history)([\\/]|$)/.test(src.slice(PLAN.length)) });
     const client = new Client({ name: `memory-check-${i}`, version: "0" });
-    const transport = old
-      ? new StdioClientTransport({ command: process.execPath, args: [CLI], cwd: root, env: { ...env, PROGRESSOR_ROOT: root }, stderr: "ignore" })
+    const transport = old || forward
+      ? new StdioClientTransport({ command: process.execPath, args: old ? [CLI, "serve"] : [CLI], cwd: root, env: { ...env, PROGRESSOR_ROOT: root }, stderr: "ignore" })
       : new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp?root=${encodeURIComponent(root)}`));
     await client.connect(transport);
     clients.push(client);
-    if (old) children.push({ pid: transport.pid, kill: () => {} });
+    if (old || forward) children.push({ pid: transport.pid, kill: () => {} });
     await client.callTool({ name: "add_goal", arguments: { title: `Memory check ${i}`, claim: true, allow_duplicate: true, tasks: [{ title: "A step", estimate: "1h" }] } });
     await client.callTool({ name: "get_status", arguments: {} });
   }
@@ -114,7 +116,7 @@ try {
 
   const ours = new Set(children.map((c) => c.pid).filter(Boolean));
   const report = memoryReport(progressorProcesses(listProcesses().filter((p) => ours.has(p.pid))));
-  console.log(`${old ? "Old way (a server per chat)" : "Shared process"}, ${chats} chats:`);
+  console.log(`${old ? "Old way (a server per chat)" : forward ? "Shared process, chats through the stdio forwarder" : "Shared process"}, ${chats} chats:`);
   console.log(describeReport(report));
   await finish(report.verdict === "fits" ? 0 : 1);
 } catch (e) {
