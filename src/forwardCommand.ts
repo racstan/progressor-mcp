@@ -16,11 +16,12 @@ export function forwardRoot(env: Record<string, string | undefined>, cwd: string
   return unsafeRoot(folder, { home: homedir(), systemRoot: env.SystemRoot, platform }) ? undefined : folder;
 }
 
+const CLI = () => fileURLToPath(new URL("./cli.js", import.meta.url));
+
 /** Starts the background dashboard (`progressor-mcp daemon start`) and waits until it serves chats. */
 async function startHub(port: number): Promise<boolean> {
-  const cli = fileURLToPath(new URL("./cli.js", import.meta.url));
   await new Promise<void>((done) => {
-    const child = spawn(process.execPath, [cli, "daemon", "start"], { stdio: "ignore", windowsHide: true });
+    const child = spawn(process.execPath, [CLI(), "daemon", "start"], { stdio: "ignore", windowsHide: true });
     child.on("exit", () => done());
     child.on("error", () => done());
   });
@@ -40,4 +41,18 @@ export async function forwardFromStdio(): Promise<"ended" | "no hub"> {
     root: forwardRoot(process.env, process.cwd()),
     startHub: () => startHub(port),
   });
+}
+
+/**
+ * At the start of a chat (the SessionStart hook, which Claude Code runs only as a command): when the
+ * project uses the shared process and none answers, starts it in the background, so the chat's MCP
+ * connection (which Claude Code retries) and the http hooks find it. Never waits for it.
+ */
+export async function ensureHubFor(folder: string | undefined, env: Record<string, string | undefined>): Promise<void> {
+  if (!folder || env.PROGRESSOR_DASHBOARD === "off" || env.PROGRESSOR_CONTAINER) return;
+  const { usesSharedProcess } = await import("./init.js");
+  if (!usesSharedProcess(folder, homedir())) return;
+  const port = env.PROGRESSOR_PORT ? Number(env.PROGRESSOR_PORT) : DEFAULT_PORT;
+  if (await hubServesMcp(port, undefined, 500)) return;
+  spawn(process.execPath, [CLI(), "daemon", "start"], { stdio: "ignore", windowsHide: true, detached: true }).unref();
 }

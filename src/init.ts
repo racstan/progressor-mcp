@@ -15,6 +15,36 @@ export interface Launch {
   hook: string;
   /** On Windows, the entry Claude Code needs on this computer; it goes in Claude Code's local settings. */
   local?: { command: string; args: string[] };
+  /**
+   * The shared process's address, such as http://localhost:4747: the prompt and stop hooks post to it
+   * (Claude Code http hooks), so no Node process starts for every message (memory rule s11).
+   */
+  hub: string;
+}
+
+/** The dashboard's port for launchFor, when PROGRESSOR_PORT names another than 4747. */
+export const hubPort = (env: Record<string, string | undefined>): { port?: number } => {
+  const port = Number(env.PROGRESSOR_PORT);
+  return Number.isInteger(port) && port > 0 ? { port } : {};
+};
+
+/**
+ * Whether Claude Code in this folder uses the shared process: its prompt hook posts to it, or its
+ * MCP entry connects to it over HTTP. Then a chat starting there starts the shared process if needed.
+ */
+export function usesSharedProcess(root: string, home: string): boolean {
+  const http = (h: any) => h?.type === "http" && /\/hook\/prompt$/.test(String(h.url));
+  for (const [dir, file] of [[root, SETTINGS_FILE], [root, LOCAL_SETTINGS_FILE], [home, join(".claude", "settings.json")]] as const) {
+    const settings = readSettings(dir, file);
+    if (settings === "unreadable" || !settings) continue;
+    const entries: any[] = Array.isArray(settings.hooks?.UserPromptSubmit) ? settings.hooks.UserPromptSubmit : [];
+    if (entries.some((e) => Array.isArray(e?.hooks) && e.hooks.some(http))) return true;
+  }
+  try {
+    return readJson(root, MCP_FILE)?.mcpServers?.[SERVER_NAME]?.type === "http";
+  } catch {
+    return false;
+  }
 }
 
 /** Started through npx when the running script sits in npm's npx cache. */
@@ -33,12 +63,25 @@ export const startedViaUvx = (env: NodeJS.ProcessEnv = process.env) => env.PROGR
  * wrapped one goes in Claude Code's local settings for this folder, which win over .mcp.json and
  * stay on this computer. Hooks run in a shell, so they need no wrapper.
  */
-export function launchFor({ viaNpx, viaUvx = false, platform, installed = false }: { viaNpx: boolean; viaUvx?: boolean; platform: NodeJS.Platform; installed?: boolean }): Launch {
+export function launchFor({
+  viaNpx,
+  viaUvx = false,
+  platform,
+  installed = false,
+  port = 4747,
+}: {
+  viaNpx: boolean;
+  viaUvx?: boolean;
+  platform: NodeJS.Platform;
+  installed?: boolean;
+  /** The dashboard's port (PROGRESSOR_PORT, else 4747). */
+  port?: number;
+}): Launch {
   const base = viaUvx ? ["uvx", "progressor-mcp"] : viaNpx ? ["npx", "-y", "progressor-mcp"] : ["progressor-mcp"];
   // A hook runs on every message: npx spends about two seconds looking the package up each time, so
   // the installed program runs it when there is one (installedProgram), whatever started the server.
   const hookBase = viaNpx && !viaUvx && installed ? ["progressor-mcp"] : base;
-  const launch: Launch = { server: { command: base[0]!, args: base.slice(1) }, hook: `${hookBase.join(" ")} hook` };
+  const launch: Launch = { server: { command: base[0]!, args: base.slice(1) }, hook: `${hookBase.join(" ")} hook`, hub: `http://localhost:${port}` };
   // uvx is a real program, not an npm launcher script, so Windows starts it without cmd /c.
   if (platform === "win32" && !viaUvx) launch.local = { command: "cmd", args: ["/c", ...base] };
   return launch;
@@ -243,9 +286,22 @@ function readSettings(dir: string, file: string): Json | undefined | "unreadable
   }
 }
 
-/** A hook entry that runs one of Progressor's hook commands, whichever way it starts Progressor. */
+/** A hook entry that runs one of Progressor's hook commands, whichever way it starts Progressor, or posts to its http hook. */
 const isProgressorHook = (h: any, event: string) =>
-  typeof h?.command === "string" && new RegExp(`progressor-mcp(@\\S+)? hook ${event}\\b`).test(h.command);
+  (typeof h?.command === "string" && new RegExp(`progressor-mcp(@\\S+)? hook ${event}\\b`).test(h.command)) ||
+  (h?.type === "http" && typeof h.url === "string" && new RegExp(`^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?/hook/${event}$`).test(h.url));
+
+/**
+ * The hook entry init writes for an event. SessionStart stays a command (Claude Code runs only command
+ * hooks there), which also starts the shared process when it isn't running; the others post to it.
+ */
+export function hookEntry(launch: Launch, event: keyof typeof HOOKS): Json {
+  const name = HOOKS[event];
+  return event === "SessionStart" ? { type: "command", command: `${launch.hook} ${name}` } : { type: "http", url: `${launch.hub}/hook/${name}`, timeout: 10 };
+}
+
+/** How a hook entry is said in the list of changes. */
+const hookSaid = (h: Json) => (h.type === "http" ? `posting to ${h.url}` : String(h.command));
 
 /** Whether a settings file has both of Progressor's hooks; false for one that is missing, "unreadable" when it can't be parsed. */
 function hasHooks(dir: string, file: string): boolean | "unreadable" {
@@ -340,16 +396,16 @@ export function planInit(root: string, launch: Launch, { server = true }: { serv
   const hooks: Json = { ...(settings.hooks ?? {}) };
   const edits: string[] = [];
   for (const [event, name] of Object.entries(HOOKS)) {
-    const command = `${launch.hook} ${name}`;
+    const wanted = hookEntry(launch, event as keyof typeof HOOKS);
     const entries: any[] = Array.isArray(hooks[event]) ? hooks[event] : [];
     const ours = entries.flatMap((e) => (Array.isArray(e?.hooks) ? e.hooks : [])).filter((h: any) => isProgressorHook(h, name));
-    if (ours.length === 1 && ours[0].command === command) continue;
+    if (ours.length === 1 && JSON.stringify(ours[0]) === JSON.stringify(wanted)) continue;
     // Drop any older Progressor hook (say, an npx one) and add the current one.
     const kept = entries
       .map((e) => (Array.isArray(e?.hooks) ? { ...e, hooks: e.hooks.filter((h: any) => !isProgressorHook(h, name)) } : e))
       .filter((e) => !Array.isArray(e?.hooks) || e.hooks.length > 0);
-    hooks[event] = [...kept, { hooks: [{ type: "command", command }] }];
-    edits.push(`${ours.length > 0 ? "update" : "add"} the ${event} hook (${command})`);
+    hooks[event] = [...kept, { hooks: [wanted] }];
+    edits.push(`${ours.length > 0 ? "update" : "add"} the ${event} hook (${hookSaid(wanted)})`);
   }
   if (edits.length > 0) changes.push(change(root, SETTINGS_FILE, edits.join("; "), text({ ...settings, hooks })));
 

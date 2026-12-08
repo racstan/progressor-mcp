@@ -18,6 +18,18 @@ if (process.argv[2] === "--version" || process.argv[2] === "-v") {
   for await (const chunk of process.stdin) input += chunk;
   const out = runHook({ event: process.argv[3], input, env: process.env });
   if (out) process.stdout.write(`${out}\n`);
+  if (process.argv[3] === "session-start") {
+    // a chat starting in a project that uses the shared process starts it if needed (forwardCommand.ts)
+    const { ensureHubFor } = await import("./forwardCommand.js");
+    let folder = process.env.CLAUDE_PROJECT_DIR;
+    try {
+      const cwd = (JSON.parse(input) as { cwd?: unknown }).cwd;
+      if (!folder && typeof cwd === "string") folder = cwd;
+    } catch {
+      // no folder from the input
+    }
+    await ensureHubFor(folder, process.env).catch(() => undefined);
+  }
 } else if (process.argv[2] === "init") {
   const { runInitCommand } = await import("./initCommand.js");
   process.exit(await runInitCommand(process.argv.slice(3)));

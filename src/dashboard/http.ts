@@ -328,6 +328,10 @@ const MARKS: Record<string, HandResult> = { works: "works", "doesn't work": "doe
 const MAX_MARK_BODY = 4096;
 /** A message is at most MAX_MESSAGE characters, which JSON can make a few times bigger. */
 const MAX_TALK_BODY = 16_384;
+/** A hook's JSON from Claude Code: the prompt is in it, which can be long. */
+const MAX_HOOK_BODY = 4 * 1_048_576;
+/** The hooks Claude Code may post (init.ts), by the name in the address, with the event name its answer gives. */
+const HOOK_EVENTS: Record<string, string> = { "session-start": "SessionStart", prompt: "UserPromptSubmit", stop: "Stop" };
 /** A wish has no length limit, so what is sent for one may be large (this is only a guard against runaway requests). */
 const MAX_WISH_BODY = 8 * 1024 * 1024;
 /** How much of a long wish is quoted to the AI in the message that tells it of the wish. */
@@ -1287,6 +1291,11 @@ class Hub {
       if (fromNetwork) return json(res, 403, { error: "AI apps connect to Progressor on this computer only." });
       return void this.mcp(req, res, url);
     }
+    const hooked = /^\/hook\/([a-z-]+)$/.exec(path);
+    if (hooked && req.method === "POST") {
+      if (fromNetwork || req.headers.origin !== undefined) return json(res, 403, { error: "Only Claude Code on this computer sends hooks." });
+      return void this.hook(req, res, hooked[1]!);
+    }
     const opened = /^\/api\/projects\/([^/]+)\//.exec(path);
     if (opened && req.method === "GET" && !isCrossSite(req)) this.viewed(decodeURIComponent(opened[1]!));
     if (runFeatureRoute(featureRoutes, req, res, url, this.hubContext())) return;
@@ -1379,6 +1388,25 @@ class Hub {
     } catch (e) {
       if (e instanceof URIError) throw e; // answered 400 by handle
       return json(res, 500, { error: (e as Error).message });
+    }
+  }
+
+  /**
+   * A Claude Code http hook (memory rule s11): what `progressor-mcp hook <event>` printed, without a
+   * Node process for every message. The answer is the hook's JSON: the text goes in as context for the AI.
+   */
+  private async hook(req: IncomingMessage, res: ServerResponse, event: string): Promise<void> {
+    const name = HOOK_EVENTS[event];
+    if (!name) return json(res, 404, { error: "No such hook." });
+    try {
+      const input = await readBody(req, MAX_HOOK_BODY);
+      if (input === undefined) return json(res, 200, {});
+      const { runHook } = await import("../hooks.js");
+      const text = runHook({ event, input, env: { PROGRESSOR_REGISTRY: this.registryFile }, shared: true, sessionOf: (pid) => sessionOfProcess(this.serversDir, pid) });
+      return json(res, 200, text && name !== "Stop" ? { hookSpecificOutput: { hookEventName: name, additionalContext: text } } : {});
+    } catch {
+      // a hook never gets in the way of the chat
+      if (!res.headersSent) json(res, 200, {});
     }
   }
 

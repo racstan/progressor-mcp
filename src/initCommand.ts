@@ -11,6 +11,7 @@ import {
   applyChanges,
   desktopConfigs,
   desktopProject,
+  hubPort,
   installedProgram,
   launchFor,
   pickTargets,
@@ -121,7 +122,7 @@ export async function runInitCommand(args: string[]): Promise<number> {
   const remove = args.includes("--remove");
   const noServer = args.includes("--no-server");
   const viaNpx = startedViaNpx();
-  const launch = launchFor({ viaNpx, viaUvx: startedViaUvx(), platform: process.platform, installed: installedProgram(process.env, process.platform) });
+  const launch = launchFor({ viaNpx, viaUvx: startedViaUvx(), platform: process.platform, installed: installedProgram(process.env, process.platform), ...hubPort(process.env) });
   const found = desktopConfigs({ env: process.env, platform: process.platform, home: homedir() });
   const targets = pickTargets(args, found);
   const wantsDesktop = args.includes("--desktop") || args.includes("--all");

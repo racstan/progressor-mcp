@@ -2,7 +2,7 @@
 // without the Agent having to remember get_status. The hook runs as its own short-lived process and
 // reads .progressor/ straight from disk; it has no Session, so it describes every Goal in progress.
 import type { Task } from "./planFile.js";
-import { PROGRESSOR_DIR, Project, type ProjectOverview, type Status } from "./project.js";
+import { PROGRESSOR_DIR, Project, type ProjectOverview, type SessionOf, type Status } from "./project.js";
 import { launcherWarning, onPath } from "./init.js";
 import { promptToldFile, seenFile, takeElsewhereLine, toldChanged } from "./elsewhere.js";
 import { hardFirst, hotfixLine, ruleText } from "./roadmap.js";
@@ -264,6 +264,12 @@ export interface HookRun {
   input: string;
   env: Record<string, string | undefined>;
   isAlive?: (pid: number) => boolean;
+  /**
+   * Run inside the shared process (http hooks, memory rule s11): the Sessions each process runs, from
+   * the process records, and no pid of its own, since the chats there share this process's pid.
+   */
+  sessionOf?: SessionOf;
+  shared?: boolean;
   /** Whether this computer has a command; looked up on PATH unless given. */
   canRun?: (command: string) => boolean;
   /** The time the reminder's ages count from. */
@@ -275,7 +281,8 @@ export interface HookRun {
  * hook's plain stdout to the Agent's context. It never throws: a hook must not get in the way of
  * the session, so anything unexpected prints nothing.
  */
-export function runHook({ event, input, env, isAlive, canRun = (c) => onPath(c, env, process.platform), now = () => new Date() }: HookRun): string {
+export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun = (c) => onPath(c, env, process.platform), now = () => new Date() }: HookRun): string {
+  const session = { id: "hook", pid: shared ? 0 : process.pid };
   try {
     const data = JSON.parse(input) as { cwd?: unknown; hook_event_name?: unknown; transcript_path?: unknown; session_id?: unknown };
     const kind = EVENTS[event ?? String(data.hook_event_name)];
@@ -288,17 +295,17 @@ export function runHook({ event, input, env, isAlive, canRun = (c) => onPath(c, 
     if (placed.worktree) {
       // A helper chat claims nothing: its tokens go to the step its branch is for.
       if (typeof data.transcript_path === "string" && data.transcript_path) {
-        const reader = new Project({ root, session: { id: "hook", pid: process.pid }, isAlive, now, clearStaleClaims: false });
+        const reader = new Project({ root, session, isAlive, sessionOf, now, clearStaleClaims: false });
         reader.collectCost(data.transcript_path, placed.branch ? stepForBranch(reader, placed.branch) : undefined);
       }
       if (kind !== "session-start") return "";
       const global = readGlobal(env.PROGRESSOR_REGISTRY ? globalFileFor(env.PROGRESSOR_REGISTRY) : defaultGlobalFile());
-      const helper = new Project({ root, session: { id: "hook", pid: process.pid }, isAlive, now, clearStaleClaims: false });
+      const helper = new Project({ root, session, isAlive, sessionOf, now, clearStaleClaims: false });
       const text = helperStart(helper, placed.worktree, placed.branch, global);
       return text.length <= MAX_CONTEXT ? text : text.slice(0, MAX_CONTEXT - CUT.length) + CUT;
     }
     // The hook only reads: tidying claims of chats that look closed is the server's job, under its lock.
-    const project = new Project({ root, session: { id: "hook", pid: process.pid }, isAlive, now, clearStaleClaims: false });
+    const project = new Project({ root, session, isAlive, sessionOf, now, clearStaleClaims: false });
     // Token use since the last message, added to the goal and step the chat was on (cost.ts).
     if (typeof data.transcript_path === "string" && data.transcript_path) project.collectCost(data.transcript_path);
     // The end of a reply only counts: Claude Code shows nothing a Stop hook prints.
