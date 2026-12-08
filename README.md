@@ -64,7 +64,7 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
 - **Your AI changed the plan and you want the old one back?**<br>
   **History** keeps every change to the plan, by your AI or by you. **Go back to before this** undoes it, and the undo can be undone too.
 - **The dashboard dies the moment you close the chat?**<br>
-  Turn on the background dashboard and it stays up from the moment you log in, with no AI app open, in about 30 MB of memory.
+  Turn on the background dashboard and it stays up from the moment you log in, with no AI app open. All of Progressor, with the dashboard and your chats together, fits in about 50 MB of memory.
 
 ### Your project is in it for the long run
 
@@ -284,7 +284,7 @@ Tell it what you want to build, as you would anyway: *"Add a login page with Goo
 
 Open **http://localhost:4747** while your AI's app is open (your AI gives you the link). Everything on it is optional: your AI runs the plan by itself, and the page lets you watch and step in when you want to.
 
-**Where it runs.** Usually the dashboard runs inside your AI's app and stops when the last one closes. If you'd like it up all the time, choose **Always, in the background** under Settings › Advanced, or run `progressor-mcp daemon install`: a small process starts when you log in and keeps the dashboard up with no AI app open (it uses about 30 MB of memory). Your AI's sessions share it, and `progressor-mcp daemon uninstall` puts things back. Both ways work the same; neither is needed.
+**Where it runs.** Usually the dashboard runs inside your AI's app and stops when the last one closes. If you'd like it up all the time, choose **Always, in the background** under Settings › Advanced, or run `progressor-mcp daemon install`: a small process starts when you log in and keeps the dashboard up with no AI app open (all of Progressor, with your chats, fits in about 50 MB). Your AI's sessions share it, and `progressor-mcp daemon uninstall` puts things back. Both ways work the same; neither is needed.
 
 **Finding your way**
 

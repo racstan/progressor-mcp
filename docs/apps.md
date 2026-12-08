@@ -37,7 +37,9 @@ claude mcp add --scope user progressor -- progressor-mcp
 
 Then type **/progressor:setup** in any project's chat: your AI adds the hooks, the notes and the empty plan to that folder for you. Use one way or the other, not both, or Claude Code starts two copies.
 
-**On Windows**, `init` uses the right command for you. `.mcp.json` gets the same command on every system, and Claude Code and Claude Desktop are told to start Progressor through `cmd /c` on your computer only, so a project set up on Windows still works on a Mac or Linux. If you add Progressor by hand, put `cmd /c` before the command: `claude mcp add --scope user progressor -- cmd /c progressor-mcp`.
+All your chats share one small background process. `.mcp.json` gets its address (`http://localhost:4747/mcp`), the same on every system. On your computer only, Claude Code gets the same address with the project folder added, so each chat knows its project from the start. If you set up Progressor in a project before 1.7, run `progressor-mcp init` there once more to switch it: an older setup keeps working, but it uses several times the memory. Claude Desktop still starts `progressor-mcp`, through `cmd /c` on Windows, and that command now passes everything on to the shared process.
+
+**On Windows**, `init` uses the right command for you. If you add Progressor by hand, put `cmd /c` before the command: `claude mcp add --scope user progressor -- cmd /c progressor-mcp`.
 
 ## Claude Desktop (the chat app)
 

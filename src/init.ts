@@ -20,7 +20,24 @@ export interface Launch {
    * (Claude Code http hooks), so no Node process starts for every message (memory rule s11).
    */
   hub: string;
+  /**
+   * Whether chats use the shared background process (memory rule s11): .mcp.json connects to it over
+   * HTTP and the prompt and stop hooks post to it. False where there is none (PROGRESSOR_DASHBOARD=off,
+   * a container): each chat starts its own server, as before.
+   */
+  shared: boolean;
+  /** The entry for the shared .mcp.json: the shared process's address, or the command when not shared. */
+  mcp: Json;
 }
+
+/** Whether this computer runs chats through the shared background process (see Launch.shared). */
+export const sharedWanted = (env: Record<string, string | undefined>): boolean => env.PROGRESSOR_DASHBOARD !== "off" && !env.PROGRESSOR_CONTAINER;
+
+/**
+ * The local entry's address for a folder: the shared process's, with the folder in ?root=, so each chat
+ * is tied to its project from its first message (Claude Code keeps the query in an HTTP server's URL).
+ */
+export const localUrl = (launch: Launch, root: string) => `${launch.hub}/mcp?root=${encodeURIComponent(root)}`;
 
 /** The dashboard's port for launchFor, when PROGRESSOR_PORT names another than 4747. */
 export const hubPort = (env: Record<string, string | undefined>): { port?: number } => {
@@ -69,6 +86,7 @@ export function launchFor({
   platform,
   installed = false,
   port = 4747,
+  shared = true,
 }: {
   viaNpx: boolean;
   viaUvx?: boolean;
@@ -76,12 +94,16 @@ export function launchFor({
   installed?: boolean;
   /** The dashboard's port (PROGRESSOR_PORT, else 4747). */
   port?: number;
+  /** Chats use the shared background process (sharedWanted). */
+  shared?: boolean;
 }): Launch {
   const base = viaUvx ? ["uvx", "progressor-mcp"] : viaNpx ? ["npx", "-y", "progressor-mcp"] : ["progressor-mcp"];
   // A hook runs on every message: npx spends about two seconds looking the package up each time, so
   // the installed program runs it when there is one (installedProgram), whatever started the server.
   const hookBase = viaNpx && !viaUvx && installed ? ["progressor-mcp"] : base;
-  const launch: Launch = { server: { command: base[0]!, args: base.slice(1) }, hook: `${hookBase.join(" ")} hook`, hub: `http://localhost:${port}` };
+  const server = { command: base[0]!, args: base.slice(1) };
+  const hub = `http://localhost:${port}`;
+  const launch: Launch = { server, hook: `${hookBase.join(" ")} hook`, hub, shared, mcp: shared ? { type: "http", url: `${hub}/mcp` } : server };
   // uvx is a real program, not an npm launcher script, so Windows starts it without cmd /c.
   if (platform === "win32" && !viaUvx) launch.local = { command: "cmd", args: ["/c", ...base] };
   return launch;
@@ -124,10 +146,23 @@ function localServer(root: string, config: Json | undefined): Json | undefined {
 
 const removeLocal = () => ["mcp", "remove", "--scope", "local", SERVER_NAME];
 
-/** On Windows, registers the wrapped command for this folder in Claude Code's local settings, unless it is there already. */
+/**
+ * The entry for this folder in Claude Code's local settings on this computer, unless it is there
+ * already: with the shared process, its address with this folder's path (localUrl), on every system,
+ * which also replaces the cmd /c entry older setups made on Windows; without it, on Windows only, the
+ * wrapped command.
+ */
 export function planLocal(root: string, launch: Launch, config: Json | undefined): LocalStep | undefined {
-  if (!launch.local) return undefined;
   const current = localServer(root, config);
+  if (launch.shared) {
+    const url = localUrl(launch, root);
+    if (current?.type === "http" && current.url === url) return undefined;
+    return {
+      what: `${current ? "update" : "add"} the "${SERVER_NAME}" MCP server for this folder on this computer, connecting to the shared background process with this folder's path`,
+      commands: [...(current ? [removeLocal()] : []), ["mcp", "add", "--scope", "local", "--transport", "http", SERVER_NAME, url]],
+    };
+  }
+  if (!launch.local) return undefined;
   if (current?.command === launch.local.command && JSON.stringify(current.args ?? []) === JSON.stringify(launch.local.args)) return undefined;
   const how = [launch.local.command, ...launch.local.args];
   return {
@@ -297,7 +332,9 @@ const isProgressorHook = (h: any, event: string) =>
  */
 export function hookEntry(launch: Launch, event: keyof typeof HOOKS): Json {
   const name = HOOKS[event];
-  return event === "SessionStart" ? { type: "command", command: `${launch.hook} ${name}` } : { type: "http", url: `${launch.hub}/hook/${name}`, timeout: 10 };
+  return event === "SessionStart" || !launch.shared
+    ? { type: "command", command: `${launch.hook} ${name}` }
+    : { type: "http", url: `${launch.hub}/hook/${name}`, timeout: 10 };
 }
 
 /** How a hook entry is said in the list of changes. */
@@ -342,6 +379,30 @@ function slowHooksAdvice(root: string, launch: Launch): string | undefined {
 }
 
 /**
+ * A line for the Agent when this project is still set up the old way (a server started for every chat,
+ * or a Node process for every message: memory rule s11) while this computer has the shared process.
+ */
+function oldSetupAdvice(root: string, launch: Launch): string | undefined {
+  if (!launch.shared) return undefined;
+  const settings = readSettings(root, SETTINGS_FILE);
+  const prompts: any[] = settings && settings !== "unreadable" && Array.isArray(settings.hooks?.UserPromptSubmit) ? settings.hooks.UserPromptSubmit : [];
+  const commandHook = prompts.some((e: any) => Array.isArray(e?.hooks) && e.hooks.some((h: any) => isProgressorHook(h, HOOKS.UserPromptSubmit) && typeof h.command === "string"));
+  let server: any;
+  try {
+    server = readJson(root, MCP_FILE)?.mcpServers?.[SERVER_NAME];
+  } catch {
+    // a broken .mcp.json: nothing to switch
+  }
+  const commandServer = typeof server?.command === "string";
+  if (!commandHook && !commandServer) return undefined;
+  const command = `${launch.hook.replace(/ hook$/, "")} init${server === undefined ? " --no-server" : ""}`;
+  return (
+    "This project still starts a Progressor process for every chat or every message, which uses several times the memory of the shared background process. " +
+    `Offer to run \`${command}\` in this folder, which switches it to the shared process.`
+  );
+}
+
+/**
  * A line for the Agent when Claude Code has no Progressor hooks for this folder (in the project's
  * settings, its local settings or the user's), saying how to add them; undefined when they are there.
  * Without the prompt hook, the Developer's dashboard messages reach the Agent only at its next call.
@@ -352,7 +413,7 @@ export function hooksAdvice(root: string, home: string, launch: Launch): string 
     { name: display(LOCAL_SETTINGS_FILE), has: hasHooks(root, LOCAL_SETTINGS_FILE) },
     { name: "your own ~/.claude/settings.json", has: hasHooks(home, SETTINGS_FILE) },
   ];
-  if (found.some((f) => f.has === true)) return slowHooksAdvice(root, launch);
+  if (found.some((f) => f.has === true)) return slowHooksAdvice(root, launch) ?? oldSetupAdvice(root, launch);
   const unreadable = found.filter((f) => f.has === "unreadable").map((f) => f.name);
   if (unreadable.length > 0)
     return `Progressor couldn't read ${unreadable.join(" or ")}, so it can't tell whether its hooks are set up. If Claude Code reads that file fine, ignore this; otherwise fix the file.`;
@@ -386,9 +447,9 @@ export function planInit(root: string, launch: Launch, { server = true }: { serv
 
   const mcp = server ? (readJson(root, MCP_FILE) ?? {}) : {};
   const current = mcp.mcpServers?.[SERVER_NAME];
-  if (server && JSON.stringify(current) !== JSON.stringify(launch.server)) {
-    const next = { ...mcp, mcpServers: { ...(mcp.mcpServers ?? {}), [SERVER_NAME]: launch.server } };
-    const how = [launch.server.command, ...launch.server.args].join(" ");
+  if (server && JSON.stringify(current) !== JSON.stringify(launch.mcp)) {
+    const next = { ...mcp, mcpServers: { ...(mcp.mcpServers ?? {}), [SERVER_NAME]: launch.mcp } };
+    const how = launch.shared ? `connecting to the shared background process at ${launch.mcp.url}` : [launch.server.command, ...launch.server.args].join(" ");
     changes.push(change(root, MCP_FILE, `${current ? "update" : "add"} the "${SERVER_NAME}" MCP server (${how})`, text(next)));
   }
 

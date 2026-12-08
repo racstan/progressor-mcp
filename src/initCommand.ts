@@ -12,6 +12,7 @@ import {
   desktopConfigs,
   desktopProject,
   hubPort,
+  sharedWanted,
   installedProgram,
   launchFor,
   pickTargets,
@@ -109,6 +110,19 @@ function reportCheck(launch: Launch): void {
   );
 }
 
+/**
+ * Chats in a project set up for the shared background process connect to it (memory rule s11), so it
+ * is started now; a login entry made by an older version is written again, for its newer settings.
+ */
+async function readySharedProcess(): Promise<string> {
+  const daemon = await import("./daemonCommand.js");
+  try {
+    return daemon.daemonInstalled() ? await daemon.installDaemon() : await daemon.startDaemon();
+  } catch (e) {
+    return `Couldn't start the background process (${(e as Error).message}). It starts by itself when a chat begins in this folder.`;
+  }
+}
+
 export async function runInitCommand(args: string[]): Promise<number> {
   if (args.includes("--help") || args.includes("-h")) {
     console.log(USAGE);
@@ -122,7 +136,7 @@ export async function runInitCommand(args: string[]): Promise<number> {
   const remove = args.includes("--remove");
   const noServer = args.includes("--no-server");
   const viaNpx = startedViaNpx();
-  const launch = launchFor({ viaNpx, viaUvx: startedViaUvx(), platform: process.platform, installed: installedProgram(process.env, process.platform), ...hubPort(process.env) });
+  const launch = launchFor({ viaNpx, viaUvx: startedViaUvx(), platform: process.platform, installed: installedProgram(process.env, process.platform), shared: sharedWanted(process.env), ...hubPort(process.env) });
   const found = desktopConfigs({ env: process.env, platform: process.platform, home: homedir() });
   const targets = pickTargets(args, found);
   const wantsDesktop = args.includes("--desktop") || args.includes("--all");
@@ -183,6 +197,7 @@ export async function runInitCommand(args: string[]): Promise<number> {
   if (desktopChanges.length > 0) done.push("Claude Desktop is set up to use this folder as its project");
   console.log(`Done: ${done.join(", and ")}.`);
   reportCheck(launch);
+  if (launch.shared && targets.code) console.log(await readySharedProcess());
   if (desktopChanges.length > 0)
     console.log(
       "Quit Claude Desktop completely and open it again. It works on this one project folder; your AI can reach your other projects by naming them in the project parameter.",

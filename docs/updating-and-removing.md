@@ -42,4 +42,4 @@ Progressor also keeps a short list of your projects for the dashboard in a `.pro
 
 ## Working with others
 
-Each person needs Progressor installed once (`npm install -g progressor-mcp`). You can commit `.mcp.json`: the command `init` puts in it works on Windows, macOS and Linux. On Windows, Claude Code also needs `cmd /c` in front of it, so each Windows user runs `progressor-mcp init` once in their copy, which sets that up on their computer only.
+Each person needs Progressor installed once (`npm install -g progressor-mcp`). You can commit `.mcp.json`: the address `init` puts in it works on Windows, macOS and Linux. Each person runs `progressor-mcp init` once in their copy. That tells Claude Code on their computer which folder the project is in, and starts the shared background process.
