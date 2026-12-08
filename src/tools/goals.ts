@@ -1,0 +1,335 @@
+// goals: goals: adding, changing, claiming, releasing and finishing them. One register function so the area can be switched on or off (feature-toggles).
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import * as z from "zod";
+import { registerProject } from "../dashboard/registry.js";
+import { waitsText } from "../dependencies.js";
+import { sayDuration } from "../estimate.js";
+import { type Note, type Task } from "../planFile.js";
+import { HANDED_TO_NEXT } from "../project.js";
+import { type Goal } from "../roadmap.js";
+import { readinessText } from "../readiness.js";
+import { readSettings } from "../settings.js";
+import { everyWords, parseEvery } from "../routines.js";
+import { estimateText, readEstimate, newTasks, newTaskInput, filled, goalId, otherProject, heldGoal, outcome, waitsOnInput } from "./inputs.js";
+import { goalLine, taskLine, elsewhere, formatItem } from "../statusText.js";
+import type { ToolContext } from "./index.js";
+
+export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
+  const { project, options, dashboard, registryFile, settingsFile, status, withNow, doneIn, respondIn, requireAnyFolder, estimatesOf, releaseFor, calibrationLine, goalLookup, unknownWaits, chatsHere, finishedGoalMilestone, finishedGoalRisks, finishedGoalUpkeep } = ctx;
+  server.registerTool(
+    "add_goal",
+    {
+      title: "Add Goal",
+      description:
+        "Add a Goal to the end of the Roadmap, with an Outcome and Tasks that each have a short title, files, a one-line summary and an estimate; tell the Developer the plan in a few plain lines first. claim: true also claims it. A title another Goal has is refused unless allow_duplicate. For finished work, set done on the Goal and every Task.",
+      inputSchema: {
+        title: z.string().trim().min(1).describe("A few words, such as 'Ship OAuth login'."),
+        id: z
+          .string()
+          .optional()
+          .describe("A short ID for refs, such as 'web-ui' (lowercase, digits, dashes); made from the title when left out."),
+        outcome: outcome.optional(),
+        estimate: z
+          .string()
+          .optional()
+          .describe("The whole Goal's estimate, such as '6h', while its Tasks have none; else the sum of its Tasks'."),
+        tasks: z.array(newTaskInput).optional(),
+        allow_duplicate: z.boolean().optional().describe("Add it even if another Goal has the same title."),
+        done: z.boolean().optional().describe("Record a finished Goal; every Task then needs done: true."),
+        claim: z.boolean().optional().describe("Claim it now to start work. With project, only while Settings' 'Work on other projects from any folder' is on."),
+        waits_on: waitsOnInput,
+        release: z
+          .boolean()
+          .optional()
+          .describe("A release goal: it bundles the finished goals no earlier release took; the reply gives the facts for the changelog and version bump."),
+        bundles: z.array(z.string()).optional().describe("For a release goal: the goals it bundles, instead of all unreleased ones."),
+        repeat: z
+          .string()
+          .optional()
+          .describe("Make it recur: 1d, 1w, 2w, 1mo or a weekday (monday); the next is added when due, once the last is finished or dropped."),
+        project: otherProject,
+      },
+    },
+    ({ title, id, outcome, estimate, tasks, allow_duplicate, done, claim, waits_on, release, bundles, repeat, project: wanted }) =>
+      respondIn(wanted, (p) => {
+        if (p !== project && claim && !done) requireAnyFolder();
+        if (repeat !== undefined && !parseEvery(repeat)) throw new Error(`Say how often it comes back: 1d, 1w, 2w, 1mo or a weekday such as monday (not "${repeat}").`);
+        const goal = p.addGoal(title, newTasks(tasks), { id, outcome, estimate: readEstimate(estimate) ?? undefined, allowDuplicate: allow_duplicate, done });
+        if (waits_on?.length) p.setWaitsOn(goal.id, waits_on);
+        let facts = "";
+        if (release || bundles?.length) {
+          const f = releaseFor(p, goal, bundles);
+          p.setRelease(goal.id, f.version ?? "next", f.bundles);
+          // Held release goals show their facts in the status; otherwise the reply carries them.
+          if (!claim || p !== project) facts = `\n${f.text}`;
+        }
+        if (repeat !== undefined) {
+          const r = p.repeatGoal(goal.id, repeat);
+          facts = `\nComes back ${everyWords(r.every)} (routine ${r.id}).${facts}`;
+        }
+        const unknown = waits_on?.length ? unknownWaits(p, goal.id) : [];
+        const n = tasks?.length ?? 0;
+        if (unknown.length > 0) return [`Added Goal ${goal.id} (${goal.ref}) with ${n} Tasks.`, ...unknown].join("\n") + facts;
+        if (p !== project) {
+          const held = claim && !done ? (p.claimGoal(goal.id), ", claimed by this Session") : "";
+          return doneIn(p, (done ? `Recorded finished Goal ${goal.id} (${goal.ref}) with ${n} done Tasks.` : `Added Goal ${goal.id} (${goal.ref}) with ${n} Tasks${held}.`) + facts);
+        }
+        if (done) return `Recorded finished Goal ${goal.id} (${goal.ref}) with ${n} done Tasks.${facts}`;
+        const learned = calibrationLine(p);
+        if (claim) {
+          project.claimGoal(goal.id);
+          return `Added Goal ${goal.id} (${goal.ref}) with ${n} Tasks, claimed by this Session.${facts}${learned ? `\n${learned}` : ""}\n\n${status(true)}`;
+        }
+        const total = goal.estimate ?? (tasks ?? []).reduce((sum, t) => sum + (readEstimate(t.estimate) || 0), 0);
+        return `Added Goal ${goal.id} "${goal.title}" (${goal.ref}): ${n} ${n === 1 ? "step" : "steps"}${total ? `, estimate ${sayDuration(total)}` : ""}. Claim it with claim_goal to work on it.${learned ? `\n${learned}` : ""}${facts}`;
+      }),
+  );
+
+  server.registerTool(
+    "add_hotfix",
+    {
+      title: "Add hotfix",
+      description:
+        "Add a hotfix: a bug the Developer wants fixed before any other work, often from a customer. Pass the report word for word. It goes to the top of the Roadmap with two Tasks (a test that shows the bug, then the fix), and every Session is told until one claims it. claim: true claims it now; otherwise finish your current step first, then claim it.",
+      inputSchema: {
+        report: z.string().min(1).describe("The bug report as written: what goes wrong and how to make it happen."),
+        title: z.string().optional().describe("A few words; the report's first line when left out."),
+        claim: z.boolean().optional().describe("Claim it now. With project, only while Settings' 'Work on other projects from any folder' is on."),
+        project: otherProject,
+      },
+    },
+    ({ report, title, claim, project: wanted }) =>
+      respondIn(wanted, (p) => {
+        if (p !== project && claim) requireAnyFolder();
+        const goal = p.addHotfix(report, { title });
+        if (p !== project) {
+          if (claim) p.claimGoal(goal.id);
+          return doneIn(p, `Added hotfix ${goal.id} (${goal.ref}) at the top of the Roadmap${claim ? ", claimed by this Session" : ""}.`);
+        }
+        if (claim) {
+          project.claimGoal(goal.id);
+          return `Added hotfix ${goal.id} (${goal.ref}), claimed by this Session. Start with t1: a test that shows the bug.\n\n${status(true)}`;
+        }
+        return withNow(`Added hotfix ${goal.id} (${goal.ref}) at the top of the Roadmap. Finish the step you are on, then claim it with claim_goal.`);
+      }),
+  );
+
+  server.registerTool(
+    "update_goal",
+    {
+      title: "Update Goal",
+      description:
+        "Rename a Goal or set its Outcome, estimate, waits_on or for_launch. It needs no Claim; its ID, refs and Plan File stay. To change its Tasks, claim it and use add_tasks, update_task or update_tasks.",
+      inputSchema: {
+        goal: goalId,
+        title: z.string().trim().min(1).optional().describe("The new title."),
+        outcome: outcome.optional().describe("The new Outcome; empty removes it."),
+        estimate: estimateText
+          .optional()
+          .describe("The whole Goal's estimate, such as '6h', covering open Tasks without one; empty removes it."),
+        waits_on: waitsOnInput.describe("Goals it waits on, replacing any (empty: none): IDs here, or <project>/<goal-id>."),
+        for_launch: z
+          .boolean()
+          .optional()
+          .describe("true: needed for the launch (Ready to launch? and launch_readiness count it); false: no longer. Mark them as soon as you know, unasked."),
+        project: otherProject,
+      },
+    },
+    ({ goal, title, outcome, estimate, waits_on, for_launch, project: wanted }) =>
+      respondIn(wanted, (p) => {
+        const g = p.updateGoal(goal, { title, outcome, estimate: readEstimate(estimate) });
+        if (waits_on) p.setWaitsOn(goal, waits_on);
+        if (for_launch !== undefined) p.setForLaunch([goal], for_launch);
+        const item = [formatItem(p.getItem(g.ref), p.schedule(estimatesOf(p))), ...(waits_on?.length ? unknownWaits(p, goal) : [])].join("\n");
+        return p === project ? item : doneIn(p, item);
+      }),
+  );
+
+  server.registerTool(
+    "launch_readiness",
+    {
+      title: "Launch readiness",
+      description:
+        "Answer 'are we ready to launch?': what still stands before the launch or next release, by who it waits on, with serious risks nothing is reducing; the same as the dashboard's Ready to launch? page. It counts the next open release goal's bundle, else goals marked for_launch, else every open goal.",
+      inputSchema: { project: otherProject },
+    },
+    ({ project: wanted }) => respondIn(wanted, (p) => readinessText(p.readiness())),
+  );
+
+  server.registerTool(
+    "move_goal",
+    {
+      title: "Move Goal",
+      description:
+        "Move a Goal right before or after another Goal (give exactly one of before and after). The dashboard lists the Goals that need the Developer in this order too, so put the one they should check first in front.",
+      inputSchema: {
+        goal: goalId,
+        before: z.string().optional().describe("The Goal to move it in front of."),
+        after: z.string().optional().describe("The Goal to move it behind."),
+        project: otherProject,
+      },
+    },
+    ({ goal, before, after, project: wanted }) =>
+      respondIn(wanted, (p) => {
+        const order = ["Goals in order:", ...p.moveGoal(goal, { before, after }).map((g) => goalLine(g))].join("\n");
+        return p === project ? order : doneIn(p, order);
+      }),
+  );
+
+  server.registerTool(
+    "drop_goal",
+    {
+      title: "Drop Goal",
+      description:
+        "Drop a Goal that will not be done, with the reason; its Plan File stays as a record and this Session's Claim is released. Not for a done Goal or one another running Session holds. To drop one Task, use update_tasks (action drop).",
+      inputSchema: {
+        goal: goalId,
+        reason: z.string().min(1).describe("Why the Goal will not be done."),
+        stop_repeating: z.boolean().optional().describe("For a routine's goal: also stop the routine."),
+      },
+    },
+    ({ goal, reason, stop_repeating }) =>
+      respondIn(undefined, () => {
+        const g = project.dropGoal(goal, reason, { stopRepeating: stop_repeating });
+        const routine = g.fromRoutine ? project.roadmap().routine(g.fromRoutine) : undefined;
+        if (stop_repeating && g.fromRoutine) return `Dropped Goal ${g.id}: ${g.reason} It won't come back.`;
+        if (routine) return `Dropped Goal ${g.id}: ${g.reason} Routine ${routine.id} still brings it back ${everyWords(routine.every)} (stop_repeating stops it).`;
+        return `Dropped Goal ${g.id}: ${g.reason}`;
+      }),
+  );
+
+  server.registerTool(
+    "claim_goal",
+    {
+      title: "Claim Goal",
+      description:
+        "Claim a Goal so only this Session works on it; other Goals it holds stay held (then pass goal to the tools that change one). Fails if another running Session holds it. Claiming a done Goal reopens it: its finished Tasks stay done and add_tasks adds to the same list.",
+      inputSchema: {
+        goal: goalId,
+        takeover: z
+          .boolean()
+          .optional()
+          .describe("Take it from another running Session; only when the Developer asks. Not with project."),
+        project: otherProject,
+      },
+    },
+    ({ goal, takeover, project: wanted }) =>
+      respondIn(wanted, (p) => {
+        if (p !== project) {
+          requireAnyFolder();
+          if (takeover) throw new Error("A Goal in another project cannot be taken over from here; it stays with the chat in that project that holds it.");
+          p.claimGoal(goal);
+          const tasks = p.plan(goal).tasks.filter((t) => t.status !== "dropped");
+          return doneIn(p, [`Claimed Goal ${goal} in that project for this Session.`, ...(tasks.length > 0 ? [`Tasks: ${tasks.map((t) => `${taskLine(t)} (${t.status})`).join("; ")}`] : [])].join("\n"));
+        }
+        project.claimGoal(goal, { takeover });
+        // Waiting never stops the work (nothing waits for the Developer); the AI is only told.
+        const waits = readSettings(settingsFile, project.root).dependencies.warnOnClaim ? waitsText(project.waitingOn(goal, goalLookup)) : undefined;
+        return waits ? `Note: Goal ${goal} ${waits}; carry on only where that work isn't needed first.\n\n${status(true)}` : status(true);
+      }),
+  );
+
+  server.registerTool(
+    "start_project",
+    {
+      title: "Start a project's plan",
+      description:
+        "Start a Progressor plan (like init) in a folder that has none, from a chat opened elsewhere, to then work on it with project. The folder must already exist; the reply confirms its full path. Only while Settings' 'Work on other projects from any folder' is on.",
+      inputSchema: { folder: z.string().min(1).describe("The folder's full path, such as /home/me/shop.") },
+    },
+    ({ folder }) =>
+      respondIn(undefined, () => {
+        requireAnyFolder();
+        project.startPlanIn(folder.trim());
+        const entry = registerProject(folder.trim(), registryFile);
+        return `Started a Progressor plan in ${entry.root} (project ${entry.name}). Add Goals to it from here with project: "${entry.name}".`;
+      }),
+  );
+
+  server.registerTool(
+    "release_goal",
+    {
+      title: "Release Goal",
+      description:
+        "Release this Session's Claim on a Goal, leaving it paused for a later Session. With to, hand it over instead: another chat's Session ID (get_status lists them), which then holds it, or 'next' for the next chat whose get_status takes it.",
+      inputSchema: {
+        goal: heldGoal,
+        to: z.string().max(40).optional().describe("A running Session's ID such as 's-1a2b3c', or 'next'. Not with project."),
+        project: otherProject,
+      },
+    },
+    ({ goal: id, to, project: wanted }) =>
+      respondIn(wanted, (p) => {
+        if (p !== project) {
+          if (to?.trim()) throw new Error("A Goal in another project can't be handed to a chat from here; release it without to.");
+          const released = p.releaseGoal(id);
+          return doneIn(p, released ? `Released Goal ${released.id} in that project; it is now paused.` : "Nothing to release.");
+        }
+        if (to?.trim()) {
+          const handed = project.handGoal(id, to, chatsHere().map((c) => ({ session: c.session, pid: c.pid })));
+          return handed.claim?.session === HANDED_TO_NEXT
+            ? `Handed Goal ${handed.id} to the next chat in this project: its get_status takes it. If nobody takes it within a day, it is paused.`
+            : `Handed Goal ${handed.id} to Session ${handed.claim?.session}; it holds it now.`;
+        }
+        const goal = project.releaseGoal(id);
+        return goal ? `Released Goal ${goal.id}; it is now paused.` : "This Session had no Goal to release.";
+      }),
+  );
+
+  server.registerTool(
+    "complete_goal",
+    {
+      title: "Complete Goal",
+      description:
+        "Mark the claimed Goal done and release it, once its Outcome is true and its Tasks are done, released or dropped. While hand tests are unmarked it is released as built and finishes when the last is marked (a failure reopens it with a new Task); unmarked_hand_tests_ok finishes it now, only when the Developer says to. claim_goal reopens it later.",
+      inputSchema: {
+        goal: heldGoal,
+        hand_tests: z.array(z.string()).optional().describe("Things only the Developer can try by hand, saved as hand tests first."),
+        next: z.string().optional().describe("The Goal to claim right after; the completion stands even if that fails."),
+        unmarked_hand_tests_ok: z
+          .boolean()
+          .optional()
+          .describe("Finish despite unmarked hand tests; only when the Developer says to."),
+        project: otherProject,
+      },
+    },
+    ({ goal: id, hand_tests, next, unmarked_hand_tests_ok, project: wanted }) =>
+      respondIn(wanted, (p) => {
+        const tests = filled(hand_tests, "hand test");
+        if (next && p !== project) throw new Error("A Goal on another project's plan cannot be claimed from here; leave out next.");
+        for (const text of tests) p.addHandTest(text, id);
+        const options = { unmarkedHandTests: unmarked_hand_tests_ok };
+        const ev = readSettings(settingsFile, p.root).evidence;
+        const unsaved = ev.record && ev.warnUncommitted && p.goalUncommitted(id) === true;
+        const goal = p.completeGoal(id, options);
+        // The next Goal is claimed after the completion; if that fails, the completion stands.
+        const claimNext = (): string => {
+          if (!next) return "";
+          try {
+            project.claimGoal(next);
+            return `
+
+${status(true)}`;
+          } catch (e) {
+            return `
+Could not claim ${next}: ${(e as Error).message}`;
+          }
+        };
+        const unsavedLine =
+          (unsaved ? ` Warning: some files this goal's steps touched still have changes not saved in git.` : "") + finishedGoalRisks(p, goal.id) + finishedGoalMilestone(p, goal.id) + finishedGoalUpkeep(p);
+        if (goal.status === "testing") {
+          const left = p.plan(goal.id).handTests.filter((h) => h.result === "pending").length;
+          const said =
+            `Goal ${goal.id} is built and waiting on the Developer's hand tests (${left} not marked yet); it is released. ` +
+            "It finishes by itself when they mark the last one, and a failure reopens it with a new Task." + unsavedLine;
+          return p === project
+            ? `${said} Tell the Developer in one plain sentence that "${goal.title}" is built and ${left === 1 ? "one thing is" : `${left} things are`} waiting for them to try${dashboard?.url ? ` at ${dashboard.url}` : " on the dashboard"}.${claimNext()}`
+            : doneIn(p, said);
+        }
+        // A finished release gets its handoff, written by the AI from the facts (handoff.ts).
+        const handoff = goal.release !== undefined && readSettings(settingsFile, p.root).handoffs.afterRelease ? " Then write a handoff for this release with the handoff tool." : "";
+        if (p !== project) return doneIn(p, `Goal ${goal.id} is done.${unsavedLine}${handoff}`);
+        return `Goal ${goal.id} is done.${unsavedLine} Tell the Developer in one plain sentence that "${goal.title}" is finished${dashboard?.url ? `, and that they can see it at ${dashboard.url}` : ""}.${handoff}${claimNext()}`;
+      }),
+  );
+}
