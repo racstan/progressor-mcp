@@ -16,6 +16,7 @@ import { alternativesSection } from "./Alternatives.js";
 import { routinesSection } from "./Routines.js";
 import { backgroundSection } from "./Background.js";
 import { claimsSection } from "./Claims.js";
+import { archiveSection } from "./Archive.js";
 import { costSection } from "./Cost.js";
 import { syncSection } from "./Sync.js";
 import { anyFolderSection, checksSection, homePageSection, updatesSection } from "./Home.js";
@@ -44,6 +45,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   routinesSection,
   alternativesSection,
   claimsSection,
+  archiveSection,
   costSection,
   checksSection,
   anyFolderSection,

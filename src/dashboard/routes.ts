@@ -10,6 +10,7 @@ import { isFromDashboardPage, json, readJsonBody } from "./respond.js";
 import { ntfyRoutes } from "./routes/ntfy.js";
 import { historyRoutes } from "./routes/history.js";
 import { feedRoutes } from "./routes/feed.js";
+import { archiveRoutes } from "./routes/archive.js";
 import { checkupRoutes } from "./routes/checkup.js";
 import { handoffRoutes } from "./routes/handoffs.js";
 import { reportRoutes } from "./routes/reports.js";
@@ -79,6 +80,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...historyRoutes,
   ...feedRoutes,
   ...checkupRoutes,
+  ...archiveRoutes,
   ...handoffRoutes,
   ...routinesRoutes,
   ...calendarRoutes,

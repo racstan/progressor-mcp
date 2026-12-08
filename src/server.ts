@@ -993,11 +993,17 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   const { dashboard, registryFile } = options;
   project.history = (root) => readSettings(settingsFile, root).history;
   project.claims = (root) => readSettings(settingsFile, root).claims;
+  // Archiving by itself pauses while the plan is synced between computers: the archive is not synced.
+  project.archive = (root) => {
+    const s = readSettings(settingsFile, root);
+    return { ...s.archive, enabled: s.archive.enabled && !s.sync.enabled };
+  };
   // Told once per Session: each get_status after that would only repeat it.
   let hooksChecked = false;
   let hooksMissing = false;
   // The plan check-up runs by itself once per Session (see get_status).
   let checkedUp = false;
+  let archivedOnce = false;
   // The reminder about untried things to try: at most one line a day (untried.ts), by the project's clock.
   const remindOnce = oncePerDay(() => project.now());
   const untriedReminder = (): string | undefined => {
@@ -1166,6 +1172,15 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
           checkedUp = true;
           const line = checkupLine(checkUp(project, { repair: settings.autoRepair }));
           if (line) checked = [line];
+        }
+        // Finished goals move into the archive by themselves, once per Session, and are never mentioned.
+        if (!archivedOnce) {
+          archivedOnce = true;
+          try {
+            if (project.archive(project.root).enabled) project.archiveFinished();
+          } catch {
+            // a tidy-up never fails the status
+          }
         }
         const hooks = hooksLine();
         let now: string;

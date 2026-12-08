@@ -697,6 +697,7 @@ class Hub {
           clearStaleClaims: false,
           history: (root) => readSettings(this.settingsFile, root).history,
           claims: (root) => readSettings(this.settingsFile, root).claims,
+          archive: (root) => readSettings(this.settingsFile, root).archive,
         });
         // Live only while the project is in use (an AI chat, or its page open): a live watch keeps the
         // folders open, and Windows then refuses to rename or delete the project folder (watch.ts).

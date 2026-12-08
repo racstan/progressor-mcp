@@ -839,6 +839,21 @@ export async function runCheckup(projectId: string): Promise<CheckupView> {
   return answer.last;
 }
 
+/** How many goals are in the archive (archive.ts); undefined when the server is too old. */
+export const getArchiveCount = async (projectId: string) =>
+  (await getJson<{ archived: number }>(`/api/projects/${encodeURIComponent(projectId)}/archive`))?.archived;
+/** Moves finished goals into the archive now; says what went wrong in words when refused. */
+export async function archiveNow(projectId: string): Promise<{ moved: number; archived: number }> {
+  const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/archive`, {
+    method: "POST",
+    headers: { "x-progressor": "archive", "content-type": "application/json" },
+    body: "{}",
+  });
+  const answer = (await res.json().catch(() => ({}))) as { moved?: number; archived?: number; error?: string };
+  if (!res.ok || answer.moved === undefined) throw new Error(answer.error ?? `The server answered ${res.status}.`);
+  return { moved: answer.moved, archived: answer.archived ?? 0 };
+}
+
 /** A routine that brings a goal back (routines.ts), with its pace in words. */
 export type RoutineView = { id: string; title: string; every: string; words: string; next?: string; outcome?: string; steps: string[]; lastGoal?: string; paused: boolean };
 /** A project's routines, fetched again whenever `version` changes; undefined while loading or when the server is too old. */

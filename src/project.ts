@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import {
@@ -30,6 +30,7 @@ import {
   newPlanFile,
   parsePlanFile,
 } from "./planFile.js";
+import { ARCHIVE_DIR, type ArchivedGoal, archiveFileName, formatArchive, isArchiveFile, parseArchive, withGoal } from "./archive.js";
 import { pause, sweepTempFiles, withLock, withLockAsync } from "./lock.js";
 import { BACKUPS_DIR, FORMAT_FILE, PLAN_FORMAT, formatNote, upgradePlan } from "./planFormat.js";
 import { HISTORY_DIR, type HistoryItem, type HistorySettings, entryChanges, listHistory, recordEntry, restorePlan, tracked } from "./history.js";
@@ -133,6 +134,8 @@ export interface ProjectOptions {
   history?: (root: string) => HistorySettings;
   /** How long a claim whose Session can't be told apart from a reused process lasts with no change (Settings › Claims). */
   claims?: (root: string) => { idleHours: number };
+  /** Whether and when finished goals move to the archive (Settings › Archive); on after 30 days unless set. */
+  archive?: (root: string) => { enabled: boolean; afterDays: number };
 }
 
 /** What going back in the plan's history did (Project.restoreHistory). */
@@ -513,6 +516,9 @@ export class Project {
   /** The history settings for this project (see ProjectOptions.history); read when a change is recorded. */
   history: (root: string) => HistorySettings;
   claims: (root: string) => { idleHours: number };
+  archive: (root: string) => { enabled: boolean; afterDays: number };
+  /** Each archive file's goals as last parsed, so looking up many goals reads each file once. */
+  private archiveParsed = new Map<string, { text: string; goals: ArchivedGoal[] }>();
   /** While a transaction runs: what it is, and each plan file's text before its first write in it. */
   private journal: { label: string; files: Map<string, string | null> } | undefined;
   private swept = false;
@@ -534,6 +540,7 @@ export class Project {
     this.git = options.git ?? realGit;
     this.history = options.history ?? (() => SETTINGS_DEFAULTS.history);
     this.claims = options.claims ?? (() => SETTINGS_DEFAULTS.claims);
+    this.archive = options.archive ?? (() => ({ enabled: true, afterDays: 30 }));
   }
 
   /**
@@ -905,7 +912,7 @@ export class Project {
     for (const g of roadmap.goals) {
       if (g.status !== "paused") continue;
       try {
-        const text = this.readText(this.path("goals", `${g.id}.md`));
+        const text = this.readText(this.path("goals", `${g.id}.md`)) ?? this.archivedEntry(g.id)?.goal.text;
         if (text === undefined) continue;
         const plan = new PlanFile(g.id, parseMarkdown(text));
         if (plan.tasks.length === 0 || plan.openDetour || !plan.tasks.every((t) => FINISHED.includes(t.status))) continue;
@@ -918,7 +925,7 @@ export class Project {
   }
 
   plan(goalId: string): PlanFile {
-    const text = this.readText(this.path("goals", `${goalId}.md`));
+    const text = this.readText(this.path("goals", `${goalId}.md`)) ?? this.archivedEntry(goalId)?.goal.text;
     let plan: PlanFile;
     if (text !== undefined) {
       const doc = parseMarkdown(text);
@@ -1252,9 +1259,108 @@ export class Project {
     }
   }
 
+  // --- archive (archive.ts) -------------------------------------------------
+
+  /** The archive files, oldest year first. */
+  private archiveFiles(): string[] {
+    try {
+      return readdirSync(this.path(ARCHIVE_DIR)).filter(isArchiveFile).sort();
+    } catch {
+      return []; // no archive yet
+    }
+  }
+
+  private archiveGoals(file: string): ArchivedGoal[] {
+    const path = this.path(ARCHIVE_DIR, file);
+    const text = this.readText(path);
+    if (text === undefined) return [];
+    const kept = this.archiveParsed.get(path);
+    if (kept?.text === text) return kept.goals;
+    const goals = parseArchive(text);
+    this.archiveParsed.set(path, { text, goals });
+    return goals;
+  }
+
+  private archivedEntry(goalId: string): { file: string; goal: ArchivedGoal } | undefined {
+    for (const file of this.archiveFiles()) {
+      const goal = this.archiveGoals(file).find((g) => g.id === goalId);
+      if (goal) return { file, goal };
+    }
+    return undefined;
+  }
+
+  /** Takes a goal out of its archive file (the file goes when it is empty); true when it was there. */
+  private removeFromArchive(goalId: string): boolean {
+    const found = this.archivedEntry(goalId);
+    if (!found) return false;
+    const path = this.path(ARCHIVE_DIR, found.file);
+    const rest = this.archiveGoals(found.file).filter((g) => g.id !== goalId);
+    if (rest.length === 0) rmSync(path, { force: true });
+    else this.writeText(path, formatArchive(Number(found.file.slice(0, 4)), rest));
+    this.archiveParsed.delete(path);
+    return true;
+  }
+
+  /** The goals whose plan files are in the archive, with the year file each is in. */
+  archivedGoals(): { id: string; year: number; archivedAt: string }[] {
+    return this.archiveFiles().flatMap((file) => this.archiveGoals(file).map((g) => ({ id: g.id, year: Number(file.slice(0, 4)), archivedAt: g.archivedAt })));
+  }
+
+  /** Puts an archived goal's plan file back into goals/; false when it was not archived. */
+  unarchiveGoal(goalId: string): boolean {
+    return this.transaction("unarchive", () => {
+      const found = this.archivedEntry(goalId);
+      if (!found) return false;
+      const file = this.path("goals", `${goalId}.md`);
+      if (!existsSync(file)) this.writeText(file, found.goal.text);
+      this.removeFromArchive(goalId);
+      return true;
+    });
+  }
+
+  /**
+   * Moves the plan files of goals finished more than `afterDays` ago (30 unless given) into the
+   * archive, and returns their IDs. A goal still held, with a step open, a side trip open or a hand
+   * test unmarked stays. Safe to run any time; the Roadmap line stays, so nothing else changes.
+   */
+  archiveFinished(options: { afterDays?: number } = {}): string[] {
+    const afterDays = options.afterDays ?? this.archive(this.root).afterDays;
+    const cutoff = this.now().getTime() - afterDays * 86_400_000;
+    const moved: string[] = [];
+    return this.transaction("archive", () => {
+      const roadmap = this.roadmap();
+      for (const g of roadmap.goals) {
+        if (g.status !== "done" || g.claim) continue;
+        const file = this.path("goals", `${g.id}.md`);
+        const text = this.readText(file);
+        if (text === undefined) continue;
+        let plan: PlanFile;
+        try {
+          plan = new PlanFile(g.id, parseMarkdown(text));
+        } catch {
+          continue;
+        }
+        if (plan.tasks.length === 0 || plan.openDetour || !plan.tasks.every((t) => FINISHED.includes(t.status)) || plan.handTests.some((h) => h.result === "pending")) continue;
+        const times = plan.tasks.flatMap((t) => (t.finishedAt ? [Date.parse(t.finishedAt)] : [])).filter(Number.isFinite);
+        const finished = times.length > 0 ? Math.max(...times) : g.updated?.at ? Date.parse(g.updated.at) : NaN;
+        if (!Number.isFinite(finished) || finished > cutoff) continue;
+        const year = new Date(finished).getUTCFullYear();
+        const archive = this.path(ARCHIVE_DIR, archiveFileName(year));
+        const goals = withGoal(this.archiveGoals(archiveFileName(year)), { id: g.id, archivedAt: this.now().toISOString(), text });
+        this.writeText(archive, formatArchive(year, goals));
+        this.journalBefore(file);
+        rmSync(file, { force: true });
+        moved.push(g.id);
+      }
+      return moved;
+    });
+  }
+
   private savePlan(plan: PlanFile): void {
     plan.assignMissingIds();
     const file = this.path("goals", `${plan.goalId}.md`);
+    // a change to an archived goal brings it back into goals/ (the live file wins from now on)
+    if (!existsSync(file)) this.removeFromArchive(plan.goalId);
     this.writeText(file, stampDates(plan.toString(), this.readText(file), PLAN_DATES, this.now(), this.actor));
   }
 
