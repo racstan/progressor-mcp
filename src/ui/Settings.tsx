@@ -89,7 +89,7 @@ export function Settings({ ctx, page, onPage }: { ctx: SettingsContext; page: st
   };
   return (
     <div className="page wide settings-page">
-      <h1 className="page-title">Settings · {current.title}</h1>
+      <h1 className="page-title">Settings Â· {current.title}</h1>
       <p className="page-sub">Everything here is optional: Progressor and your AI work the same if you never open this page.</p>
       <div className={`settings-layout ${folded ? "folded" : ""}`}>
         <div className="settings-side">
