@@ -57,3 +57,26 @@ export function pagesOff(switches: Partial<FeatureSwitches>): string[] {
 export function pageShown(switches: Partial<FeatureSwitches> | undefined, page: string): boolean {
   return !switches || !pagesOff(switches).includes(page);
 }
+
+/** One-click presets for the switches. Full is everything on (today's default); Lite keeps only the core tools. */
+export const PRESETS = [
+  { id: "lite", name: "Lite", blurb: "Just the plan itself: goals, steps, notes, hand tests and rules. Every optional feature is off, so your AI reads the least.", off: FEATURES.map((f) => f.id) as FeatureId[] },
+  { id: "standard", name: "Standard", blurb: "Everything for a normal project. Risks, Ready to launch? and Shared things are off; they matter mostly for teams and releases.", off: ["risks", "readiness", "resources"] as FeatureId[] },
+  { id: "full", name: "Full", blurb: "Every feature on.", off: [] as FeatureId[] },
+] as const;
+export type PresetId = (typeof PRESETS)[number]["id"];
+
+/** The switches a preset sets, every feature named. */
+export function presetSwitches(id: PresetId): FeatureSwitches {
+  const preset = PRESETS.find((p) => p.id === id)!;
+  return Object.fromEntries(FEATURE_IDS.map((f) => [f, !(preset.off as readonly string[]).includes(f)])) as FeatureSwitches;
+}
+
+/** Which preset the switches match exactly, or "custom" when a single switch differs. */
+export function currentPreset(switches: Partial<FeatureSwitches>): PresetId | "custom" {
+  for (const p of PRESETS) {
+    const want = presetSwitches(p.id);
+    if (FEATURE_IDS.every((f) => isOn(switches, f) === want[f])) return p.id;
+  }
+  return "custom";
+}

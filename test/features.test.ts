@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CORE_TOOLS, FEATURES, offTools, pagesOff } from "../src/features.js";
+import { CORE_TOOLS, FEATURES, PRESETS, currentPreset, offTools, pagesOff, presetSwitches } from "../src/features.js";
 import { Project } from "../src/project.js";
 import { createServer, settingsWatchCount } from "../src/server.js";
 import { SETTINGS_DEFAULTS, readSettings, writeSettings } from "../src/settings.js";
@@ -89,5 +89,33 @@ describe("watching the settings file", () => {
     expect(settingsWatchCount(file)).toBe(before + 3);
     for (const s of servers) await s.close();
     expect(settingsWatchCount(file)).toBe(before);
+  });
+});
+
+describe("presets", () => {
+  it("Full is everything on, which is the default, and Lite leaves only the core tools", () => {
+    expect(presetSwitches("full")).toEqual(SETTINGS_DEFAULTS.features);
+    expect(Object.values(presetSwitches("lite")).every((v) => v === false)).toBe(true);
+    expect(offTools(presetSwitches("lite")).size).toBe(FEATURES.flatMap((f) => f.tools).length);
+  });
+
+  it("Standard sits between: some off, some on", () => {
+    const on = Object.values(presetSwitches("standard"));
+    expect(on).toContain(true);
+    expect(on).toContain(false);
+  });
+
+  it("names the preset the switches match, and Custom after any single change", () => {
+    expect(currentPreset(SETTINGS_DEFAULTS.features)).toBe("full");
+    expect(currentPreset({})).toBe("full");
+    for (const p of PRESETS) expect(currentPreset(presetSwitches(p.id))).toBe(p.id);
+    expect(currentPreset({ ...presetSwitches("lite"), history: true })).toBe("custom");
+    expect(currentPreset({ ...presetSwitches("standard"), risks: true })).toBe("custom");
+  });
+
+  it("saves a whole preset to the settings file in one go", () => {
+    const file = join(tempDir("progressor-set-"), "settings.json");
+    writeSettings(file, "features", presetSwitches("lite"));
+    expect(currentPreset(readSettings(file).features)).toBe("lite");
   });
 });
