@@ -1801,3 +1801,9 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .bars.daily .bar-col .d { font-size: 11px; }
 /* a long number above the tallest bar must not make its column wider than the others (it widened and shifted that bar): centred on the bar, running over both sides */
 .bar-col .n { display: flex; justify-content: center; white-space: nowrap; }
+/* AI usage page: the limit warning is told apart by weight and border, not colour. */
+.usage-limit { margin: var(--s3) 0; padding: var(--s3) var(--s4); border: 2px solid var(--line-strong); border-radius: var(--r); font-weight: 500; }
+.usage-limit.near { border-width: 4px; font-weight: 600; }
+.usage-limit.over { border-width: 4px; border-style: double; font-weight: 700; }
+.list-row.static { cursor: default; }
+.list-row.static:hover { background: none; }

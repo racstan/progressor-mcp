@@ -27,6 +27,7 @@ export const FEATURES = [
   { id: "hotfixes", name: "Hotfixes", blurb: "Urgent bugs fixed before anything else.", tools: ["add_hotfix"], pages: ["hotfix"] },
   { id: "talk", name: "Talking with your AI", blurb: "Messages, questions and answers between you and your AI on the dashboard.", tools: ["ask_developer", "reply_to_developer"], pages: ["talk"] },
   { id: "pictures", name: "Pictures and reports", blurb: "Screenshots and written reports attached to steps and hand tests.", tools: ["attach_picture", "attach_report"], pages: [] },
+  { id: "usage", name: "AI usage", blurb: "How much AI you use, by day, project and model, read from your AI app's logs on this computer.", tools: [], pages: ["usage"] },
   { id: "resources", name: "Shared things", blurb: "Locks so two chats don't use a one-at-a-time thing together.", tools: ["resource"], pages: [] },
 ] as const satisfies readonly Feature[];
 

@@ -168,3 +168,11 @@ describe("Settings sub pages", async () => {
     expect(initialRoute("#/settings/plan", "p")).toEqual({ page: "settings", settingsPage: "plan" });
   });
 });
+
+describe("the AI usage page", () => {
+  it("has its own address and title, and belongs to no one project", () => {
+    expect(routeFromHash("#/usage")).toEqual({ page: "usage" });
+    expect(PAGE_TITLE.usage).toBe("AI usage");
+    expect(everyProjectPage("usage")).toBe(true);
+  });
+});

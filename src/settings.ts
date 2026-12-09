@@ -50,7 +50,7 @@ const SCHEMA = {
   // Finished goals older than afterDays move their plan file into .progressor/archive/ by themselves (archive.ts).
   archive: z.object({ enabled: flag, afterDays: count }),
   // Prices per million tokens, to show what goals cost in money (cost.ts); 0 shows tokens only.
-  cost: z.object({ inputPrice: z.number().min(0).max(1000), outputPrice: z.number().min(0).max(1000) }),
+  cost: z.object({ inputPrice: z.number().min(0).max(1000), outputPrice: z.number().min(0).max(1000), monthlyLimit: z.number().min(0).max(1_000_000) }),
   // Looking up pull requests and CI checks for goals and steps (ci.ts); off asks git, gh and the network nothing.
   ci: z.object({ enabled: flag }),
   // Asking npm once a day whether a newer Progressor is out (updateCheck.ts); off asks nothing.
@@ -92,7 +92,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   handoffs: { afterRelease: true, keep: 50 },
   claims: { idleHours: 24 },
   archive: { enabled: true, afterDays: 30 },
-  cost: { inputPrice: 0, outputPrice: 0 },
+  cost: { inputPrice: 0, outputPrice: 0, monthlyLimit: 0 },
   ci: { enabled: true },
   updates: { check: true },
   sync: { enabled: false, repo: "", talk: false, projects: [] },

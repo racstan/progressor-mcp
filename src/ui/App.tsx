@@ -45,6 +45,7 @@ import { SettingsNotice } from "./SettingsNotice.js";
 import { UpdateNotice } from "./UpdateNotice.js";
 import { pageShown } from "../features.js";
 import { StuckPage } from "./StuckPage.js";
+import { UsagePage } from "./UsagePage.js";
 import { canPopUp, editorName } from "./settings/Look.js";
 import type { SettingsContext, Theme } from "./settings/index.js";
 import { StepKey } from "./StepKey.js";
@@ -553,6 +554,8 @@ export function App() {
     <AllStatsPage onOpenProject={(id) => { pickProject(id); openPage("dashboard"); }} onOpenGoal={(id, goal) => pickProject(id, goal)} version={overview} />
   ) : page === "stuck" ? (
     <StuckPage overview={overview} questions={shown("talk")} onOpen={pickProject} />
+  ) : page === "usage" ? (
+    <UsagePage version={overview} onOpenSettings={() => openSettings("plan")} />
   ) : page === "rules" || page === "computer" || page === "me" ? (
     <EverywherePage page={page} />
   ) : error && !projects ? (
@@ -792,6 +795,11 @@ export function App() {
                 <button className="side-link" aria-current={page === "stuck"} onClick={() => openPage("stuck")} title="Everything that waits across all your projects, oldest first">
                   <Icon name="warning" /> {PAGE_TITLE.stuck}
                 </button>
+                {shown("usage") && (
+                  <button className="side-link" aria-current={page === "usage"} onClick={() => openPage("usage")} title="How much AI you use, by day, project and model, with the money it costs">
+                    <Icon name="chart" /> {PAGE_TITLE.usage}
+                  </button>
+                )}
                 <button className="side-link" aria-current={page === "statistics"} onClick={() => openPage("statistics")} title="Time worked, steps per day, estimates and side trips across all your projects">
                   <Icon name="chart" /> {PAGE_TITLE.statistics}
                 </button>

@@ -1,0 +1,93 @@
+import { useEffect, useState } from "react";
+import { moneyWords, tokenWords } from "../costWords.js";
+import type { UsageTotal, UsageView } from "../usage.js";
+import { getJson } from "./data.js";
+import { Loading } from "./Loading.js";
+
+type Shown = UsageView | { off: true };
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dayWords = (day: string) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
+
+/** "$3.40 · 1.2M tokens", with "+" when some of it could not be priced. */
+function totalWords(t: UsageTotal): string {
+  const money = t.cost > 0 ? `${moneyWords(t.cost)}${t.unpriced ? "+" : ""}` : t.unpriced ? "no price known" : "$0.00";
+  return `${money} · ${tokenWords(t.tokens)}`;
+}
+
+/** What the limit warning says, in plain words; none when no limit is set. */
+export function limitWords(limit: NonNullable<UsageView["limit"]>): string {
+  const of = `${moneyWords(limit.spent)} of your ${moneyWords(limit.amount)} monthly limit`;
+  return limit.state === "over" ? `Over the limit: you have used ${of}.` : limit.state === "near" ? `Getting close: you have used ${of} (${limit.percent}%).` : `Within the limit: ${of} (${limit.percent}%).`;
+}
+
+/**
+ * How much AI you use, across every project on this computer: today, this week and this month, spend
+ * over the last 30 days, and this month by project and by model. Read from your AI app's own logs on
+ * this computer (usage.ts); the money is an estimate from published prices. Read only.
+ */
+export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpenSettings: () => void }) {
+  const [view, setView] = useState<Shown | null>();
+  useEffect(() => {
+    let alive = true;
+    getJson<Shown>("/api/usage")
+      .then((v) => alive && setView(v ?? null))
+      .catch(() => alive && setView(null));
+    return () => {
+      alive = false;
+    };
+  }, [version]);
+  const money = view && !("off" in view) ? Math.max(1e-9, ...view.byDay.map((d) => d.cost)) : 1;
+  return (
+    <div className="page stats usage">
+      <h1 className="page-title">AI usage</h1>
+      <p className="page-sub">How much AI you use, by day, project and model, read from your AI app's own logs on this computer. Nothing leaves it. Money is an estimate from published prices.</p>
+      {view === undefined ? (
+        <Loading size="card" />
+      ) : view === null ? (
+        <p className="quiet">The usage could not be loaded. Try Refresh.</p>
+      ) : "off" in view ? (
+        <p className="empty">AI usage is switched off. You can switch it back on under Settings, Features.</p>
+      ) : view.since === undefined ? (
+        <p className="empty">No AI usage found yet. It appears here once your AI app has logs on this computer.</p>
+      ) : (
+        <>
+          {view.limit ? (
+            <p className={`usage-limit ${view.limit.state}`} role="status">
+              {limitWords(view.limit)}
+              <span className="progress"><span className="bar"><i style={{ width: `${Math.min(100, view.limit.percent)}%` }} /></span></span>
+            </p>
+          ) : (
+            <p className="quiet">
+              Want a warning before a month gets expensive? <button className="link" onClick={onOpenSettings}>Set a monthly limit in Settings</button>.
+            </p>
+          )}
+          <div className="stat-tiles">
+            {([["Today", view.today], ["Last 7 days", view.week], ["This month", view.month]] as const).map(([label, t]) => (
+              <div key={label} className="stat-tile"><div className="v">{t.cost > 0 ? moneyWords(t.cost) : tokenWords(t.tokens)}</div><div className="l">{label}</div><div className="s">{totalWords(t)}</div></div>
+            ))}
+          </div>
+          <section className="section">
+            <h2>Last 30 days</h2>
+            <div className="bars" style={{ "--bar-days": 30 } as React.CSSProperties}>
+              {view.byDay.map((d, i) => (
+                <div key={d.day} className={`bar-col ${i === view.byDay.length - 1 ? "today" : ""}`} data-tip={`${i === view.byDay.length - 1 ? "Today" : dayWords(d.day)}: ${totalWords(d)}`}>
+                  <div className="track"><div className="bar" data-empty={d.tokens === 0 ? "" : undefined} style={{ height: `${Math.max(2, ((d.cost > 0 ? d.cost : d.tokens ? 0.02 : 0) / money) * 100)}%` }} /></div>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="section">
+            <h2>This month by project</h2>
+            <ul className="list">{view.byProject.map((p) => <li key={p.key}><div className="list-row static"><span className="t">{p.name}</span><span className="end">{totalWords(p)}</span></div></li>)}</ul>
+          </section>
+          <section className="section">
+            <h2>This month by model</h2>
+            <ul className="list">{view.byModel.map((m) => <li key={m.model}><div className="list-row static"><span className="t">{m.model}</span><span className="end">{totalWords(m)}</span></div></li>)}</ul>
+          </section>
+          <p className="quiet">Counting from {dayWords(view.since)}. Each goal's own tokens are on the goal's page. A model Progressor has no price for uses the prices under Settings, What goals cost; without them it shows tokens only (a + after money means some was left out).</p>
+        </>
+      )}
+    </div>
+  );
+}
