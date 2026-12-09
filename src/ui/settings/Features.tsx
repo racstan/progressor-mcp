@@ -10,7 +10,7 @@ function Features({ ctx }: { ctx: SettingsContext }) {
   return (
     <>
       <p className="hint">Everything is on until you say otherwise. Switch off what you don't use: its pages disappear from this dashboard and your AI reads less. Your plan and its data stay, and switching a feature on again brings it back.</p>
-      <div className="option" role="radiogroup" aria-label="Preset">
+      <div className="presets" role="radiogroup" aria-label="Preset">
         {PRESETS.map((p) => (
           <label key={p.id} className="option">
             <input type="radio" name="feature-preset" checked={now === p.id} onChange={() => void ctx.save("features", presetSwitches(p.id)).catch((e: Error) => ctx.toast(e.message))} />
