@@ -479,7 +479,10 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   // The risks list (risks.ts) is the AI's to keep: a project without one is nudged once per chat, and
   // serious risks nothing is reducing are named in get_status until a goal is linked or they change.
   let riskNudged = false;
+  /** Whether a feature's tool is switched off in Settings (features.ts): nothing then suggests it to the AI. */
+  const toolOff = (tool: string) => offNow().has(tool);
   const riskReminder = (): string | undefined => {
+    if (toolOff("save_risk")) return undefined;
     try {
       const risks = project.risks();
       if (risks.length === 0) {
@@ -500,6 +503,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   // chat, and get_status names the milestone being worked towards and how it stands against its plan.
   let milestoneNudged = false;
   const milestoneReminder = (): string | undefined => {
+    if (toolOff("save_milestone")) return undefined;
     try {
       if (project.milestones().length === 0) {
         if (milestoneNudged) return undefined;
@@ -514,6 +518,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   };
   /** After a goal is finished: the milestone it reached, if it was the last goal left under one. */
   const finishedGoalMilestone = (p: Project, goalId: string): string => {
+    if (toolOff("save_milestone")) return "";
     try {
       const m = p.actualMilestones().find((x) => x.status === "open" && x.reached && x.goals.some((g) => g.id === goalId));
       return m ? ` Milestone ${m.id} ${m.title} is reached with this goal${m.driftDays !== undefined ? ` (${driftSaid(m.driftDays)} against its first plan)` : ""}.` : "";
@@ -523,6 +528,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   };
   /** After a goal is finished: the open risks linked to it, for the AI to mark reduced or closed. */
   const finishedGoalRisks = (p: Project, goalId: string): string => {
+    if (toolOff("save_risk")) return "";
     try {
       return p
         .risks()
@@ -538,11 +544,13 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     try {
       const milestones = p.actualMilestones();
       const risks = p.risks();
+      // a feature that is off counts as in use, so it is not asked for
+      const [milesOff, risksOff] = [toolOff("save_milestone"), toolOff("save_risk")];
       return upkeepAtFinish({
-        milestones: milestones.length,
-        milestonesAhead: milestones.filter((m) => m.status === "open" && !m.reached).length,
-        risks: risks.length,
-        risksOpen: risks.filter((r) => r.status !== "closed").length,
+        milestones: milesOff ? 1 : milestones.length,
+        milestonesAhead: milesOff ? 1 : milestones.filter((m) => m.status === "open" && !m.reached).length,
+        risks: risksOff ? 1 : risks.length,
+        risksOpen: risksOff ? 1 : risks.filter((r) => r.status !== "closed").length,
       });
     } catch {
       return ""; // a nudge never fails the completion

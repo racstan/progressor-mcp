@@ -91,3 +91,18 @@ describe("watching the settings file", () => {
     expect(settingsWatchCount(file)).toBe(before);
   });
 });
+
+describe("a feature switched off", () => {
+  it("is never suggested to the AI: no nudges about risks or milestones when they are off", async () => {
+    const { file, client } = await connect();
+    writeSettings(file, "features", { risks: false, milestones: false });
+    const text = async (name: string, args: Record<string, unknown> = {}) =>
+      ((await client.callTool({ name, arguments: args })) as { content: { text: string }[] }).content.map((c) => c.text).join("\n");
+    await text("add_goal", { id: "g", title: "Login", claim: true, tasks: [{ title: "Route", estimate: "1h" }] });
+    const status = await text("get_status");
+    expect(status).not.toMatch(/save_risk|save_milestone|no risks list|no milestones/);
+    await text("update_tasks", { operations: [{ action: "complete", task: "t1" }] });
+    const done = await text("complete_goal");
+    expect(done).not.toMatch(/save_risk|save_milestone|no risks list|no milestones|next milestone|every risk is closed/i);
+  });
+});
