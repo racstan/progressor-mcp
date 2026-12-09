@@ -1,0 +1,28 @@
+// The "Features" section of Settings (settings.ts, "features"; features.ts): a switch for each feature.
+// A feature that is off hides its pages here and leaves its tools out of what your AI reads. Nothing is deleted.
+import { FEATURES } from "../../features.js";
+import type { SettingsContext, SettingsSection } from "./types.js";
+
+function Features({ ctx }: { ctx: SettingsContext }) {
+  const c = ctx.computer?.settings.features;
+  if (!c) return <p className="quiet">This setting needs a newer dashboard server. Restart Progressor to use it.</p>;
+  return (
+    <>
+      <p className="hint">Everything is on until you say otherwise. Switch off what you don't use: its pages disappear from this dashboard and your AI reads less. Your plan and its data stay, and switching a feature on again brings it back.</p>
+      {FEATURES.map((f) => (
+        <label key={f.id} className="option">
+          <input type="checkbox" checked={c[f.id] !== false} onChange={(ev) => void ctx.save("features", { [f.id]: ev.target.checked }).catch((e: Error) => ctx.toast(e.message))} />
+          <span><b>{f.name}</b><small>{f.blurb}</small></span>
+        </label>
+      ))}
+    </>
+  );
+}
+
+export const featuresSection: SettingsSection = {
+  id: "features",
+  group: "plan",
+  title: "Features",
+  Component: Features,
+  reset: (ctx) => ctx.resetComputer("features"),
+};

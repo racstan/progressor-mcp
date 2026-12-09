@@ -28,6 +28,8 @@ import { syncStateFileFor } from "./sync/run.js";
 import { everyWords } from "./routines.js";
 import { releaseFacts } from "./facts.js";
 import { offerHint } from "./alternatives.js";
+import { watchFile } from "node:fs";
+import { offTools } from "./features.js";
 import { registerCoreTools, registerFeatureTools } from "./tools/index.js";
 import { HOOK_SLACK_MS, INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, driftSaid, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, milestoneSaid, nowLine, resourceLines, scheduleLines, wishlistLines } from "./statusText.js";
 export { INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, nowLine, resourceLines, scheduleLines };
@@ -123,12 +125,24 @@ function withExamples(server: McpServer): void {
   };
 }
 
+const settingsWatchers = new Map<string, Set<() => void>>();
+/** Calls `onChange` when the settings file changes: one slow look per file however many servers ask, and it never keeps the process alive. */
+function watchSettings(file: string, onChange: () => void): void {
+  let set = settingsWatchers.get(file);
+  if (!set) {
+    const callbacks = (set = new Set());
+    settingsWatchers.set(file, callbacks);
+    watchFile(file, { interval: 3000, persistent: false }, () => callbacks.forEach((f) => f()));
+  }
+  set.add(onChange);
+}
+
 /**
  * Leaves the JSON Schema version line ("$schema") out of every tool's input schema in the tool list:
  * it tells the AI nothing and costs every app tokens on each tool. The SDK sets the tool-list handler
  * through setRequestHandler the first time a tool is registered, so call this before any is.
  */
-function withoutSchemaVersion(server: McpServer): void {
+function withoutSchemaVersion(server: McpServer, off: () => Set<string>): void {
   const inner = server.server;
   const set = inner.setRequestHandler.bind(inner) as (schema: unknown, handler: (...args: unknown[]) => unknown) => void;
   (inner as { setRequestHandler: unknown }).setRequestHandler = (schema: unknown, handler: (...args: unknown[]) => unknown) => {
@@ -136,7 +150,9 @@ function withoutSchemaVersion(server: McpServer): void {
     return set(schema, async (...args: unknown[]) => {
       const result = (await handler(...args)) as { tools: { inputSchema?: Record<string, unknown> }[] };
       for (const tool of result.tools) delete tool.inputSchema?.$schema;
-      return result;
+      // Tools of features switched off in Settings are not listed (features.ts), so the AI reads less.
+      const hidden = off();
+      return { ...result, tools: result.tools.filter((t) => !hidden.has((t as { name?: string }).name ?? "")) };
     });
   };
 }
@@ -207,7 +223,14 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   const globalFile = globalFileFor(options.registryFile ?? defaultRegistryFile());
   const server = new McpServer({ name: "progressor", version: BUILD.version }, { instructions: serverInstructions(readGlobal(globalFile)) });
   withExamples(server);
-  withoutSchemaVersion(server);
+  const offNow = () => {
+    try {
+      return offTools(readSettings(settingsFile, project.root).features);
+    } catch {
+      return new Set<string>();
+    }
+  };
+  withoutSchemaVersion(server, offNow);
   // Steps follow pull requests (stepSync.ts): the kept answers beside the project list, as the dashboard keeps them.
   const ciDeps = options.ci ?? (process.env.VITEST ? undefined : realCiDeps());
   if (ciDeps) {
@@ -240,7 +263,10 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   const toolName = new AsyncLocalStorage<string>();
   const register = server.registerTool.bind(server) as (name: string, config: unknown, cb: (...args: unknown[]) => unknown) => unknown;
   (server as { registerTool: unknown }).registerTool = (name: string, config: unknown, cb: (...args: unknown[]) => unknown) =>
-    register(name, strictInput(config), (...args: unknown[]) => toolName.run(name, () => cb(...args)));
+    register(name, strictInput(config), (...args: unknown[]) => {
+      if (offNow().has(name)) return { content: [{ type: "text", text: `${name} is switched off in Progressor's settings (Features). Carry on without it, or ask the Developer to switch it on.` }], isError: true };
+      return toolName.run(name, () => cb(...args));
+    });
   // What the Developer wrote on the dashboard to the whole project (shown to whichever Session calls
   // first, with or without a Goal) and to the Goals this Session holds, now marked as shown.
   const takeNews = () =>
@@ -312,6 +338,14 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   // Apps without Claude Code's hooks never hand the Agent the plan between calls, so results that
   // don't show the whole status end with where the work stands.
   const settingsFile = options.settingsFile ?? settingsFileFor(options.registryFile ?? defaultRegistryFile());
+  // When a feature is switched on or off, tell the AI app its tool list changed (a slow look at the file, never keeping the process alive).
+  let toolsOff = [...offNow()].sort().join();
+  watchSettings(settingsFile, () => {
+    const now = [...offNow()].sort().join();
+    if (now === toolsOff) return;
+    toolsOff = now;
+    if (server.isConnected()) void server.sendToolListChanged();
+  });
   const estimatesOf = (p: Project) => readSettings(settingsFile, p.root).estimates;
   const updateFile = options.updateFile ?? (process.env.VITEST ? undefined : updateFileFor(options.registryFile ?? defaultRegistryFile()));
   /** Once per newer version: the line telling the AI it is out; asks npm in the background when the answer is a day old. */

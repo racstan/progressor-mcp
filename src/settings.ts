@@ -21,6 +21,7 @@ import * as z from "zod";
 import { defaultRegistryFile, pathKey } from "./dashboard/registry.js";
 import { keepBrokenCopy } from "./brokenCopy.js";
 import { withLock } from "./lock.js";
+import { FEATURE_IDS, type FeatureId } from "./features.js";
 
 const flag = z.boolean();
 const count = z.number().int().min(1);
@@ -64,6 +65,8 @@ const SCHEMA = {
   // Working on another project's plan from a session opened in a different folder (elsewhere.ts): on, a
   // session may also claim that project's goals and start a plan in a folder; off, only today's changes via `project`.
   anyFolder: z.object({ enabled: flag }),
+  // Which features are on (features.ts); one off leaves out its AI tools and hides its dashboard pages.
+  features: z.object(Object.fromEntries(FEATURE_IDS.map((id) => [id, flag])) as Record<FeatureId, z.ZodBoolean>),
 };
 
 export type SettingsSection = keyof typeof SCHEMA;
@@ -95,6 +98,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   sync: { enabled: false, repo: "", talk: false, projects: [] },
   network: { enabled: false, key: "" },
   anyFolder: { enabled: true },
+  features: Object.fromEntries(FEATURE_IDS.map((id) => [id, true])) as Record<FeatureId, boolean>,
 };
 
 export const SETTINGS_SECTIONS = Object.keys(SCHEMA) as SettingsSection[];

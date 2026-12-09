@@ -1,0 +1,76 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { CORE_TOOLS, FEATURES, offTools, pagesOff } from "../src/features.js";
+import { Project } from "../src/project.js";
+import { createServer } from "../src/server.js";
+import { SETTINGS_DEFAULTS, readSettings, writeSettings } from "../src/settings.js";
+import { tempDir } from "./tmp.js";
+
+async function connect() {
+  const file = join(tempDir("progressor-set-"), "settings.json");
+  const project = new Project({ root: tempDir("progressor-"), session: { id: "s-a", pid: process.pid } });
+  const server = createServer(project, { settingsFile: file, registryFile: join(tempDir("progressor-reg-"), "registry.json") });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "test", version: "0" });
+  await Promise.all([server.connect(b), client.connect(a)]);
+  const names = async () => (await client.listTools()).tools.map((t) => t.name);
+  return { file, client, names };
+}
+
+describe("the feature list", () => {
+  it("has a switch in the settings for every feature, all on by default", () => {
+    for (const f of FEATURES) expect(SETTINGS_DEFAULTS.features[f.id]).toBe(true);
+    expect(Object.keys(SETTINGS_DEFAULTS.features).sort()).toEqual(FEATURES.map((f) => f.id).sort());
+  });
+
+  it("never lets a core tool belong to a feature, and no tool belongs to two", () => {
+    const all = FEATURES.flatMap((f) => f.tools);
+    expect(new Set(all).size).toBe(all.length);
+    for (const t of CORE_TOOLS) expect(all).not.toContain(t);
+  });
+
+  it("names the tools and pages of switched-off features only", () => {
+    expect([...offTools({ ...SETTINGS_DEFAULTS.features })]).toEqual([]);
+    expect(offTools({ ...SETTINGS_DEFAULTS.features, risks: false }).has("save_risk")).toBe(true);
+    expect(pagesOff({ ...SETTINGS_DEFAULTS.features, risks: false })).toContain("risks");
+  });
+
+  it("keeps a switch in the settings file, and an unknown value falls back to on", () => {
+    const file = join(tempDir("progressor-set-"), "settings.json");
+    writeSettings(file, "features", { risks: false });
+    expect(readSettings(file).features.risks).toBe(false);
+    expect(readSettings(file).features.milestones).toBe(true);
+    expect(() => writeSettings(file, "features", { risks: "no" })).toThrow();
+  });
+});
+
+describe("tools of switched-off features", () => {
+  it("are listed by default", async () => {
+    const { names } = await connect();
+    const list = await names();
+    for (const f of FEATURES) for (const t of f.tools) expect(list).toContain(t);
+  });
+
+  it("leave the tool list when switched off, and come back when switched on, while core tools stay", async () => {
+    const { file, client, names } = await connect();
+    writeSettings(file, "features", { risks: false, milestones: false });
+    const list = await names();
+    expect(list).not.toContain("save_risk");
+    expect(list).not.toContain("save_milestone");
+    for (const t of ["get_status", "claim_goal", "update_tasks", "add_goal"]) expect(list).toContain(t);
+    writeSettings(file, "features", { risks: true });
+    expect(await names()).toContain("save_risk");
+    // a call to a tool that is off is refused in words, not run
+    const r = (await client.callTool({ name: "save_milestone", arguments: {} }).catch((e: Error) => ({ isError: true, content: [{ type: "text", text: e.message }] }))) as { isError?: boolean };
+    expect(r.isError).toBe(true);
+  });
+
+  it("make the tool list shorter", async () => {
+    const { file, names } = await connect();
+    const all = (await names()).length;
+    writeSettings(file, "features", Object.fromEntries(FEATURES.map((f) => [f.id, false])));
+    expect((await names()).length).toBeLessThan(all);
+  });
+});

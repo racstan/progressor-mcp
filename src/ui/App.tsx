@@ -41,6 +41,7 @@ import { Settings } from "./Settings.js";
 import { FreeNotice } from "./FreeNotice.js";
 import { SettingsNotice } from "./SettingsNotice.js";
 import { UpdateNotice } from "./UpdateNotice.js";
+import { pageShown } from "../features.js";
 import { canPopUp, editorName } from "./settings/Look.js";
 import type { SettingsContext, Theme } from "./settings/index.js";
 import { StepKey } from "./StepKey.js";
@@ -320,6 +321,8 @@ export function App() {
   };
   // The settings for how Progressor works, kept on this computer, as they are for the project shown.
   const [computer, setComputer] = useSettings(projectId);
+  /** Whether a page may be shown: not when its feature is switched off in Settings (features.ts). */
+  const shown = (name: string) => pageShown(computer?.settings.features, name);
   const settingsContext: SettingsContext = {
     theme, setTheme, popUps, switchPopUps, setPopUps, finished, setFinished,
     editor, info, setEditorChoice, putOff, setPutOff,
@@ -447,7 +450,7 @@ export function App() {
       <span className="why">{RISK_WHY}</span>
     </button>
   );
-  const seriousRisks = roadmap?.seriousRisks ?? [];
+  const seriousRisks = shown("risks") ? roadmap?.seriousRisks ?? [] : [];
   const menuGoal = goalMenu && goals.find((g) => g.id === goalMenu.id);
   const latest = changelog.releases[0];
   /** A release this browser has not opened What's new for yet. */
@@ -568,6 +571,12 @@ export function App() {
     <Loading size="page" />
   ) : page === "dashboard" && projectId ? (
     <StatsPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} />
+  ) : !shown(page) ? (
+    <div className="placeholder">
+      <h2>This feature is switched off</h2>
+      You can switch it back on under Settings, Features. Nothing was deleted.
+      <div><button className="btn ghost" onClick={() => openPage("settings")}>Open Settings</button></div>
+    </div>
   ) : page === "history" && projectId ? (
     <HistoryPage heading={heading} projectId={projectId} roadmap={roadmap} toast={toast} />
   ) : page === "handoffs" && projectId ? (
@@ -778,42 +787,60 @@ export function App() {
                 <button className="side-link" data-tour="dashboard" aria-current={page === "dashboard"} onClick={() => openPage("dashboard")} title={`${project?.name ?? "This project"}: how long steps take, how often work drifts, and what was finished each day`}>
                   <Icon name="chart" /> Dashboard
                 </button>
-                <button className="side-link" aria-current={page === "hotfix"} onClick={() => openPage("hotfix")} title="Urgent bugs in this project, fixed before anything else: your AI finishes the step it is on, then fixes it, test first">
-                  <Icon name="flag" /> Hotfixes
-                </button>
-                <button className="side-link" data-tour="talk" aria-current={page === "talk"} onClick={() => openPage("talk")} title="Write to your AI about the whole project, not one goal">
-                  <Icon name="send" /> Message your AI
-                  {unread > 0 && <span className="n" title="New replies from your AI you haven't read yet">{unread}</span>}
-                </button>
+                {shown("hotfix") && (
+                  <button className="side-link" aria-current={page === "hotfix"} onClick={() => openPage("hotfix")} title="Urgent bugs in this project, fixed before anything else: your AI finishes the step it is on, then fixes it, test first">
+                    <Icon name="flag" /> Hotfixes
+                  </button>
+                )}
+                {shown("talk") && (
+                  <button className="side-link" data-tour="talk" aria-current={page === "talk"} onClick={() => openPage("talk")} title="Write to your AI about the whole project, not one goal">
+                    <Icon name="send" /> Message your AI
+                    {unread > 0 && <span className="n" title="New replies from your AI you haven't read yet">{unread}</span>}
+                  </button>
+                )}
                 <button className="side-link" aria-current={page === "context"} onClick={() => openPage("context")} title="The rules and background your AI keeps for this project">
                   <Icon name="note" /> Project notes
                 </button>
-                <button className="side-link" aria-current={page === "wishlist"} onClick={() => openPage("wishlist")} title="What you want from this project as a whole; your AI may suggest goals from it">
-                  <Icon name="star" /> Wishlist
-                </button>
-                <button className="side-link" aria-current={page === "milestones"} onClick={() => openPage("milestones")} title="Where this project was meant to go beside where it went: each milestone as first planned and as it really happened. Your AI keeps them; you only read them">
-                  <Icon name="flag" /> Milestones
-                </button>
-                <button className="side-link" aria-current={page === "risks"} onClick={() => openPage("risks")} title="What could go wrong in this project, how likely and how bad, and what is being done about it. Your AI keeps the list; you only read it">
-                  <Icon name="warning" /> Risks
-                </button>
+                {shown("wishlist") && (
+                  <button className="side-link" aria-current={page === "wishlist"} onClick={() => openPage("wishlist")} title="What you want from this project as a whole; your AI may suggest goals from it">
+                    <Icon name="star" /> Wishlist
+                  </button>
+                )}
+                {shown("milestones") && (
+                  <button className="side-link" aria-current={page === "milestones"} onClick={() => openPage("milestones")} title="Where this project was meant to go beside where it went: each milestone as first planned and as it really happened. Your AI keeps them; you only read them">
+                    <Icon name="flag" /> Milestones
+                  </button>
+                )}
+                {shown("risks") && (
+                  <button className="side-link" aria-current={page === "risks"} onClick={() => openPage("risks")} title="What could go wrong in this project, how likely and how bad, and what is being done about it. Your AI keeps the list; you only read it">
+                    <Icon name="warning" /> Risks
+                  </button>
+                )}
                 {untriedTotal > 0 && (
                   <button className={`side-link ${untriedTotal >= BACKLOG_BIG ? "grown" : ""}`} aria-current={page === "backlog"} onClick={() => openPage("backlog")} title="Every untried thing to try by hand, across all goals, with Won't test and Close old to clear a pile. Your AI can try them itself">
                     <Icon name="check" /> Things to try <span className="n">{untriedTotal}</span>
                   </button>
                 )}
-                <button className="side-link" data-tour="ready" aria-current={page === "readiness"} onClick={() => openPage("readiness")} title="Can this project ship? What still stands before its launch or next release, by who it waits on. Your AI keeps it filled">
-                  <Icon name="check" /> Ready to launch?
-                </button>
-                <button className="side-link" aria-current={page === "calendar"} onClick={() => openPage("calendar")} title="What your AI did and what comes next, by month, week or day">
-                  <Icon name="calendar" /> Calendar
-                </button>
-                <button className="side-link" aria-current={page === "history"} onClick={() => openPage("history")} title="Every change to the plan, by you or your AI, and going back to before any of them">
-                  <Icon name="history" /> History
-                </button>
-                <button className="side-link" aria-current={page === "handoffs"} onClick={() => openPage("handoffs")} title="Write-ups of the work your AI did, for whoever picks it up next">
-                  <Icon name="note" /> Handoffs
-                </button>
+                {shown("readiness") && (
+                  <button className="side-link" data-tour="ready" aria-current={page === "readiness"} onClick={() => openPage("readiness")} title="Can this project ship? What still stands before its launch or next release, by who it waits on. Your AI keeps it filled">
+                    <Icon name="check" /> Ready to launch?
+                  </button>
+                )}
+                {shown("calendar") && (
+                  <button className="side-link" aria-current={page === "calendar"} onClick={() => openPage("calendar")} title="What your AI did and what comes next, by month, week or day">
+                    <Icon name="calendar" /> Calendar
+                  </button>
+                )}
+                {shown("history") && (
+                  <button className="side-link" aria-current={page === "history"} onClick={() => openPage("history")} title="Every change to the plan, by you or your AI, and going back to before any of them">
+                    <Icon name="history" /> History
+                  </button>
+                )}
+                {shown("handoffs") && (
+                  <button className="side-link" aria-current={page === "handoffs"} onClick={() => openPage("handoffs")} title="Write-ups of the work your AI did, for whoever picks it up next">
+                    <Icon name="note" /> Handoffs
+                  </button>
+                )}
               </div>
               {projectId && !sample && <LiveSessions projectId={projectId} version={roadmap} onOpenGoal={pickGoal} />}
               <button className="side-link" aria-current={page === "settings"} onClick={() => openPage("settings")} title="How the page looks, notifications, and how your AI plans, for every project. All optional">
