@@ -16,6 +16,7 @@ import { StatsPage } from "./StatsPage.js";
 import { HistoryPage } from "./HistoryPage.js";
 import { HandoffsPage } from "./HandoffsPage.js";
 import { CalendarPage } from "./CalendarPage.js";
+import { GlossaryPage } from "./GlossaryPage.js";
 import { PAGE_HASH, settingsHash, PAGE_TITLE, type Page, type Route, breadcrumbs, everyProjectPage, initialRoute, newHash, pageHeading, routeFromHash, tabTitle } from "./route.js";
 import { EverywherePage } from "./EverywherePage.js";
 import { AllStatsPage } from "./AllStatsPage.js";
@@ -554,6 +555,8 @@ export function App() {
     <AllStatsPage onOpenProject={(id) => { pickProject(id); openPage("dashboard"); }} onOpenGoal={(id, goal) => pickProject(id, goal)} version={overview} />
   ) : page === "stuck" ? (
     <StuckPage overview={overview} questions={shown("talk")} onOpen={pickProject} />
+  ) : page === "glossary" ? (
+    <GlossaryPage />
   ) : page === "usage" ? (
     <UsagePage version={overview} onOpenSettings={() => openSettings("plan")} />
   ) : page === "rules" || page === "computer" || page === "me" ? (
@@ -749,6 +752,13 @@ export function App() {
             <button className="card" onClick={startTour}>
               Take the walkthrough again
               <small>A short walk past the main parts of the dashboard. Skip it at any time.</small>
+            </button>
+          </section>
+          <section>
+            <h3>What does this mean?</h3>
+            <button className="card" onClick={() => { setPanel(undefined); openPage("glossary"); }}>
+              Glossary
+              <small>Every button, page, setting, command and word in Progressor, in plain English. Searchable.</small>
             </button>
           </section>
           <section>

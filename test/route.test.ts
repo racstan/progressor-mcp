@@ -176,3 +176,12 @@ describe("the AI usage page", () => {
     expect(everyProjectPage("usage")).toBe(true);
   });
 });
+
+describe("the Glossary page", () => {
+  it("has its own address and title, and belongs to no one project", () => {
+    expect(routeFromHash("#/glossary")).toEqual({ page: "glossary" });
+    expect(PAGE_TITLE.glossary).toBe("Glossary");
+    expect(everyProjectPage("glossary")).toBe(true);
+    expect(pageHeading("glossary", "Bindery")).toBe("Glossary");
+  });
+});

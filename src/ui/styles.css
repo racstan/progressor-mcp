@@ -1809,3 +1809,14 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .usage .list-row.static { grid-template-columns: minmax(0, 1fr) auto; }
 .list-row.static { cursor: default; }
 .list-row.static:hover { background: none; }
+
+/* Glossary: one entry per row, the name beside its description; a picture, when it has one, before the name. */
+.glossary-search { width: 100%; max-width: 480px; height: 36px; margin-top: var(--s4); padding: 0 var(--s3); border-radius: var(--r-s); border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font-size: var(--t-m); }
+.glossary-search:focus { outline: none; border-color: var(--accent); background: var(--panel); }
+.glossary-list { margin: 0; display: grid; gap: 0; }
+.glossary-entry { display: grid; grid-template-columns: minmax(150px, 14rem) 1fr; gap: var(--s4); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.glossary-entry dt { display: flex; align-items: center; gap: var(--s2); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.glossary-entry dd { margin: 0; color: var(--muted); }
+.glossary-pic { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel2); color: var(--ink); }
+.glossary-code { font: var(--t-s) ui-monospace, Consolas, monospace; font-weight: 600; }
+@media (max-width: 640px) { .glossary-entry { grid-template-columns: 1fr; gap: var(--s1); } }
