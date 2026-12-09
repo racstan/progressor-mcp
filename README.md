@@ -14,6 +14,8 @@
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue" alt="License: PolyForm Noncommercial 1.0.0"></a>
 </p>
 
+<p align="center">Website: <a href="https://progressor.racstan.dev"><b>progressor.racstan.dev</b></a> · Progressor Pro: <a href="https://progressor-pro.racstan.dev"><b>progressor-pro.racstan.dev</b></a></p>
+
 <p align="center"><b>Free for personal use.</b> Using it in a business, or selling, hosting or building a product on it, needs a license from the author, which may come with a fee that we agree on together: <a href="https://github.com/racstan/progressor-mcp/issues/new?template=commercial_license.yml">ask for one</a>.</p>
 
 <p align="center">
