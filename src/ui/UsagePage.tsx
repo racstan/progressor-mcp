@@ -64,7 +64,7 @@ export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpe
           )}
           <div className="stat-tiles">
             {([["Today", view.today], ["Last 7 days", view.week], ["This month", view.month]] as const).map(([label, t]) => (
-              <div key={label} className="stat-tile"><div className="v">{t.cost > 0 ? moneyWords(t.cost) : tokenWords(t.tokens)}</div><div className="l">{label}</div><div className="s">{totalWords(t)}</div></div>
+              <div key={label} className="stat-tile"><div className="v">{t.cost > 0 ? moneyWords(t.cost) : tokenWords(t.tokens)}</div><div className="l">{label}</div><div className="s">{t.cost > 0 ? `${tokenWords(t.tokens)}${t.unpriced ? ", some with no price known" : ""}` : totalWords(t)}</div></div>
             ))}
           </div>
           <section className="section">

@@ -1805,5 +1805,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .usage-limit { margin: var(--s3) 0; padding: var(--s3) var(--s4); border: 2px solid var(--line-strong); border-radius: var(--r); font-weight: 500; }
 .usage-limit.near { border-width: 4px; font-weight: 600; }
 .usage-limit.over { border-width: 4px; border-style: double; font-weight: 700; }
+.usage .bar-col { grid-template-rows: 1fr; }
+.usage .list-row.static { grid-template-columns: minmax(0, 1fr) auto; }
 .list-row.static { cursor: default; }
 .list-row.static:hover { background: none; }

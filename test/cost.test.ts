@@ -200,3 +200,13 @@ describe("helpers and sub-agents", () => {
     expect(p.costBook().goals.login!.steps.t2).toEqual({ input: 40, output: 2, cacheWrite: 0, cacheRead: 0 });
   });
 });
+
+describe("money in words", () => {
+  it("groups thousands so a large amount is easy to read", async () => {
+    const { moneyWords } = await import("../src/costWords.js");
+    expect(moneyWords(2212.45)).toBe("$2,212.45");
+    expect(moneyWords(1234567.8)).toBe("$1,234,567.80");
+    expect(moneyWords(3.4)).toBe("$3.40");
+    expect(moneyWords(0.001)).toBe("under $0.01");
+  });
+});

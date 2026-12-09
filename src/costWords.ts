@@ -23,7 +23,8 @@ export function money(u: Usage, prices: Prices): number | undefined {
 }
 
 /** "$3.40", or "under $0.01". */
-export const moneyWords = (amount: number): string => (amount < 0.01 ? "under $0.01" : `$${amount.toFixed(2)}`);
+export const moneyWords = (amount: number): string =>
+  amount < 0.01 ? "under $0.01" : `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** "Used 1.2M tokens", with "(about $3.40)" when priced. */
 export function costWords(line: { tokens: number; money?: number }): string {

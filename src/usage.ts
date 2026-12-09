@@ -85,7 +85,9 @@ function addLine(book: UsageBook, place: FilePlace, key: string, isWorktree: boo
   if (!isWorktree && !book.names[key] && cwd) {
     try {
       const dir = JSON.parse(cwd) as string;
-      if (dir) book.names[key] = basename(dir.replace(/[\\/]+$/, ""));
+      // a helper working in a worktree inside the project (.claude/worktrees/<name>) still names the project itself
+      const own = dir.replace(/[\\/]+$/, "").replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/, "");
+      if (own) book.names[key] = basename(own);
     } catch {
       // a folder name that cannot be read
     }

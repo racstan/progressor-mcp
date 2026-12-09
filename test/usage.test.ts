@@ -99,3 +99,20 @@ describe("the usage summary", () => {
     expect(usageView(book, { now, prices: { input: 0, output: 0 }, monthlyLimit: 0 }).limit).toBeUndefined();
   });
 });
+
+describe("project names from the folder a chat ran in", () => {
+  it("names a project after itself, not after a helper's worktree inside it", async () => {
+    const { root, file } = logs();
+    const at = (cwd: string, id: string) =>
+      JSON.stringify({ type: "assistant", cwd, timestamp: "2026-12-01T10:00:00Z", message: { id, model: "claude-sonnet-4-5", usage: { input_tokens: 1, output_tokens: 1 } } }) + "\n";
+    writeFileSync(file, at(String.raw`C:\Code\App\.claude\worktrees\agent-abed82c609b9247b4`, "m1") + at(String.raw`C:\Code\App`, "m2"));
+    const book = emptyUsageBook();
+    await scanUsage(book, root);
+    expect(book.names["C--Code-App"]).toBe("App");
+    const posix = logs();
+    writeFileSync(posix.file, at("/home/me/App/.claude/worktrees/agent-x1", "m3"));
+    const other = emptyUsageBook();
+    await scanUsage(other, posix.root);
+    expect(other.names["C--Code-App"]).toBe("App");
+  });
+});
