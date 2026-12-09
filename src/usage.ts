@@ -107,14 +107,19 @@ function addLine(book: UsageBook, place: FilePlace, key: string, isWorktree: boo
  * A garbage collection on request, for the first scan of gigabytes of logs: left alone, V8 lets the
  * heap grow by tens of MB first, and Progressor stays within a memory budget. Undefined if unavailable.
  */
-const collect: (() => void) | undefined = (() => {
-  try {
-    setFlagsFromString("--expose-gc");
-    return runInNewContext("gc") as () => void;
-  } catch {
-    return undefined;
+let collector: (() => void) | undefined | null = null;
+/** Set up only when a scan first runs, so a dashboard whose usage page is never opened changes no V8 flag. */
+const collect = (): void => {
+  if (collector === null) {
+    try {
+      setFlagsFromString("--expose-gc");
+      collector = runInNewContext("gc") as () => void;
+    } catch {
+      collector = undefined;
+    }
   }
-})();
+  collector?.();
+};
 /** Bytes read between collections. */
 const COLLECT_EVERY = 8 * 1024 * 1024;
 let sinceCollect = 0;
@@ -147,7 +152,7 @@ async function readNew(book: UsageBook, path: string, rel: string, key: string, 
       pos += bytesRead;
       if ((sinceCollect += bytesRead) >= COLLECT_EVERY) {
         sinceCollect = 0;
-        collect?.();
+        collect();
       }
       const end = have + bytesRead;
       let from = 0;
