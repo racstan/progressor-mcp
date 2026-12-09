@@ -44,6 +44,7 @@ import { FreeNotice } from "./FreeNotice.js";
 import { SettingsNotice } from "./SettingsNotice.js";
 import { UpdateNotice } from "./UpdateNotice.js";
 import { pageShown } from "../features.js";
+import { StuckPage } from "./StuckPage.js";
 import { canPopUp, editorName } from "./settings/Look.js";
 import type { SettingsContext, Theme } from "./settings/index.js";
 import { StepKey } from "./StepKey.js";
@@ -550,6 +551,8 @@ export function App() {
     <Settings ctx={settingsContext} page={route.settingsPage} onPage={openSettings} />
   ) : page === "statistics" ? (
     <AllStatsPage onOpenProject={(id) => { pickProject(id); openPage("dashboard"); }} onOpenGoal={(id, goal) => pickProject(id, goal)} version={overview} />
+  ) : page === "stuck" ? (
+    <StuckPage overview={overview} questions={shown("talk")} onOpen={pickProject} />
   ) : page === "rules" || page === "computer" || page === "me" ? (
     <EverywherePage page={page} />
   ) : error && !projects ? (
@@ -785,6 +788,9 @@ export function App() {
                 <h3>For every project</h3>
                 <button className="side-link" aria-current={page === "rules"} onClick={() => openPage("rules")} title="Rules your AI follows in every project, before each project's own">
                   <Icon name="list" /> {PAGE_TITLE.rules}
+                </button>
+                <button className="side-link" aria-current={page === "stuck"} onClick={() => openPage("stuck")} title="Everything that waits across all your projects, oldest first">
+                  <Icon name="warning" /> {PAGE_TITLE.stuck}
                 </button>
                 <button className="side-link" aria-current={page === "statistics"} onClick={() => openPage("statistics")} title="Time worked, steps per day, estimates and side trips across all your projects">
                   <Icon name="chart" /> {PAGE_TITLE.statistics}

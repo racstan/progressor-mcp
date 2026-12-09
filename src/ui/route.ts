@@ -2,7 +2,7 @@
 // the address's ?project= part, so each page works on Home and in any project alike.
 
 import { isSettingsPage } from "./settings/groups.js";
-export type Page = "goal" | "context" | "talk" | "dashboard" | "wishlist" | "risks" | "milestones" | "readiness" | "backlog" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me" | "statistics";
+export type Page = "goal" | "context" | "talk" | "dashboard" | "wishlist" | "risks" | "milestones" | "readiness" | "backlog" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me" | "statistics" | "stuck";
 
 /** The hash of every page other than a goal's. */
 export const PAGE_HASH: Record<Exclude<Page, "goal">, string> = {
@@ -23,6 +23,7 @@ export const PAGE_HASH: Record<Exclude<Page, "goal">, string> = {
   computer: "#/computer",
   me: "#/me",
   statistics: "#/statistics",
+  stuck: "#/stuck",
 };
 
 /** What each page is called, in the page's title and the sidebar. */
@@ -44,6 +45,7 @@ export const PAGE_TITLE: Record<Exclude<Page, "goal">, string> = {
   computer: "About this computer",
   me: "About me and how I work",
   statistics: "Statistics",
+  stuck: "What's stuck",
 };
 
 export interface Route {
@@ -84,8 +86,8 @@ export function initialRoute(hash: string, project: string | undefined): Route {
 }
 
 /** Pages for every project at once (Settings, and the rules and notes for everything): shown with or without a project picked. */
-export const everyProjectPage = (page: Page): page is "settings" | "rules" | "computer" | "me" | "statistics" =>
-  page === "settings" || page === "rules" || page === "computer" || page === "me" || page === "statistics";
+export const everyProjectPage = (page: Page): page is "settings" | "rules" | "computer" | "me" | "statistics" | "stuck" =>
+  page === "settings" || page === "rules" || page === "computer" || page === "me" || page === "statistics" || page === "stuck";
 
 /** Pages that belong to one project; on Home they make no sense, so Home is shown instead. */
 export const projectPage = (page: Page) => !everyProjectPage(page);

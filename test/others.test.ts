@@ -46,7 +46,7 @@ describe("who holds what on the dashboard", () => {
     p.addPerson("Priya", "payments lawyer");
     p.setTaskState("t1", "waiting on someone", "payments", { person: "Priya", need: "Sign and send back the contract" });
     const view = dashboardApi(p).roadmap();
-    expect(view.waitingOnOthers).toEqual([{ goal: "payments", goalTitle: "Payments", step: "t1", title: "Sign the contract", waitingFor: "Priya", need: "Sign and send back the contract" }]);
+    expect(view.waitingOnOthers).toEqual([{ goal: "payments", goalTitle: "Payments", step: "t1", title: "Sign the contract", waitingFor: "Priya", need: "Sign and send back the contract", since: "2026-11-17T10:00:00.000Z" }]);
     expect(view.people).toEqual([{ id: "p1", name: "Priya", role: "payments lawyer" }]);
     expect(view.goals[0]).toMatchObject({ waitingOnYou: false, waitingSteps: 0 });
     p.setTaskState("t1", "in progress", "payments");

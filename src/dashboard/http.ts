@@ -12,6 +12,7 @@ import { type Origin, latestOrigin } from "../origin.js";
 import type { Decision, HandResult, HandTest, Message, Note, Question, TaskStatus } from "../planFile.js";
 import type { Roadmap } from "../roadmap.js";
 import type { McpSessions, McpTimings } from "./mcpSessions.js";
+import { blockedOnTitles } from "../stuck.js";
 import { type EstimateSettings, MAX_ATTACHMENT_BYTES, MAX_PICTURE_BYTES, MIN_SAMPLES, PROGRESSOR_DIR, PROJECT_TALK, Project, ROADMAP_FILE, type SessionOf, claimMayBeLive, processIsAlive } from "../project.js";
 import { DEFAULT_EDITOR } from "./editor.js";
 import { buildGoalGraph } from "./graph.js";
@@ -181,12 +182,18 @@ export function dashboardApi(
     let openQuestions = 0;
     let untriedTests = 0;
     let oldestUntried: string | undefined;
+    // When the oldest step waiting on the Developer began to wait, for the Stuck page.
+    let oldestWaiting: string | undefined;
     // The step the AI is on, for "Now: ..." on Home.
     let currentStep: string | undefined;
     try {
       const plan = project.plan(goalId);
       for (const t of plan.tasks) counts[t.status]++;
       currentStep = plan.tasks.find((t) => t.status === "in progress")?.title;
+      oldestWaiting = plan.tasks
+        .filter((t) => t.status === "waiting on you" && t.waitingSince)
+        .map((t) => t.waitingSince!.at)
+        .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
       const untried = plan.handTests.filter((h) => h.result === "pending");
       untriedTests = untried.length;
       oldestUntried = summarizeUntried(untried.map((h) => ({ goal: goalId, at: h.added?.at }))).oldestAt;
@@ -212,7 +219,9 @@ export function dashboardApi(
     // The goals it waits on (dependencies.ts): blocked while one of them is not finished.
     const waiting = goal.waitsOn?.length ? project.waitingOn(goalId, lookup).map((w) => ({ raw: w.ref.raw, state: w.state, ...(w.title ? { title: w.title } : {}), ...(w.ref.project ? {} : { here: w.ref.goal }) })) : [];
     const blocked = waiting.some((w) => w.state === "open");
-    return { ...goal, planFile, done, total, counts, waitingOnYou, openQuestions, untriedTests, ...(oldestUntried ? { oldestUntried } : {}), ...(currentStep ? { currentStep } : {}), waitingSteps, updatedAt: changed(planFile) ?? changed(roadmapFile), fromElsewhere, waiting, blocked };
+    // Held by a chat that has closed: the Claim's process is gone (the next Session clears it).
+    const staleClaim = !!goal.claim && goal.status === "active" && !claimMayBeLive(goal.claim, { isAlive: processIsAlive, sessionOf });
+    return { ...goal, planFile, done, total, counts, waitingOnYou, openQuestions, untriedTests, ...(oldestUntried ? { oldestUntried } : {}), ...(oldestWaiting ? { oldestWaiting } : {}), ...(currentStep ? { currentStep } : {}), waitingSteps, updatedAt: changed(planFile) ?? changed(roadmapFile), fromElsewhere, waiting, blocked, staleClaim };
   };
   return {
     /** Only the goals' summaries, for the overview of every project: none of the rest of the roadmap view. */
@@ -812,10 +821,15 @@ class Hub {
       /** The step the AI is on, if one is in progress. */
       currentStep?: string;
       waitingSteps: number;
+      /** For the Stuck page: when the oldest step waiting on you began, what it is blocked on, a closed chat's claim. */
+      oldestWaiting?: string;
+      blocked: boolean;
+      blockedOn: string[];
+      staleClaim: boolean;
       updatedAt: number | undefined;
     }[] = [];
     try {
-      goals = (api?.goals() ?? []).map(({ id, title, status, done, total, waitingOnYou, openQuestions, untriedTests, oldestUntried, currentStep, waitingSteps, updatedAt }) => ({
+      goals = (api?.goals() ?? []).map(({ id, title, status, done, total, waitingOnYou, openQuestions, untriedTests, oldestUntried, currentStep, waitingSteps, updatedAt, oldestWaiting, blocked, waiting, staleClaim }) => ({
         id,
         title,
         status,
@@ -827,6 +841,10 @@ class Hub {
         ...(oldestUntried ? { oldestUntried } : {}),
         ...(currentStep ? { currentStep } : {}),
         waitingSteps,
+        ...(oldestWaiting ? { oldestWaiting } : {}),
+        blocked,
+        blockedOn: blockedOnTitles(waiting),
+        staleClaim,
         updatedAt,
       }));
     } catch {

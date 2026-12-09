@@ -123,6 +123,9 @@ import { initialRoute } from "../src/ui/route.js";
 
 describe("the Statistics page for every project", () => {
   it("has its own address and title, and belongs to no one project", () => {
+    expect(routeFromHash("#/stuck")).toEqual({ page: "stuck" });
+    expect(PAGE_TITLE.stuck).toBe("What's stuck");
+    expect(everyProjectPage("stuck")).toBe(true);
     expect(routeFromHash("#/statistics")).toEqual({ page: "statistics" });
     expect(PAGE_TITLE.statistics).toBe("Statistics");
     expect(everyProjectPage("statistics")).toBe(true);

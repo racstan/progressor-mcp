@@ -12,7 +12,7 @@ export function waitingOnOthersLines(project: Project): WaitLine[] {
     try {
       for (const t of project.plan(goal.id).tasks) {
         if (t.status !== "waiting on someone") continue;
-        lines.push({ goal: goal.id, goalTitle: goal.title, step: t.id ?? t.ref ?? `line-${t.line}`, title: t.title, ...(t.waitingFor ? { waitingFor: t.waitingFor } : {}), ...(t.need ? { need: t.need } : {}) });
+        lines.push({ goal: goal.id, goalTitle: goal.title, step: t.id ?? t.ref ?? `line-${t.line}`, title: t.title, ...(t.waitingFor ? { waitingFor: t.waitingFor } : {}), ...(t.need ? { need: t.need } : {}), ...(t.waitingSince ? { since: t.waitingSince.at } : {}) });
       }
     } catch {
       // a goal whose plan cannot be read shows nothing
