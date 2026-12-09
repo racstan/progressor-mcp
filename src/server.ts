@@ -28,7 +28,7 @@ import { syncStateFileFor } from "./sync/run.js";
 import { everyWords } from "./routines.js";
 import { releaseFacts } from "./facts.js";
 import { offerHint } from "./alternatives.js";
-import { watchFile } from "node:fs";
+import { unwatchFile, watchFile } from "node:fs";
 import { offTools } from "./features.js";
 import { registerCoreTools, registerFeatureTools } from "./tools/index.js";
 import { HOOK_SLACK_MS, INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, driftSaid, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, milestoneSaid, nowLine, resourceLines, scheduleLines, wishlistLines } from "./statusText.js";
@@ -126,8 +126,12 @@ function withExamples(server: McpServer): void {
 }
 
 const settingsWatchers = new Map<string, Set<() => void>>();
-/** Calls `onChange` when the settings file changes: one slow look per file however many servers ask, and it never keeps the process alive. */
-function watchSettings(file: string, onChange: () => void): void {
+/**
+ * Calls `onChange` when the settings file changes: one slow look per file however many servers ask, and it
+ * never keeps the process alive. Returns the way to stop: the shared process serves many chats over days,
+ * so a closed chat must let go (memory rule s11). The look itself stops when no chat is left.
+ */
+function watchSettings(file: string, onChange: () => void): () => void {
   let set = settingsWatchers.get(file);
   if (!set) {
     const callbacks = (set = new Set());
@@ -135,7 +139,16 @@ function watchSettings(file: string, onChange: () => void): void {
     watchFile(file, { interval: 3000, persistent: false }, () => callbacks.forEach((f) => f()));
   }
   set.add(onChange);
+  return () => {
+    const callbacks = settingsWatchers.get(file);
+    if (!callbacks?.delete(onChange) || callbacks.size > 0) return;
+    settingsWatchers.delete(file);
+    unwatchFile(file);
+  };
 }
+
+/** How many chats watch a settings file (for tests). */
+export const settingsWatchCount = (file: string): number => settingsWatchers.get(file)?.size ?? 0;
 
 /**
  * Leaves the JSON Schema version line ("$schema") out of every tool's input schema in the tool list:
@@ -340,12 +353,23 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   const settingsFile = options.settingsFile ?? settingsFileFor(options.registryFile ?? defaultRegistryFile());
   // When a feature is switched on or off, tell the AI app its tool list changed (a slow look at the file, never keeping the process alive).
   let toolsOff = [...offNow()].sort().join();
-  watchSettings(settingsFile, () => {
+  const unwatch = watchSettings(settingsFile, () => {
     const now = [...offNow()].sort().join();
     if (now === toolsOff) return;
     toolsOff = now;
     if (server.isConnected()) void server.sendToolListChanged();
   });
+  // Stop watching when the chat ends: closed by its owner, or its connection gone.
+  const close = server.close.bind(server);
+  server.close = async () => {
+    unwatch();
+    return close();
+  };
+  const closed = server.server.onclose;
+  server.server.onclose = () => {
+    unwatch();
+    closed?.();
+  };
   const estimatesOf = (p: Project) => readSettings(settingsFile, p.root).estimates;
   const updateFile = options.updateFile ?? (process.env.VITEST ? undefined : updateFileFor(options.registryFile ?? defaultRegistryFile()));
   /** Once per newer version: the line telling the AI it is out; asks npm in the background when the answer is a day old. */

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CORE_TOOLS, FEATURES, offTools, pagesOff } from "../src/features.js";
 import { Project } from "../src/project.js";
-import { createServer } from "../src/server.js";
+import { createServer, settingsWatchCount } from "../src/server.js";
 import { SETTINGS_DEFAULTS, readSettings, writeSettings } from "../src/settings.js";
 import { tempDir } from "./tmp.js";
 
@@ -72,5 +72,22 @@ describe("tools of switched-off features", () => {
     const all = (await names()).length;
     writeSettings(file, "features", Object.fromEntries(FEATURES.map((f) => [f.id, false])));
     expect((await names()).length).toBeLessThan(all);
+  });
+});
+
+describe("watching the settings file", () => {
+  it("lets go of a chat once it closes, so the shared process does not keep every chat it ever had", async () => {
+    const file = join(tempDir("progressor-set-"), "settings.json");
+    const before = settingsWatchCount(file);
+    const servers = [1, 2, 3].map(() =>
+      createServer(new Project({ root: tempDir("progressor-"), session: { id: "s-w", pid: process.pid } }), { settingsFile: file, registryFile: join(tempDir("progressor-reg-"), "registry.json") }),
+    );
+    for (const s of servers) {
+      const [a, b] = InMemoryTransport.createLinkedPair();
+      await Promise.all([s.connect(b), new Client({ name: "t", version: "0" }).connect(a)]);
+    }
+    expect(settingsWatchCount(file)).toBe(before + 3);
+    for (const s of servers) await s.close();
+    expect(settingsWatchCount(file)).toBe(before);
   });
 });
