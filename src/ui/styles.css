@@ -490,6 +490,9 @@ button.list-row:hover { background: var(--hover); }
 .wishes li { animation: rise .18s ease-out backwards; transition: opacity .2s, background .2s; }
 .wishes .wish-tick { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--s2); cursor: pointer; }
 .wishes .wish-tick input { flex: none; cursor: pointer; }
+.wishes .wish-words { white-space: pre-wrap; }
+.wishes .wish-words.folded { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.wishes .wish-more { margin: var(--s1) 0 0 var(--s5); font-size: var(--t-s); }
 .wishes li.granted { opacity: .7; }
 .wishes li.granted .rule-text { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--muted); }
 .note-form { display: flex; flex-direction: column; gap: var(--s2); animation: rise .18s ease-out backwards; }

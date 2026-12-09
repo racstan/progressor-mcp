@@ -204,7 +204,7 @@ export function wishlistLines(wishes: Wish[]): string[] {
   return [
     "The Developer's wishlist (theirs to change: suggest goals from it when one fits, never edit it):",
     ...open.flatMap((w) => [
-      `- ${w.id} ${w.text}`,
+      `- ${w.id} ${w.text.replace(/\n(?=.)/g, "\n    ")}`,
       ...(w.attachments?.length ? [`  Files (open one by its path only if you need it): ${w.attachments.map((a) => a.path).join(", ")}`] : []),
     ]),
     ...(granted > 0 ? [`Granted: ${granted} ${granted === 1 ? "wish" : "wishes"} (not listed).`] : []),

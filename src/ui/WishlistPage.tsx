@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { addWish, attachFile, attachmentUrl, changeWish, removeAttachment, removeWish } from "./data.js";
 import { useSend } from "./Talk.js";
 import { busyClass } from "./Loading.js";
+import { isLongWish, pastedPictures } from "./wishPaste.js";
 
 type Attachment = { file: string; name: string; size: number };
 type Wish = { id: string; text: string; granted: boolean; attachments?: Attachment[] };
@@ -32,7 +33,7 @@ export function WishlistPage({ projectId, wishes, onChanged, heading }: { projec
       <h1 className="page-title">{heading}</h1>
       <p className="page-sub">
         What you want from this project as a whole, in your own words, as long as you like. It isn't a plan: your AI reads it and may suggest goals from it, but only you change it.
-        Attach images, PDFs or any file: they stay on this computer, and your AI is only told where each one is, so it opens one only when it needs to.
+        Paste a screenshot straight into the box, or attach images, PDFs or any file: they stay on this computer, and your AI is only told where each one is, so it opens one only when it needs to.
       </p>
       <section className="section">
         <h2>You wish for</h2>
@@ -88,7 +89,11 @@ function AddWish({ projectId, onChanged }: { projectId: string; onChanged: () =>
   return (
     <form className="wish-add wish-new" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <textarea value={text} rows={2} onChange={(e) => setText(e.target.value)} aria-label="A new wish"
-        placeholder="For example: People can use it on their phone"
+        placeholder="For example: People can use it on their phone (paste a picture here to attach it)"
+        onPaste={(e) => {
+          const pictures = pastedPictures([...e.clipboardData.items]);
+          if (pictures.length > 0) setFiles((now) => [...now, ...pictures]);
+        }}
         onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === "Enter" && (e.preventDefault(), submit())} />
       <div className="wish-actions">
         <FilePicker label="Attach files" disabled={busy} onPick={(picked) => setFiles((now) => [...now, ...picked])} />
@@ -133,6 +138,8 @@ function Files({ projectId, wish: w, busy, run }: { projectId: string; wish: Wis
 function WishRow({ projectId, wish: w, onChanged }: { projectId: string; wish: Wish; onChanged: () => void }) {
   const [mode, setMode] = useState<"edit" | "remove">();
   const [draft, setDraft] = useState(w.text);
+  const [open, setOpen] = useState(false);
+  const long = isLongWish(w.text);
   const { busy, error, run } = useSend(onChanged);
   if (mode === "edit")
     return (
@@ -141,7 +148,11 @@ function WishRow({ projectId, wish: w, onChanged }: { projectId: string; wish: W
           e.preventDefault();
           if (draft.trim() && draft.trim() !== w.text) void run(() => changeWish(projectId, w.id, { text: draft.trim() })).then((ok) => ok && setMode(undefined));
         }}>
-          <textarea autoFocus value={draft} rows={3} onChange={(e) => setDraft(e.target.value)} aria-label="The wish"
+          <textarea autoFocus value={draft} rows={5} onChange={(e) => setDraft(e.target.value)} aria-label="The wish"
+            onPaste={(e) => {
+              const pictures = pastedPictures([...e.clipboardData.items]);
+              if (pictures.length > 0) void run(async () => { for (const f of pictures) await attachFile(projectId, w.id, f); });
+            }}
             onKeyDown={(e) => e.key === "Escape" && setMode(undefined)} />
           <div className="wish-actions">
             <button type="submit" className={busyClass("btn small", busy)} disabled={busy || !draft.trim() || draft.trim() === w.text}>Save</button>
@@ -157,7 +168,7 @@ function WishRow({ projectId, wish: w, onChanged }: { projectId: string; wish: W
         <label className="wish-tick" title={w.granted ? "Put it back on the wishlist" : "Tick it off: you have what you wished for"}>
           <input type="checkbox" checked={w.granted} disabled={busy}
             onChange={(e) => void run(() => changeWish(projectId, w.id, { granted: e.target.checked }))} />
-          <span className="rule-text">{w.text}</span>
+          <span className={`rule-text wish-words${long && !open ? " folded" : ""}`}>{w.text}</span>
         </label>
         {!mode && (
           <span className="rule-actions">
@@ -169,6 +180,9 @@ function WishRow({ projectId, wish: w, onChanged }: { projectId: string; wish: W
           </span>
         )}
       </div>
+      {long && (
+        <button type="button" className="linkbtn wish-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show less" : "Show more"}</button>
+      )}
       <Files projectId={projectId} wish={w} busy={busy} run={run} />
       {mode === "remove" && (
         <div className="confirm" role="group" aria-label="Remove this wish?">

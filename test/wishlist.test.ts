@@ -85,10 +85,10 @@ describe("a project's wishlist", () => {
     expect(project().wishes()[0]!.text).toBe(`${long} more`);
   });
 
-  it("refuses empty and unknown wishes and joins lines", () => {
+  it("refuses empty and unknown wishes and keeps lines", () => {
     const p = project();
     expect(() => p.addWish("  ")).toThrow(/Write the wish first/);
-    expect(p.addWish("One\ntwo").text).toBe("One two");
+    expect(p.addWish("One\ntwo").text).toBe("One\ntwo");
     expect(() => p.updateWish("w9", { granted: true })).toThrow(/^No wish w9/);
     expect(() => p.removeWish("w9")).toThrow(/^No wish w9/);
     expect(() => p.updateWish("w1", { text: " " })).toThrow(/Write the wish first/);
@@ -187,5 +187,42 @@ describe("a project's wishlist", () => {
     p.addWish("Dark mode on phones");
     expect(p.sessionStatus().wishes).toEqual([{ id: "w1", text: "Dark mode on phones", granted: false }]);
     expect(p.overview().wishes).toHaveLength(1);
+  });
+});
+
+describe("long wishes with line breaks", () => {
+  const long = "First paragraph of a long wish.\n\n- not a new wish, a list inside this one\n  with an indented line\n\nLast paragraph.";
+
+  it("keeps line breaks and blank lines, trimming only the ends", () => {
+    const p = project();
+    expect(p.addWish(`  \n${long}  \r\n`).text).toBe(long);
+    expect(p.addWish("a\r\nb   \n\n\n\n\nc").text).toBe("a\nb\n\nc");
+  });
+
+  it("writes a long wish as continuation lines and reads it back whole, beside the wishes around it", () => {
+    const p = project();
+    p.addWish("Before");
+    p.addWish(long);
+    p.addWish("After");
+    const read = project().wishes();
+    expect(read.map((w) => w.text)).toEqual(["Before", long, "After"]);
+    expect(read.map((w) => w.id)).toEqual(["w1", "w2", "w3"]);
+    expect(file()).toContain("- [ ] First paragraph of a long wish. ^w2\n");
+    expect(formatWishlist(parseWishlist(file()))).toBe(file());
+  });
+
+  it("can reword a wish into several lines and back to one", () => {
+    const p = project();
+    p.addWish("One");
+    p.updateWish("w1", { text: "One\nTwo" });
+    expect(project().wishes()[0]!.text).toBe("One\nTwo");
+    p.updateWish("w1", { text: "One" });
+    expect(file()).toBe("# Wishlist\n\n- [ ] One ^w1\n");
+  });
+
+  it("tells the AI the whole wish with its lines kept under it", async () => {
+    const { wishlistLines } = await import("../src/statusText.js");
+    const lines = wishlistLines([{ id: "w1", text: "Top\n\nMore", granted: false }]);
+    expect(lines.join("\n")).toContain("- w1 Top\n\n    More");
   });
 });

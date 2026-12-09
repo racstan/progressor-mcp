@@ -1142,7 +1142,8 @@ class Hub {
     if (granted !== undefined && typeof granted !== "boolean") throw new Error("Say yes or no to whether you have it.");
     const tell = (text: string) => project.sendMessage(PROJECT_TALK, `On the dashboard I ${text}`);
     // A long wish is only started in the message (the AI reads all of it from its status), so a message never swells.
-    const quote = (wish: string) => (wish.length > WISH_QUOTE ? `"${wish.slice(0, WISH_QUOTE).trimEnd()}…" (it is long: read all of it in the wishlist)` : `"${wish}"`);
+    const quote = (full: string) => quoted(full.replace(/\s+/g, " "));
+    const quoted = (wish: string) => (wish.length > WISH_QUOTE ? `"${wish.slice(0, WISH_QUOTE).trimEnd()}…" (it is long: read all of it in the wishlist)` : `"${wish}"`);
     if (action === "wishes") {
       const added = project.addWish(text ?? "");
       tell(`added wish ${added.id} to the wishlist: ${quote(added.text)}.`);
