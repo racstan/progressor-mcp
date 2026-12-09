@@ -1,12 +1,12 @@
-// The Settings page: every section in the registry (settings/index.ts), grouped (settings/groups.ts)
-// with a menu of the groups on the left on a wide window, each section with "Reset this section";
-// then Support, "Reset all settings to defaults", where settings are kept, and the free notice.
-import { useEffect, useRef, useState } from "react";
+// The Settings pages: one page per group (settings/groups.ts), each at #/settings/<group>, with a list of the
+// pages on the left on a wide window and each section with "Reset this section"; the About page holds Support,
+// "Reset all settings to defaults", where settings are kept, and the free notice.
+import { useState } from "react";
 import { FreeNotice } from "./FreeNotice.js";
 import { COMMERCIAL_URL, SPONSORS_URL, SUPPORT_URL } from "./feedback.js";
 import { Icon } from "./Icon.js";
 import { resetAll } from "./settings/reset.js";
-import { groupSections } from "./settings/groups.js";
+import { SETTINGS_ABOUT as ABOUT, settingsPages } from "./settings/groups.js";
 import { SETTINGS_SECTIONS, type SettingsContext, type SettingsSection } from "./settings/index.js";
 import { RESET_ALL, RESET_ALL_CONFIRM, RESET_ALL_DONE, RESET_SECTION, SETTINGS_WHERE, SUPPORT_LINE } from "./words.js";
 
@@ -45,7 +45,6 @@ function Section({ section, ctx }: { section: SettingsSection; ctx: SettingsCont
   );
 }
 
-const ABOUT = { id: "about", title: "About" };
 const FOLD_KEY = "progressor.settings-menu";
 
 /** Whether the section menu was folded away, kept in this browser; open when storage can't be read. */
@@ -57,10 +56,10 @@ function storedFold(): boolean {
   }
 }
 
-export function Settings({ ctx }: { ctx: SettingsContext }) {
+export function Settings({ ctx, page, onPage }: { ctx: SettingsContext; page: string | undefined; onPage(id: string): void }) {
   const [resetting, setResetting] = useState(false);
-  const groups = groupSections(SETTINGS_SECTIONS);
-  const [current, setCurrent] = useState(groups[0]?.id ?? ABOUT.id);
+  const pages = settingsPages(SETTINGS_SECTIONS);
+  const current = pages.find((p) => p.id === page) ?? pages[0]!;
   const [folded, setFoldedState] = useState(storedFold);
   const setFolded = (f: boolean) => {
     setFoldedState(f);
@@ -70,36 +69,6 @@ export function Settings({ ctx }: { ctx: SettingsContext }) {
     } catch {
       // not remembered; the menu still folds
     }
-  };
-  // The menu marks one group, the one being read, as the page scrolls: the last one whose heading has
-  // passed the top, or the last one of all at the bottom of the page. While the page glides to a group
-  // that was clicked, that one stays marked; scrolling yourself (wheel, touch, keys) takes over at once.
-  const clickedAt = useRef(0);
-  useEffect(() => {
-    const main = document.getElementById("main");
-    if (!main) return;
-    const onScroll = () => {
-      if (Date.now() - clickedAt.current < 900) return;
-      const groups = [...document.querySelectorAll<HTMLElement>(".settings-group")];
-      const atBottom = main.scrollTop + main.clientHeight >= main.scrollHeight - 4;
-      const top = main.getBoundingClientRect().top + 120;
-      const passed = atBottom ? groups.at(-1) : groups.filter((g) => g.getBoundingClientRect().top <= top).at(-1);
-      setCurrent((passed ?? groups[0])?.id.replace(/^settings-/, "") ?? ABOUT.id);
-    };
-    const takeOver = () => {
-      clickedAt.current = 0;
-    };
-    main.addEventListener("scroll", onScroll, { passive: true });
-    for (const e of ["wheel", "touchmove", "keydown"] as const) main.addEventListener(e, takeOver, { passive: true });
-    return () => {
-      main.removeEventListener("scroll", onScroll);
-      for (const e of ["wheel", "touchmove", "keydown"] as const) main.removeEventListener(e, takeOver);
-    };
-  }, []);
-  const go = (id: string) => {
-    clickedAt.current = Date.now();
-    setCurrent(id);
-    document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const resetEverything = async () => {
     if (!confirm(RESET_ALL_CONFIRM)) return;
@@ -120,7 +89,7 @@ export function Settings({ ctx }: { ctx: SettingsContext }) {
   };
   return (
     <div className="page wide settings-page">
-      <h1 className="page-title">Settings</h1>
+      <h1 className="page-title">Settings · {current.title}</h1>
       <p className="page-sub">Everything here is optional: Progressor and your AI work the same if you never open this page.</p>
       <div className={`settings-layout ${folded ? "folded" : ""}`}>
         <div className="settings-side">
@@ -132,24 +101,25 @@ export function Settings({ ctx }: { ctx: SettingsContext }) {
           </button>
           {!folded && (
             <nav className="settings-nav" id="settings-nav" aria-label="Settings sections">
-              {[...groups, ABOUT].map((g) => (
-                <button key={g.id} aria-current={current === g.id} onClick={() => go(g.id)}>{g.title}</button>
+              {pages.map((g) => (
+                <button key={g.id} aria-current={current.id === g.id} onClick={() => onPage(g.id)}>{g.title}</button>
               ))}
             </nav>
           )}
         </div>
         <div className="settings-body">
-          {groups.map((g) => (
-            <section key={g.id} id={`settings-${g.id}`} className="settings-group" aria-labelledby={`settings-${g.id}-title`}>
-              <h2 id={`settings-${g.id}-title`}>{g.title}</h2>
-              <p className="settings-blurb">{g.blurb}</p>
-              {g.sections.map((s) => (
-                <Section key={s.id} section={s} ctx={ctx} />
+          {current.id !== ABOUT.id && (
+            <section id={`settings-${current.id}`} className="settings-group" aria-labelledby={`settings-${current.id}-title`}>
+              <h2 id={`settings-${current.id}-title`}>{current.title}</h2>
+              <p className="settings-blurb">{current.blurb}</p>
+              {current.sections.map((sec) => (
+                <Section key={sec.id} section={sec} ctx={ctx} />
               ))}
             </section>
-          ))}
-          <section id="settings-about" className="settings-group" aria-labelledby="settings-about-title">
+          )}
+          {current.id === ABOUT.id && <section id="settings-about" className="settings-group" aria-labelledby="settings-about-title">
             <h2 id="settings-about-title">{ABOUT.title}</h2>
+            <p className="settings-blurb">{ABOUT.blurb}</p>
             <section className="settings-section">
               <h3>Support Progressor</h3>
               <a className="card" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
@@ -173,7 +143,7 @@ export function Settings({ ctx }: { ctx: SettingsContext }) {
               <p className="hint">{SETTINGS_WHERE}</p>
             </section>
             <FreeNotice />
-          </section>
+          </section>}
         </div>
       </div>
     </div>

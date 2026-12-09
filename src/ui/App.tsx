@@ -16,7 +16,7 @@ import { StatsPage } from "./StatsPage.js";
 import { HistoryPage } from "./HistoryPage.js";
 import { HandoffsPage } from "./HandoffsPage.js";
 import { CalendarPage } from "./CalendarPage.js";
-import { PAGE_HASH, PAGE_TITLE, type Page, type Route, breadcrumbs, everyProjectPage, initialRoute, newHash, pageHeading, routeFromHash, tabTitle } from "./route.js";
+import { PAGE_HASH, settingsHash, PAGE_TITLE, type Page, type Route, breadcrumbs, everyProjectPage, initialRoute, newHash, pageHeading, routeFromHash, tabTitle } from "./route.js";
 import { EverywherePage } from "./EverywherePage.js";
 import { AllStatsPage } from "./AllStatsPage.js";
 import { Breadcrumbs } from "./Breadcrumbs.js";
@@ -38,6 +38,8 @@ import { Conversation } from "./Talk.js";
 import { latestReply, unreadReplies } from "./talkView.js";
 import { type Snapshot, finishedNote, newlyFinished, snapshot } from "./notify.js";
 import { Settings } from "./Settings.js";
+import { SETTINGS_SECTIONS } from "./settings/index.js";
+import { settingsPages } from "./settings/groups.js";
 import { FreeNotice } from "./FreeNotice.js";
 import { SettingsNotice } from "./SettingsNotice.js";
 import { UpdateNotice } from "./UpdateNotice.js";
@@ -131,6 +133,8 @@ export function App() {
     return () => removeEventListener("hashchange", moved);
   }, []);
   const { page, goal: picked } = route;
+  // The top bar's Settings menu, listing the Settings pages.
+  const [settingsMenu, setSettingsMenu] = useState(false);
   const [theme, setTheme] = useStored<Theme>("progressor.theme", undefined);
   const [finished, setFinished] = useStored<Finished>("progressor.finished", undefined);
   const [showHidden, setShowHidden] = useStored<"1">("progressor.show-hidden", undefined);
@@ -273,18 +277,21 @@ export function App() {
   }, []);
   const closeAll = () => {
     setSwitcherOpen(false);
+    setSettingsMenu(false);
     setPanel(undefined);
     if (isPhone()) setDrawer(false);
   };
   /** Shows a page of the project (or Home, for Settings), keeping the project in the address. */
   const show = (r: Route) => {
-    const hash = r.page === "goal" ? (r.goal ? `#/goal/${encodeURIComponent(r.goal)}` : "") : PAGE_HASH[r.page];
+    const hash = r.page === "goal" ? (r.goal ? `#/goal/${encodeURIComponent(r.goal)}` : "") : r.page === "settings" ? settingsHash(r.settingsPage) : PAGE_HASH[r.page];
     history.replaceState(null, "", `${location.pathname}${location.search}${hash}`);
     setRoute(r);
     closeAll();
   };
   const pickGoal = (id: string) => show({ page: "goal", goal: id });
   const openPage = (p: Exclude<Page, "goal">) => show({ page: p });
+  /** Opens one Settings page (the first when none is named). */
+  const openSettings = (id?: string) => show({ page: "settings", ...(id ? { settingsPage: id } : {}) });
   const pickProject = (id: string, goalId?: string) => {
     setParams({ project: id, workspace: undefined }, "push");
     if (goalId) history.replaceState(null, "", `${location.search}#/goal/${encodeURIComponent(goalId)}`);
@@ -540,7 +547,7 @@ export function App() {
   // The page's heading, named after its project: "Bindery Dashboard".
   const heading = page === "goal" ? "" : pageHeading(page, project?.name);
   const main = page === "settings" ? (
-    <Settings ctx={settingsContext} />
+    <Settings ctx={settingsContext} page={route.settingsPage} onPage={openSettings} />
   ) : page === "statistics" ? (
     <AllStatsPage onOpenProject={(id) => { pickProject(id); openPage("dashboard"); }} onOpenGoal={(id, goal) => pickProject(id, goal)} version={overview} />
   ) : page === "rules" || page === "computer" || page === "me" ? (
@@ -575,7 +582,7 @@ export function App() {
     <div className="placeholder">
       <h2>This feature is switched off</h2>
       You can switch it back on under Settings, Features. Nothing was deleted.
-      <div><button className="btn ghost" onClick={() => openPage("settings")}>Open Settings</button></div>
+      <div><button className="btn ghost" onClick={() => openSettings("features")}>Open Settings</button></div>
     </div>
   ) : page === "history" && projectId ? (
     <HistoryPage heading={heading} projectId={projectId} roadmap={roadmap} toast={toast} />
@@ -674,17 +681,34 @@ export function App() {
             : "Lost touch with Progressor. It comes back by itself once your AI chat is open again."
           }
           aria-label={connection === "live" ? "Live" : connection === "connecting" ? "Connecting" : "Reconnecting"} />
-        <SyncBadge onOpen={() => { openPage("settings"); setTimeout(() => document.querySelector('[data-section="sync"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 150); }} />
+        <SyncBadge onOpen={() => openSettings("plan")} />
         <CoffeeButton />
         <button className={`iconbtn menu-btn ${panel === "help" ? "on" : ""}`} aria-haspopup="dialog" aria-expanded={panel === "help"}
           title={unseen ? "Help · What's new in this version" : "Help"} aria-label="Help" onClick={() => openPanel("help")}>
           <Icon name="help" size={18} />
           {unseen && <span className="new-dot" aria-hidden="true" />}
         </button>
-        <button data-tour="settings" className={`iconbtn ${page === "settings" ? "on" : ""}`} aria-current={page === "settings" ? "page" : undefined}
-          title="Settings" aria-label="Settings" onClick={() => openPage("settings")}>
-          <Icon name="settings" size={18} />
-        </button>
+        <div className="settings-menu-wrap">
+          <button data-tour="settings" className={`iconbtn ${page === "settings" ? "on" : ""}`} aria-current={page === "settings" ? "page" : undefined}
+            aria-haspopup="menu" aria-expanded={settingsMenu}
+            title="Settings" aria-label="Settings" onClick={() => { setPanel(undefined); setSettingsMenu(!settingsMenu); }}>
+            <Icon name="settings" size={18} />
+          </button>
+          {settingsMenu && (
+            <>
+              <div className="settings-menu-shield" onClick={() => setSettingsMenu(false)} />
+              <div className="settings-menu" role="menu" aria-label="Settings pages" onKeyDown={(e) => e.key === "Escape" && setSettingsMenu(false)}>
+                {settingsPages(SETTINGS_SECTIONS).map((p) => (
+                  <button key={p.id} role="menuitem" aria-current={page === "settings" && (route.settingsPage ?? settingsPages(SETTINGS_SECTIONS)[0]!.id) === p.id}
+                    onClick={() => openSettings(p.id)}>
+                    {p.title}
+                    <small>{p.blurb}</small>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       </header>
       {stale && (
         <div className={`stale-bar ${stale.kind}`} role="status">

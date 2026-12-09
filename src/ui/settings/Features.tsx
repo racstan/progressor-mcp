@@ -34,7 +34,7 @@ function Features({ ctx }: { ctx: SettingsContext }) {
 
 export const featuresSection: SettingsSection = {
   id: "features",
-  group: "plan",
+  group: "features",
   title: "Features",
   Component: Features,
   reset: (ctx) => ctx.resetComputer("features"),

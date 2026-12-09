@@ -148,3 +148,20 @@ describe("the page a link opens", () => {
     expect(initialRoute("", undefined)).toEqual({ page: "goal" });
   });
 });
+
+describe("Settings sub pages", async () => {
+  const { routeFromHash, initialRoute, settingsHash } = await import("../src/ui/route.js");
+  it("reads #/settings/<page> and keeps the old #/settings link on the first page", () => {
+    expect(routeFromHash("#/settings")).toEqual({ page: "settings" });
+    expect(routeFromHash("#/settings/devices")).toEqual({ page: "settings", settingsPage: "devices" });
+    expect(routeFromHash("#/settings/about")).toEqual({ page: "settings", settingsPage: "about" });
+    expect(routeFromHash("#/settings/nonsense")).toEqual({ page: "settings" });
+  });
+  it("writes the address for a sub page", () => {
+    expect(settingsHash("look")).toBe("#/settings/look");
+    expect(settingsHash(undefined)).toBe("#/settings");
+  });
+  it("opens a project link to a Settings sub page as that page", () => {
+    expect(initialRoute("#/settings/plan", "p")).toEqual({ page: "settings", settingsPage: "plan" });
+  });
+});

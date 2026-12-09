@@ -1,6 +1,7 @@
 // Which page the address shows: `#/goal/<id>` for a goal, or one hash per page. The project is in
 // the address's ?project= part, so each page works on Home and in any project alike.
 
+import { isSettingsPage } from "./settings/groups.js";
 export type Page = "goal" | "context" | "talk" | "dashboard" | "wishlist" | "risks" | "milestones" | "readiness" | "backlog" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me" | "statistics";
 
 /** The hash of every page other than a goal's. */
@@ -47,6 +48,8 @@ export const PAGE_TITLE: Record<Exclude<Page, "goal">, string> = {
 
 export interface Route {
   page: Page;
+  /** Which Settings page (`#/settings/<id>`); without one, Settings opens on its first page. */
+  settingsPage?: string;
   /** The goal asked for by `#/goal/<id>`; without one the page picks a goal itself. */
   goal?: string;
 }
@@ -57,8 +60,13 @@ const MOVED: Record<string, string> = { "#/stats": PAGE_HASH.dashboard };
 /** The address an old hash moved to, so the page can show the new one; undefined when it did not move. */
 export const newHash = (hash: string): string | undefined => MOVED[hash];
 
+/** The address of a Settings page; the first page, and any old link, is plain `#/settings`. */
+export const settingsHash = (id: string | undefined) => (id ? `${PAGE_HASH.settings}/${id}` : PAGE_HASH.settings);
+
 export function routeFromHash(hash: string): Route {
   hash = newHash(hash) ?? hash;
+  const sub = /^#\/settings\/([^/]+)$/.exec(hash);
+  if (sub) return isSettingsPage(sub[1]!) ? { page: "settings", settingsPage: sub[1]! } : { page: "settings" };
   const goal = /^#\/goal\/(.+)$/.exec(hash);
   if (goal) return { page: "goal", goal: decodeURIComponent(goal[1]!) };
   for (const [page, h] of Object.entries(PAGE_HASH)) if (h === hash) return { page: page as Page };
@@ -71,7 +79,7 @@ export function routeFromHash(hash: string): Route {
  */
 export function initialRoute(hash: string, project: string | undefined): Route {
   const route = routeFromHash(hash);
-  const named = hash !== "" && (newHash(hash) !== undefined || /^#\/goal\//.test(hash) || Object.values(PAGE_HASH).includes(hash));
+  const named = hash !== "" && (route.page === "settings" || newHash(hash) !== undefined || /^#\/goal\//.test(hash) || Object.values(PAGE_HASH).includes(hash));
   return project && !named && route.page === "goal" ? { page: "dashboard" } : route;
 }
 
