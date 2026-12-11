@@ -14,7 +14,7 @@ export function registerAttachmentsTools(server: McpServer, ctx: ToolContext): v
     {
       title: "Attach picture",
       description:
-        "Show the Developer a screenshot or short screen recording on the dashboard instead of naming a file in chat; it is copied next to the plan (local, out of git) onto the Goal, step or hand test you name. .png .jpg .jpeg .webp .gif .webm .mp4, up to 10 MB, with a short caption. remove takes one back by ID.",
+        "Show the Developer a screenshot or short screen recording on the dashboard instead of naming a file in chat; it is copied next to the plan (local, out of git) onto the Goal, Task or hand test you name. .png .jpg .jpeg .webp .gif .webm .mp4, up to 10 MB, with a short caption. remove takes one back by ID. Text goes in attach_report.",
       inputSchema: {
         goal: heldGoal,
         path: z.string().optional().describe("Absolute, or from the project's folder."),
@@ -39,7 +39,7 @@ export function registerAttachmentsTools(server: McpServer, ctx: ToolContext): v
     {
       title: "Attach report",
       description:
-        "Keep a write-up (a test run, a review, what you did) on a step where the Developer and every chat can read it, instead of a file nobody finds. From any chat in the project; give goal if it holds none. text (markdown) or the path of a .md or .txt file, up to 200 KB, with a short title. Read it with get_item progressor://<goal>/<id>. remove takes one back by ID.",
+        "Keep a write-up (a test run, a review, what you did) on a Task where the Developer and every chat can read it, instead of a file nobody finds. From any chat in the project; give goal if it holds none. text (markdown) or a .md or .txt path, up to 200 KB, with a short title. Read it with get_item progressor://<goal>/<id>. remove takes one back by ID. Pictures go in attach_picture.",
       inputSchema: {
         goal: z.string().optional().describe("The Goal; needed unless this chat holds exactly one."),
         task: z.string().optional().describe("The step it is about ('t3')."),

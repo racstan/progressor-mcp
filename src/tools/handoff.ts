@@ -12,7 +12,7 @@ export function registerHandoffTools(server: McpServer, ctx: FeatureToolContext)
     {
       title: "Handoff",
       description:
-        "A markdown handoff of a stretch of work, for whoever picks it up next. Without text: the facts for the range (steps, decisions, open items, commits, files). Write the handoff from them, then call again with text and title to save it for the dashboard.",
+        "A markdown handoff of a stretch of work, for whoever picks it up next. Without text: the facts for the range (steps, decisions, open items, commits, files); write the handoff from them, then call again with text and title to save it for the dashboard. Does not release or hand over a Goal (release_goal).",
       inputSchema: {
         since: z.string().optional().describe("A date (2026-11-01) or a commit to start after; the last handoff when left out."),
         until: z.string().optional().describe("A date to end at; now when left out."),

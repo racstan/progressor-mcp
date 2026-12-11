@@ -44,9 +44,12 @@ describe("Progressor's own tools", () => {
   });
 
   it("leave out the JSON Schema version line, which tells the AI nothing", async () => {
-    for (const t of await listed()) expect(t.inputSchema, t.name).not.toHaveProperty("$schema");
+    for (const t of await listed()) {
+      expect(t.inputSchema, t.name).not.toHaveProperty("$schema");
+      if (t.outputSchema) expect(t.outputSchema, t.name).not.toHaveProperty("$schema");
+    }
   });
 });
 
-/** Set after the trim (lighter-tools): raise it only for a new tool, not for longer wording. */
-const BUDGET = 9300;
+/** Set after the trim (lighter-tools), lowered after p-mcp-hygiene: raise it only for a new tool, not for longer wording. */
+const BUDGET = 9280;

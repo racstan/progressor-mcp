@@ -21,7 +21,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Add Goal",
       description:
-        "Add a Goal to the end of the Roadmap, with an Outcome and Tasks that each have a short title, files, a one-line summary and an estimate; tell the Developer the plan in a few plain lines first. claim: true also claims it. A title another Goal has is refused unless allow_duplicate. For finished work, set done on the Goal and every Task.",
+        "Add a Goal at the end of the Roadmap, with an Outcome and Tasks (each a short title, files, a one-line summary and an estimate); tell the Developer the plan in a few plain lines first. claim: true claims it. A title another Goal has is refused unless allow_duplicate. For finished work, set done on the Goal and every Task. A bug to fix before anything else is add_hotfix.",
       inputSchema: {
         title: z.string().trim().min(1).describe("A few words, such as 'Ship OAuth login'."),
         id: z
@@ -90,7 +90,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Add hotfix",
       description:
-        "Add a hotfix: a bug the Developer wants fixed before any other work, often from a customer. Pass the report word for word. It goes to the top of the Roadmap with two Tasks (a test that shows the bug, then the fix), and every Session is told until one claims it. claim: true claims it now; otherwise finish your current step first, then claim it.",
+        "Add a hotfix: a bug the Developer wants fixed before any other work, often from a customer; pass the report word for word. It goes to the top of the Roadmap with two Tasks (a test that shows the bug, then the fix), and every Session is told until one claims it. claim: true claims it now; otherwise finish your current Task first. Ordinary work is add_goal.",
       inputSchema: {
         report: z.string().min(1).describe("The bug report as written: what goes wrong and how to make it happen."),
         title: z.string().optional().describe("A few words; the report's first line when left out."),
@@ -119,7 +119,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Update Goal",
       description:
-        "Rename a Goal or set its Outcome, estimate, waits_on or for_launch. It needs no Claim; its ID, refs and Plan File stay. To change its Tasks, claim it and use add_tasks, update_task or update_tasks.",
+        "Rename a Goal or set its Outcome, estimate, waits_on or for_launch; needs no claim, and its ID, refs and Plan File stay. Does not change its Tasks (claim it, then add_tasks, update_task or update_tasks) or its place (move_goal).",
       inputSchema: {
         goal: goalId,
         title: z.string().trim().min(1).optional().describe("The new title."),
@@ -150,7 +150,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Launch readiness",
       description:
-        "Answer 'are we ready to launch?': what still stands before the launch or next release, by who it waits on, with serious risks nothing is reducing; the same as the dashboard's Ready to launch? page. It counts the next open release goal's bundle, else goals marked for_launch, else every open goal.",
+        "Answer 'are we ready to launch?': what still stands before the launch or next release, by who it waits on, with serious risks nothing is reducing, as on the dashboard. It counts the next open release goal's bundle, else goals marked for_launch, else every open goal. Read-only.",
       inputSchema: { project: otherProject },
     },
     ({ project: wanted }) => respondIn(wanted, (p) => readinessText(p.readiness())),
@@ -161,7 +161,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Move Goal",
       description:
-        "Move a Goal right before or after another Goal (give exactly one of before and after). The dashboard lists the Goals that need the Developer in this order too, so put the one they should check first in front.",
+        "Move a Goal right before or after another Goal (exactly one of before and after). The dashboard lists the Goals that need the Developer in this order too, so put the one they should check first in front. Changes nothing else about it.",
       inputSchema: {
         goal: goalId,
         before: z.string().optional().describe("The Goal to move it in front of."),
@@ -181,7 +181,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Drop Goal",
       description:
-        "Drop a Goal that will not be done, with the reason; its Plan File stays as a record and this Session's Claim is released. Not for a done Goal or one another running Session holds. To drop one Task, use update_tasks (action drop).",
+        "Drop a Goal that will not be done, with the reason; its Plan File stays as a record and this Session's claim is released. Not for a done Goal or one another running Session holds; for one Task, use update_tasks (action drop).",
       inputSchema: {
         goal: goalId,
         reason: z.string().min(1).describe("Why the Goal will not be done."),
@@ -203,7 +203,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Claim Goal",
       description:
-        "Claim a Goal so only this Session works on it; other Goals it holds stay held (then pass goal to the tools that change one). Fails if another running Session holds it. Claiming a done Goal reopens it: its finished Tasks stay done and add_tasks adds to the same list.",
+        "Claim a Goal so only this Session works on it; Goals it already holds stay held (then pass goal to the tools that change one). Fails if another running Session holds it. Claiming a done Goal reopens it: its finished Tasks stay done and add_tasks adds to the same list.",
       inputSchema: {
         goal: goalId,
         takeover: z
@@ -234,7 +234,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Start a project's plan",
       description:
-        "Start a Progressor plan (like init) in a folder that has none, from a chat opened elsewhere, to then work on it with project. The folder must already exist; the reply confirms its full path. Only while Settings' 'Work on other projects from any folder' is on.",
+        "Start a Progressor plan (like init) in an existing folder that has none, from a chat opened elsewhere, to then work on it with project. The reply confirms its full path. Does not create the folder. Only while Settings' 'Work on other projects from any folder' is on.",
       inputSchema: { folder: z.string().min(1).describe("The folder's full path, such as /home/me/shop.") },
     },
     ({ folder }) =>
@@ -251,7 +251,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Release Goal",
       description:
-        "Release this Session's Claim on a Goal, leaving it paused for a later Session. With to, hand it over instead: another chat's Session ID (get_status lists them), which then holds it, or 'next' for the next chat whose get_status takes it.",
+        "Release this Session's claim on a Goal, leaving it paused for a later Session. With to, hand it over instead: another chat's Session ID (get_status lists them), or 'next' for the next chat whose get_status takes it. Does not finish or drop it (complete_goal, drop_goal).",
       inputSchema: {
         goal: heldGoal,
         to: z.string().max(40).optional().describe("A running Session's ID such as 's-1a2b3c', or 'next'. Not with project."),

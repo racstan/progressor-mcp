@@ -15,7 +15,7 @@ export function registerRulesTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Save Standing Instruction",
       description:
-        "Save a lasting rule from the Developer about how you work in this project, such as 'ask me before changing the plan'; get_status lists it. A one-off request is just done. A rule for all their projects ('in all my projects...') takes global: true. With id (s1..., or g1... for global): reword it, set hard, set its helper limit, or remove it with an empty text; what you leave out stays.",
+        "Save a lasting rule from the Developer about how you work in this project, such as 'ask me before changing the plan'; get_status lists it. Not for a one-off request (just do it) or background facts (update_context). For all their projects ('in all my projects...'), global: true. With id (s1..., or g1... for global): reword it, set hard, set its helper limit, or remove it with an empty text; what you leave out stays.",
       inputSchema: {
         id: z.string().optional().describe("A rule's ID ('s2', or 'g1' for everything) to change; leave out to add one."),
         text: z.string().optional().describe("The rule, in the Developer's words; with id, empty removes it, left out keeps it."),

@@ -24,7 +24,7 @@ export function registerPlanningTools(server: McpServer, ctx: ToolContext): void
     {
       title: "Save risk",
       description:
-        "Add a risk to the project's risks list (on the dashboard): what could go wrong, how likely, how bad, what would reduce it, its owner and the goals that reduce it. Add the ones you notice, unasked. With risk (its ID): change any field or its status (reduced once the work that lowers it is done, closed when it can no longer happen); keep the list true as goals finish.",
+        "Add a risk to the project's risks list: what could go wrong, how likely, how bad, what would reduce it, its owner and the goals that reduce it. Add the ones you notice, unasked. With risk (its ID): change any field or its status (reduced once the work that lowers it is done, closed when it can no longer happen). Not for a bug to fix (save_note, add_hotfix).",
       inputSchema: {
         risk: z.string().optional().describe("A risk's ID ('r2') to change; leave out to add one (with title, likelihood and impact)."),
         title: taskInput.shape.title.optional().describe("What could go wrong, in a few words."),
@@ -54,7 +54,7 @@ export function registerPlanningTools(server: McpServer, ctx: ToolContext): void
     {
       title: "Save milestone",
       description:
-        "Add a milestone above the goals: a title, why it matters, a target date and its goals (a goal is in one milestone at most). Plan them yourself once the direction is clear; the dashboard sets the first plan beside what happened. With milestone (its ID): change any field, or cancel it (status dropped). After the day it was added, a change to its target, goals or status needs reason.",
+        "Add a milestone above the goals: a title, why it matters, a target date and its goals (a goal is in one milestone at most). Plan them yourself once the direction is clear. With milestone (its ID): change any field, or cancel it (status dropped); after the day it was added, a change to its target, goals or status needs reason.",
       inputSchema: {
         milestone: z.string().optional().describe("A milestone's ID ('m2') to change; leave out to add one (with title)."),
         title: taskInput.shape.title.optional().describe("What reaching it means, in a few words."),

@@ -14,7 +14,7 @@ export function registerDetoursTools(server: McpServer, ctx: ToolContext): void 
     {
       title: "Start Detour",
       description:
-        "Declare that the work is splitting off from the planned Tasks, before doing it. Branches from the current Task. Only one Detour can be open.",
+        "Declare, before doing it, that the work is splitting off from the planned Tasks; it branches from the current Task. Only one Detour can be open. Not for planned work (update_tasks) or a fix outside any Goal (add_small_fix).",
       inputSchema: {
         goal: heldGoal,
         title: z.string().trim().min(1).describe("What the Detour does, such as 'Fix flaky token refresh'."),

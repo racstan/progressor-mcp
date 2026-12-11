@@ -15,7 +15,7 @@ export function registerTalkTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Ask the Developer",
       description:
-        "Ask the Developer on the dashboard instead of stopping in the chat, with 2 to 4 short choices (they can also answer in their own words), for product and UX choices only they can make; carry on meanwhile. The answer arrives at your next Progressor call under 'New from the Developer' and is kept as a decision; until then the Goal shows as waiting on them. Or give alternatives and recommended: nobody has to pick, you go ahead with yours. withdraw takes a question back.",
+        "Ask the Developer on the dashboard instead of stopping in the chat: 2 to 4 short choices (they can also answer in their own words) for product and UX choices only they can make; carry on meanwhile. The answer comes at your next Progressor call under 'New from the Developer' and is kept as a decision; until then the Goal shows as waiting on them. With alternatives and recommended, nobody has to pick: you go ahead with yours. withdraw takes a question back. Replies to their messages are reply_to_developer.",
       inputSchema: {
         goal: heldGoal,
         question: z.string().max(500).optional().describe("One plain sentence a non-programmer understands."),
@@ -64,7 +64,7 @@ export function registerTalkTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Reply to the Developer",
       description:
-        "Answer a dashboard message from the Developer (under 'New from the Developer', such as m2) in a sentence or two of plain words: what you did or will do. Reply to every message. One to the whole project takes whole_project: true and needs no Goal.",
+        "Answer a dashboard message from the Developer (under 'New from the Developer', such as m2) in a sentence or two of plain words: what you did or will do. Reply to every message. One to the whole project takes whole_project: true and needs no Goal. To ask them something, use ask_developer.",
       inputSchema: {
         goal: heldGoal,
         message: z.string().describe("The message ID ('m2')."),

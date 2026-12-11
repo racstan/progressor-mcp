@@ -39,7 +39,7 @@ export function registerDecisionsTools(server: McpServer, ctx: ToolContext): voi
     {
       title: "Save note",
       description:
-        "Note something that belongs to a Goal (any not dropped, claimed or not) instead of dealing with it now, such as a bug found during cleanup. get_status shows the open notes of held Goals. With id: resolve it (resolved: true), reopen it (false), reword it, or remove it with an empty text.",
+        "Note something that belongs to a Goal (any not dropped, claimed or not) to deal with later, such as a bug found during cleanup; get_status shows held Goals' open notes. With id: resolve it (resolved: true), reopen it (false), reword it, or remove it with an empty text. Not for a choice made (save_decision).",
       inputSchema: {
         goal: goalId.describe("The Goal it belongs to."),
         id: z.string().optional().describe("A note's ID ('n2') to change; leave out to add one."),

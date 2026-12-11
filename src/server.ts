@@ -31,6 +31,7 @@ import { offerHint } from "./alternatives.js";
 import { unwatchFile, watchFile } from "node:fs";
 import { offTools } from "./features.js";
 import { registerCoreTools, registerFeatureTools } from "./tools/index.js";
+import { withAnnotations } from "./tools/annotations.js";
 import { HOOK_SLACK_MS, INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, driftSaid, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, milestoneSaid, nowLine, resourceLines, scheduleLines, wishlistLines } from "./statusText.js";
 export { INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, nowLine, resourceLines, scheduleLines };
 import { formatRules } from "./helperRules.js";
@@ -151,7 +152,7 @@ function watchSettings(file: string, onChange: () => void): () => void {
 export const settingsWatchCount = (file: string): number => settingsWatchers.get(file)?.size ?? 0;
 
 /**
- * Leaves the JSON Schema version line ("$schema") out of every tool's input schema in the tool list:
+ * Leaves the JSON Schema version line ("$schema") out of every tool's input and output schemas in the tool list:
  * it tells the AI nothing and costs every app tokens on each tool. The SDK sets the tool-list handler
  * through setRequestHandler the first time a tool is registered, so call this before any is.
  */
@@ -161,8 +162,11 @@ function withoutSchemaVersion(server: McpServer, off: () => Set<string>): void {
   (inner as { setRequestHandler: unknown }).setRequestHandler = (schema: unknown, handler: (...args: unknown[]) => unknown) => {
     if (schema !== ListToolsRequestSchema) return set(schema, handler);
     return set(schema, async (...args: unknown[]) => {
-      const result = (await handler(...args)) as { tools: { inputSchema?: Record<string, unknown> }[] };
-      for (const tool of result.tools) delete tool.inputSchema?.$schema;
+      const result = (await handler(...args)) as { tools: { inputSchema?: Record<string, unknown>; outputSchema?: Record<string, unknown> }[] };
+      for (const tool of result.tools) {
+        delete tool.inputSchema?.$schema;
+        delete tool.outputSchema?.$schema;
+      }
       // Tools of features switched off in Settings are not listed (features.ts), so the AI reads less.
       const hidden = off();
       return { ...result, tools: result.tools.filter((t) => !hidden.has((t as { name?: string }).name ?? "")) };
@@ -276,7 +280,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   const toolName = new AsyncLocalStorage<string>();
   const register = server.registerTool.bind(server) as (name: string, config: unknown, cb: (...args: unknown[]) => unknown) => unknown;
   (server as { registerTool: unknown }).registerTool = (name: string, config: unknown, cb: (...args: unknown[]) => unknown) =>
-    register(name, strictInput(config), (...args: unknown[]) => {
+    register(name, withAnnotations(name, strictInput(config)), (...args: unknown[]) => {
       if (offNow().has(name)) return { content: [{ type: "text", text: `${name} is switched off in Progressor's settings (Features). Carry on without it, or ask the Developer to switch it on.` }], isError: true };
       return toolName.run(name, () => cb(...args));
     });
@@ -593,6 +597,16 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         return [text, ...(synced ? [synced] : []), ...news].join("\n");
       });
     });
+  // The same, with a structured answer (structuredContent) beside the text, for the tools with an output schema.
+  const respondData = <T extends Record<string, unknown>>(wanted: string | undefined, body: (p: Project) => { text: string; data: T }) => {
+    let data: T | undefined;
+    const result = respondIn(wanted, (p) => {
+      const out = body(p);
+      data = out.data;
+      return out.text;
+    });
+    return result.isError || !data ? result : { ...result, structuredContent: data };
+  };
   const nameOf = (p: Project) => projectEntry(p.root).name;
   // Working on another project from here (settings.ts anyFolder): claiming its goals and starting a plan in a folder.
   const NEEDS_ANY_FOLDER = "Working on another project from here is turned off in Settings (Work on other projects from any folder), so nothing was changed. Turn it on there, or do this from that project's own folder.";
@@ -605,7 +619,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
 
   const ctx = {
     project, options, dashboard, registryFile, settingsFile, globalFile,
-    status, withNow, doneIn, respondIn, planOf, nameOf, requireAnyFolder, estimatesOf, releaseFor, calibrationLine,
+    status, withNow, doneIn, respondIn, respondData, planOf, nameOf, requireAnyFolder, estimatesOf, releaseFor, calibrationLine,
     recordEvidence, goalLookup, unknownWaits, goalWaits, routineLines, chatsHere, helperContext, takeNews,
     untriedReminder, overdueReminder, riskReminder, milestoneReminder, finishedGoalMilestone, finishedGoalRisks, finishedGoalUpkeep,
     updateLine, syncLine,

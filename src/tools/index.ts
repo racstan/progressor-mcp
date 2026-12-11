@@ -1,7 +1,8 @@
 // The MCP tools that belong to a feature. Each feature keeps its tools in src/tools/<feature>.ts,
 // exporting `register<Feature>Tools(server, ctx)`, and adds one line to registerFeatureTools below;
 // server.ts calls it once, after its own tools. Prefer extending an existing tool over adding one:
-// every tool's description costs the AI tokens on every call (see test/lighter.test.ts).
+// every tool's description costs the AI tokens on every call (see test/lighter.test.ts). A new tool
+// also gets a line in annotations.ts (test/toolHygiene.test.ts fails without one).
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Project } from "../project.js";
 import { registerHistoryTools } from "./history.js";
@@ -36,6 +37,11 @@ export interface FeatureToolContext {
   settingsFile: string;
   /** Runs a tool body on the plan named (this project's when undefined) under its lock, and answers with its text or error. */
   respondIn(wanted: string | undefined, body: (p: Project) => string): { content: { type: "text"; text: string }[]; isError?: boolean };
+  /** The same, with a structured answer beside the text, for a tool with an outputSchema (outputs.ts). */
+  respondData<T extends Record<string, unknown>>(
+    wanted: string | undefined,
+    body: (p: Project) => { text: string; data: T },
+  ): { content: { type: "text"; text: string }[]; isError?: boolean; structuredContent?: T };
   /** Ends a short reply with the Now line: where the work stands. */
   withNow(text: string): string;
   /** What a change answers with: the Now line here, or which project it was in. */
