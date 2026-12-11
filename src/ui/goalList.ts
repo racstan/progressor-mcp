@@ -56,7 +56,7 @@ export function hideAll(hidden: string[], ids: string[]): string[] {
   return [...new Set([...hidden, ...ids])];
 }
 
-// ---- Finished goals and steps by date ----
+// ---- Finished goals and tasks by date ----
 // A goal's `added` stamp is when it was added; a finished goal last changed when it was finished,
 // so its `updated` stamp is its finish date. Plans from before dates have neither.
 
@@ -64,7 +64,7 @@ export function hideAll(hidden: string[], ids: string[]): string[] {
 export type FinishedSort = "finished-new" | "finished-old" | "name" | "added-new";
 /** Whether the Finished list is split under the day each goal was added. */
 export type GroupBy = "none" | "added";
-/** How the steps list reads: plan order, or finished steps under the day they were finished. */
+/** How the tasks list reads: plan order, or finished tasks under the day they were finished. */
 export type StepsView = "plan" | "newest" | "oldest";
 
 /** Defaults and browser-storage keys, in one place so Settings can offer them later. */
@@ -152,7 +152,7 @@ export function dayGroups<T>(items: T[], when: (item: T) => string | undefined, 
 
 export const NOT_FINISHED_YET = "Not finished yet";
 
-/** A goal's steps for the "by day finished" view: the ones not finished first, in plan order, then the finished ones under their day. */
+/** A goal's tasks for the "by day finished" view: the ones not finished first, in plan order, then the finished ones under their day. */
 export function stepDayGroups<T>(
   steps: T[],
   isFinished: (step: T) => boolean,

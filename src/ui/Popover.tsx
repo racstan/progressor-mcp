@@ -26,15 +26,15 @@ function describe(subject: PromptSubject): { title: string; meta: string; state?
       const { node: n, goal, graph } = subject;
       const main = { path: goal.planFile, line: n.line, label: `${goal.planFile}:${n.line}` };
       if (n.kind === "detour")
-        return { title: n.title, meta: `Side trip · ${STEP_WORD[n.status]}`, summary: SIDE_TRIP_HINT[n.status], reason: n.reason && `Why: ${n.reason}`, locations: [main] };
+        return { title: n.title, meta: `Detour · ${STEP_WORD[n.status]}`, summary: SIDE_TRIP_HINT[n.status], reason: n.reason && `Why: ${n.reason}`, locations: [main] };
       const code = n.code.map((c) => ({ ...parseCodeRef(c), label: c }));
       const live = tasksOf(graph).filter((t) => t.status !== "dropped").sort((a, b) => a.line - b.line);
       const number = live.findIndex((t) => t.id === n.id);
-      const which = number >= 0 ? `Step ${number + 1} of ${live.length}` : "Step";
+      const which = number >= 0 ? `Task ${number + 1} of ${live.length}` : "Task";
       const elsewhere = elsewhereTag(n.updatedFrom);
       return {
         title: n.title,
-        meta: `${which} · ${STEP_WORD[n.status]}${n.fromDetour ? " · added after a side trip" : ""}${elsewhere ? ` · ${elsewhere.label.toLowerCase()}` : ""}`,
+        meta: `${which} · ${STEP_WORD[n.status]}${n.fromDetour ? " · added after a detour" : ""}${elsewhere ? ` · ${elsewhere.label.toLowerCase()}` : ""}`,
         state: n.status,
         time: stepTime(n),
         summary: n.summary,
@@ -48,7 +48,7 @@ function describe(subject: PromptSubject): { title: string; meta: string; state?
       return {
         title: subject.goal.title,
         meta: `Goal · ${GOAL_WORD[subject.goal.status]}`,
-        summary: subject.goal.outcome && `Finished when: ${subject.goal.outcome}`,
+        summary: subject.goal.outcome && `Done when: ${subject.goal.outcome}`,
         locations: [{ path: subject.goal.planFile, label: subject.goal.planFile }],
       };
     default:
@@ -101,7 +101,7 @@ export function Popover({ subject, at, onClose, fileLink, files, onCopy, onRevea
         <div className="meta" title={stepTimes(subject.node).title}>{stepTimes(subject.node).line}</div>
       )}
       <Dates item={subject.kind === "node" && subject.node.kind === "task" ? subject.node : undefined} />
-      {d.time && <div className="meta time" title="How long your AI expected this step to take, and how long it has taken. Time paused (back to To do) does not count.">{d.time}</div>}
+      {d.time && <div className="meta time" title="How long your AI expected this task to take, and how long it has taken. Time paused (back to To do) does not count.">{d.time}</div>}
       {d.state && STEP_HINT[d.state] && (
         <div className="meta"><StepMark status={d.state} /> {STEP_HINT[d.state]}</div>
       )}

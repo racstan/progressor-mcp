@@ -1,18 +1,18 @@
-// Cost on the project's Dashboard page (cost.ts): the goals that used most, and what a finished step cost. Pure, so it is tested.
+// Cost on the project's Dashboard page (cost.ts): the goals that used most, and what a finished task cost. Pure, so it is tested.
 import type { CostLine, CostView } from "../dashboard/routes/cost.js";
 
 export interface CostRow extends CostLine {
   id: string;
   /** The goal's title, or its ID when it is no longer in the plan. */
   title: string;
-  /** Per finished step of the goal, when it has any. */
+  /** Per finished task of the goal, when it has any. */
   perStep?: CostLine;
 }
 
 export interface CostSummary {
   total: CostLine;
   ranked: CostRow[];
-  /** Across the goals with finished steps. */
+  /** Across the goals with finished tasks. */
   perStep?: CostLine;
 }
 

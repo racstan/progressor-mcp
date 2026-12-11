@@ -1,4 +1,4 @@
-// The "Plan check-up" section of Settings (settings.ts, "checkup"): whether your AI runs the check-up by
+// The "Health check" section of Settings (settings.ts, "checkup"): whether your AI runs the health check by
 // itself at the start of each chat, and whether it repairs what is safe to repair.
 import type { SettingsContext, SettingsSection } from "./types.js";
 
@@ -22,7 +22,7 @@ function Checkup({ ctx }: { ctx: SettingsContext }) {
 export const checkupSection: SettingsSection = {
   id: "checkup",
   group: "plan",
-  title: "Plan check-up",
+  title: "Health check",
   Component: Checkup,
   reset: (ctx) => ctx.resetComputer("checkup"),
 };

@@ -50,7 +50,7 @@ export function Icon({ name, size = 16, className }: { name: IconName; size?: nu
   );
 }
 
-/** A small ring that fills as a goal's steps get done; full and green once the goal is finished. */
+/** A small ring that fills as a goal's tasks get done; full and green once the goal is finished. */
 export function Ring({ done, total, finished, size = 16 }: { done: number; total: number; finished?: boolean; size?: number }) {
   const r = 6.5;
   const c = 2 * Math.PI * r;

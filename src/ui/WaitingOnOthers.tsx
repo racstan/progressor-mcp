@@ -2,7 +2,7 @@ import type { Person } from "../people.js";
 import { StepIcon } from "./Steps.js";
 import { type WaitLine, groupByPerson, othersWaitingWords } from "./others.js";
 
-/** One project's steps waiting on others, and its people. */
+/** One project's tasks waiting on others, and its people. */
 export interface OthersBlock {
   projectId: string;
   projectName: string;
@@ -11,8 +11,8 @@ export interface OthersBlock {
 }
 
 /**
- * "Waiting on others": the steps held by someone other than you, grouped by person with what each needs
- * to do, apart from Needs you (nothing here needs you). Click a step to open its goal. Hidden when
+ * "Waiting on others": the tasks held by someone other than you, grouped by person with what each needs
+ * to do, apart from Inbox (nothing here needs you). Click a task to open its goal. Hidden when
  * nothing waits on anyone. With several projects (Home) each project is named.
  */
 export function WaitingOnOthers({ blocks, showProject, onOpen }: { blocks: OthersBlock[]; showProject: boolean; onOpen: (projectId: string, goalId: string) => void }) {
@@ -32,7 +32,7 @@ export function WaitingOnOthers({ blocks, showProject, onOpen }: { blocks: Other
               <ul className="list">
                 {g.steps.map((s) => (
                   <li key={`${s.goal}/${s.step}`}>
-                    <button className="list-row" onClick={() => onOpen(b.projectId, s.goal)} title="Open this step's goal">
+                    <button className="list-row" onClick={() => onOpen(b.projectId, s.goal)} title="Open this task's goal">
                       <StepIcon status="waiting on someone" />
                       <span className="t">{s.title}</span>
                       <span className="end">{s.goalTitle}</span>

@@ -2,7 +2,7 @@
 import { sayDuration } from "../estimate.js";
 import { BUCKETS, type Bucket, type DayRow, type StatsRange } from "../statsInsights.js";
 
-/** How dark a calendar day is, 0 (nothing) to 4, by the minutes of work against the busiest day; a day with only finished steps is 1. */
+/** How dark a calendar day is, 0 (nothing) to 4, by the minutes of work against the busiest day; a day with only finished tasks is 1. */
 export function levelOf(minutes: number, steps: number, busiest: number): 0 | 1 | 2 | 3 | 4 {
   if (minutes <= 0) return steps > 0 ? 1 : 0;
   const r = minutes / Math.max(1, busiest);
@@ -34,14 +34,14 @@ export function hoursWords(hours: number[]): string {
   return `Most of the work happens in the ${top.name} (${Math.round((100 * top.sum) / total)}%), busiest from ${clock(busiest)} to ${clock((busiest + 1) % 24)}.`;
 }
 
-/** How the finished steps came out against their estimates, in one line. */
+/** How the finished tasks came out against their estimates, in one line. */
 export function fitWords(buckets: { id: Bucket; count: number }[]): string {
   const n = (id: Bucket) => buckets.find((b) => b.id === id)?.count ?? 0;
   const total = BUCKETS.reduce((s, id) => s + n(id), 0);
-  if (total === 0) return "No finished steps with an estimate in this range.";
+  if (total === 0) return "No finished tasks with an estimate in this range.";
   const faster = n("much faster") + n("faster");
   const slower = n("slower") + n("much slower");
-  return `Of ${total} ${total === 1 ? "step" : "steps"}, ${n("about right")} finished about right, ${faster} faster and ${slower} slower than estimated.`;
+  return `Of ${total} ${total === 1 ? "task" : "tasks"}, ${n("about right")} finished about right, ${faster} faster and ${slower} slower than estimated.`;
 }
 
 export const RANGE_LABEL: Record<string, string> = { "7": "7 days", "30": "30 days", "90": "90 days", all: "All time" };
@@ -77,7 +77,7 @@ export function keepRange(r: StatsRange): void {
 /** What the daily chart can show for each day. */
 export type DailyShow = "steps" | "goals" | "time" | "tokens";
 export const DAILY_SHOWS: { id: DailyShow; label: string }[] = [
-  { id: "steps", label: "Steps finished" },
+  { id: "steps", label: "Tasks finished" },
   { id: "goals", label: "Goals finished" },
   { id: "time", label: "Time worked" },
   { id: "tokens", label: "Tokens used" },
@@ -98,7 +98,7 @@ export function dailyValues(rows: readonly DayRow[], show: DailyShow): DailyValu
   return rows.map((r) => {
     switch (show) {
       case "steps":
-        return { day: r.day, value: r.steps, words: `${plain(r.steps, "step")} finished`, short: String(r.steps) };
+        return { day: r.day, value: r.steps, words: `${plain(r.steps, "task")} finished`, short: String(r.steps) };
       case "goals":
         return { day: r.day, value: r.goals, words: `${plain(r.goals, "goal")} finished`, short: String(r.goals) };
       case "time":
@@ -116,7 +116,7 @@ export function dailyLead(rows: readonly DayRow[], show: DailyShow, when: string
   const n = dailySum(rows, show);
   switch (show) {
     case "steps":
-      return n === 0 ? `No steps finished ${when}.` : `${plain(n, "step")} finished ${when}.`;
+      return n === 0 ? `No tasks finished ${when}.` : `${plain(n, "task")} finished ${when}.`;
     case "goals":
       return n === 0 ? `No goals finished ${when}.` : `${plain(n, "goal")} finished ${when}.`;
     case "time":
@@ -127,7 +127,7 @@ export function dailyLead(rows: readonly DayRow[], show: DailyShow, when: string
 }
 
 const SHOW_KEY = "progressor.stats-show";
-/** A kept choice read back; anything else is steps. */
+/** A kept choice read back; anything else is tasks. */
 export const readShow = (v: string | null | undefined): DailyShow => (v === "goals" || v === "time" || v === "tokens" ? v : "steps");
 /** The choice kept in this browser. */
 export function storedShow(): DailyShow {

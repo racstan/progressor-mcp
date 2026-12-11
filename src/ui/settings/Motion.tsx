@@ -23,7 +23,7 @@ function MotionChoice() {
     <Choice value={motion} onChange={(m) => { setMotion(m); set(m); }}
       options={[
         { value: "full", label: "Full", hint: "Loading animations, pages gliding in, and spinners on buttons that are sending. The usual choice" },
-        { value: "gentle", label: "Gentle", hint: "Only what says something is happening (dots, spinners, the step being worked on), slower; nothing shimmers or glides" },
+        { value: "gentle", label: "Gentle", hint: "Only what says something is happening (dots, spinners, the task being worked on), slower; nothing shimmers or glides" },
         { value: "off", label: "Off", hint: "Nothing moves. A computer set to reduce motion always gets this" },
       ]} />
   );

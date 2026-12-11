@@ -31,23 +31,23 @@ describe("notices", () => {
     expect(isNotice("on the dashboard I saw a bug")).toBe(false);
   });
   it("says a notice from the person's side", () => {
-    expect(noticeWords('On the dashboard I added wish w1 to the wishlist: "Stable".')).toBe('You added wish w1 to the wishlist: "Stable".');
+    expect(noticeWords('On the dashboard I added wish w1 to the wishlist: "Stable".')).toBe('You added idea w1 to the ideas: "Stable".');
     expect(noticeWords("On the dashboard I changed the Important context. Read it again with get_status before your next step.")).toBe(
-      "You changed the Important context.",
+      "You changed the Project context.",
     );
-    expect(noticeWords("On the dashboard I removed the Important context. Fill it in again with update_context only if I ask.")).toBe("You removed the Important context.");
+    expect(noticeWords("On the dashboard I removed the Important context. Fill it in again with update_context only if I ask.")).toBe("You removed the Project context.");
     expect(noticeWords('On the dashboard I changed decision c2 on goal login to: "Close at 5pm". Follow it from now on.')).toBe('You changed decision c2 on goal login to: "Close at 5pm".');
     expect(noticeWords(`On the dashboard I added wish w1 to the wishlist: "Stable". You may suggest a goal for it; don't change the wishlist yourself.`)).toBe(
-      'You added wish w1 to the wishlist: "Stable".',
+      'You added idea w1 to the ideas: "Stable".',
     );
   });
 });
 
 describe("notice endings meant for the AI", () => {
   it("are left out", () => {
-    expect(noticeWords(`On the dashboard I ticked off wish w1, "Stable": I have what I wished for.`)).toBe('You ticked off wish w1, "Stable".');
+    expect(noticeWords(`On the dashboard I ticked off wish w1, "Stable": I have what I wished for.`)).toBe('You ticked off idea w1, "Stable".');
     expect(noticeWords(`On the dashboard I removed wish w1 from the wishlist: "Stable". I don't want it any more.`)).toBe(
-      'You removed wish w1 from the wishlist: "Stable".',
+      'You removed idea w1 from the ideas: "Stable".',
     );
     expect(noticeWords(`On the dashboard I removed rule s1: "Tests first". Stop following it.`)).toBe('You removed rule s1: "Tests first".');
   });
@@ -79,7 +79,7 @@ describe("alternatives on the page", () => {
     expect(goAheadWords(q({ proceeds: "2026-10-28T10:10:00.000Z" }), now)).toBe('If you don\'t pick, your AI goes ahead with "Cards" in 10 min.');
     expect(goAheadWords(q({ proceeds: "2026-10-28T12:00:00.000Z" }), now)).toBe('If you don\'t pick, your AI goes ahead with "Cards" in 2 h.');
     expect(goAheadWords(q({ proceeds: "2026-10-30T10:00:00.000Z" }), now)).toBe('If you don\'t pick, your AI goes ahead with "Cards" in 2 days.');
-    expect(goAheadWords(q({ proceeds: "2026-10-28T09:00:00.000Z" }), now)).toBe('Your AI goes ahead with "Cards" at its next step.');
+    expect(goAheadWords(q({ proceeds: "2026-10-28T09:00:00.000Z" }), now)).toBe('Your AI goes ahead with "Cards" at its next task.');
     expect(goAheadWords(q({ state: "answered", answer: "Cards", chosenBy: "AI" }), now)).toBe("You can still pick another; your AI changes course.");
     expect(goAheadWords(q({ state: "answered", answer: "Cards", chosenBy: "Developer" }), now)).toBeUndefined();
   });

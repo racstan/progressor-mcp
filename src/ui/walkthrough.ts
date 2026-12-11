@@ -1,7 +1,7 @@
-// "Try them one by one": the order the untried things to try come in, and where the person is.
+// "Try them one by one": the order the untried manual tests come in, and where the person is.
 // Pure, so it is tested; the walkthrough view only shows what this says.
 
-/** One untried thing to try, with where it is. `key` is unique across projects and goals. */
+/** One untried manual test, with where it is. `key` is unique across projects and goals. */
 export interface WalkItem {
   key: string;
   projectId: string;

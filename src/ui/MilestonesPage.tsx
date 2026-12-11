@@ -76,7 +76,7 @@ function MilestoneCard({ m, current, onOpenGoal }: { m: MilestoneView; current: 
           {removed.length > 0 && <p className="ms-note">Taken out: {removed.map((g) => g.title ?? g.id).join(", ")}</p>}
           {m.sideTrips > 0 && (
             <p className="ms-note">
-              {m.sideTrips} side trip{m.sideTrips === 1 ? "" : "s"} along the way
+              {m.sideTrips} detour{m.sideTrips === 1 ? "" : "s"} along the way
             </p>
           )}
           {m.changes.length > 0 && (

@@ -75,7 +75,7 @@ code { font: .92em ui-monospace, "Cascadia Code", Consolas, monospace; backgroun
 .crumb .project-btn:hover { background: var(--hover); }
 .crumb .project-btn .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar .sp { flex: 1; }
-/* The live dot is the one coloured mark in every theme, at the Developer's wish: green while the page
+/* The live dot is the one coloured mark in every theme, at the Developer's idea: green while the page
    updates live, red while it has lost touch with Progressor. */
 .live { width: 10px; height: 10px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); flex: none; margin: 0 var(--s1); transition: background-color 0.3s ease, box-shadow 0.3s ease; }
 .live.off { background: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18); }
@@ -182,7 +182,7 @@ h2 .inline-confirm { font-weight: 400; font-size: var(--t-s); color: var(--ink);
 .side-drop.over { background: var(--hover); box-shadow: inset 0 0 0 2px var(--ink); }
 [data-theme="vibrant"] .side-project.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 [data-theme="vibrant"] .side-drop.over { box-shadow: inset 0 0 0 2px var(--accent); }
-/* A project's Needs you list in the sidebar: a fixed height that scrolls inside. */
+/* A project's Inbox list in the sidebar: a fixed height that scrolls inside. */
 .side-scroll { max-height: min(360px, 42vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; border-radius: var(--r-s); }
 .side-scroll:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* Home's project cards under their group's name. */
@@ -234,16 +234,16 @@ h2 .inline-confirm { font-weight: 400; font-size: var(--t-s); color: var(--ink);
 .section { margin-top: var(--s6); }
 .section > h2 { margin: 0 0 var(--s3); font-size: var(--t-m); font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: var(--s2); }
 .section.needs > h2 { color: var(--you); }
-/* Home's Needs you stays a fixed-height box however many goals wait; the list scrolls inside it. */
-/* Needs you on Home, by project: no scroll box inside the page; each project shows its first few, then Show all. */
+/* Home's Inbox stays a fixed-height box however many goals wait; the list scrolls inside it. */
+/* Inbox on Home, by project: no scroll box inside the page; each project shows its first few, then Show all. */
 .needs-project + .needs-project { margin-top: var(--s4); }
 .needs-project-name { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s2); font-size: var(--t-m, 1rem); }
 .needs-project-name .linkbtn { font-weight: 700; color: var(--ink); }
-/* The whole Needs you list sits in one box of a fixed height (Settings › Home page) and scrolls inside. */
+/* The whole Inbox list sits in one box of a fixed height (Settings › Home page) and scrolls inside. */
 .needs-box { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-right: var(--s1); border-radius: var(--r-s); }
 .needs-box:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .needs-box .needs-project-name { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: var(--s1) 0; margin-bottom: var(--s1); }
-/* Home in two columns: what needs you and things to try on the left; working now, this week and coming up on the right. One column on narrow screens. */
+/* Home in two columns: what needs you and manual tests on the left; working now, this week and coming up on the right. One column on narrow screens. */
 .home-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 var(--s6); align-items: start; }
 .home-col { min-width: 0; }
 @media (max-width: 1150px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -256,7 +256,7 @@ h2 .inline-confirm { font-weight: 400; font-size: var(--t-s); color: var(--ink);
 .placeholder .detail { display: block; margin-top: var(--s3); font-size: var(--t-s); color: var(--faint); }
 .placeholder .btn { margin-top: var(--s4); }
 
-/* a list of rows on a card: the home page and the steps */
+/* a list of rows on a card: the home page and the tasks */
 .list { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
 .list > li + li { border-top: 1px solid var(--line); }
 .list-row { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; column-gap: var(--s3); width: 100%; text-align: left; border: none; background: none; padding: var(--s3) var(--s4); color: var(--ink); }
@@ -324,7 +324,7 @@ button.list-row:hover { background: var(--hover); }
 .tabs .n { font-size: var(--t-s); color: var(--faint); }
 .tab-body { margin-top: var(--s4); }
 
-/* the steps */
+/* the tasks */
 .steps { list-style: none; margin: 0; padding: 0; }
 .step { border-bottom: 1px solid var(--line); }
 .step:last-child { border-bottom: none; }
@@ -354,7 +354,7 @@ button.list-row:hover { background: var(--hover); }
 .step-icon.waiting-on-someone { border-style: dotted; border-color: var(--muted); background: none; color: var(--muted); font-size: var(--t-s); font-weight: 800; line-height: 1; padding-bottom: 5px; }
 .step-row .holder { grid-column: 2 / -1; font-size: var(--t-s); color: var(--muted); overflow-wrap: anywhere; }
 .step.waiting-on-someone .step-row .end { color: var(--muted); }
-/* Waiting on others: apart from Needs you, grouped by person; greys only. */
+/* Waiting on others: apart from Inbox, grouped by person; greys only. */
 .section.others > .page-sub { margin: 0 0 var(--s3); font-size: var(--t-s); }
 .others-person { margin-top: var(--s3); }
 .others-person > h3, .others-proj { margin: 0 0 var(--s2); font-size: var(--t-m); font-weight: 600; color: var(--ink); }
@@ -387,7 +387,7 @@ button.list-row:hover { background: var(--hover); }
 .zoombar button:hover { color: var(--ink); }
 .legend { position: absolute; left: var(--s3); bottom: var(--s3); display: flex; gap: var(--s3); font-size: var(--t-s); color: var(--muted); background: var(--panel); padding: var(--s1) var(--s2); border-radius: var(--r-s); border: 1px solid var(--line); flex-wrap: wrap; max-width: calc(100% - 72px); }
 
-/* the step marks on the map, the legend and Help */
+/* the task marks on the map, the legend and Help */
 .mk { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; border: 1.75px solid currentColor; font-size: 10px; font-weight: 800; line-height: 1; flex: none; }
 .mk.with-a-helper { color: var(--accent); background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); }
 .mk.waiting-on-you { color: var(--on-you); background: var(--you); border-color: var(--you); }
@@ -418,7 +418,7 @@ button.list-row:hover { background: var(--hover); }
 .talk .undo { margin-top: var(--s2); }
 .talk .empty { color: var(--muted); margin: 0; }
 
-/* hand tests */
+/* manual tests */
 .hand-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
 .hand { padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); }
 .hand .text { margin: 0; overflow-wrap: anywhere; }
@@ -440,7 +440,7 @@ button.list-row:hover { background: var(--hover); }
 .hand-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s2); }
 .hand-note input { flex: 1; min-width: 200px; padding: var(--s2) var(--s3); border-radius: var(--r-s); border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: var(--t-s); }
 .hand-note input:focus { outline: none; border-color: var(--accent); }
-/* When a thing to try was added: set apart from the text by italics and weight. */
+/* When a manual test was added: set apart from the text by italics and weight. */
 .hand .origin, .needs-item.hand .origin { font-style: italic; font-weight: 600; color: var(--muted); }
 .hand .ask input { display: block; width: 100%; margin-top: var(--s1); height: 32px; padding: 0 var(--s3); border-radius: var(--r-s); border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
 .hand .error { margin-top: var(--s2); font-size: var(--t-s); color: var(--bad); }
@@ -457,7 +457,7 @@ button.list-row:hover { background: var(--hover); }
 .notes-block .settled { margin-top: var(--s2); }
 .notes-block details > summary { font-size: var(--t-s); color: var(--muted); cursor: pointer; margin-bottom: var(--s2); }
 
-/* project notes (Important context) */
+/* project context (Project context) */
 .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
 .rules li { padding: var(--s3) var(--s4); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
 .rules li.must { border-color: var(--you-line); background: var(--you-soft); }
@@ -637,7 +637,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .btn:active, .project-card:active { transform: translate(0, 0); box-shadow: none; }
 .list-row:hover, .step-row:hover { background: var(--hover); }
 
-/* the step being worked on: inverted, with a moving stripe and a beating dot */
+/* the task being worked on: inverted, with a moving stripe and a beating dot */
 .step.now .step-row, .step.with-a-helper .step-row {
   background: var(--ink); color: var(--bg); position: relative; overflow: hidden;
 }
@@ -998,7 +998,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 }
 
 
-/* ---------- evidence: steps linked to commits and test runs ---------- */
+/* ---------- evidence: tasks linked to commits and test runs ---------- */
 .git-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
 .git-facts .commit { font-family: ui-monospace, Consolas, monospace; font-size: var(--t-s); padding: 0 var(--s1); border: 1px solid var(--line-strong); border-radius: var(--r-s); color: var(--ink); text-decoration: none; }
 .git-facts a.commit:hover { background: var(--hover); }
@@ -1032,11 +1032,11 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 /* ---------- estimates: estimates that learn ---------- */
 
 
-/* ---------- checkup: the plan check-up ---------- */
+/* ---------- checkup: the health check ---------- */
 .checkup-card { margin-top: var(--s5); }
 .checkup-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .checkup-list { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s1); }
-/* The card keeps a fixed height however much the check-up found; its findings scroll inside. */
+/* The card keeps a fixed height however much the health check found; its findings scroll inside. */
 .checkup-card .checkup-list { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; align-content: start; }
 .checkup-list li { font-size: var(--t-s); padding: var(--s1) var(--s2); border-left: 3px solid var(--line-strong); }
 .checkup-list li.left { border-left: var(--heavy); border-left-width: 3px; font-weight: 600; }
@@ -1430,7 +1430,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
   .btn.busy::before { border-right-color: currentColor; opacity: .5; }
 }
 
-/* Settings › Motion: Gentle keeps what says something is happening (dots, spinners, the step being
+/* Settings › Motion: Gentle keeps what says something is happening (dots, spinners, the task being
    worked on) but slower, and drops shimmering and gliding; Off stills everything. */
 [data-motion="off"] *, [data-motion="off"] *::before, [data-motion="off"] *::after { animation: none !important; transition: none !important; }
 [data-motion="gentle"] .page-enter, [data-motion="gentle"] .loaded, [data-motion="gentle"] .loading,
@@ -1438,7 +1438,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 [data-motion="gentle"] .skeleton i { animation: none; }
 [data-motion="gentle"] .loading-dots i { animation-duration: 2.2s; }
 [data-motion="gentle"] .btn.busy::before { animation-duration: 1.6s; }
-/* Finished goals and steps by day */
+/* Finished goals and tasks by day */
 .side-sort { display: grid; gap: var(--s2); margin: var(--s1) var(--s2) var(--s2); padding: var(--s2); border: 1px solid var(--line); border-radius: var(--r-s); font-size: var(--t-s); }
 .side-sort label { display: grid; gap: 2px; color: var(--muted); font-weight: 600; }
 .side-sort select { width: 100%; padding: 4px var(--s2); border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--panel); color: var(--ink); font-weight: 400; }
@@ -1478,7 +1478,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 @media (prefers-reduced-motion: reduce) { .walk-card { animation: none; } .walk-bar > i { transition: none; } }
 [data-motion="off"] .walk-card, [data-motion="off"] .walk-bar > i { animation: none; transition: none; }
 
-/* Add a screenshot to a thing to try (AddShot.tsx): icon and words on one line */
+/* Add a screenshot to a manual test (AddShot.tsx): icon and words on one line */
 .add-shot { display: inline-flex; align-items: center; gap: var(--s1); white-space: nowrap; }
 
 /* The Risks page. Greys only: a serious risk has a heavy border, a quiet one is dashed and lighter. */
@@ -1506,7 +1506,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .goal-row.risk-row svg { width: 14px; height: 14px; }
 @media (max-width: 560px) { .risk { flex-direction: column; } }
 
-/* Working now (LiveSessions.tsx): the AI chats on this project and the helpers against the limit */
+/* Active sessions (LiveSessions.tsx): the AI chats on this project and the subagents against the limit */
 .live-sessions { margin: var(--s3) var(--s2) 0; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-s); font-size: var(--t-s); }
 .live-sessions h3 { margin: 0 0 var(--s1); font-size: var(--t-s); color: var(--muted); text-transform: none; }
 .live-sessions ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
@@ -1535,7 +1535,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 [data-motion="gentle"] .feed-new { animation: none; }
 @media (max-width: 640px) { .feed-scroll { max-height: 45vh; } }
 
-/* Ready to launch? (ReadinessPage.tsx): a verdict, then what is left by who it waits on. Greys only;
+/* Release checklist (ReadinessPage.tsx): a verdict, then what is left by who it waits on. Greys only;
    the verdict has a heavy border, and a ready verdict a filled one. */
 .readiness .ready-verdict {
   font-size: 1.15rem;
@@ -1606,7 +1606,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
   color: var(--on-accent);
 }
 
-/* A step's reports: a plain list, greys and borders only. */
+/* A task's reports: a plain list, greys and borders only. */
 .step-reports ul { list-style: none; margin: var(--s1) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--s1); }
 .step-reports .report { border: 1px solid var(--line); border-radius: var(--r-s); }
 .step-reports .report-row { all: unset; box-sizing: border-box; display: flex; width: 100%; justify-content: space-between; gap: var(--s3); padding: var(--s1) var(--s2); cursor: pointer; font-weight: 600; }
@@ -1618,7 +1618,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .step-reports .report-text ul ul { list-style: circle; }
 .step-reports .report-text p, .step-reports .report-text h4 { margin: var(--s1) 0; }
 
-/* How long steps waited: quiet grey text. */
+/* How long tasks waited: quiet grey text. */
 .goal-waited { margin: var(--s1) 0 0; }
 .step-waits { list-style: none; margin: 0; padding: 0; }
 
@@ -1698,7 +1698,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 /* Taking a project off the dashboard: one line saying what is happening, no choices left to click. */
 .side-removing { display: flex; gap: var(--s2); align-items: flex-start; margin: 0; font-size: var(--t-s); font-weight: 600; }
 
-/* Things to try (BacklogPage.tsx): every untried thing across goals. Greys only; a pile that has grown
+/* Manual tests (BacklogPage.tsx): every untried thing across goals. Greys only; a pile that has grown
    is marked by a heavy border and weight, not colour. */
 .backlog .backlog-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin: var(--s3) 0; }
 .backlog .backlog-count { margin: 0; flex: 1 1 18rem; }

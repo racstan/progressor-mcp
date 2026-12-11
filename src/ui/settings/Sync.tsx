@@ -96,7 +96,7 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
         <input type="checkbox" checked={shown.talk} onChange={(e) => void ctx.save("sync", { talk: e.target.checked }).then(() => load().then((v) => v && setShown(v))).catch((err: Error) => ctx.toast(err.message))} />
         <span>
           <b>Sync messages and screenshots too</b>
-          <small>Off, your messages with your AI, its screenshots and attached files stay on this computer. Goals and steps always sync.</small>
+          <small>Off, your messages with your AI, its screenshots and attached files stay on this computer. Goals and tasks always sync.</small>
         </span>
       </label>
       <h4>Which projects sync</h4>

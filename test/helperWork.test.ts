@@ -221,8 +221,8 @@ describe("on the dashboard", () => {
   });
 
   it("words them in plain English", () => {
-    expect(helperLine({ label: "Sonnet", branch: "feat/a", folder: "/w/a" })).toBe("Helper: Sonnet · branch feat/a · folder /w/a");
-    expect(helperLine({ branch: "feat/a" })).toBe("Helper: branch feat/a");
+    expect(helperLine({ label: "Sonnet", branch: "feat/a", folder: "/w/a" })).toBe("Subagent: Sonnet · branch feat/a · folder /w/a");
+    expect(helperLine({ branch: "feat/a" })).toBe("Subagent: branch feat/a");
     expect(helperLine(undefined)).toBeUndefined();
     expect(evidenceLine("12 passed")).toBe("Checked: 12 passed");
     expect(evidenceLine(undefined)).toBeUndefined();

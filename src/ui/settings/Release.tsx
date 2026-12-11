@@ -23,7 +23,7 @@ function Release({ ctx }: { ctx: SettingsContext }) {
   };
   return (
     <>
-      <p className="quiet">When your AI works on a release goal, Progressor hands it the finished goals, their steps and decisions, and the commits since the last version. Your AI writes the changelog entry and the new version from them, and asks before tagging or publishing.</p>
+      <p className="quiet">When your AI works on a release goal, Progressor hands it the finished goals, their tasks and decisions, and the commits since the last version. Your AI writes the changelog entry and the new version from them, and asks before tagging or publishing.</p>
       <label className="phone-field">
         <span>Changelog file</span>
         <input className="picker" type="text" value={changelog} onChange={(ev) => setChangelog(ev.target.value)} onBlur={saveChangelog} spellCheck={false} />

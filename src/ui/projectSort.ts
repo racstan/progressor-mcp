@@ -8,11 +8,11 @@ export interface ProjectSort {
 
 export const PROJECT_COLUMNS: { key: ProjectSortKey; label: string; hint: string }[] = [
   { key: "name", label: "Project", hint: "Sort by name" },
-  { key: "done", label: "Steps done", hint: "Sort by finished steps" },
-  { key: "open", label: "Steps to go", hint: "Sort by open steps" },
+  { key: "done", label: "Tasks done", hint: "Sort by finished tasks" },
+  { key: "open", label: "Tasks to go", hint: "Sort by open tasks" },
   { key: "spent", label: "Time worked", hint: "Sort by time worked" },
-  { key: "lastTwoWeeks", label: "Last two weeks", hint: "Sort by steps finished in the last two weeks" },
-  { key: "sideTrips", label: "Side trips", hint: "Sort by side trips" },
+  { key: "lastTwoWeeks", label: "Last two weeks", hint: "Sort by tasks finished in the last two weeks" },
+  { key: "sideTrips", label: "Detours", hint: "Sort by detours" },
   { key: "cost", label: "AI tokens", hint: "Sort by the AI tokens counted" },
 ];
 

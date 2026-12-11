@@ -39,7 +39,7 @@ function focus(g: GoalGraph): string | undefined {
 
 /**
  * One goal, top to bottom: where it stands and how far along it is, what needs the person (questions,
- * steps, things to try) in one place, then the steps, the map, the conversation and the notes as tabs.
+ * tasks, manual tests) in one place, then the tasks, the map, the conversation and the notes as tabs.
  */
 export function GoalPage({ projectId, view, goals, state, schedule, fileLink, onCopy, onReveal, onChanged }: {
   projectId: string;
@@ -78,11 +78,11 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
   const props = { projectId, goalId: goal.id, view, onChanged };
   const said = view.messages.length + view.questions.filter((q) => q.state === "answered").length;
   const notes = view.decisions.length + view.notes.filter((n) => !n.resolved).length + view.handTests.length + view.pictures.length;
-  // Pull requests and CI checks for the steps' commits (ci.ts); empty until something is known.
+  // Pull requests and CI checks for the tasks' commits (ci.ts); empty until something is known.
   const ci = useCi(projectId, goal.id, view);
-  // How long its steps waited, by who (waits.ts); said only when there was any.
+  // How long its tasks waited, by who (waits.ts); said only when there was any.
   const waited = waitLine(waitTotals(tasks, new Date()));
-  // The write-ups attached to its steps (reports.ts).
+  // The write-ups attached to its tasks (reports.ts).
   const reports = useReports(projectId, goal.id, view);
   const readReport = useCallback((id: string) => getReport(projectId, goal.id, id), [projectId, goal.id]);
 
@@ -136,7 +136,7 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
             <pre>{view.report}</pre>
           </details>
         )}
-        {goal.outcome && <p className="outcome" title="What finished looks like: your AI checks the work against this before it calls the goal finished">Finished when: {plainText(goal.outcome)}</p>}
+        {goal.outcome && <p className="outcome" title="What done looks like: your AI checks the work against this before it calls the goal finished">Done when: {plainText(goal.outcome)}</p>}
         {goal.status === "dropped" && <p className="outcome">Cancelled{goal.reason ? `: ${plainText(goal.reason)}` : ""}</p>}
         {live.length > 0 && (
           <div className={`progress ${finished ? "finished" : ""} ${now.state === "working" ? "moving" : ""}`}>
@@ -155,7 +155,7 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
 
       {detour && (
         <div className="callout" title={SIDE_TRIP_HINT.open}>
-          <b>On a side trip:</b> {detour.title}
+          <b>On a detour:</b> {detour.title}
           <div className="k">
             {from ? `Stepped off "${from.title}"` : "Stepped off the plan"}
             {detour.reason ? ` because: ${plainText(detour.reason)}` : "."}
@@ -164,8 +164,8 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
       )}
 
       {(questions.length > 0 || waiting.length > 0 || untried.length > 0) && goal.status !== "dropped" && (
-        <section className="needs-panel" aria-label="Needs you">
-          <h2>Needs you</h2>
+        <section className="needs-panel" aria-label="Inbox">
+          <h2>Inbox</h2>
           {untried.length > 0 && (
             <div className="try-card">
               <span className="try-line">{dashboardLine(summarizeUntried(untried.map((t) => ({ goal: goal.id, at: t.added?.at }))), new Date())}</span>
@@ -176,7 +176,7 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
             <OpenQuestions {...props} finished={goal.status === "done"} />
             {waiting.map((t) => (
               <li key={t.id} className="needs-item">
-                <div className="kind">A step waits on you</div>
+                <div className="kind">A task waits on you</div>
                 <p className="text">{t.title}</p>
                 {t.summary && <RichText className="about" text={t.summary} />}
                 <div className="about">When it is done, tell your AI in the chat or in Conversation below.</div>
@@ -188,7 +188,7 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
       )}
 
       <div className="tabs" role="tablist">
-        <TabButton id="steps" tab={tab} setTab={setTab}>Steps <span className="n">{done}/{live.length}</span></TabButton>
+        <TabButton id="steps" tab={tab} setTab={setTab}>Tasks <span className="n">{done}/{live.length}</span></TabButton>
         <TabButton id="map" tab={tab} setTab={setTab}>Map</TabButton>
         <TabButton id="talk" tab={tab} setTab={setTab}>Conversation {said > 0 && <span className="n">{said}</span>}</TabButton>
         <TabButton id="notes" tab={tab} setTab={setTab}>Notes {notes > 0 && <span className="n">{notes}</span>}</TabButton>
@@ -196,7 +196,7 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
       <div className="tab-body" role="tabpanel">
         {tab === "steps" && <Steps view={view} cost={cost?.steps} ci={ci.steps} reports={reports} readReport={readReport} fileLink={fileLink} onCopy={onCopy} onReveal={() => onReveal(goal.planFile)} />}
         {tab === "map" && (
-          mapGraph.nodes.length === 0 ? <p className="quiet">No steps yet, so nothing to draw.</p> : (
+          mapGraph.nodes.length === 0 ? <p className="quiet">No tasks yet, so nothing to draw.</p> : (
             <>
               <div className="stage">
                 <MetroMap graph={mapGraph} orientation={across ? "vertical" : "horizontal"} viewKey={`${projectId}:${goal.id}:${across ?? "across"}`}

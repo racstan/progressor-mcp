@@ -1,5 +1,5 @@
-// "Working now": the AI chats working on this project right now, what each is on and since when, and
-// the helpers at work against the project's helper limit (liveSessions.ts). Reads only; refreshes itself.
+// "Active sessions": the AI chats working on this project right now, what each is on and since when, and
+// the subagents at work against the project's subagent limit (liveSessions.ts). Reads only; refreshes itself.
 import { useEffect, useState } from "react";
 import { getJson } from "./data.js";
 
@@ -19,9 +19,9 @@ function sinceWords(iso: string, now = new Date()): string {
   return d.toDateString() === now.toDateString() ? `since ${time}` : `since ${d.toLocaleDateString([], { weekday: "short" })} ${time}`;
 }
 
-/** "1 helper" / "2 helpers", against the limit when there is one. */
+/** "1 subagent" / "2 subagents", against the limit when there is one. */
 export function helpersWords(h: SessionsView["helpers"]): string {
-  const n = `${h.busy} ${h.busy === 1 ? "helper" : "helpers"} at work`;
+  const n = `${h.busy} ${h.busy === 1 ? "subagent" : "subagents"} at work`;
   if (h.limit === undefined) return n;
   return h.busy > h.limit ? `${n}, over the limit of ${h.limit}` : `${n} of at most ${h.limit}`;
 }
@@ -41,16 +41,16 @@ export function LiveSessions({ projectId, version, onOpenGoal }: { projectId: st
       clearInterval(timer);
     };
   }, [projectId, version]);
-  // Nothing to show (the tour's sample, an older server, or no chat and no helper): the panel stays out of the way.
+  // Nothing to show (the tour's sample, an older server, or no chat and no subagent): the panel stays out of the way.
   if (!view || (view.sessions.length === 0 && view.helpers.busy === 0)) return null;
   const over = view.helpers.limit !== undefined && view.helpers.busy > view.helpers.limit;
   return (
-    <section className={`live-sessions${over ? " over" : ""}`} aria-label="Working now">
-      <h3>Working now</h3>
+    <section className={`live-sessions${over ? " over" : ""}`} aria-label="Active sessions">
+      <h3>Active sessions</h3>
       <ul>
         {view.sessions.map((s) => (
           <li key={s.pid} className={s.goals.some((g) => g.step) ? "working" : ""}>
-            <span className="who">{s.helper ? "Helper chat" : "AI chat"}{s.app ? ` in ${s.app.label}` : ""} <small className="quiet">{sinceWords(s.since)}</small></span>
+            <span className="who">{s.helper ? "Subagent chat" : "AI chat"}{s.app ? ` in ${s.app.label}` : ""} <small className="quiet">{sinceWords(s.since)}</small></span>
             {s.goals.length === 0 ? (
               <span className="quiet">Looking around, no goal yet</span>
             ) : (

@@ -17,8 +17,8 @@ const KIND_WORDS: Record<StuckKind, string> = {
 };
 
 /**
- * What is stuck, across every project: steps waiting on you or on someone else, goals waiting on other
- * goals, failed checks, goals held by a chat that has closed, questions and things to try. Grouped by
+ * What is stuck, across every project: tasks waiting on you or on someone else, goals waiting on other
+ * goals, failed checks, goals held by a chat that has closed, questions and manual tests. Grouped by
  * project, oldest first; each line opens the goal where it waits. Read only, and worked out from the
  * overview the page already holds, so it reads nothing more from the projects.
  */

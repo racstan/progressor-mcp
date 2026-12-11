@@ -861,7 +861,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-08T04:27:00.000Z",
      "goal": "sign-in-with-google",
      "goalTitle": "Sign in with Google",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "step:sign-in-with-google:t2",
@@ -871,7 +871,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-08T05:19:00.000Z",
      "goal": "sign-in-with-google",
      "goalTitle": "Sign in with Google",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "step:sign-in-with-google:t3",
@@ -881,7 +881,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-08T06:01:00.000Z",
      "goal": "sign-in-with-google",
      "goalTitle": "Sign in with Google",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "done:sign-in-with-google",
@@ -908,7 +908,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-11T04:58:00.000Z",
      "goal": "save-favourite-recipes",
      "goalTitle": "Save favourite recipes",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "step:save-favourite-recipes:t2",
@@ -918,7 +918,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-11T06:04:00.000Z",
      "goal": "save-favourite-recipes",
      "goalTitle": "Save favourite recipes",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "step:save-favourite-recipes:t3",
@@ -928,7 +928,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-11T07:02:00.000Z",
      "goal": "save-favourite-recipes",
      "goalTitle": "Save favourite recipes",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "done:save-favourite-recipes",
@@ -955,7 +955,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-14T06:07:00.000Z",
      "goal": "search-by-ingredient",
      "goalTitle": "Search by ingredient",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "step:search-by-ingredient:t2",
@@ -965,7 +965,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-14T06:38:00.000Z",
      "goal": "search-by-ingredient",
      "goalTitle": "Search by ingredient",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "step:search-by-ingredient:t3",
@@ -975,7 +975,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-14T07:24:00.000Z",
      "goal": "search-by-ingredient",
      "goalTitle": "Search by ingredient",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "done:search-by-ingredient",
@@ -1002,7 +1002,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-16T03:34:00.000Z",
      "goal": "dark-mode",
      "goalTitle": "Dark mode",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "step:dark-mode:t2",
@@ -1012,7 +1012,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-16T03:58:00.000Z",
      "goal": "dark-mode",
      "goalTitle": "Dark mode",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "added:shopping-list-from-recipes",
@@ -1031,7 +1031,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-17T04:03:00.000Z",
      "goal": "shopping-list-from-recipes",
      "goalTitle": "Shopping list from recipes",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "step:shopping-list-from-recipes:t2",
@@ -1041,7 +1041,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-17T04:44:00.000Z",
      "goal": "shopping-list-from-recipes",
      "goalTitle": "Shopping list from recipes",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "step:shopping-list-from-recipes:t3",
@@ -1051,7 +1051,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "end": "2026-11-17T05:39:00.000Z",
      "goal": "shopping-list-from-recipes",
      "goalTitle": "Shopping list from recipes",
-     "detail": "Step finished"
+     "detail": "Task finished"
     },
     {
      "id": "planned:shopping-list-from-recipes:t4",
@@ -1125,7 +1125,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
     },
     "ready": false,
     "left": 6,
-    "verdict": "Not ready yet: 2 steps for the AI, 2 things for you, 1 thing waiting on others, 1 serious risk.",
+    "verdict": "Not ready yet: 2 tasks for the AI, 2 things for you, 1 thing waiting on others, 1 serious risk.",
     "ai": [
      {
       "kind": "step",
@@ -1248,7 +1248,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/shopping-list-from-recipes/t3",
      "at": "2026-11-17T05:39:00.000Z",
      "by": "AI",
-     "text": "finished step t3 Add up the same ingredients"
+     "text": "finished task t3 Add up the same ingredients"
     },
     {
      "goalId": "shopping-list-from-recipes",
@@ -1257,7 +1257,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/shopping-list-from-recipes/t2",
      "at": "2026-11-17T04:44:00.000Z",
      "by": "AI",
-     "text": "finished step t2 Add a recipe's ingredients"
+     "text": "finished task t2 Add a recipe's ingredients"
     },
     {
      "goalId": "shopping-list-from-recipes",
@@ -1266,7 +1266,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/shopping-list-from-recipes/t1",
      "at": "2026-11-17T04:03:00.000Z",
      "by": "AI",
-     "text": "finished step t1 List items in the database"
+     "text": "finished task t1 List items in the database"
     },
     {
      "goalId": "dark-mode",
@@ -1285,7 +1285,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/dark-mode/t2",
      "at": "2026-11-16T03:58:00.000Z",
      "by": "AI",
-     "text": "finished step t2 Follow the phone's setting"
+     "text": "finished task t2 Follow the phone's setting"
     },
     {
      "goalId": "dark-mode",
@@ -1294,7 +1294,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/dark-mode/t1",
      "at": "2026-11-16T03:34:00.000Z",
      "by": "AI",
-     "text": "finished step t1 Colours for dark mode"
+     "text": "finished task t1 Colours for dark mode"
     },
     {
      "goalId": "search-by-ingredient",
@@ -1312,7 +1312,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/search-by-ingredient/t3",
      "at": "2026-11-14T07:24:00.000Z",
      "by": "AI",
-     "text": "finished step t3 Results page"
+     "text": "finished task t3 Results page"
     },
     {
      "goalId": "search-by-ingredient",
@@ -1321,7 +1321,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/search-by-ingredient/t2",
      "at": "2026-11-14T06:38:00.000Z",
      "by": "AI",
-     "text": "finished step t2 Search box"
+     "text": "finished task t2 Search box"
     },
     {
      "goalId": "search-by-ingredient",
@@ -1330,7 +1330,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/search-by-ingredient/t1",
      "at": "2026-11-14T06:07:00.000Z",
      "by": "AI",
-     "text": "finished step t1 Index ingredients"
+     "text": "finished task t1 Index ingredients"
     },
     {
      "goalId": "save-favourite-recipes",
@@ -1348,7 +1348,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/save-favourite-recipes/t3",
      "at": "2026-11-11T07:02:00.000Z",
      "by": "AI",
-     "text": "finished step t3 Favourites page"
+     "text": "finished task t3 Favourites page"
     },
     {
      "goalId": "save-favourite-recipes",
@@ -1357,7 +1357,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/save-favourite-recipes/t2",
      "at": "2026-11-11T06:04:00.000Z",
      "by": "AI",
-     "text": "finished step t2 Store favourites on the device"
+     "text": "finished task t2 Store favourites on the device"
     },
     {
      "goalId": "save-favourite-recipes",
@@ -1366,7 +1366,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/save-favourite-recipes/t1",
      "at": "2026-11-11T04:58:00.000Z",
      "by": "AI",
-     "text": "finished step t1 Heart button on a recipe"
+     "text": "finished task t1 Heart button on a recipe"
     },
     {
      "goalId": "sign-in-with-google",
@@ -1384,7 +1384,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/sign-in-with-google/t3",
      "at": "2026-11-08T06:01:00.000Z",
      "by": "AI",
-     "text": "finished step t3 Tests for sign-in"
+     "text": "finished task t3 Tests for sign-in"
     },
     {
      "goalId": "sign-in-with-google",
@@ -1393,7 +1393,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/sign-in-with-google/t2",
      "at": "2026-11-08T05:19:00.000Z",
      "by": "AI",
-     "text": "finished step t2 Keep people signed in"
+     "text": "finished task t2 Keep people signed in"
     },
     {
      "goalId": "sign-in-with-google",
@@ -1402,7 +1402,7 @@ export const SAMPLE_SNAPSHOT: SampleSnapshot = {
      "key": "step/sign-in-with-google/t1",
      "at": "2026-11-08T04:27:00.000Z",
      "by": "AI",
-     "text": "finished step t1 Google sign-in button"
+     "text": "finished task t1 Google sign-in button"
     }
    ]
   },

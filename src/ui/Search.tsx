@@ -1,4 +1,4 @@
-// The search box in the top bar: finds projects, goals and steps across every project as you
+// The search box in the top bar: finds projects, goals and tasks across every project as you
 // type. "/" focuses it; arrow keys move through the results and Enter opens one.
 import { useEffect, useRef, useState } from "react";
 import type { SearchView } from "./data.js";
@@ -10,7 +10,7 @@ export type SearchHit = SearchView[number];
 const KINDS: { kind: SearchHit["kind"]; label: string; icon: IconName }[] = [
   { kind: "project", label: "Projects", icon: "folder" },
   { kind: "goal", label: "Goals", icon: "flag" },
-  { kind: "task", label: "Steps", icon: "check" },
+  { kind: "task", label: "Tasks", icon: "check" },
 ];
 
 /** Where a hit lives, under its title. */
@@ -60,8 +60,8 @@ export function SearchBox({ query, hits, onChange, onOpen }: {
         type="search"
         value={query}
         placeholder="Search"
-        title="Search every project for a goal or step (shortcut: /)"
-        aria-label="Search projects, goals and steps"
+        title="Search every project for a goal or task (shortcut: /)"
+        aria-label="Search projects, goals and tasks"
         aria-controls="search-results"
         aria-expanded={showing}
         aria-activedescendant={showing && ordered[active] ? `search-hit-${active}` : undefined}

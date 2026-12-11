@@ -323,11 +323,11 @@ export async function stopServer(pid: number): Promise<void> {
 export const loadGoalView = (projectId: string, goalId: string): Promise<GoalView | undefined> =>
   getJson<GoalView>(`/api/projects/${encodeURIComponent(projectId)}/goals/${encodeURIComponent(goalId)}`);
 
-/** What the Developer can mark a thing to try by hand as; "clear" undoes the mark. */
+/** What the Developer can mark a manual test as; "clear" undoes the mark. */
 export type HandMark = "works" | "doesn't work" | "won't test" | "clear";
 
 /**
- * Marks a thing to try by hand. The header tells the server the request comes from the dashboard's
+ * Marks a manual test. The header tells the server the request comes from the dashboard's
  * own page. Says what went wrong in words when the server refuses.
  */
 export async function markHandTest(projectId: string, goalId: string, itemId: string, mark: HandMark, note?: string): Promise<void> {
@@ -340,7 +340,7 @@ export async function markHandTest(projectId: string, goalId: string, itemId: st
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `The server answered ${res.status}.`);
 }
 
-/** Adds a screenshot (picked or pasted) to a thing to try; the AI is told where it is. */
+/** Adds a screenshot (picked or pasted) to a manual test; the AI is told where it is. */
 export async function uploadHandTestPicture(projectId: string, goalId: string, testId: string, file: File): Promise<void> {
   const path = `/api/projects/${encodeURIComponent(projectId)}/goals/${encodeURIComponent(goalId)}/hand-tests/${encodeURIComponent(testId)}/pictures`;
   const res = await fetch(path, {
@@ -351,7 +351,7 @@ export async function uploadHandTestPicture(projectId: string, goalId: string, t
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `The server answered ${res.status}.`);
 }
 
-/** Opens the system's file manager at a file of the project (a plan file, or one a step changed). */
+/** Opens the system's file manager at a file of the project (a plan file, or one a task changed). */
 export async function showInFolder(projectId: string, path: string): Promise<void> {
   const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/reveal`, {
     method: "POST",
@@ -409,7 +409,7 @@ export const answerQuestion = (projectId: string, goalId: string, id: string, an
 export const requestMoreAlternatives = (projectId: string, goalId: string, id: string) =>
   postTalk(projectId, goalId, `questions/${encodeURIComponent(id)}/more`, {});
 
-/** Sends one of the person's changes to the project notes; says what went wrong in words when refused. */
+/** Sends one of the person's changes to the project context; says what went wrong in words when refused. */
 async function postNotes(projectId: string, path: string, body: unknown): Promise<void> {
   await postNotesAnswer(projectId, path, body);
 }
@@ -440,23 +440,23 @@ export const removeRule = (projectId: string, id: string) => postNotes(projectId
 export const addHotfix = async (projectId: string, report: string, title?: string) =>
   (await postNotesAnswer(projectId, "hotfixes", { text: report, ...(title?.trim() ? { title } : {}) })) as { id: string };
 
-/** Replaces the About this project text (the Important context). */
+/** Replaces the Project context text. */
 export const saveContext = (projectId: string, text: string) => postNotes(projectId, "context", { text });
 
-/** Adds a wish to the project's wishlist. */
+/** Adds an idea to the project's ideas. */
 export const addWish = async (projectId: string, text: string) => (await postNotesAnswer(projectId, "wishes", { text })) as { id: string };
 
-/** Rewords a wish, or ticks it off (granted) or back. */
+/** Rewords an idea, or ticks it off (granted) or back. */
 export const changeWish = async (projectId: string, id: string, change: { text?: string; granted?: boolean }): Promise<void> => {
   await postNotes(projectId, `wishes/${encodeURIComponent(id)}`, change);
 };
 
-/** Removes a wish, with the files attached to it. */
+/** Removes an idea, with the files attached to it. */
 export const removeWish = async (projectId: string, id: string): Promise<void> => {
   await postNotes(projectId, `wishes/${encodeURIComponent(id)}/delete`, {});
 };
 
-/** Attaches a file (an image, a PDF, anything) to a wish; the server keeps it and tells the AI only where it is. */
+/** Attaches a file (an image, a PDF, anything) to an idea; the server keeps it and tells the AI only where it is. */
 export async function attachFile(projectId: string, wishId: string, file: File): Promise<void> {
   const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/wishes/${encodeURIComponent(wishId)}/attachments`, {
     method: "POST",
@@ -466,12 +466,12 @@ export async function attachFile(projectId: string, wishId: string, file: File):
   if (!res.ok) throw new Error(`${file.name}: ${((await res.json().catch(() => ({}))) as { error?: string }).error ?? `the server answered ${res.status}.`}`);
 }
 
-/** Takes a file off a wish. */
+/** Takes a file off an idea. */
 export const removeAttachment = async (projectId: string, wishId: string, file: string): Promise<void> => {
   await postNotes(projectId, `wishes/${encodeURIComponent(wishId)}/attachments/${encodeURIComponent(file)}/delete`, {});
 };
 
-/** Where a wish's attached file is shown or downloaded from. */
+/** Where an idea's attached file is shown or downloaded from. */
 export const attachmentUrl = (projectId: string, wishId: string, file: string) =>
   `/api/projects/${encodeURIComponent(projectId)}/wishes/${encodeURIComponent(wishId)}/attachments/${encodeURIComponent(file)}`;
 
@@ -751,7 +751,7 @@ export function useRisks(projectId: string, version: unknown): RiskView[] | null
   return state?.path === path ? state.risks : undefined;
 }
 
-/** How many tokens each goal and step used (cost.ts); undefined while loading or when it could not be loaded. */
+/** How many tokens each goal and task used (cost.ts); undefined while loading or when it could not be loaded. */
 export function useCost(projectId: string, version: unknown): CostView | undefined {
   const path = `/api/projects/${encodeURIComponent(projectId)}/cost`;
   const [state, setState] = useState<{ path: string; cost: CostView | undefined }>();
@@ -823,11 +823,11 @@ export function useCi(projectId: string, goalId: string, version: unknown): Goal
   return state?.path === path ? state.ci : NO_CI;
 }
 
-/** The last plan check-up (checkup.ts); null when none ran yet. */
+/** The last health check (checkup.ts); null when none ran yet. */
 export type CheckupView = { at: string; findings: { kind: string; file: string; text: string; fixed: boolean }[] };
 export const getCheckup = async (projectId: string) =>
   (await getJson<{ last: CheckupView | null }>(`/api/projects/${encodeURIComponent(projectId)}/checkup`))?.last ?? null;
-/** Runs the check-up now; says what went wrong in words when refused. */
+/** Runs the health check now; says what went wrong in words when refused. */
 export async function runCheckup(projectId: string): Promise<CheckupView> {
   const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/checkup`, {
     method: "POST",
@@ -953,7 +953,7 @@ export async function askForHandoff(projectId: string, range: { since?: string; 
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `The server answered ${res.status}.`);
 }
 
-/** A write-up attached to a step (reports.ts). */
+/** A write-up attached to a task (reports.ts). */
 export interface ReportItem {
   id: string;
   goal: string;
@@ -1040,7 +1040,7 @@ export function useProjectLayout(): [ProjectLayout, (next: ProjectLayout) => Pro
 
 export type { BacklogView };
 
-/** A project's untried things to try, by goal (GET /api/projects/:id/backlog); undefined while loading, null when it failed. */
+/** A project's untried manual tests, by goal (GET /api/projects/:id/backlog); undefined while loading, null when it failed. */
 export function useBacklog(projectId: string, version: unknown): [BacklogView | null | undefined, () => void] {
   const path = `/api/projects/${encodeURIComponent(projectId)}/backlog`;
   const [state, setState] = useState<{ path: string; view: BacklogView | null }>();

@@ -1,9 +1,9 @@
 import { STEP_HINT, STEP_MARK, STEP_WORD, isBadge, statusClass } from "./words.js";
 
-/** The step states that look different from the usual to-do, doing, done; each has a mark worth explaining. */
+/** The task states that look different from the usual to-do, doing, done; each has a mark worth explaining. */
 export const KEYED = ["with a helper", "waiting on you", "checked", "released"] as const;
 
-/** The mark of a step state, as in the list and on the map. */
+/** The mark of a task state, as in the list and on the map. */
 export function StepMark({ status }: { status: string }) {
   return (
     <span className={`mark ${statusClass(status)} ${isBadge(status) ? "mk" : ""}`} aria-hidden="true">

@@ -12,5 +12,5 @@ export function pastedPictures(items: { kind: string; type: string; getAsFile():
   return files;
 }
 
-/** Whether a wish is long enough to be shown folded behind a Show more. */
+/** Whether an idea is long enough to be shown folded behind a Show more. */
 export const isLongWish = (text: string): boolean => text.length > 360 || text.split("\n").length > 5;

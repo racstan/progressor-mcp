@@ -1,5 +1,5 @@
 // The "What goals cost" section of Settings (settings.ts, "cost"): prices per million tokens, so goals
-// and steps show money beside their tokens. Left at 0, they show tokens only.
+// and tasks show money beside their tokens. Left at 0, they show tokens only.
 import { useEffect, useState } from "react";
 import type { SettingsContext, SettingsSection } from "./types.js";
 
@@ -49,7 +49,7 @@ function Cost({ ctx }: { ctx: SettingsContext }) {
       <Price label="Tokens your AI writes" value={c.outputPrice} onSave={(n) => save({ outputPrice: n })} />
       <Limit value={c.monthlyLimit ?? 0} onSave={(n) => save({ monthlyLimit: n })} />
       <p className="hint">
-        Each goal and step shows how many tokens your AI used on it, counted by itself as it works. Put in your AI's prices to see what that cost in
+        Each goal and task shows how many tokens your AI used on it, counted by itself as it works. Put in your AI's prices to see what that cost in
         money too (for example 3 and 15 for Claude Sonnet). Reading what it read before is cheaper, so it counts at a tenth. Leave both at 0 to see
         tokens only. The AI usage page adds up everything you spend on AI on this computer; give it a monthly limit and it warns you when you get close.
       </p>

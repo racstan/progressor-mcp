@@ -1,7 +1,7 @@
 // The Message your AI page: which messages are the dashboard's own notices, and how many of your
 // AI's replies are new since the page was last opened in this browser.
 
-/** What the dashboard writes to the AI when the person edits the rules, notes or wishlist (dashboard/http.ts). */
+/** What the dashboard writes to the AI when the person edits the rules, notes or ideas (dashboard/http.ts). */
 const NOTICE = "On the dashboard I ";
 
 export const isNotice = (text: string) => text.startsWith(NOTICE);
@@ -16,7 +16,11 @@ export function noticeWords(text: string): string {
     .replace(/\s+You may suggest a goal for it; don't change the wishlist yourself\./, "")
     .replace(/\s+Offer new ones with ask_developer\./, "")
     .replace(/\s+Fill it in again with update_context only if I ask\./, "")
-    .replace(/[:.]\s+(?:I have what I wished for|I still want it|I don't want it any more|Follow it from now on|Stop following it)\.$/, ".");
+    .replace(/[:.]\s+(?:I have what I wished for|I still want it|I don't want it any more|Follow it from now on|Stop following it)\.$/, ".")
+    // The AI's side still says wish, wishlist and Important context; the page calls them idea, ideas and Project context.
+    .replace(/\bImportant context\b/g, "Project context")
+    .replace(/\bwishlist\b/g, "ideas")
+    .replace(/\bwish\b/g, "idea");
 }
 
 /** The newest reply's time (ISO), or undefined when nothing has been answered. */
@@ -64,6 +68,6 @@ export function goAheadWords(q: AlternativesLike, now: number): string | undefin
   if (q.state !== "open") return undefined;
   const pick = q.alternatives[(q.recommended ?? 1) - 1]?.title ?? "";
   const at = q.proceeds ? Date.parse(q.proceeds) : NaN;
-  if (Number.isNaN(at) || at <= now) return `Your AI goes ahead with "${pick}" at its next step.`;
+  if (Number.isNaN(at) || at <= now) return `Your AI goes ahead with "${pick}" at its next task.`;
   return `If you don't pick, your AI goes ahead with "${pick}" in ${inWords(at - now)}.`;
 }

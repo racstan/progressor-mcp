@@ -1,6 +1,6 @@
-// The "Home page" section of Settings (kept in this browser): how tall the Needs you box is, which
+// The "Home page" section of Settings (kept in this browser): how tall the Inbox box is, which
 // parts Home shows, and bringing back things put off. And "Pull requests and checks" (settings.ts,
-// "ci", kept on this computer): whether goals and steps look up their pull requests and CI checks.
+// "ci", kept on this computer): whether goals and tasks look up their pull requests and CI checks.
 import { Choice } from "../Menus.js";
 import { clearStored, useStored } from "../data.js";
 import { HOME_HIDDEN_KEY, HOME_PARTS, NEEDS_BOX_DEFAULT, NEEDS_BOX_KEY, type NeedsBox, hiddenParts, isNeedsBox, showPart } from "../home.js";
@@ -14,8 +14,8 @@ function HomePage({ ctx }: { ctx: SettingsContext }) {
   return (
     <>
       <section>
-        <h3>How tall Needs you is</h3>
-        <p className="hint">Needs you keeps a fixed height and scrolls inside, so the rest of Home is always close by.</p>
+        <h3>How tall Inbox is</h3>
+        <p className="hint">Inbox keeps a fixed height and scrolls inside, so the rest of Home is always close by.</p>
         <Choice value={isNeedsBox(box) ? box : NEEDS_BOX_DEFAULT} onChange={(v) => setBox(v === NEEDS_BOX_DEFAULT ? undefined : v)}
           options={[
             { value: "short", label: "Short", hint: "About 5 rows" },
@@ -25,7 +25,7 @@ function HomePage({ ctx }: { ctx: SettingsContext }) {
       </section>
       <section>
         <h3>What Home shows</h3>
-        <p className="hint">Needs you always shows. Turn off the parts you don't look at.</p>
+        <p className="hint">Inbox always shows. Turn off the parts you don't look at.</p>
         {HOME_PARTS.map((p) => (
           <label key={p.id} className="option">
             <input type="checkbox" checked={!hidden.has(p.id)} onChange={(e) => setKept(showPart(kept, p.id, e.target.checked))} />
@@ -34,12 +34,12 @@ function HomePage({ ctx }: { ctx: SettingsContext }) {
         ))}
       </section>
       <section>
-        <h3>Things to try you put off</h3>
-        <p className="hint">{putOff === 0 ? "Nothing is put off." : `${putOff === 1 ? "1 goal is" : `${putOff} goals are`} out of Needs you because you pressed Not now.`}</p>
+        <h3>Manual tests you put off</h3>
+        <p className="hint">{putOff === 0 ? "Nothing is put off." : `${putOff === 1 ? "1 goal is" : `${putOff} goals are`} out of Inbox because you pressed Not now.`}</p>
         <button className="btn ghost small" disabled={putOff === 0}
           onClick={() => {
             ctx.setPutOff({});
-            ctx.toast("Everything you put off is back under Needs you.");
+            ctx.toast("Everything you put off is back under Inbox.");
           }}>
           Bring them all back
         </button>
@@ -58,7 +58,7 @@ function Checks({ ctx }: { ctx: SettingsContext }) {
         <span>
           <b>Show pull requests and checks</b>
           <small>
-            Each goal and step shows its pull requests and whether their checks passed, and a goal whose checks failed shows in Needs you. Progressor
+            Each goal and task shows its pull requests and whether their checks passed, and a goal whose checks failed shows in Inbox. Progressor
             asks GitHub (through the gh tool) or Gitea (with the token in GITEA_TOKEN) every few minutes, only to read. Turn it off and it asks nothing.
           </small>
         </span>

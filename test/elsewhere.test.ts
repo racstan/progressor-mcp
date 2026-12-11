@@ -285,10 +285,10 @@ describe("the dashboard", () => {
     const fromElsewhere = { project: "kdeaichat", at: "2026-10-26T12:00:00.000Z" };
     const at = Date.parse(fromElsewhere.at);
     expect(statusLine({ status: "done", updatedAt: at, running: undefined, fromElsewhere }, ["done", "done"], now)).toBe(
-      "Finished 10 min ago · 2 steps · updated from kdeaichat",
+      "Finished 10 min ago · 2 tasks · updated from kdeaichat",
     );
     expect(statusLine({ status: "paused", updatedAt: at + 500, running: undefined, fromElsewhere }, ["done", "pending"], now + 500)).toBe(
-      "Paused · step 2 of 2 · last update 10 min ago · updated from kdeaichat",
+      "Paused · task 2 of 2 · last update 10 min ago · updated from kdeaichat",
     );
     // A change made in the project itself since then is the latest one.
     expect(lastChangeFromElsewhere({ updatedAt: at + 60_000, fromElsewhere })).toBe(false);

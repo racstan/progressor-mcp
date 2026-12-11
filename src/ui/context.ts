@@ -1,4 +1,4 @@
-// The Important context page: its place in the address, and its free text split into readable blocks.
+// The Project context page: its place in the address, and its free text split into readable blocks.
 import { PAGE_HASH } from "./route.js";
 
 /** The address (hash) of the page, next to `#/goal/<id>` for a Goal. */
@@ -27,11 +27,11 @@ export function contextBlocks(text: string): ContextBlock[] {
   return blocks;
 }
 
-// --- copying the rules and context for everything into one project (Project notes) ---
+// --- copying the rules and context for everything into one project (Project context) ---
 
 const sameWords = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** The rules for everything this project does not have in its own rules yet. */
+/** The global rules this project does not have in its own rules yet. */
 export function rulesToCopy<R extends { text: string }>(global: readonly R[], project: readonly { text: string }[]): R[] {
   const have = new Set(project.map((r) => sameWords(r.text)));
   return global.filter((r) => !have.has(sameWords(r.text)));

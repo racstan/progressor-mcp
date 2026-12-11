@@ -43,13 +43,13 @@ describe("plain words", () => {
     expect(STEP_WORD.pending).toBe("To do");
     expect(STEP_WORD["in progress"]).toBe("Working on it");
     expect(STEP_WORD.dropped).toBe("Cancelled");
-    expect(STEP_WORD.open).toBe("Side trip under way");
-    expect(STEP_WORD["with a helper"]).toBe("With a helper");
+    expect(STEP_WORD.open).toBe("Detour under way");
+    expect(STEP_WORD["with a helper"]).toBe("With a subagent");
     expect(STEP_WORD["waiting on you"]).toBe("Waiting on you");
     expect(STEP_WORD.checked).toBe("Checked");
     expect(STEP_WORD.released).toBe("Released");
-    for (const hint of Object.values(STEP_HINT)) expect(hint).not.toMatch(/agent|task|detour|merge[^d]|helper agent/i);
-    for (const word of Object.values(STEP_WORD)) expect(word).not.toMatch(/detour|recalibrat|merge|pending|dropped/i);
+    for (const hint of Object.values(STEP_HINT)) expect(hint).not.toMatch(/merge[^d]|helper agent/i);
+    for (const word of Object.values(STEP_WORD)) expect(word).not.toMatch(/recalibrat|merge|pending|dropped/i);
   });
 
   it("says how long ago, roughly", () => {
@@ -61,8 +61,8 @@ describe("plain words", () => {
   });
 });
 
-describe("which step", () => {
-  it("counts the step being worked on, leaving cancelled steps out", () => {
+describe("which task", () => {
+  it("counts the task being worked on, leaving cancelled tasks out", () => {
     expect(stepOf(["done", "dropped", "in progress", "pending"])).toEqual({ step: 2, of: 3 });
     expect(stepOf(["done", "pending", "pending"])).toEqual({ step: 2, of: 3 });
     expect(stepOf(["done", "done"])).toEqual({ step: 2, of: 2 });
@@ -86,13 +86,13 @@ describe("what the AI is doing", () => {
     expect(s.state).toBe("waiting");
     expect(s.hint).toMatch(/check the chat/i);
   });
-  it("is working, not waiting, while steps are with helpers, however quiet the plan is", () => {
+  it("is working, not waiting, while tasks are with subagents, however quiet the plan is", () => {
     const quiet = { ...active, updatedAt: now - 60 * MIN, running: true };
-    expect(goalState({ ...quiet, helpers: 3 }, now)).toMatchObject({ state: "working", label: "Helpers working" });
-    expect(goalState({ ...quiet, helpers: 1 }, now).hint).toMatch(/a step to helper agents/);
+    expect(goalState({ ...quiet, helpers: 3 }, now)).toMatchObject({ state: "working", label: "Subagents working" });
+    expect(goalState({ ...quiet, helpers: 1 }, now).hint).toMatch(/a task to subagents/);
     expect(goalState({ ...quiet, helpers: 0 }, now).state).toBe("waiting");
   });
-  it("still puts waiting on you, a closed chat and a paused goal ahead of helpers", () => {
+  it("still puts waiting on you, a closed chat and a paused goal ahead of subagents", () => {
     const g = { ...active, running: true, helpers: 2 };
     expect(goalState({ ...g, waitingOnYou: true }, now).state).toBe("you");
     expect(goalState({ ...g, running: false }, now).state).toBe("stopped");
@@ -120,37 +120,37 @@ describe("what the AI is doing", () => {
 
 describe("the status line", () => {
   const steps = ["done", "done", "in progress", "pending", "pending", "pending", "pending"];
-  it("says who is working, which step and when it last changed", () => {
+  it("says who is working, which task and when it last changed", () => {
     expect(statusLine({ status: "active", updatedAt: now - 2 * MIN, running: true }, steps, now)).toBe(
-      "AI working · step 3 of 7 · last update 2 min ago",
+      "AI working · task 3 of 7 · last update 2 min ago",
     );
     expect(statusLine({ status: "active", updatedAt: now - 60 * MIN, running: false }, steps, now)).toBe(
-      "AI stopped · step 3 of 7 · last update 1 h ago",
+      "AI stopped · task 3 of 7 · last update 1 h ago",
     );
   });
   it("keeps it short for work not started, finished or cancelled", () => {
-    expect(statusLine({ status: "planned", updatedAt: now, running: undefined }, ["pending", "pending"], now)).toBe("Not started · 2 steps");
+    expect(statusLine({ status: "planned", updatedAt: now, running: undefined }, ["pending", "pending"], now)).toBe("Not started · 2 tasks");
     expect(statusLine({ status: "done", updatedAt: now - 3 * 24 * 60 * MIN, running: undefined }, ["done", "dropped", "done"], now)).toBe(
-      "Finished 3 days ago · 2 steps",
+      "Finished 3 days ago · 2 tasks",
     );
     expect(statusLine({ status: "dropped", updatedAt: now, running: undefined }, ["pending"], now)).toBe("Cancelled");
   });
-  it("says when a Goal has no steps yet", () => {
-    expect(statusLine({ status: "active", updatedAt: now, running: true }, [], now)).toBe("AI working · no steps yet · last update just now");
+  it("says when a Goal has no tasks yet", () => {
+    expect(statusLine({ status: "active", updatedAt: now, running: true }, [], now)).toBe("AI working · no tasks yet · last update just now");
   });
-  it("counts the helpers instead of the step while they work", () => {
+  it("counts the subagents instead of the task while they work", () => {
     const quiet = { status: "active", updatedAt: now - 19 * MIN, running: true };
     expect(statusLine(quiet, ["with a helper", "with a helper", "checked", "with a helper", "pending"], now)).toBe(
-      "Helpers working · 3 of 5 steps with helpers · last update 19 min ago",
+      "Subagents working · 3 of 5 tasks with subagents · last update 19 min ago",
     );
-    expect(statusLine(quiet, ["done", "with a helper"], now)).toBe("Helpers working · 1 of 2 steps with a helper · last update 19 min ago");
-    // A checked step is the AI's own turn to merge it: with no helper left, a quiet plan is the AI waiting.
-    expect(statusLine(quiet, ["checked", "pending"], now)).toBe("AI waiting · step 1 of 2 · last update 19 min ago");
+    expect(statusLine(quiet, ["done", "with a helper"], now)).toBe("Subagents working · 1 of 2 tasks with a subagent · last update 19 min ago");
+    // A checked task is the AI's own turn to merge it: with no subagent left, a quiet plan is the AI waiting.
+    expect(statusLine(quiet, ["checked", "pending"], now)).toBe("AI waiting · task 1 of 2 · last update 19 min ago");
   });
 });
 
-describe("the newer step states", () => {
-  it("has a word, a mark and a CSS class for every status a step can have", () => {
+describe("the newer task states", () => {
+  it("has a word, a mark and a CSS class for every status a task can have", () => {
     for (const status of ["pending", "in progress", "with a helper", "waiting on you", "checked", "done", "released", "dropped"]) {
       expect(STEP_WORD[status], status).toBeTruthy();
       expect(STEP_MARK[status], status).toBeDefined();
@@ -161,7 +161,7 @@ describe("the newer step states", () => {
     expect(["pending", "in progress", "done", "dropped"].some(isBadge)).toBe(false);
   });
 
-  it("counts released steps as done, and any step under way as the current one", () => {
+  it("counts released tasks as done, and any task under way as the current one", () => {
     expect(stepOf(["released", "done", "waiting on you", "pending"])).toEqual({ step: 3, of: 4 });
     expect(stepOf(["done", "with a helper", "in progress"])).toEqual({ step: 2, of: 3 });
     expect(stepOf(["released", "released"])).toEqual({ step: 2, of: 2 });
@@ -174,21 +174,21 @@ describe("the newer step states", () => {
     expect(goalState({ ...g, status: "done" }, now).state).toBe("finished");
     expect(goalState({ ...g, status: "planned" }, now).state).toBe("planned");
     expect(goalState({ ...g, waitingOnYou: false }, now).state).toBe("stopped");
-    expect(statusLine(g, ["done", "waiting on you", "pending"], now)).toBe("Waiting on you · step 2 of 3 · last update 1 h ago");
+    expect(statusLine(g, ["done", "waiting on you", "pending"], now)).toBe("Waiting on you · task 2 of 3 · last update 1 h ago");
   });
 
-  it("sums up the steps that need an eye, in plain words", () => {
-    expect(countsLine({ pending: 2, "waiting on you": 1, "with a helper": 2, checked: 0, done: 3 })).toBe("1 waiting on you · 2 with a helper");
+  it("sums up the tasks that need an eye, in plain words", () => {
+    expect(countsLine({ pending: 2, "waiting on you": 1, "with a helper": 2, checked: 0, done: 3 })).toBe("1 waiting on you · 2 with a subagent");
     expect(countsLine({ pending: 2, done: 1 })).toBe("");
   });
 
-  it("says what a Goal's steps are doing, the Developer's own first", () => {
+  it("says what a Goal's tasks are doing, the Developer's own first", () => {
     const step = (title: string, status: string) => ({ title, status });
     expect(underWay([step("A", "in progress"), step("B", "waiting on you")])).toBe('waiting on you for "B"');
-    expect(underWay([step("A", "waiting on you"), step("B", "waiting on you")])).toBe("waiting on you for 2 steps");
+    expect(underWay([step("A", "waiting on you"), step("B", "waiting on you")])).toBe("waiting on you for 2 tasks");
     expect(underWay([step("A", "done"), step("B", "in progress")])).toBe('working on "B"');
-    expect(underWay([step("A", "with a helper"), step("B", "pending")])).toBe('"A" is with a helper');
-    expect(underWay([step("A", "with a helper"), step("B", "with a helper")])).toBe("2 steps are with helpers");
+    expect(underWay([step("A", "with a helper"), step("B", "pending")])).toBe('"A" is with a subagent');
+    expect(underWay([step("A", "with a helper"), step("B", "with a helper")])).toBe("2 tasks are with subagents");
     expect(underWay([step("A", "checked")])).toBe('"A" is checked, not released yet');
     expect(underWay([step("A", "done"), step("B", "pending")])).toBeUndefined();
   });
@@ -203,39 +203,39 @@ describe("the newer step states", () => {
 
 describe("the schedule in plain words", () => {
   const at = new Date(now);
-  const task = (id: string, status: string, estimate?: number) => ({ id, title: `Step ${id}`, status: status as any, spent: 0, ...(estimate ? { estimate } : {}), ...(status === "with a helper" ? { timingSince: at.toISOString() } : {}) });
+  const task = (id: string, status: string, estimate?: number) => ({ id, title: `Task ${id}`, status: status as any, spent: 0, ...(estimate ? { estimate } : {}), ...(status === "with a helper" ? { timingSince: at.toISOString() } : {}) });
   const phase8 = { goal: { id: "phase-8", title: "Phase 8", status: "active" as const }, tasks: [task("t1", "with a helper", 120), task("t2", "with a helper", 60), task("t3", "pending", 240), task("t4", "pending"), task("t5", "pending"), task("t6", "pending")] };
   const later = { goal: { id: "later", title: "Later", status: "planned" as const, estimate: 120 }, tasks: [] };
 
   it("says what runs now, what is next and when the goal and the whole plan should be done", () => {
     const s = computeSchedule([phase8, later], 2, at);
     expect(scheduleLine(s, "phase-8")).toBe(
-      "Now: 2 helpers busy, at most 2 at once · Next: Step t3, then Step t4 · Phase 8 done in about 5 h (3 steps not estimated) · all goals done in about 5 h (3 steps not estimated)",
+      "Now: 2 subagents busy, at most 2 at once · Next: Task t3, then Task t4 · Phase 8 done in about 5 h (3 tasks not estimated) · all goals done in about 5 h (3 tasks not estimated)",
     );
   });
 
-  it("says when more helpers are busy than allowed, and says nothing without estimates or a limit", () => {
+  it("says when more subagents are busy than allowed, and says nothing without estimates or a limit", () => {
     const busy = { goal: phase8.goal, tasks: [task("t1", "with a helper"), task("t2", "with a helper"), task("t3", "with a helper")] };
-    expect(scheduleLine(computeSchedule([busy], 2, at))).toBe("Now: 3 helpers busy, more than the 2 allowed at once");
+    expect(scheduleLine(computeSchedule([busy], 2, at))).toBe("Now: 3 subagents busy, more than the 2 allowed at once");
     expect(scheduleLine(computeSchedule([busy], undefined, at))).toBeUndefined();
   });
 
-  it("says a goal's estimate and finish, and steps not estimated instead of a time", () => {
+  it("says a goal's estimate and finish, and tasks not estimated instead of a time", () => {
     const s = computeSchedule([phase8, { goal: { id: "x", title: "X", status: "planned" as const }, tasks: [task("t1", "pending")] }], undefined, at);
-    expect(goalTime(s.goals[0])).toBe("Estimated 7 h · done in about 5 h (3 steps not estimated)");
-    expect(goalTime(s.goals[1])).toBe("1 step not estimated");
+    expect(goalTime(s.goals[0])).toBe("Estimated 7 h · done in about 5 h (3 tasks not estimated)");
+    expect(goalTime(s.goals[1])).toBe("1 task not estimated");
     expect(finishWords({ finish: 0, left: 0, unknown: 0 })).toBeUndefined();
     expect(goalTime(undefined)).toBeUndefined();
   });
 
-  it("says when a goal's time is adjusted for how long steps really take", () => {
+  it("says when a goal's time is adjusted for how long tasks really take", () => {
     const g = { goal: { id: "g", title: "G", status: "active" as const }, tasks: [task("t1", "pending", 120)] };
-    expect(goalTime(computeSchedule([g], undefined, at, 1.5).goals[0])).toBe("Estimated 2 h · done in about 3 h (adjusted for how long steps really take)");
+    expect(goalTime(computeSchedule([g], undefined, at, 1.5).goals[0])).toBe("Estimated 2 h · done in about 3 h (adjusted for how long tasks really take)");
     expect(goalTime(computeSchedule([g], undefined, at).goals[0])).toBe("Estimated 2 h · done in about 2 h");
   });
 
   it("tells in plain words how good the estimates are", () => {
-    expect(estimateQuality({ learn: true, window: 20, factor: undefined, samples: 3 })).toEqual(["Too early to say: 3 of the 5 finished steps needed have both an estimate and a time."]);
+    expect(estimateQuality({ learn: true, window: 20, factor: undefined, samples: 3 })).toEqual(["Too early to say: 3 of the 5 finished tasks needed have both an estimate and a time."]);
     expect(estimateQuality({ learn: true, window: 20, factor: 1.4, samples: 20 }).join(" ")).toContain("about 1.4× as long as estimated");
     // a dashboard still running an older version sends statistics without this part: say so, don't fail the page
     expect(estimateQuality(undefined)).toEqual(["Not known yet: restart your AI's app so the dashboard runs the new version."]);
@@ -243,7 +243,7 @@ describe("the schedule in plain words", () => {
     expect(estimateQuality({ learn: true, window: 20, factor: 1.1, samples: 8 })[0]).toBe("Estimates have been about right.");
   });
 
-  it("compares a step's estimate with its time, counting a stretch still running", () => {
+  it("compares a task's estimate with its time, counting a stretch still running", () => {
     expect(stepTime({ status: "done", estimate: 45, spent: 70 })).toBe("Took 1 h 10 m, estimated 45 m");
     expect(stepTime({ status: "with a helper", estimate: 45, spent: 10, timingSince: new Date(now - 20 * MIN).toISOString() }, now)).toBe("30 m so far, estimated 45 m");
     expect(stepTime({ status: "pending", estimate: 45 })).toBe("Estimated 45 m");
@@ -251,7 +251,7 @@ describe("the schedule in plain words", () => {
   });
 });
 
-describe("the things to try by hand", () => {
+describe("the manual tests by hand", () => {
   const tests = [{ result: "pending" }, { result: "pending" }, { result: "works" }, { result: "doesn't work" }, { result: "won't test" }];
   it("sums them up in everyday words, leaving out what there is none of", () => {
     expect(handTestsLine(tests)).toBe("2 to try · 1 works · 1 doesn't work · 1 won't test");
@@ -279,7 +279,7 @@ describe("talking with your AI", () => {
 
   it("a goal with a question for you is waiting on you", () => {
     expect(goalState({ status: "active", updatedAt: undefined, running: true, waitingOnYou: true }).hint).toBe(
-      "Your AI is waiting on you: a step to check or a question to answer. Open the goal to see what.",
+      "Your AI is waiting on you: a task to check or a question to answer. Open the goal to see what.",
     );
   });
 });
@@ -340,7 +340,7 @@ describe("dates on everything", () => {
   });
 });
 
-describe("when a step was started and finished", () => {
+describe("when a task was started and finished", () => {
   const at = (day: number, h: number, m: number) => new Date(2026, 9, day, h, m).toISOString();
   const NOW = new Date(2026, 9, 28, 16, 0).getTime();
 
@@ -350,11 +350,11 @@ describe("when a step was started and finished", () => {
     expect(stepWhen({ status: "dropped", finishedAt: at(3, 9, 0) }, NOW)).toBe("Cancelled 3 Oct 09:00");
     expect(stepWhen({ status: "in progress", startedAt: at(28, 13, 50) }, NOW)).toBe("Working on it · since 13:50");
     expect(stepWhen({ status: "in progress" }, NOW)).toBe("Working on it");
-    expect(stepWhen({ status: "waiting on you", startedAt: at(28, 13, 50) }, NOW)).toBe("Needs you");
+    expect(stepWhen({ status: "waiting on you", startedAt: at(28, 13, 50) }, NOW)).toBe("Inbox");
     expect(stepWhen({ status: "pending" }, NOW)).toBe("");
   });
 
-  it("uses when an older finished step last changed, which is when it was finished", () => {
+  it("uses when an older finished task last changed, which is when it was finished", () => {
     expect(stepWhen({ status: "done", updated: { at: at(28, 11, 5) } }, NOW)).toBe("Done 11:05");
     expect(stepWhen({ status: "done" }, NOW)).toBe("");
   });
@@ -369,21 +369,21 @@ describe("when a step was started and finished", () => {
 });
 
 describe("statistics in words", () => {
-  it("compares the time steps took with their estimates", () => {
-    expect(estimateWords({ steps: 0, estimated: 0, spent: 0, withinEstimate: 0 })).toBe("No finished step has both an estimate and a time yet.");
-    expect(estimateWords({ steps: 4, estimated: 100, spent: 140, withinEstimate: 1 })).toBe("Of all 4 finished steps with an estimate, 1 was done within its estimate.");
-    expect(estimateWords({ steps: 1, estimated: 100, spent: 105, withinEstimate: 0 })).toBe("Of the 1 finished step with an estimate, 0 were done within their estimate.");
-    expect(estimateWords({ steps: 3, estimated: 100, spent: 40, withinEstimate: 3 })).toBe("Of all 3 finished steps with an estimate, 3 were done within their estimate.");
+  it("compares the time tasks took with their estimates", () => {
+    expect(estimateWords({ steps: 0, estimated: 0, spent: 0, withinEstimate: 0 })).toBe("No finished task has both an estimate and a time yet.");
+    expect(estimateWords({ steps: 4, estimated: 100, spent: 140, withinEstimate: 1 })).toBe("Of all 4 finished tasks with an estimate, 1 was done within its estimate.");
+    expect(estimateWords({ steps: 1, estimated: 100, spent: 105, withinEstimate: 0 })).toBe("Of the 1 finished task with an estimate, 0 were done within their estimate.");
+    expect(estimateWords({ steps: 3, estimated: 100, spent: 40, withinEstimate: 3 })).toBe("Of all 3 finished tasks with an estimate, 3 were done within their estimate.");
   });
 
   it("says how often work drifted", () => {
-    expect(driftWords({ sideTrips: 0, goalsWithSideTrips: 0, goals: 5 })).toBe("No side trips: the work kept to the plan.");
-    expect(driftWords({ sideTrips: 3, goalsWithSideTrips: 2, goals: 10 })).toBe("3 side trips, in 2 of 10 goals.");
-    expect(driftWords({ sideTrips: 1, goalsWithSideTrips: 1, goals: 1 })).toBe("1 side trip, in 1 of 1 goal.");
+    expect(driftWords({ sideTrips: 0, goalsWithSideTrips: 0, goals: 5 })).toBe("No detours: the work kept to the plan.");
+    expect(driftWords({ sideTrips: 3, goalsWithSideTrips: 2, goals: 10 })).toBe("3 detours, in 2 of 10 goals.");
+    expect(driftWords({ sideTrips: 1, goalsWithSideTrips: 1, goals: 1 })).toBe("1 detour, in 1 of 1 goal.");
   });
 });
 
-describe("what git said about a finished step", () => {
+describe("what git said about a finished task", () => {
   it("says how many commits and on which branch, in plain words", async () => {
     const { commitsLabel, testsLabel } = await import("../src/ui/words.js");
     expect(commitsLabel({ commits: ["a1b2c3d", "b2c3d4e"], branch: "main" })).toBe("2 commits on main");

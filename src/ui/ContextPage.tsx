@@ -26,7 +26,7 @@ const projectNotes = (projectId: string): NotesApi => ({
 
 /** MAX_CONTEXT_LENGTH in project.ts, which the page cannot import. */
 const MAX_CONTEXT = 4000;
-const TOLD = "Your AI is told about each change at its next step.";
+const TOLD = "Your AI is told about each change at its next task.";
 
 const code = (text: string) => <Highlighted text={text} />;
 
@@ -59,7 +59,7 @@ export function ContextPage({ projectId, rules, context, onChanged, version, hea
         )}
       </section>
       <CopyFromEverything api={api} rules={rules} context={context} onChanged={onChanged} />
-      <About api={api} context={context} onChanged={onChanged} title="About this project" told={TOLD}
+      <About api={api} context={context} onChanged={onChanged} title="Project context" told={TOLD}
         empty="Nothing here yet. This is the project's background: what it is, key facts and choices that hold for the whole project. Your AI fills it in, or press Edit to write it yourself."
         placeholder="What the project is, key facts and choices that hold for all of it. Start a line with - for a list, and put code in `backticks`." />
       <RoutinesCard projectId={projectId} version={version} />
@@ -84,8 +84,8 @@ export function RuleRow({ api, rule: r, onChanged, told = TOLD }: { api: NotesAp
           {r.hard && <b className="must-badge" title="A rule your AI must never break, as opposed to a preference">Must</b>}
           {code(r.text)}
           {r.helpersAtOnce && (
-            <b className="limit-badge" title="Your AI hands at most this many steps to helpers at a time, so checking and merging their work keeps up">
-              At most {r.helpersAtOnce} {r.helpersAtOnce === 1 ? "helper" : "helpers"} at once
+            <b className="limit-badge" title="Your AI hands at most this many tasks to subagents at a time, so checking and merging their work keeps up">
+              At most {r.helpersAtOnce} {r.helpersAtOnce === 1 ? "subagent" : "subagents"} at once
             </b>
           )}
         </span>
@@ -207,7 +207,7 @@ function CopyFromEverything({ api, rules, context, onChanged }: { api: NotesApi;
           {parts.map((p) => (
             <label key={p.id} className="option">
               <input type="checkbox" checked={picked.has(`part:${p.id}`)} onChange={() => flip(`part:${p.id}`)} />
-              <span><b>{p.title}</b><small>{p.text.length > 140 ? `${p.text.slice(0, 140)}…` : p.text}. Added to About this project.</small></span>
+              <span><b>{p.title}</b><small>{p.text.length > 140 ? `${p.text.slice(0, 140)}…` : p.text}. Added to Project context.</small></span>
             </label>
           ))}
           <div className="form-actions">

@@ -43,7 +43,7 @@ export function ShowPicker({ show, onPick }: { show: DailyShow; onPick: (s: Dail
   );
 }
 
-/** A bar for each day of the range: steps or goals finished, time worked, or tokens used. */
+/** A bar for each day of the range: tasks or goals finished, time worked, or tokens used. */
 export function DailyChart({ days, show }: { days: NonNullable<ShownInsights["daily"]>; show: DailyShow }) {
   const values = dailyValues(days, show);
   const max = Math.max(1, ...values.map((d) => d.value));
@@ -75,7 +75,7 @@ export function seriesOf(weeks: Weekly[]): { id: string; name: string }[] {
   return ranked.length > SERIES + 1 ? ranked.slice(0, SERIES) : ranked.slice(0, SERIES + 1);
 }
 
-/** Steps finished each week for 12 weeks; on the all-projects page each column is stacked by project. */
+/** Tasks finished each week for 12 weeks; on the all-projects page each column is stacked by project. */
 export function WeeklyChart({ weeks, stacked }: { weeks: Weekly[]; stacked: boolean }) {
   const rows = weeks.map((w) => ({ weekStart: w.weekStart, total: w.total ?? w.count ?? 0, parts: w.parts ?? [] }));
   const max = Math.max(1, ...rows.map((r) => r.total));
@@ -90,7 +90,7 @@ export function WeeklyChart({ weeks, stacked }: { weeks: Weekly[]; stacked: bool
     <>
       <div className="bars weekly" style={{ "--bar-days": rows.length } as CSSProperties} role="img" aria-label={rows.map((r) => `Week of ${dayWords(r.weekStart)}: ${r.total}`).join(", ")}>
         {rows.map((r, i) => {
-          const words = `Week of ${dayWords(r.weekStart)}: ${plural(r.total, "step")} finished${stacked && r.parts.length ? ` (${r.parts.map((p) => `${p.name} ${p.count}`).join(", ")})` : ""}`;
+          const words = `Week of ${dayWords(r.weekStart)}: ${plural(r.total, "task")} finished${stacked && r.parts.length ? ` (${r.parts.map((p) => `${p.name} ${p.count}`).join(", ")})` : ""}`;
           const other = stacked ? r.parts.filter((p) => shade(p.id) > SERIES).reduce((n, p) => n + p.count, 0) : 0;
           const segs = stacked
             ? [...series.map((s, k) => ({ k: k + 1, n: r.parts.find((p) => p.id === s.id)?.count ?? 0 })), { k: SERIES + 1, n: other }].filter((s) => s.n > 0)
@@ -118,7 +118,7 @@ export function WeeklyChart({ weeks, stacked }: { weeks: Weekly[]; stacked: bool
           {rows.some((r) => r.parts.some((p) => shade(p.id) > SERIES)) && <li><i className={`ch ch${SERIES + 1}`} />Other projects</li>}
         </ul>
       )}
-      <Says>{sum === 0 ? "No steps were finished in these 12 weeks." : `Each column is a week (starting Monday); its height is the steps finished that week${stacked ? ", and its shades are the projects" : ""}. The last column is this week so far.`}</Says>
+      <Says>{sum === 0 ? "No tasks were finished in these 12 weeks." : `Each column is a week (starting Monday); its height is the tasks finished that week${stacked ? ", and its shades are the projects" : ""}. The last column is this week so far.`}</Says>
     </>
   );
 }
@@ -144,7 +144,7 @@ export function CalendarChart({ days }: { days: ShownInsights["calendar"] }) {
         <div className="act" style={{ "--weeks": weeks } as CSSProperties} role="img" aria-label={`${plural(active, "day")} with work in the last ${weeks} weeks`}>
           {days.map((d, i) => {
             const lvl = levelOf(d.minutes, d.steps, busiest);
-            const words = `${i === today ? "Today" : dayWords(d.day)}: ${lvl === 0 ? "no work" : d.minutes ? `${spanWords(d.minutes)} of work` : "work"}${d.steps ? `, ${plural(d.steps, "step")} finished` : ""}`;
+            const words = `${i === today ? "Today" : dayWords(d.day)}: ${lvl === 0 ? "no work" : d.minutes ? `${spanWords(d.minutes)} of work` : "work"}${d.steps ? `, ${plural(d.steps, "task")} finished` : ""}`;
             return <span key={d.day} className={`act-cell lv${lvl}${i === today ? " today" : ""}`} title={words} />;
           })}
         </div>
@@ -182,7 +182,7 @@ export function HoursChart({ hours }: { hours: number[] }) {
   );
 }
 
-/** How finished steps came out against their estimates: five buckets, and how the typical factor moved week by week. */
+/** How finished tasks came out against their estimates: five buckets, and how the typical factor moved week by week. */
 export function EstimateChart({ fit }: { fit: ShownInsights["estimateFit"] }) {
   const max = Math.max(1, ...fit.buckets.map((b) => b.count));
   const points = fit.weekly;
@@ -196,9 +196,9 @@ export function EstimateChart({ fit }: { fit: ShownInsights["estimateFit"] }) {
   });
   return (
     <>
-      <ul className="fit" aria-label="Steps by how they came out against their estimates">
+      <ul className="fit" aria-label="Tasks by how they came out against their estimates">
         {fit.buckets.map((b) => (
-          <li key={b.id} title={`${plural(b.count, "step")} finished ${b.id === "about right" ? "about right" : `${b.id} than estimated`}`}>
+          <li key={b.id} title={`${plural(b.count, "task")} finished ${b.id === "about right" ? "about right" : `${b.id} than estimated`}`}>
             <span className="l">{b.id[0]!.toUpperCase() + b.id.slice(1)}</span>
             <span className="t"><i className={`fit-bar k${BUCKETS.indexOf(b.id)}`} style={{ width: `${(100 * b.count) / max}%` }} data-empty={b.count === 0 || undefined} /></span>
             <span className="v">{b.count}</span>
@@ -215,23 +215,23 @@ export function EstimateChart({ fit }: { fit: ShownInsights["estimateFit"] }) {
             {points.map((p, i) =>
               p.factor === undefined ? null : (
                 <circle key={p.weekStart} cx={x(i)} cy={y(p.factor)} r="3.5" className="pt">
-                  <title>{`Week of ${dayWords(p.weekStart)}: steps took ${p.factor.toFixed(1)}× their estimates (${plural(p.samples, "step")})`}</title>
+                  <title>{`Week of ${dayWords(p.weekStart)}: tasks took ${p.factor.toFixed(1)}× their estimates (${plural(p.samples, "task")})`}</title>
                 </circle>
               ),
             )}
             <text x="14" y="97" className="ax">{dayWords(points[0]!.weekStart)}</text>
             <text x="286" y="97" textAnchor="end" className="ax">{dayWords(points.at(-1)!.weekStart)}</text>
           </svg>
-          <Says>Each dot is a week with at least 2 finished steps: how long they took compared with their estimates. On the line means as estimated; above it, slower; below it, faster.</Says>
+          <Says>Each dot is a week with at least 2 finished tasks: how long they took compared with their estimates. On the line means as estimated; above it, slower; below it, faster.</Says>
         </>
       ) : (
-        <p className="quiet">The weekly trend needs weeks with at least 2 finished steps that had estimates.</p>
+        <p className="quiet">The weekly trend needs weeks with at least 2 finished tasks that had estimates.</p>
       )}
     </>
   );
 }
 
-/** A tiny line of steps finished per week, for a table row. */
+/** A tiny line of tasks finished per week, for a table row. */
 export function Sparkline({ values, label }: { values: number[]; label: string }) {
   if (values.length < 2) return <>–</>;
   const max = Math.max(1, ...values);

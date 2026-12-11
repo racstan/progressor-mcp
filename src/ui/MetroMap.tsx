@@ -6,9 +6,9 @@ import { type BandEdge, rubberBand } from "./rubberBand.js";
 import { plainText } from "./text.js";
 import { STEP_WORD } from "./words.js";
 
-/** The newer step states that get a word above their stop, and the colour of that word. */
+/** The newer task states that get a word above their stop, and the colour of that word. */
 const STOP_TAG: Record<string, { word: string; color: string }> = {
-  "with a helper": { word: "WITH A HELPER", color: "var(--helper)" },
+  "with a helper": { word: "WITH A SUBAGENT", color: "var(--helper)" },
   "waiting on you": { word: "WAITING ON YOU", color: "var(--you-ink)" },
   checked: { word: "CHECKED", color: "var(--checked)" },
   released: { word: "RELEASED", color: "var(--done)" },
@@ -23,7 +23,7 @@ interface Props {
   viewKey: string;
   /** The stop to centre on when the map is first shown. */
   focusId: string | undefined;
-  /** Whether each step shows the files it changes. */
+  /** Whether each task shows the files it changes. */
   files: boolean;
   onOpen: (node: GraphNode, at: { x: number; y: number }) => void;
 }
@@ -116,7 +116,7 @@ export function MetroMap({ graph, orientation, viewKey: goalViewKey, focusId, fi
 
   return (
     <>
-      <svg ref={svgRef} className="map" role="group" aria-label="Map of the goal's steps and side trips">
+      <svg ref={svgRef} className="map" role="group" aria-label="Map of the goal's tasks and detours">
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
             <path d="M0,0 L10,5 L0,10 z" fill="var(--detour)" />
@@ -202,7 +202,7 @@ function Stop({ node: n, at, vertical, files, onKey }: { node: GraphNode; at: Po
   const active = n.kind === "task" && n.status === "in progress";
   const attention = n.kind === "task" && n.status === "waiting on you";
   const lines = wrapLabel(n.title, vertical ? 26 : 20);
-  const label = `${n.kind === "task" ? "Step" : "Side trip"}: ${n.title} (${STEP_WORD[n.status]})`;
+  const label = `${n.kind === "task" ? "Task" : "Detour"}: ${n.title} (${STEP_WORD[n.status]})`;
   // Labels sit under the stop on the horizontal map and beside it on the vertical one.
   const textX = vertical ? x + 26 : x;
   const anchor = vertical ? "start" : "middle";
@@ -255,7 +255,7 @@ function Stop({ node: n, at, vertical, files, onKey }: { node: GraphNode; at: Po
         )}
         {n.fromDetour && (
           <text x={textX} y={tag ? tagY - 14 : tagY} textAnchor={anchor} fontSize={11} style={{ fill: "var(--detour)" }}>
-            from a side trip
+            from a detour
           </text>
         )}
       </>
