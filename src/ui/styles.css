@@ -566,6 +566,9 @@ pre { font: var(--t-s)/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; b
   .shell { grid-template-columns: 1fr; }
   .sidebar { position: fixed; z-index: 30; top: 56px; bottom: 0; left: 0; width: min(300px, 86vw); transform: translateX(-100%); transition: transform .2s ease; box-shadow: var(--shadow); }
   .shell.side-open .sidebar { transform: none; }
+  /* closed, it casts no shadow onto the page's edge and its links can't be reached with Tab; hidden
+     only once it has slid away */
+  .shell:not(.side-open) .sidebar { box-shadow: none; visibility: hidden; transition: transform .26s var(--ease), visibility 0s .26s; }
   .shell.side-open .scrim { display: block; position: fixed; inset: 56px 0 0 0; z-index: 25; background: var(--bg); opacity: .6; }
   .menu-btn-phone { display: inline-flex; }
 }
@@ -578,7 +581,7 @@ pre { font: var(--t-s)/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; b
   .step-row { padding: var(--s3) var(--s1); }
   .step-detail { padding-left: calc(20px + var(--s3) + var(--s1)); }
 }
-@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sidebar, .shell:not(.side-open) .sidebar { transition: none; } }
 
 /* "Not now" beside a row on the home page */
 .list > li.with-action { display: flex; align-items: center; }
@@ -1823,3 +1826,27 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .glossary-pic { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel2); color: var(--ink); }
 .glossary-code { font: var(--t-s) ui-monospace, Consolas, monospace; font-weight: 600; }
 @media (max-width: 640px) { .glossary-entry { grid-template-columns: 1fr; gap: var(--s1); } }
+
+/* ---------- phones and touch screens: everything fits and is easy to tap ----------
+   Small text buttons keep their look but get a larger, invisible tap area around them (at least
+   32px tall), so the layout does not move. */
+@media (pointer: coarse), (max-width: 640px) {
+  :is(.linkbtn, .reset-section, .sort-head, .waits-chip a) { position: relative; }
+  :is(.linkbtn, .reset-section, .sort-head, .waits-chip a)::after { content: ""; position: absolute; inset: -8px -6px; }
+  .crumbs .crumb-link { padding-block: 8px; margin-block: -6px; }
+  details > summary { padding-block: 7px; }
+  .sort-head { padding-block: 8px; }
+  .ms-goals li { margin-block: 6px; }
+}
+@media (max-width: 640px) {
+  /* a row of choices wraps onto a second line instead of being cut off */
+  .choice { flex-wrap: wrap; gap: 1px; background: var(--line); }
+  .choice button { flex: 1 1 auto; }
+  .choice button + button { border-left: none; }
+}
+@media (max-width: 760px) {
+  /* the calendar's events are dots on a phone: a tap anywhere on a day opens that day */
+  .cal-cell { position: relative; }
+  .cal-cell .cal-date::after { content: ""; position: absolute; inset: 0; }
+  .cal-cell .cal-ev, .cal-cell .cal-more, .cal-time-grid:not(.one) .cal-slot .cal-ev { pointer-events: none; }
+}

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { FreeNotice } from "./FreeNotice.js";
 import { COMMERCIAL_URL, SPONSORS_URL, SUPPORT_URL } from "./feedback.js";
 import { Icon } from "./Icon.js";
+import { Loading } from "./Loading.js";
 import { resetAll } from "./settings/reset.js";
 import { SETTINGS_ABOUT as ABOUT, settingsPages } from "./settings/groups.js";
 import { SETTINGS_SECTIONS, type SettingsContext, type SettingsSection } from "./settings/index.js";
@@ -40,7 +41,9 @@ function Section({ section, ctx }: { section: SettingsSection; ctx: SettingsCont
         <h3>{section.title}</h3>
         <ResetSection section={section} ctx={ctx} />
       </div>
-      <Component ctx={ctx} />
+      {/* while this computer's settings load, a placeholder: not "needs a newer dashboard", which is only
+          true once the server has answered without them. Look is kept in this browser and needs none. */}
+      {ctx.computer === undefined && section.group !== "look" ? <Loading /> : <Component ctx={ctx} />}
     </section>
   );
 }
