@@ -48,7 +48,7 @@ export function HandTests({ projectId, goalId, view, onChanged }: Props) {
   if (tests.length === 0) return null;
   return (
     <section className="notes-block">
-      <h3>Manual tests by hand <span className="quiet">· {handTestsLine(tests)}</span></h3>
+      <h3>Manual tests <span className="quiet">· {handTestsLine(tests)}</span></h3>
       <ul className="hand-list">
         {tests.map((t) => (
           <Item key={t.id} test={t} about={stepTitle(view, t.task)} added={stepTitle(view, t.taskAdded)} pictures={picturesOf(view, t.id)} projectId={projectId} goalId={goalId} onChanged={onChanged} />
