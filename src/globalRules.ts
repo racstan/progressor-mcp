@@ -12,6 +12,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { defaultRegistryFile } from "./dashboard/registry.js";
+import { queueGlobalNotice } from "./globalNotice.js";
 import { withLock } from "./lock.js";
 import { MAX_CONTEXT_LENGTH } from "./project.js";
 import { hardFirst } from "./roadmap.js";
@@ -86,15 +87,24 @@ function write(file: string, notes: GlobalNotes): void {
   }
 }
 
-/** Reads, changes and saves the file while holding the folder's lock. */
-function change<T>(file: string, body: (notes: GlobalNotes) => T): T {
-  return withLock(dirname(file), () => {
+/**
+ * Reads, changes and saves the file while holding the folder's lock, then tells the projects with an
+ * AI chat running what changed (globalNotice.ts), in the words `said` gives for the result.
+ */
+function change<T>(file: string, body: (notes: GlobalNotes) => T, said: (result: T) => string | undefined): T {
+  const result = withLock(dirname(file), () => {
     const notes = readGlobal(file);
     const result = body(notes);
     write(file, notes);
     return result;
   });
+  const what = said(result);
+  if (what) queueGlobalNotice(file, what);
+  return result;
 }
+
+/** A rule's text as a notice quotes it, cut short when long. */
+const quoted = (text: string) => `"${text.length > 100 ? `${text.slice(0, 100).trimEnd()}…` : text}"`;
 
 /** Adds a rule for everything. */
 export function addGlobalRule(file: string, text: string, hard = false, helpersAtOnce?: number): GlobalRule {
@@ -105,7 +115,7 @@ export function addGlobalRule(file: string, text: string, hard = false, helpersA
     const rule: GlobalRule = { id: `g${top + 1}`, text: clean, hard, ...(helpersAtOnce && helpersAtOnce > 0 ? { helpersAtOnce } : {}) };
     notes.rules.push(rule);
     return rule;
-  });
+  }, (r) => `added ${r.hard ? "HARD RULE " : ""}${r.id} ${quoted(r.text)}`);
 }
 
 /**
@@ -113,14 +123,17 @@ export function addGlobalRule(file: string, text: string, hard = false, helpersA
  * it, and then undefined is given back.
  */
 export function updateGlobalRule(file: string, id: string, changes: { text?: string; hard?: boolean; helpersAtOnce?: number }): GlobalRule | undefined {
+  const key = id.trim().toLowerCase();
+  let before: GlobalRule | undefined;
   return change(file, (notes) => {
-    const at = notes.rules.findIndex((r) => r.id === id.trim().toLowerCase());
+    const at = notes.rules.findIndex((r) => r.id === key);
     if (at < 0) throw new Error(`No rule ${id} for everything. The IDs (g1, g2...) are in get_status.`);
     if (changes.text !== undefined && !oneLine(changes.text)) {
       notes.rules.splice(at, 1);
       return undefined;
     }
     const rule = notes.rules[at]!;
+    before = { ...rule };
     if (changes.text !== undefined) rule.text = oneLine(changes.text);
     if (changes.hard !== undefined) rule.hard = changes.hard;
     if (changes.helpersAtOnce !== undefined) {
@@ -128,6 +141,14 @@ export function updateGlobalRule(file: string, id: string, changes: { text?: str
       else delete rule.helpersAtOnce;
     }
     return { ...rule };
+  }, (r) => {
+    if (!r) return `removed ${key}`;
+    const said = [
+      ...(r.text !== before?.text ? [`changed ${r.id} to ${quoted(r.text)}`] : []),
+      ...(r.hard !== before?.hard ? [r.hard ? `made ${r.id} a HARD RULE` : `made ${r.id} a preference`] : []),
+      ...(r.helpersAtOnce !== before?.helpersAtOnce ? [r.helpersAtOnce ? `set ${r.id}'s helper limit to ${r.helpersAtOnce}` : `took away ${r.id}'s helper limit`] : []),
+    ];
+    return said.length > 0 ? said.join(", ") : undefined;
   });
 }
 
@@ -140,7 +161,7 @@ export function setGlobalContext(file: string, part: ContextPart, text: string):
   return change(file, (notes) => {
     notes[part] = context;
     return context;
-  });
+  }, (saved) => `${saved ? "changed" : "cleared"} "${PART_TITLE[part]}"`);
 }
 
 /** A global rule as the AI reads it in a list: `g1 text`, or `HARD RULE g2: text`. */

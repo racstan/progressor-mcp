@@ -46,6 +46,10 @@ _Avoid_: Repo, app, codebase
 Any folder Progressor is pointed at, together with every Project found inside it.
 _Avoid_: Root, parent folder, monorepo, directory
 
+**Feature switch**:
+The on/off switch for one optional part of Progressor under Settings › Features (its pages, its AI tools, its background work and reminders), with the presets Lite, Standard and Full. Everything outside the core plan (Goals, Tasks, notes, Manual tests, rules) has one; off hides and stops it without deleting anything.
+_Avoid_: Plugin, module, toggle, flag
+
 ### Planning
 
 **Roadmap**:

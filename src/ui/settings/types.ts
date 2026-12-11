@@ -53,4 +53,6 @@ export interface SettingsSection {
   reset(ctx: SettingsContext): void | Promise<void>;
   /** The group of the Settings page it is shown in (groups.ts). */
   group: SettingsGroupId;
+  /** false: a choice kept in the project itself, not a setting, so it has no "Reset this section" and "Reset all" leaves it. */
+  resettable?: false;
 }

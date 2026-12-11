@@ -42,7 +42,7 @@ export function registerHistoryTools(server: McpServer, ctx: FeatureToolContext)
     "plan_history",
     {
       title: "Plan history",
-      description: "The plan's recent changes (who, when, what). restore: <id> goes back to before that change; that can be undone too.",
+      description: "The plan's recent changes (who, when, what). restore: <id> goes back to before that change; that can be undone too. Only the plan: not code or git.",
       inputSchema: {
         restore: z.string().optional().describe("A change's ID from the list."),
         list: z.number().int().min(1).max(100).optional().describe("How many changes to list; 10 unless set."),

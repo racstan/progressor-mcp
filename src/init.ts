@@ -4,6 +4,7 @@
 // list before anything is written; running it again changes nothing, and --remove undoes it all
 // except the progress record.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { jsoncSet, stripJsonComments } from "./jsonc.js";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { PRIVATE_GITIGNORE, PROGRESSOR_DIR, ROADMAP_FILE } from "./project.js";
 
@@ -15,6 +16,53 @@ export interface Launch {
   hook: string;
   /** On Windows, the entry Claude Code needs on this computer; it goes in Claude Code's local settings. */
   local?: { command: string; args: string[] };
+  /**
+   * The shared process's address, such as http://localhost:4747: the prompt and stop hooks post to it
+   * (Claude Code http hooks), so no Node process starts for every message (memory rule s11).
+   */
+  hub: string;
+  /**
+   * Whether chats use the shared background process (memory rule s11): .mcp.json connects to it over
+   * HTTP and the prompt and stop hooks post to it. False where there is none (PROGRESSOR_DASHBOARD=off,
+   * a container): each chat starts its own server, as before.
+   */
+  shared: boolean;
+  /** The entry for the shared .mcp.json: the shared process's address, or the command when not shared. */
+  mcp: Json;
+}
+
+/** Whether this computer runs chats through the shared background process (see Launch.shared). */
+export const sharedWanted = (env: Record<string, string | undefined>): boolean => env.PROGRESSOR_DASHBOARD !== "off" && !env.PROGRESSOR_CONTAINER;
+
+/**
+ * The local entry's address for a folder: the shared process's, with the folder in ?root=, so each chat
+ * is tied to its project from its first message (Claude Code keeps the query in an HTTP server's URL).
+ */
+export const localUrl = (launch: Launch, root: string) => `${launch.hub}/mcp?root=${encodeURIComponent(root)}`;
+
+/** The dashboard's port for launchFor, when PROGRESSOR_PORT names another than 4747. */
+export const hubPort = (env: Record<string, string | undefined>): { port?: number } => {
+  const port = Number(env.PROGRESSOR_PORT);
+  return Number.isInteger(port) && port > 0 ? { port } : {};
+};
+
+/**
+ * Whether Claude Code in this folder uses the shared process: its prompt hook posts to it, or its
+ * MCP entry connects to it over HTTP. Then a chat starting there starts the shared process if needed.
+ */
+export function usesSharedProcess(root: string, home: string): boolean {
+  const http = (h: any) => h?.type === "http" && /\/hook\/prompt$/.test(String(h.url));
+  for (const [dir, file] of [[root, SETTINGS_FILE], [root, LOCAL_SETTINGS_FILE], [home, join(".claude", "settings.json")]] as const) {
+    const settings = readSettings(dir, file);
+    if (settings === "unreadable" || !settings) continue;
+    const entries: any[] = Array.isArray(settings.hooks?.UserPromptSubmit) ? settings.hooks.UserPromptSubmit : [];
+    if (entries.some((e) => Array.isArray(e?.hooks) && e.hooks.some(http))) return true;
+  }
+  try {
+    return readJson(root, MCP_FILE)?.mcpServers?.[SERVER_NAME]?.type === "http";
+  } catch {
+    return false;
+  }
 }
 
 /** Started through npx when the running script sits in npm's npx cache. */
@@ -33,9 +81,30 @@ export const startedViaUvx = (env: NodeJS.ProcessEnv = process.env) => env.PROGR
  * wrapped one goes in Claude Code's local settings for this folder, which win over .mcp.json and
  * stay on this computer. Hooks run in a shell, so they need no wrapper.
  */
-export function launchFor({ viaNpx, viaUvx = false, platform }: { viaNpx: boolean; viaUvx?: boolean; platform: NodeJS.Platform }): Launch {
+export function launchFor({
+  viaNpx,
+  viaUvx = false,
+  platform,
+  installed = false,
+  port = 4747,
+  shared = true,
+}: {
+  viaNpx: boolean;
+  viaUvx?: boolean;
+  platform: NodeJS.Platform;
+  installed?: boolean;
+  /** The dashboard's port (PROGRESSOR_PORT, else 4747). */
+  port?: number;
+  /** Chats use the shared background process (sharedWanted). */
+  shared?: boolean;
+}): Launch {
   const base = viaUvx ? ["uvx", "progressor-mcp"] : viaNpx ? ["npx", "-y", "progressor-mcp"] : ["progressor-mcp"];
-  const launch: Launch = { server: { command: base[0]!, args: base.slice(1) }, hook: `${base.join(" ")} hook` };
+  // A hook runs on every message: npx spends about two seconds looking the package up each time, so
+  // the installed program runs it when there is one (installedProgram), whatever started the server.
+  const hookBase = viaNpx && !viaUvx && installed ? ["progressor-mcp"] : base;
+  const server = { command: base[0]!, args: base.slice(1) };
+  const hub = `http://localhost:${port}`;
+  const launch: Launch = { server, hook: `${hookBase.join(" ")} hook`, hub, shared, mcp: shared ? { type: "http", url: `${hub}/mcp` } : server };
   // uvx is a real program, not an npm launcher script, so Windows starts it without cmd /c.
   if (platform === "win32" && !viaUvx) launch.local = { command: "cmd", args: ["/c", ...base] };
   return launch;
@@ -78,10 +147,23 @@ function localServer(root: string, config: Json | undefined): Json | undefined {
 
 const removeLocal = () => ["mcp", "remove", "--scope", "local", SERVER_NAME];
 
-/** On Windows, registers the wrapped command for this folder in Claude Code's local settings, unless it is there already. */
+/**
+ * The entry for this folder in Claude Code's local settings on this computer, unless it is there
+ * already: with the shared process, its address with this folder's path (localUrl), on every system,
+ * which also replaces the cmd /c entry older setups made on Windows; without it, on Windows only, the
+ * wrapped command.
+ */
 export function planLocal(root: string, launch: Launch, config: Json | undefined): LocalStep | undefined {
-  if (!launch.local) return undefined;
   const current = localServer(root, config);
+  if (launch.shared) {
+    const url = localUrl(launch, root);
+    if (current?.type === "http" && current.url === url) return undefined;
+    return {
+      what: `${current ? "update" : "add"} the "${SERVER_NAME}" MCP server for this folder on this computer, connecting to the shared background process with this folder's path`,
+      commands: [...(current ? [removeLocal()] : []), ["mcp", "add", "--scope", "local", "--transport", "http", SERVER_NAME, url]],
+    };
+  }
+  if (!launch.local) return undefined;
   if (current?.command === launch.local.command && JSON.stringify(current.args ?? []) === JSON.stringify(launch.local.args)) return undefined;
   const how = [launch.local.command, ...launch.local.args];
   return {
@@ -101,6 +183,18 @@ export function onPath(command: string, env: Record<string, string | undefined>,
   const exts = platform === "win32" ? ["", ...(env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean)] : [""];
   const dirs = isAbsolute(command) ? [""] : (env.PATH ?? env.Path ?? "").split(delimiter).filter(Boolean);
   return dirs.some((dir) => exts.some((ext) => existsSync(join(dir, command + ext))));
+}
+
+/** PATH folders that hold a copy only one run can see: npx's own (in its cache) and a project's node_modules/.bin. */
+const borrowedBin = (dir: string) => /[\\/]_npx[\\/]/.test(dir) || /[\\/]node_modules[\\/]\.bin[\\/]?$/.test(dir);
+
+/**
+ * Whether progressor-mcp is installed as a program of its own (npm install -g), so a hook can run it
+ * directly. npx puts its temporary copy on PATH for the run, so those folders don't count.
+ */
+export function installedProgram(env: Record<string, string | undefined>, platform: NodeJS.Platform): boolean {
+  const dirs = (env.PATH ?? env.Path ?? "").split(delimiter).filter((d) => d && !borrowedBin(d));
+  return onPath("progressor-mcp", { ...env, PATH: dirs.join(delimiter), Path: undefined }, platform);
 }
 
 /**
@@ -167,13 +261,14 @@ function fail(message: string): never {
 const display = (file: string) => file.split("\\").join("/");
 const text = (data: Json) => `${JSON.stringify(data, null, 2)}\n`;
 
-function readJson(root: string, file: string): Json | undefined {
+/** `comments`: for a file whose text is only edited in place (editSettings), so comments are fine. */
+function readJson(root: string, file: string, comments = false): Json | undefined {
   const path = join(root, file);
   if (!existsSync(path)) return undefined;
   const raw = readFileSync(path, "utf8");
   if (!raw.trim()) return {};
   try {
-    const data = JSON.parse(raw) as unknown;
+    const data = JSON.parse(comments ? stripJsonComments(raw) : raw) as unknown;
     if (data && typeof data === "object" && !Array.isArray(data)) return data as Json;
   } catch {
     // reported below
@@ -181,38 +276,7 @@ function readJson(root: string, file: string): Json | undefined {
   throw new Error(`${file} is not valid JSON; fix it (or move it aside) and run init again.`);
 }
 
-/**
- * JSON with comments (line and block comments) and trailing commas, as Claude Code allows in its settings files,
- * turned into plain JSON. Text inside strings is left alone. Only for reading: files Progressor writes
- * are read strictly, so a comment is never lost by rewriting the file.
- */
-export function stripJsonComments(raw: string): string {
-  let out = "";
-  let i = 0;
-  while (i < raw.length) {
-    const c = raw[i]!;
-    if (c === '"') {
-      let j = i + 1;
-      while (j < raw.length && raw[j] !== '"') j += raw[j] === "\\" ? 2 : 1;
-      out += raw.slice(i, j + 1);
-      i = j + 1;
-    } else if (c === "/" && raw[i + 1] === "/") {
-      while (i < raw.length && raw[i] !== "\n") i++;
-    } else if (c === "/" && raw[i + 1] === "*") {
-      const end = raw.indexOf("*/", i + 2);
-      i = end < 0 ? raw.length : end + 2;
-    } else if (c === ",") {
-      let j = i + 1;
-      while (j < raw.length && /\s/.test(raw[j]!)) j++;
-      if (raw[j] !== "}" && raw[j] !== "]") out += c;
-      i++;
-    } else {
-      out += c;
-      i++;
-    }
-  }
-  return out;
-}
+export { stripJsonComments };
 
 /** A settings file read the way Claude Code reads it; undefined when missing, "unreadable" when it can't be parsed. */
 function readSettings(dir: string, file: string): Json | undefined | "unreadable" {
@@ -228,9 +292,30 @@ function readSettings(dir: string, file: string): Json | undefined | "unreadable
   }
 }
 
-/** A hook entry that runs one of Progressor's hook commands, whichever way it starts Progressor. */
+/** A hook entry that runs one of Progressor's hook commands, whichever way it starts Progressor, or posts to its http hook. */
 const isProgressorHook = (h: any, event: string) =>
-  typeof h?.command === "string" && new RegExp(`progressor-mcp(@\\S+)? hook ${event}\\b`).test(h.command);
+  (typeof h?.command === "string" && new RegExp(`progressor-mcp(@\\S+)? hook ${event}\\b`).test(h.command)) ||
+  (h?.type === "http" && typeof h.url === "string" && new RegExp(`^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?/hook/${event}$`).test(h.url));
+
+/**
+ * The hook entry init writes for an event. SessionStart stays a command (Claude Code runs only command
+ * hooks there), which also starts the shared process when it isn't running; the others post to it.
+ */
+export function hookEntry(launch: Launch, event: keyof typeof HOOKS): Json {
+  const name = HOOKS[event];
+  return event === "SessionStart" || !launch.shared
+    ? { type: "command", command: `${launch.hook} ${name}${QUIET}` }
+    : { type: "http", url: `${launch.hub}/hook/${name}`, timeout: 10 };
+}
+
+/**
+ * Added to a hook's command so a hook left behind after Progressor is gone (the program uninstalled, npx offline)
+ * ends quietly with success instead of showing "command not found" on every message. Works in sh, cmd and PowerShell 7.
+ */
+export const QUIET = " || exit 0";
+
+/** How a hook entry is said in the list of changes. */
+const hookSaid = (h: Json) => (h.type === "http" ? `posting to ${h.url}` : String(h.command));
 
 /** Whether a settings file has both of Progressor's hooks; false for one that is missing, "unreadable" when it can't be parsed. */
 function hasHooks(dir: string, file: string): boolean | "unreadable" {
@@ -239,6 +324,58 @@ function hasHooks(dir: string, file: string): boolean | "unreadable" {
   const hooks = settings?.hooks;
   return Object.entries(NEEDED_HOOKS).every(([event, name]) =>
     (Array.isArray(hooks?.[event]) ? hooks[event] : []).some((e: any) => Array.isArray(e?.hooks) && e.hooks.some((h: any) => isProgressorHook(h, name))),
+  );
+}
+
+/**
+ * A line for the Agent when this project's hooks start Progressor through npx (about two seconds on
+ * every message) while it is installed here, so the installed program could run them (launchFor).
+ * A hook pinned to a version (progressor-mcp@1.2.0) was chosen on purpose and is left alone.
+ */
+function slowHooksAdvice(root: string, launch: Launch): string | undefined {
+  if (/^npx\b/.test(launch.hook)) return undefined;
+  const settings = readSettings(root, SETTINGS_FILE);
+  if (!settings || settings === "unreadable") return undefined;
+  const viaNpx = Object.entries(NEEDED_HOOKS).some(([event, name]) =>
+    (Array.isArray(settings.hooks?.[event]) ? settings.hooks[event] : []).some(
+      (e: any) => Array.isArray(e?.hooks) && e.hooks.some((h: any) => isProgressorHook(h, name) && /^npx\b.*\bprogressor-mcp hook\b/.test(h.command)),
+    ),
+  );
+  if (!viaNpx) return undefined;
+  let inMcpJson = false;
+  try {
+    inMcpJson = readJson(root, MCP_FILE)?.mcpServers?.[SERVER_NAME] !== undefined;
+  } catch {
+    // a broken .mcp.json: the init without the server is the safe advice
+  }
+  const command = `${launch.hook.replace(/ hook$/, "")} init${inMcpJson ? "" : " --no-server"}`;
+  return (
+    "This project's hooks start Progressor through npx, which adds about two seconds to every message, while Progressor is installed on this computer. " +
+    `Offer to run \`${command}\` in this folder, which points them at the installed program.`
+  );
+}
+
+/**
+ * A line for the Agent when this project is still set up the old way (a server started for every chat,
+ * or a Node process for every message: memory rule s11) while this computer has the shared process.
+ */
+function oldSetupAdvice(root: string, launch: Launch): string | undefined {
+  if (!launch.shared) return undefined;
+  const settings = readSettings(root, SETTINGS_FILE);
+  const prompts: any[] = settings && settings !== "unreadable" && Array.isArray(settings.hooks?.UserPromptSubmit) ? settings.hooks.UserPromptSubmit : [];
+  const commandHook = prompts.some((e: any) => Array.isArray(e?.hooks) && e.hooks.some((h: any) => isProgressorHook(h, HOOKS.UserPromptSubmit) && typeof h.command === "string"));
+  let server: any;
+  try {
+    server = readJson(root, MCP_FILE)?.mcpServers?.[SERVER_NAME];
+  } catch {
+    // a broken .mcp.json: nothing to switch
+  }
+  const commandServer = typeof server?.command === "string";
+  if (!commandHook && !commandServer) return undefined;
+  const command = `${launch.hook.replace(/ hook$/, "")} init${server === undefined ? " --no-server" : ""}`;
+  return (
+    "This project still starts a Progressor process for every chat or every message, which uses several times the memory of the shared background process. " +
+    `Offer to run \`${command}\` in this folder, which switches it to the shared process.`
   );
 }
 
@@ -253,7 +390,7 @@ export function hooksAdvice(root: string, home: string, launch: Launch): string 
     { name: display(LOCAL_SETTINGS_FILE), has: hasHooks(root, LOCAL_SETTINGS_FILE) },
     { name: "your own ~/.claude/settings.json", has: hasHooks(home, SETTINGS_FILE) },
   ];
-  if (found.some((f) => f.has === true)) return undefined;
+  if (found.some((f) => f.has === true)) return slowHooksAdvice(root, launch) ?? oldSetupAdvice(root, launch);
   const unreadable = found.filter((f) => f.has === "unreadable").map((f) => f.name);
   if (unreadable.length > 0)
     return `Progressor couldn't read ${unreadable.join(" or ")}, so it can't tell whether its hooks are set up. If Claude Code reads that file fine, ignore this; otherwise fix the file.`;
@@ -268,6 +405,23 @@ export function hooksAdvice(root: string, home: string, launch: Launch): string 
     "Hooks aren't set up in this project, so the Developer's dashboard messages reach you only when you call Progressor. " +
     `Offer to run \`${command}\` in this folder, which adds them to .claude/settings.json.`
   );
+}
+
+/**
+ * The new text of .claude/settings.json: only the changed hook events are rewritten, so the user's
+ * comments and spacing stay. `next` is what the file holds afterwards; null (delete the file) when
+ * that is nothing and there is no comment to keep.
+ */
+const NL = String.fromCharCode(10);
+
+function editSettings(root: string, next: Json, touched: { event: string; value: unknown }[], dropHooks = false): string | null {
+  const path = join(root, SETTINGS_FILE);
+  const raw = existsSync(path) ? readFileSync(path, "utf8") : "";
+  let out = raw;
+  for (const t of touched) out = jsoncSet(out, ["hooks", t.event], t.value);
+  if (dropHooks) out = jsoncSet(out, ["hooks"], undefined);
+  if (Object.keys(next).length === 0 && !/\/\/|\/\*/.test(out)) return null;
+  return out.trim() === "" ? text(next) : out.endsWith(NL) ? out : out + NL;
 }
 
 const change = (root: string, file: string, what: string, contents: string | null): Change => ({
@@ -287,28 +441,30 @@ export function planInit(root: string, launch: Launch, { server = true }: { serv
 
   const mcp = server ? (readJson(root, MCP_FILE) ?? {}) : {};
   const current = mcp.mcpServers?.[SERVER_NAME];
-  if (server && JSON.stringify(current) !== JSON.stringify(launch.server)) {
-    const next = { ...mcp, mcpServers: { ...(mcp.mcpServers ?? {}), [SERVER_NAME]: launch.server } };
-    const how = [launch.server.command, ...launch.server.args].join(" ");
+  if (server && JSON.stringify(current) !== JSON.stringify(launch.mcp)) {
+    const next = { ...mcp, mcpServers: { ...(mcp.mcpServers ?? {}), [SERVER_NAME]: launch.mcp } };
+    const how = launch.shared ? `connecting to the shared background process at ${launch.mcp.url}` : [launch.server.command, ...launch.server.args].join(" ");
     changes.push(change(root, MCP_FILE, `${current ? "update" : "add"} the "${SERVER_NAME}" MCP server (${how})`, text(next)));
   }
 
-  const settings = readJson(root, SETTINGS_FILE) ?? {};
+  const settings = readJson(root, SETTINGS_FILE, true) ?? {};
   const hooks: Json = { ...(settings.hooks ?? {}) };
   const edits: string[] = [];
+  const touched: string[] = [];
   for (const [event, name] of Object.entries(HOOKS)) {
-    const command = `${launch.hook} ${name}`;
+    const wanted = hookEntry(launch, event as keyof typeof HOOKS);
     const entries: any[] = Array.isArray(hooks[event]) ? hooks[event] : [];
     const ours = entries.flatMap((e) => (Array.isArray(e?.hooks) ? e.hooks : [])).filter((h: any) => isProgressorHook(h, name));
-    if (ours.length === 1 && ours[0].command === command) continue;
+    if (ours.length === 1 && JSON.stringify(ours[0]) === JSON.stringify(wanted)) continue;
     // Drop any older Progressor hook (say, an npx one) and add the current one.
     const kept = entries
       .map((e) => (Array.isArray(e?.hooks) ? { ...e, hooks: e.hooks.filter((h: any) => !isProgressorHook(h, name)) } : e))
       .filter((e) => !Array.isArray(e?.hooks) || e.hooks.length > 0);
-    hooks[event] = [...kept, { hooks: [{ type: "command", command }] }];
-    edits.push(`${ours.length > 0 ? "update" : "add"} the ${event} hook (${command})`);
+    hooks[event] = [...kept, { hooks: [wanted] }];
+    touched.push(event);
+    edits.push(`${ours.length > 0 ? "update" : "add"} the ${event} hook (${hookSaid(wanted)})`);
   }
-  if (edits.length > 0) changes.push(change(root, SETTINGS_FILE, edits.join("; "), text({ ...settings, hooks })));
+  if (edits.length > 0) changes.push(change(root, SETTINGS_FILE, edits.join("; "), editSettings(root, { ...settings, hooks }, touched.map((event) => ({ event, value: hooks[event] })))));
 
   for (const file of NOTE_FILES) {
     const notePath = join(root, file);
@@ -348,10 +504,11 @@ export function planRemove(root: string): Change[] {
     changes.push(change(root, MCP_FILE, `remove the "${SERVER_NAME}" MCP server`, empty(next) ? null : text(next)));
   }
 
-  const settings = readJson(root, SETTINGS_FILE);
+  const settings = readJson(root, SETTINGS_FILE, true);
   if (settings?.hooks) {
     const hooks: Json = { ...settings.hooks };
     let removed = false;
+    const touched: { event: string; value: unknown }[] = [];
     for (const [event, name] of Object.entries(HOOKS)) {
       if (!Array.isArray(hooks[event])) continue;
       const kept = (hooks[event] as any[])
@@ -362,13 +519,16 @@ export function planRemove(root: string): Change[] {
           return { ...e, hooks: left };
         })
         .filter((e) => !Array.isArray(e?.hooks) || e.hooks.length > 0);
+      const before = (settings.hooks[event] as any[]).length;
+      const same = kept.length === before && kept.every((e, n) => JSON.stringify(e) === JSON.stringify(settings.hooks[event][n]));
       if (kept.length > 0) hooks[event] = kept;
       else delete hooks[event];
+      if (!same) touched.push({ event, value: kept.length > 0 ? kept : undefined });
     }
     if (removed) {
       const next: Json = { ...settings, hooks };
       if (empty(hooks)) delete next.hooks;
-      changes.push(change(root, SETTINGS_FILE, "remove Progressor's hooks", empty(next) ? null : text(next)));
+      changes.push(change(root, SETTINGS_FILE, "remove Progressor's hooks", editSettings(root, next, touched, empty(hooks))));
     }
   }
 
@@ -413,7 +573,7 @@ function readDesktop(path: string): Json {
   const raw = readFileSync(path, "utf8");
   if (!raw.trim()) return {};
   try {
-    const data = JSON.parse(raw) as unknown;
+    const data = JSON.parse(stripJsonComments(raw)) as unknown;
     if (data && typeof data === "object" && !Array.isArray(data)) return data as Json;
   } catch {
     // reported below
@@ -469,11 +629,155 @@ export function planDesktopRemove(configPath: string, root?: string): Change | u
   return { file: display(configPath), what: `remove the "${SERVER_NAME}" server from Claude Desktop`, contents: text(next), path: configPath };
 }
 
-/** What a run sets up: the project for Claude Code (always, unless --desktop alone), and Claude Desktop where it is installed. */
-export function pickTargets(flags: string[], found: string[]): { code: boolean; desktop: string[] } {
+/**
+ * What a run sets up: the project for Claude Code, Claude Desktop where it is installed, and the other
+ * apps found (appTargets). --code, --desktop and --apps pick some of them; none of them, or --all, means all.
+ */
+export function pickTargets(flags: string[], found: string[]): { code: boolean; desktop: string[]; apps: boolean } {
   const code = flags.includes("--code");
   const desktop = flags.includes("--desktop");
-  if (flags.includes("--all")) return { code: true, desktop: found };
-  if (!code && !desktop) return { code: true, desktop: found };
-  return { code, desktop: desktop ? found : [] };
+  const apps = flags.includes("--apps");
+  if (flags.includes("--all") || (!code && !desktop && !apps)) return { code: true, desktop: found, apps: true };
+  return { code, desktop: desktop ? found : [], apps };
+}
+
+// The other apps that can reach an MCP server over HTTP (from their docs, 2026-12). They get the shared
+// process's address, so none of them starts a stdio forwarder of its own (memory rule s11). Claude
+// Desktop is not one of them: its settings file takes only commands (planDesktop).
+
+export type AppName = "vscode" | "cursor" | "windsurf" | "codex";
+
+/** An app found on this computer, and the settings file init writes for it. */
+export interface AppTarget {
+  app: AppName;
+  /** The app's name, for the list of changes. */
+  name: string;
+  path: string;
+  /** "project": a file in the project (taken out again by --remove); "user": the app's settings for every project. */
+  scope: "project" | "user";
+}
+
+/**
+ * The other apps on this computer: VS Code where the project has a .vscode folder, Cursor and Codex
+ * where their folder is in the project or the home folder, Windsurf where its settings folder is.
+ */
+export function appTargets({ root, home }: { root: string; home: string }): AppTarget[] {
+  const found: AppTarget[] = [];
+  const has = (...parts: string[]) => existsSync(join(...parts));
+  if (has(root, ".vscode")) found.push({ app: "vscode", name: "VS Code", path: join(root, ".vscode", "mcp.json"), scope: "project" });
+  if (has(root, ".cursor") || has(home, ".cursor")) found.push({ app: "cursor", name: "Cursor", path: join(root, ".cursor", "mcp.json"), scope: "project" });
+  if (has(home, ".codeium", "windsurf"))
+    found.push({ app: "windsurf", name: "Windsurf", path: join(home, ".codeium", "windsurf", "mcp_config.json"), scope: "user" });
+  if (has(root, ".codex") || has(home, ".codex")) found.push({ app: "codex", name: "Codex", path: join(root, ".codex", "config.toml"), scope: "project" });
+  return found;
+}
+
+/** The list a JSON settings file keeps its servers in: VS Code calls it `servers`. */
+const listKey = (app: AppName) => (app === "vscode" ? "servers" : "mcpServers");
+
+function readAppJson(path: string): Json {
+  if (!existsSync(path)) return {};
+  const raw = readFileSync(path, "utf8");
+  if (!raw.trim()) return {};
+  try {
+    const data = JSON.parse(raw) as unknown;
+    if (data && typeof data === "object" && !Array.isArray(data)) return data as Json;
+  } catch {
+    // reported below
+  }
+  throw new Error(`${display(path)} is not plain JSON (it may have comments), so init leaves it alone. Add Progressor to it by hand: see docs/apps.md.`);
+}
+
+const TOML_TABLE = `mcp_servers.${SERVER_NAME}`;
+const tomlHeader = (line: string) => /^\s*\[\s*([^\]]+?)\s*\]\s*(#.*)?$/.exec(line)?.[1];
+const ownTable = (name: string | undefined, table: string) => name === table || !!name?.startsWith(`${table}.`);
+
+/** Where a TOML table and its sub-tables sit, as line numbers [start, end); undefined when it isn't there. */
+function findTomlTable(lines: string[], table: string): [number, number] | undefined {
+  const start = lines.findIndex((l) => tomlHeader(l) === table);
+  if (start < 0) return undefined;
+  let end = start + 1;
+  while (end < lines.length && (tomlHeader(lines[end]!) === undefined || ownTable(tomlHeader(lines[end]!), table))) end++;
+  return [start, end];
+}
+
+/** The text with the table (and its sub-tables) set to `body`, or added at the end; other text stays as it is. */
+export function setTomlTable(text: string, table: string, body: string): string {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const block = [`[${table}]`, ...body.split("\n")];
+  const lines = text.split(/\r?\n/);
+  const at = findTomlTable(lines, table);
+  if (!at) {
+    const before = text.replace(/\s+$/, "");
+    return `${before ? before + eol + eol : ""}${block.join(eol)}${eol}`;
+  }
+  const [start, end] = at;
+  const rest = lines.slice(end);
+  const first = rest.findIndex((l) => l.trim());
+  const after = first < 0 ? [] : ["", ...rest.slice(first)];
+  return [...lines.slice(0, start), ...block, ...after].join(eol).replace(/\s+$/, "") + eol;
+}
+
+/** The text without the table and its sub-tables. */
+export function removeTomlTable(text: string, table: string): string {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.split(/\r?\n/);
+  const at = findTomlTable(lines, table);
+  if (!at) return text;
+  const kept = [...lines.slice(0, at[0]), ...lines.slice(at[1])].join(eol).replace(/(\r?\n){3,}/g, eol + eol);
+  return kept.trim() ? kept.replace(/\s+$/, "") + eol : "";
+}
+
+/** The app's entry: the shared process's address, with the project folder where the app gives none (MCP roots). */
+function appEntry(app: AppName, launch: Launch, root: string, current: Json | undefined): Json {
+  const mcp = `${launch.hub}/mcp`;
+  if (app === "vscode") return { type: "http", url: mcp };
+  // Cursor fills in the folder that holds .cursor/mcp.json, so the file is the same on every computer.
+  if (app === "cursor") return { url: `${mcp}?root=\${workspaceFolder}` };
+  // Windsurf's settings are for every project; a folder an older entry was given stays its folder.
+  const kept = current?.env?.PROGRESSOR_ROOT;
+  if (app === "windsurf") return { serverUrl: typeof kept === "string" ? `${mcp}?root=${encodeURIComponent(kept)}` : mcp };
+  return { url: localUrl(launch, root) };
+}
+
+/**
+ * The change that gives an app the shared process's address, unless it has it already. Only where
+ * there is a shared process: without one, the app's own setup (a command) stays as it is.
+ */
+export function planApp(root: string, launch: Launch, target: AppTarget): Change | undefined {
+  if (!launch.shared) return undefined;
+  const what = (current: unknown) =>
+    `${current ? "update" : "add"} the "${SERVER_NAME}" server for ${target.name}, connecting to the shared background process`;
+  const change = (contents: string, current: unknown): Change => ({ file: display(target.path), what: what(current), contents, path: target.path });
+  if (target.app === "codex") {
+    const text = existsSync(target.path) ? readFileSync(target.path, "utf8") : "";
+    const body = `url = "${appEntry("codex", launch, root, undefined).url}"`;
+    const next = setTomlTable(text, TOML_TABLE, body);
+    return next === text ? undefined : change(next, findTomlTable(text.split(/\r?\n/), TOML_TABLE));
+  }
+  const config = readAppJson(target.path);
+  const key = listKey(target.app);
+  const current = config[key]?.[SERVER_NAME];
+  const entry = appEntry(target.app, launch, root, current);
+  if (JSON.stringify(current) === JSON.stringify(entry)) return undefined;
+  return change(text({ ...config, [key]: { ...(config[key] ?? {}), [SERVER_NAME]: entry } }), current);
+}
+
+/** Takes Progressor out of an app's file in the project; an app's settings for every project stay. */
+export function planAppRemove(target: AppTarget, { user = false }: { user?: boolean } = {}): Change | undefined {
+  if ((target.scope !== "project" && !user) || !existsSync(target.path)) return undefined;
+  const what = `remove the "${SERVER_NAME}" server for ${target.name}`;
+  if (target.app === "codex") {
+    const before = readFileSync(target.path, "utf8");
+    const next = removeTomlTable(before, TOML_TABLE);
+    if (next === before) return undefined;
+    return { file: display(target.path), what, contents: next ? next : null, path: target.path };
+  }
+  const config = readAppJson(target.path);
+  const key = listKey(target.app);
+  if (config[key]?.[SERVER_NAME] === undefined) return undefined;
+  const { [SERVER_NAME]: _, ...servers } = config[key] as Json;
+  const next: Json = { ...config, [key]: servers };
+  if (Object.keys(servers).length === 0) delete next[key];
+  return { file: display(target.path), what, contents: Object.keys(next).length === 0 ? null : text(next), path: target.path };
 }

@@ -10,6 +10,8 @@ import { isFromDashboardPage, json, readJsonBody } from "./respond.js";
 import { ntfyRoutes } from "./routes/ntfy.js";
 import { historyRoutes } from "./routes/history.js";
 import { feedRoutes } from "./routes/feed.js";
+import { archiveRoutes } from "./routes/archive.js";
+import { sharingRoutes } from "./routes/sharing.js";
 import { checkupRoutes } from "./routes/checkup.js";
 import { handoffRoutes } from "./routes/handoffs.js";
 import { reportRoutes } from "./routes/reports.js";
@@ -25,9 +27,11 @@ import { milestoneRoutes } from "./routes/milestones.js";
 import { sessionRoutes } from "./routes/sessions.js";
 import { readinessRoutes } from "./routes/readiness.js";
 import { costRoutes } from "./routes/cost.js";
+import { usageRoutes } from "./routes/usage.js";
 import { ciRoutes } from "./routes/ci.js";
 import { layoutRoutes } from "./routes/layout.js";
 import { updateRoutes } from "./routes/update.js";
+import { insightsRoutes } from "./routes/insights.js";
 import { syncRoutes } from "./routes/sync.js";
 import { backlogRoutes } from "./routes/backlog.js";
 import { networkRoutes } from "./routes/network.js";
@@ -79,11 +83,14 @@ export const featureRoutes: FeatureRoute[] = [
   ...historyRoutes,
   ...feedRoutes,
   ...checkupRoutes,
+  ...archiveRoutes,
+  ...sharingRoutes,
   ...handoffRoutes,
   ...routinesRoutes,
   ...calendarRoutes,
   ...daemonRoutes,
   ...globalRoutes,
+  ...usageRoutes,
   ...projectRoutes,
   ...goalNoteRoutes,
   ...riskRoutes,
@@ -91,6 +98,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...backlogRoutes,
   ...layoutRoutes,
   ...updateRoutes,
+  ...insightsRoutes,
   ...syncRoutes,
   ...networkRoutes,
   ...sessionRoutes,

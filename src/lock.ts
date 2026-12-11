@@ -5,9 +5,15 @@
 //
 // The hold is a file in the system's temp folder, named after the project folder, so nothing is
 // added to the project. It holds the pid of the process that made it: a hold whose process has
-// ended, or that is older than a few seconds, is stale and taken over.
+// ended is stale and taken over. A hold whose process still runs is left alone, however slow its
+// save; an async hold refreshes its file while held, so only one not refreshed for a long time (a
+// hung process, or a process number reused by another program) is stale too.
+//
+// Inside one process, holds take turns too: async bodies one after the other, and a body (or
+// anything it awaits) that asks for the same hold again gets it at once instead of waiting for itself.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomBytes } from "node:crypto";
-import { closeSync, linkSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
+import { closeSync, linkSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathKey } from "./dashboard/registry.js";
@@ -15,8 +21,10 @@ import { pathKey } from "./dashboard/registry.js";
 export interface LockOptions {
   /** How long to wait for another process's hold before giving up. */
   timeoutMs?: number;
-  /** A hold older than this is stale: its process hung or was stopped half-way. */
+  /** A hold whose process still runs is stale once its file has not been refreshed for this long (a hung process). */
   staleMs?: number;
+  /** How often an async hold refreshes its file while held. */
+  refreshMs?: number;
   isAlive?: (pid: number) => boolean;
   /** The folder the hold files go in; the system's temp folder unless set. */
   dir?: string;
@@ -27,8 +35,22 @@ export interface LockOptions {
 /** Errors Windows gives while another process is creating, deleting or scanning the hold file: try again. */
 const BUSY = new Set(["EEXIST", "EPERM", "EBUSY", "EACCES"]);
 
-/** The roots this process holds, so a tool that calls another one does not wait for itself. */
-const held = new Set<string>();
+/** Default for LockOptions.staleMs: long, since a live owner's hold is only stale when it stopped refreshing. */
+export const STALE_MS = 120_000;
+/** Default for LockOptions.refreshMs. */
+export const REFRESH_MS = 5000;
+
+/** One hold this process has: `active` until it is released. */
+interface Hold {
+  active: boolean;
+}
+/** The hold files this process holds now, so another body of this process waits its turn. */
+const holders = new Map<string, Hold>();
+/** The holds the running code is inside (carried across awaits), so a tool that calls another does not wait for itself. */
+const inside = new AsyncLocalStorage<Map<string, Hold>>();
+const holdingHere = (file: string) => inside.getStore()?.get(file)?.active === true;
+/** Runs `body` as inside `hold` of `file`, as well as every hold the caller is inside. */
+const within = <T>(file: string, hold: Hold, body: () => T): T => inside.run(new Map([...(inside.getStore() ?? []), [file, hold]]), body);
 
 export const lockFile = (root: string, dir = tmpdir()) =>
   join(dir, `progressor-${createHash("sha1").update(pathKey(root)).digest("hex").slice(0, 16)}.lock`);
@@ -44,7 +66,7 @@ function alive(pid: number): boolean {
 
 export const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-/** The text of a stale hold (its process ended, or it is too old), or undefined while it is live or gone. */
+/** The text of a stale hold (its process ended, or it was not refreshed for `staleMs`), or undefined while it is live or gone. */
 function staleHold(file: string, staleMs: number, isAlive: (pid: number) => boolean): string | undefined {
   try {
     const text = readFileSync(file, "utf8");
@@ -92,7 +114,7 @@ function attempt(file: string, token: string, options: LockOptions): Attempt {
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code ?? "";
     if (!BUSY.has(code)) return "skip"; // the temp folder cannot be used: run without a hold
-    const stale = code === "EEXIST" ? staleHold(file, options.staleMs ?? 15_000, options.isAlive ?? alive) : undefined;
+    const stale = code === "EEXIST" ? staleHold(file, options.staleMs ?? STALE_MS, options.isAlive ?? alive) : undefined;
     if (stale === undefined) return "busy";
     takeOver(file, stale);
     return "again";
@@ -101,8 +123,9 @@ function attempt(file: string, token: string, options: LockOptions): Attempt {
 
 const busyError = (root: string) => new Error(`The plan in ${root} is busy: another Progressor is changing it. Try again in a moment.`);
 
-function release(key: string, file: string, token: string, mine: boolean): void {
-  held.delete(key);
+function release(file: string, hold: Hold, token: string, mine: boolean): void {
+  hold.active = false;
+  if (holders.get(file) === hold) holders.delete(file);
   if (!mine) return;
   try {
     if (readFileSync(file, "utf8") === token) rmSync(file, { force: true });
@@ -111,16 +134,29 @@ function release(key: string, file: string, token: string, mine: boolean): void 
   }
 }
 
+/** Marks the hold file as still in use, so a process that finds it does not take it over. */
+function refresh(file: string, token: string): void {
+  try {
+    if (readFileSync(file, "utf8") === token) {
+      const now = new Date();
+      utimesSync(file, now, now);
+    }
+  } catch {
+    // gone or busy: the next refresh tries again
+  }
+}
+
 /**
  * Runs `body` while holding the project's plan. Waits for another process's hold, and fails with a
  * plain message if it is not released in time. When the temp folder cannot be written, `body` runs
  * without a hold rather than not at all. The wait blocks this whole process; code that serves
- * requests uses withLockAsync instead.
+ * requests uses withLockAsync instead. When an async body of this same process holds the plan, it
+ * cannot be waited for without blocking it too, so the plan is busy at once.
  */
 export function withLock<T>(root: string, body: () => T, options: LockOptions = {}): T {
-  const key = pathKey(root);
-  if (held.has(key)) return body();
   const file = lockFile(root, options.dir);
+  if (holdingHere(file)) return body();
+  if (holders.has(file)) throw busyError(root);
   const deadline = Date.now() + (options.timeoutMs ?? 5000);
   const token = `${process.pid} ${randomBytes(6).toString("hex")}`;
   let result: Attempt;
@@ -130,36 +166,44 @@ export function withLock<T>(root: string, body: () => T, options: LockOptions = 
       pause(15);
     }
   }
-  held.add(key);
+  const hold: Hold = { active: true };
+  holders.set(file, hold);
   try {
-    return body();
+    return within(file, hold, body);
   } finally {
-    release(key, file, token, result === "mine");
+    release(file, hold, token, result === "mine");
   }
 }
 
 /**
  * Like withLock, but waits without blocking the process, so a server (the dashboard) keeps answering
- * while another Progressor holds the plan. `body` itself still runs in one go, without waiting.
+ * while another Progressor holds the plan. A body that returns a promise keeps the hold until it
+ * settles, refreshing it meanwhile; another async body of this process waits its turn.
  */
-export async function withLockAsync<T>(root: string, body: () => T, options: LockOptions = {}): Promise<T> {
-  const key = pathKey(root);
-  if (held.has(key)) return body();
+export async function withLockAsync<T>(root: string, body: () => T | Promise<T>, options: LockOptions = {}): Promise<T> {
   const file = lockFile(root, options.dir);
+  if (holdingHere(file)) return body();
   const deadline = Date.now() + (options.timeoutMs ?? 5000);
   const token = `${process.pid} ${randomBytes(6).toString("hex")}`;
-  let result: Attempt;
-  while ((result = attempt(file, token, options)) === "again" || result === "busy") {
-    if (result === "busy") {
-      if (Date.now() > deadline) throw busyError(root);
-      await new Promise((r) => setTimeout(r, 15));
+  let result: Attempt = "busy";
+  for (;;) {
+    if (!holders.has(file)) {
+      while ((result = attempt(file, token, options)) === "again");
+      if (result !== "busy") break;
     }
+    if (Date.now() > deadline) throw busyError(root);
+    await new Promise((r) => setTimeout(r, 15));
   }
-  held.add(key);
+  const hold: Hold = { active: true };
+  holders.set(file, hold);
+  const mine = result === "mine";
+  const timer = mine ? setInterval(() => refresh(file, token), options.refreshMs ?? REFRESH_MS) : undefined;
+  timer?.unref();
   try {
-    return await body(); // a body that returns a promise keeps the hold until it settles
+    return await within(file, hold, body);
   } finally {
-    release(key, file, token, result === "mine");
+    clearInterval(timer);
+    release(file, hold, token, mine);
   }
 }
 

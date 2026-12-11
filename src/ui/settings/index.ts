@@ -16,8 +16,13 @@ import { alternativesSection } from "./Alternatives.js";
 import { routinesSection } from "./Routines.js";
 import { backgroundSection } from "./Background.js";
 import { claimsSection } from "./Claims.js";
+import { handTestsSection } from "./HandTests.js";
+import { featuresSection } from "./Features.js";
+import { insightsSection } from "./Insights.js";
+import { archiveSection } from "./Archive.js";
 import { costSection } from "./Cost.js";
 import { syncSection } from "./Sync.js";
+import { sharingSection } from "./Sharing.js";
 import { anyFolderSection, checksSection, homePageSection, updatesSection } from "./Home.js";
 import type { SettingsSection } from "./types.js";
 
@@ -30,6 +35,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   homePageSection,
   finishedSection,
   tourSection,
+  featuresSection,
+  insightsSection,
   // Features' sections go here, one line each.
   phoneSection,
   updatesSection,
@@ -44,10 +51,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   routinesSection,
   alternativesSection,
   claimsSection,
+  handTestsSection,
+  archiveSection,
   costSection,
   checksSection,
   anyFolderSection,
   syncSection,
+  sharingSection,
   backgroundSection,
   advancedSection,
 ];

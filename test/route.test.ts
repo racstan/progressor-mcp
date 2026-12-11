@@ -123,6 +123,9 @@ import { initialRoute } from "../src/ui/route.js";
 
 describe("the Statistics page for every project", () => {
   it("has its own address and title, and belongs to no one project", () => {
+    expect(routeFromHash("#/stuck")).toEqual({ page: "stuck" });
+    expect(PAGE_TITLE.stuck).toBe("What's stuck");
+    expect(everyProjectPage("stuck")).toBe(true);
     expect(routeFromHash("#/statistics")).toEqual({ page: "statistics" });
     expect(PAGE_TITLE.statistics).toBe("Statistics");
     expect(everyProjectPage("statistics")).toBe(true);
@@ -146,5 +149,39 @@ describe("the page a link opens", () => {
 
   it("is Home's usual page when no project is named", () => {
     expect(initialRoute("", undefined)).toEqual({ page: "goal" });
+  });
+});
+
+describe("Settings sub pages", async () => {
+  const { routeFromHash, initialRoute, settingsHash } = await import("../src/ui/route.js");
+  it("reads #/settings/<page> and keeps the old #/settings link on the first page", () => {
+    expect(routeFromHash("#/settings")).toEqual({ page: "settings" });
+    expect(routeFromHash("#/settings/devices")).toEqual({ page: "settings", settingsPage: "devices" });
+    expect(routeFromHash("#/settings/about")).toEqual({ page: "settings", settingsPage: "about" });
+    expect(routeFromHash("#/settings/nonsense")).toEqual({ page: "settings" });
+  });
+  it("writes the address for a sub page", () => {
+    expect(settingsHash("look")).toBe("#/settings/look");
+    expect(settingsHash(undefined)).toBe("#/settings");
+  });
+  it("opens a project link to a Settings sub page as that page", () => {
+    expect(initialRoute("#/settings/plan", "p")).toEqual({ page: "settings", settingsPage: "plan" });
+  });
+});
+
+describe("the AI usage page", () => {
+  it("has its own address and title, and belongs to no one project", () => {
+    expect(routeFromHash("#/usage")).toEqual({ page: "usage" });
+    expect(PAGE_TITLE.usage).toBe("AI usage");
+    expect(everyProjectPage("usage")).toBe(true);
+  });
+});
+
+describe("the Glossary page", () => {
+  it("has its own address and title, and belongs to no one project", () => {
+    expect(routeFromHash("#/glossary")).toEqual({ page: "glossary" });
+    expect(PAGE_TITLE.glossary).toBe("Glossary");
+    expect(everyProjectPage("glossary")).toBe(true);
+    expect(pageHeading("glossary", "Bindery")).toBe("Glossary");
   });
 });

@@ -8,13 +8,21 @@
 // Progressor) are kept through reads and writes. Writes are whole-file, temp file then rename, under
 // a hold keyed on the settings folder (lock.ts), so two Progressor processes take turns.
 //
+// A file that can't be read (broken JSON, or JSON that is not names and values) is never wiped: it is
+// copied to settings.json.broken (or .broken-2, ... when an earlier, different copy is there), the
+// defaults are used meanwhile, the dashboard warns, and every save refuses until the file is fixed or
+// all settings are reset on purpose.
+//
 // How the page looks (theme, pop-ups, finished goals, editor) is not here: that stays in the browser.
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import * as z from "zod";
 import { defaultRegistryFile, pathKey } from "./dashboard/registry.js";
+import { keepBrokenCopy } from "./brokenCopy.js";
 import { withLock } from "./lock.js";
+import { FEATURES, FEATURE_IDS, type FeatureId } from "./features.js";
+import { INSIGHTS_DESTINATION, isDestination } from "./insights.js";
 
 const flag = z.boolean();
 const count = z.number().int().min(1);
@@ -40,8 +48,13 @@ const SCHEMA = {
   alternatives: z.object({ wait: z.string().regex(/^\d+(?:\.\d+)?\s*(?:m|min|h|d)$/), offer: z.enum(["off", "big choices", "always"]) }),
   handoffs: z.object({ afterRelease: flag, keep: count }),
   claims: z.object({ idleHours: count }),
+  // The AI tries hand tests that have waited longer than afterDays by itself (untried.ts): listed in
+  // get_status and the per-message reminder. One marked as needing the Developer is never listed.
+  handTests: z.object({ autoTry: flag, afterDays: count }),
+  // Finished goals older than afterDays move their plan file into .progressor/archive/ by themselves (archive.ts).
+  archive: z.object({ enabled: flag, afterDays: count }),
   // Prices per million tokens, to show what goals cost in money (cost.ts); 0 shows tokens only.
-  cost: z.object({ inputPrice: z.number().min(0).max(1000), outputPrice: z.number().min(0).max(1000) }),
+  cost: z.object({ inputPrice: z.number().min(0).max(1000), outputPrice: z.number().min(0).max(1000), monthlyLimit: z.number().min(0).max(1_000_000) }),
   // Looking up pull requests and CI checks for goals and steps (ci.ts); off asks git, gh and the network nothing.
   ci: z.object({ enabled: flag }),
   // Asking npm once a day whether a newer Progressor is out (updateCheck.ts); off asks nothing.
@@ -56,6 +69,10 @@ const SCHEMA = {
   // Working on another project's plan from a session opened in a different folder (elsewhere.ts): on, a
   // session may also claim that project's goals and start a plan in a folder; off, only today's changes via `project`.
   anyFolder: z.object({ enabled: flag }),
+  // Opt-in usage insights (insights.ts): send is off unless turned on; nothing is sent while destination is empty.
+  insights: z.object({ send: flag, destination: z.string().refine(isDestination) }),
+  // Which features are on (features.ts); one off leaves out its AI tools and hides its dashboard pages.
+  features: z.object(Object.fromEntries(FEATURE_IDS.map((id) => [id, flag])) as Record<FeatureId, z.ZodBoolean>),
 };
 
 export type SettingsSection = keyof typeof SCHEMA;
@@ -80,12 +97,16 @@ export const SETTINGS_DEFAULTS: Settings = {
   alternatives: { wait: "0m", offer: "big choices" },
   handoffs: { afterRelease: true, keep: 50 },
   claims: { idleHours: 24 },
-  cost: { inputPrice: 0, outputPrice: 0 },
+  handTests: { autoTry: true, afterDays: 3 },
+  archive: { enabled: true, afterDays: 30 },
+  cost: { inputPrice: 0, outputPrice: 0, monthlyLimit: 0 },
   ci: { enabled: true },
   updates: { check: true },
   sync: { enabled: false, repo: "", talk: false, projects: [] },
   network: { enabled: false, key: "" },
   anyFolder: { enabled: true },
+  insights: { send: false, destination: INSIGHTS_DESTINATION },
+  features: Object.fromEntries(FEATURE_IDS.map((id) => [id, true])) as Record<FeatureId, boolean>,
 };
 
 export const SETTINGS_SECTIONS = Object.keys(SCHEMA) as SettingsSection[];
@@ -122,13 +143,51 @@ function layer(schema: z.ZodType, base: unknown, value: unknown): unknown {
   return value !== undefined && schema.safeParse(value).success ? copy(value) : copy(base);
 }
 
-function readRaw(file: string): Json {
+/** A settings file that can't be read: where its copy is kept, and what to tell the Developer. */
+export interface SettingsProblem {
+  backup: string;
+  message: string;
+}
+
+/** The stored settings, or, for a damaged file, nothing plus where its copy now is. */
+function load(file: string): { data: Json; problem?: SettingsProblem } {
+  let text: string;
   try {
-    const data = JSON.parse(readFileSync(file, "utf8")) as unknown;
-    return isObject(data) ? data : {};
+    text = readFileSync(file, "utf8");
   } catch {
-    return {};
+    return { data: {} };
   }
+  if (!text.trim()) return { data: {} };
+  try {
+    const data = JSON.parse(text) as unknown;
+    if (isObject(data)) return { data };
+  } catch {
+    // damaged: kept below
+  }
+  const backup = keepBrokenCopy(file, text);
+  return {
+    data: {},
+    problem: {
+      backup,
+      message: `The settings file ${file} can't be read, so the default settings are in use. A copy is kept in ${backup}. Fix the file, or reset all settings to start again; nothing is saved over it until then.`,
+    },
+  };
+}
+
+function readRaw(file: string): Json {
+  return load(file).data;
+}
+
+/** The stored settings for a change; throws, leaving the file alone, when it can't be read. */
+function readForChange(file: string): Json {
+  const { data, problem } = load(file);
+  if (problem) throw new Error(problem.message);
+  return data;
+}
+
+/** Whether the settings file can't be read (it is then copied to a .broken file). */
+export function settingsProblem(file: string): SettingsProblem | undefined {
+  return load(file).problem;
 }
 
 function writeRaw(file: string, data: Json): void {
@@ -155,8 +214,31 @@ function merged(data: Json, projectRoot?: string): Settings {
   return out as Settings;
 }
 
-/** The settings in effect: the defaults, then the settings for every project, then this project's own. */
+/**
+ * What a feature switched off under Features (features.ts) means for the rest: each setting it names
+ * reads as its off value, so the background work and reminders that follow it stop. Nothing is stored.
+ */
+function withFeatures(settings: Settings): Settings {
+  for (const f of FEATURES as readonly { id: FeatureId; off?: Record<string, unknown> }[]) {
+    if (settings.features[f.id] !== false || !f.off) continue;
+    for (const [path, value] of Object.entries(f.off)) {
+      const [section, key] = path.split(".") as [SettingsSection, string];
+      (settings[section] as Json)[key] = value;
+    }
+  }
+  return settings;
+}
+
+/**
+ * The settings in effect: the defaults, then the settings for every project, then this project's own,
+ * with whatever a switched-off feature turns off read as off.
+ */
 export function readSettings(file: string, projectRoot?: string): Settings {
+  return withFeatures(merged(readRaw(file), projectRoot));
+}
+
+/** The settings as kept, before switched-off features are applied: what Settings shows and edits. */
+export function readStoredSettings(file: string, projectRoot?: string): Settings {
   return merged(readRaw(file), projectRoot);
 }
 
@@ -194,7 +276,7 @@ export function writeSettings(file: string, section: string, values: Json, proje
   const name = sectionOf(section);
   check(SCHEMA[name], values, name);
   return hold(file, () => {
-    const data = readRaw(file);
+    const data = readForChange(file);
     let target = data;
     if (projectRoot) {
       const projects = projectsOf(data);
@@ -238,7 +320,9 @@ export function renewTopic(file: string): Settings {
 export function resetSettings(file: string, section?: string, projectRoot?: string): Settings {
   const name = section === undefined ? undefined : sectionOf(section);
   return hold(file, () => {
-    const data = readRaw(file);
+    // Only a full reset may replace a file that can't be read; its copy is kept first (load).
+    const whole = name === undefined && projectRoot === undefined;
+    const data = whole ? readRaw(file) : readForChange(file);
     const projects = projectsOf(data);
     const own = projectRoot ? projects[pathKey(projectRoot)] : undefined;
     if (projectRoot) {

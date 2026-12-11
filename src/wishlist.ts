@@ -40,10 +40,27 @@ const ID = /^(.*?)\s+\^(w\d+)$/;
 
 const idNumber = (id: string) => Number(id.slice(1));
 
+/** The lines of a long wish after its first are written under it, indented, so they are never read as new wishes. */
+const CONTINUATION = /^(?: {4}|\t)(.*)$/;
+const INDENT = "    ";
+
 /** The wishes in a wishlist file; a line written by hand without an ID gets the next free one. */
 export function parseWishlist(text: string): Wish[] {
   const items: { id?: string; text: string; granted: boolean }[] = [];
+  let blanks = 0; // blank lines since the last line of the current wish; kept only if more of that wish follows
   for (const line of text.split(/\r?\n/)) {
+    const more = CONTINUATION.exec(line);
+    const last = items[items.length - 1];
+    if (more && last) {
+      last.text += "\n".repeat(blanks + 1) + more[1]!.trimEnd();
+      blanks = 0;
+      continue;
+    }
+    if (line.trim() === "") {
+      blanks++;
+      continue;
+    }
+    blanks = 0;
     const m = ITEM.exec(line);
     if (!m || !m[2]) continue;
     const id = ID.exec(m[2]);
@@ -61,7 +78,11 @@ export function parseWishlist(text: string): Wish[] {
 
 export function formatWishlist(wishes: Wish[]): string {
   if (wishes.length === 0) return `${HEADING}\n`;
-  return `${HEADING}\n\n${wishes.map((w) => `- [${w.granted ? "x" : " "}] ${w.text} ^${w.id}`).join("\n")}\n`;
+  const lines = wishes.flatMap((w) => {
+    const [first = "", ...rest] = w.text.split("\n");
+    return [`- [${w.granted ? "x" : " "}] ${first} ^${w.id}`, ...rest.map((l) => (l ? INDENT + l : ""))];
+  });
+  return `${HEADING}\n\n${lines.join("\n")}\n`;
 }
 
 /** The next wish's ID: one past the highest in use. */
@@ -77,8 +98,15 @@ export const MAX_WISH_CHARS = 500_000;
 
 /** A wish's words as one trimmed line, however long, or an error a person can act on. */
 export function wishText(text: string): string {
-  const one = text.replace(/\s+/g, " ").trim();
-  if (!one) throw new Error("Write the wish first.");
-  if (one.length > MAX_WISH_CHARS) throw new Error(`That wish is too long: keep it under ${MAX_WISH_CHARS.toLocaleString("en-US")} characters.`);
-  return one;
+  // Line breaks stay; a run of blank lines shrinks to one, and each line loses its trailing spaces.
+  const kept = text
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((l) => l.replace(/\s+$/, ""))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (!kept) throw new Error("Write the wish first.");
+  if (kept.length > MAX_WISH_CHARS) throw new Error(`That wish is too long: keep it under ${MAX_WISH_CHARS.toLocaleString("en-US")} characters.`);
+  return kept;
 }

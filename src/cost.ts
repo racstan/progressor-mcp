@@ -3,8 +3,9 @@
 // tool calls (claim_goal, update_tasks...; older chats used start_task and complete_task) say which goal and step it was on. The hooks
 // read what is new in the transcript on each message (collectTranscript) and add it up in
 // .progressor/cost/tokens.json. Nothing needs setting up; a price in Settings turns tokens into money.
-import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { keepBrokenCopy } from "./brokenCopy.js";
 
 /** The book is .progressor/cost/tokens.json: a folder, so .progressor/.gitignore can keep it on this computer. */
 export const COST_DIR = "cost";
@@ -28,8 +29,24 @@ interface ChatPlace {
   lastId?: string;
 }
 
+/** The cost file's format. Raise it with a new step in COST_UPGRADES, never by starting the book again. */
+export const COST_VERSION = 1;
+
+type Json = Record<string, unknown>;
+const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** One upgrade step for the cost file: the version it brings the book to, and the change, which keeps every count. */
+export interface CostUpgrade {
+  to: number;
+  run: (data: Json) => Json;
+}
+
+/** Every upgrade step, oldest first. A book from before versions (no version) is version 0. */
+export const COST_UPGRADES: CostUpgrade[] = [{ to: 1, run: (data) => data }];
+
 export interface CostBook {
-  version: 1;
+  /** The format it is in: COST_VERSION, or higher for a newer Progressor's book (read, never written). */
+  version: number;
   chats: Record<string, ChatPlace>;
   goals: Record<string, { usage: Usage; steps: Record<string, Usage> }>;
   /** Tokens used while no goal was claimed. */
@@ -150,7 +167,7 @@ export function addActivity(book: CostBook, at: unknown): void {
 }
 
 export const noUsage = (): Usage => ({ input: 0, output: 0, cacheWrite: 0, cacheRead: 0 });
-export const emptyBook = (): CostBook => ({ version: 1, chats: {}, goals: {}, other: noUsage() });
+export const emptyBook = (): CostBook => ({ version: COST_VERSION, chats: {}, goals: {}, other: noUsage() });
 
 const add = (to: Usage, u: Usage) => {
   to.input += u.input;
@@ -298,37 +315,140 @@ export function collectChat(book: CostBook, file: string, fallback?: CostFallbac
   collectTranscript(book, file, fallback);
   const place = book.chats[file];
   const parent: CostFallback = place?.goal ? { goal: place.goal, task: place.task } : (fallback ?? {});
-  const dir = join(file.replace(/\.jsonl$/i, ""), "subagents");
-  let subs: string[] = [];
-  try {
-    subs = readdirSync(dir).filter((n) => n.endsWith(".jsonl"));
-  } catch {
-    return; // no sub-agents
-  }
-  for (const name of subs) collectTranscript(book, join(dir, name), parent);
+  for (const sub of subagentFiles(file)) collectTranscript(book, sub, parent);
 }
 
-/** The book in .progressor/cost/tokens.json; an empty one when there is none or it cannot be read. */
-export function readBook(file: string): CostBook {
+/** The sub-agent transcripts Claude Code keeps beside a chat's (`<transcript>/subagents/*.jsonl`). */
+function subagentFiles(file: string): string[] {
+  const dir = join(file.replace(/\.jsonl$/i, ""), "subagents");
   try {
-    const data = JSON.parse(readFileSync(file, "utf8")) as Partial<CostBook>;
-    if (data?.version !== 1 || typeof data.goals !== "object" || typeof data.chats !== "object") return emptyBook();
-    const active = Array.isArray(data.active) ? data.active.filter((n): n is number => typeof n === "number" && Number.isFinite(n)) : undefined;
-    const daily =
-      data.daily && typeof data.daily === "object" && !Array.isArray(data.daily)
-        ? Object.fromEntries(Object.entries(data.daily).filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === "number" && Number.isFinite(v) && v >= 0))
-        : undefined;
-    return { version: 1, chats: data.chats ?? {}, goals: data.goals ?? {}, other: { ...noUsage(), ...data.other }, ...(active ? { active } : {}), ...(daily ? { daily } : {}) };
+    return readdirSync(dir)
+      .filter((n) => n.endsWith(".jsonl"))
+      .map((n) => join(dir, n));
+  } catch {
+    return []; // no sub-agents
+  }
+}
+
+const sizeOf = (file: string): number | undefined => {
+  try {
+    return statSync(file).size;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Whether collectChat would read anything: the chat or one of its sub-agents has grown (or shrunk,
+ * when it started over) since the book's place. Only sizes are looked at, so a hook can skip the
+ * lock and the write when a message adds nothing.
+ */
+export function chatHasNews(book: CostBook, file: string): boolean {
+  for (const f of [file, ...subagentFiles(file)]) {
+    const size = sizeOf(f);
+    if (size !== undefined && size !== (book.chats[f]?.offset ?? 0)) return true;
+  }
+  return false;
+}
+
+/** Chats read to the end whose transcript has not changed for this many days are forgotten. */
+export const OLD_CHAT_DAYS = 90;
+/** Activity marks are kept this many days: the dashboard's longest view is a year. */
+export const KEEP_MARKS_DAYS = 366;
+const DAY_MS = 86_400_000;
+
+/**
+ * Drops what the book no longer needs: chats whose transcript is gone (Claude Code deletes old ones),
+ * chats read to the end that have not changed for OLD_CHAT_DAYS, and activity marks older than
+ * KEEP_MARKS_DAYS. A chat not read to the end is kept, so its lines are still counted once.
+ */
+export function pruneBook(book: CostBook, now = Date.now()): void {
+  for (const [file, place] of Object.entries(book.chats)) {
+    let stat: { size: number; mtimeMs: number } | undefined;
+    try {
+      stat = statSync(file);
+    } catch {
+      stat = undefined;
+    }
+    if (!stat || (place.offset >= stat.size && stat.mtimeMs < now - OLD_CHAT_DAYS * DAY_MS)) delete book.chats[file];
+  }
+  if (book.active?.length) {
+    const from = now - KEEP_MARKS_DAYS * DAY_MS;
+    const first = book.active.findIndex((m) => m >= from);
+    if (first !== 0) book.active.splice(0, first < 0 ? book.active.length : first);
+  }
+}
+
+/** The version a book on disk says it is: 0 before versions; undefined when there is none or it can't be read. */
+function versionOnDisk(file: string): number | undefined {
+  try {
+    const data = JSON.parse(readFileSync(file, "utf8")) as unknown;
+    if (!isObject(data)) return undefined;
+    return typeof data.version === "number" ? data.version : 0;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The book in .progressor/cost/tokens.json. An older one is brought up to date by the upgrade steps,
+ * keeping every count; a newer Progressor's is read as it is. An empty book when there is none, or
+ * when it can't be read: a damaged file is first copied to tokens.json.broken, so its counts are kept.
+ */
+export function readBook(file: string, options: { steps?: CostUpgrade[]; current?: number } = {}): CostBook {
+  const current = options.current ?? COST_VERSION;
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
   } catch {
     return emptyBook();
   }
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = undefined;
+  }
+  if (!isObject(data) || !isObject(data.goals) || !isObject(data.chats)) {
+    if (text.trim()) keepBrokenCopy(file, text);
+    return emptyBook();
+  }
+  let book: Json = data;
+  const from = typeof book.version === "number" ? book.version : 0;
+  if (from < current)
+    for (const step of [...(options.steps ?? COST_UPGRADES)].filter((s) => s.to > from && s.to <= current).sort((a, b) => a.to - b.to))
+      book = { ...step.run(book), version: step.to };
+  const active = Array.isArray(book.active) ? book.active.filter((n): n is number => typeof n === "number" && Number.isFinite(n)) : undefined;
+  const daily = isObject(book.daily)
+    ? Object.fromEntries(Object.entries(book.daily).filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === "number" && Number.isFinite(v) && v >= 0))
+    : undefined;
+  const { active: _a, daily: _d, ...rest } = book;
+  return {
+    ...rest,
+    version: book.version as number,
+    chats: book.chats as CostBook["chats"],
+    goals: book.goals as CostBook["goals"],
+    other: { ...noUsage(), ...(isObject(book.other) ? book.other : {}) },
+    ...(active ? { active } : {}),
+    ...(daily ? { daily } : {}),
+  } as CostBook;
 }
 
-export function writeBook(file: string, book: CostBook): void {
+/**
+ * Saves the book. A newer Progressor's book on disk is never written over (false). An older one is
+ * copied to tokens.json.v<its version> first, once, so the upgrade can always be undone.
+ */
+export function writeBook(file: string, book: CostBook): boolean {
+  const onDisk = versionOnDisk(file);
+  if (onDisk !== undefined && onDisk > COST_VERSION) return false;
+  if (book.version > COST_VERSION) return false;
+  if (onDisk !== undefined && onDisk < COST_VERSION && !existsSync(`${file}.v${onDisk}`)) copyFileSync(file, `${file}.v${onDisk}`);
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(book)}\n`);
+  writeFileSync(tmp, `${JSON.stringify(book)}
+`);
   renameSync(tmp, file);
+  return true;
 }
 
 export { type Prices, money, moneyWords, tokenWords, costWords } from "./costWords.js";

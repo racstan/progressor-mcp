@@ -61,26 +61,30 @@ export function ServersPanel({ servers, hub, reload, toast }: {
     }
   };
   const total = list.reduce((sum, s) => sum + s.memory, 0);
+  // chats connected over HTTP are listed on their own but run inside the shared process (no memory or Stop of their own)
+  const processes = list.filter((s) => !s.shared).length;
   return (
     <section>
       <h3 title="Each open AI chat that uses Progressor runs one of these">Running servers</h3>
       {!servers && <Loading size="inline" label="Looking for servers" />}
       {servers && list.length === 0 && <p className="empty">None listed.</p>}
       {list.map((s) => (
-        <div key={s.pid} className={`server ${stopping.has(s.pid) ? "stopping" : ""}`}>
+        <div key={s.shared ? `${s.pid}-${s.session}` : s.pid} className={`server ${stopping.has(s.pid) ? "stopping" : ""}`}>
           <div className="server-head">
             <b>{s.kind === "background" ? "Background dashboard" : s.name}</b>
             {s.serving && <span className="badge" title="This process serves the page you are looking at">serves this dashboard</span>}
             <span className="sp" />
-            <button className="stop" disabled={stopping.has(s.pid)} onClick={() => void stop(s)}
-              aria-label={`Stop the server for ${s.name}`}>
-              {stopping.has(s.pid) ? "Stopping…" : "Stop"}
-            </button>
+            {!s.shared && (
+              <button className="stop" disabled={stopping.has(s.pid)} onClick={() => void stop(s)}
+                aria-label={`Stop the server for ${s.name}`}>
+                {stopping.has(s.pid) ? "Stopping…" : "Stop"}
+              </button>
+            )}
           </div>
           <div className="server-path" title={s.root}>{s.root}</div>
           <div className="server-meta">
             <span>{s.kind === "background" ? "Runs on its own, for every project" : s.kind === "dashboard" ? "Dashboard command" : s.goals.length > 0 ? `Working on: ${s.goals.map((g) => g.title).join(", ")}` : "Not working on a goal"}</span>
-            <span>{megabytes(s.memory)}</span>
+            <span>{s.shared ? "shares the background process" : megabytes(s.memory)}</span>
             <span title={new Date(s.startedAt).toLocaleString()}>started {age(s.startedAt)}</span>
             <span>pid {s.pid}</span>
           </div>
@@ -88,10 +92,12 @@ export function ServersPanel({ servers, hub, reload, toast }: {
       ))}
       {list.length > 0 && (
         <p className="hint">
-          {list.length} {list.length === 1 ? "process" : "processes"}, {megabytes(total)} in all.{" "}
-          {list.some((s) => s.kind === "background" && s.serving)
-            ? "The background dashboard serves this page; each AI chat runs a small server of its own to talk to Progressor."
-            : "Each AI chat runs its own server; one of them serves this dashboard."}{" "}
+          {processes} {processes === 1 ? "process" : "processes"}, {megabytes(total)} in all.{" "}
+          {list.some((s) => s.shared)
+            ? "AI chats connected over HTTP share the background process."
+            : list.some((s) => s.kind === "background" && s.serving)
+              ? "The background dashboard serves this page; each AI chat runs a small server of its own to talk to Progressor."
+              : "Each AI chat runs its own server; one of them serves this dashboard."}{" "}
           Servers from Progressor 0.3.0 or older are not listed.
         </p>
       )}

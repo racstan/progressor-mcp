@@ -53,3 +53,29 @@ describe("another project's plan in get_status", () => {
     expect(text).toContain(`and ${12 - WAITING_SHOWN} more built, waiting on the Developer's hand tests`);
   });
 });
+
+describe("another project's finished and cancelled goals in get_status", () => {
+  it("are counted, not listed, like this project's own", () => {
+    const p = new Project({ root: tempDir("progressor-collapse-"), session: { id: "s", pid: process.pid } });
+    for (const title of ["Shipped one", "Shipped two"]) {
+      const g = p.addGoal(title, [{ title: "One" }]);
+      p.claimGoal(g.id);
+      p.completeTask("t1");
+      p.completeGoal();
+    }
+    const dropped = p.addGoal("Never mind", [{ title: "One" }]);
+    p.dropGoal(dropped.id, "not needed");
+    p.addGoal("Still open", [{ title: "Next" }]);
+    const text = formatOtherProject(p, "Demo");
+    expect(text).toContain("Still open");
+    expect(text).not.toContain("Shipped one");
+    expect(text).not.toContain("Never mind");
+    expect(text).toContain("Finished: 2 goals (not listed; get_item progressor://<goal> to look one up).");
+    expect(text).toContain("Cancelled: 1 goal (not listed).");
+  });
+
+  it("still say when the project has no goals at all", () => {
+    const p = new Project({ root: tempDir("progressor-collapse-"), session: { id: "s", pid: process.pid } });
+    expect(formatOtherProject(p, "Demo")).toContain("Its Roadmap has no Goals yet.");
+  });
+});

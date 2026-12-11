@@ -4,6 +4,8 @@ If you work on the same projects from more than one computer (say a Windows desk
 
 It is **off until you turn it on**, and nothing else changes when it is off.
 
+This is for *your own* computers. To share a plan with the other people on a project, through the project's own git repository, see [Sharing a plan with your team](teams.md).
+
 ## Turn it on
 
 Ask your AI:

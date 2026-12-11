@@ -528,7 +528,10 @@ export function driftWords(d: { sideTrips: number; goalsWithSideTrips: number; g
 // The Settings panel (Settings.tsx) and the notice at the bottom of Settings and Help (FreeNotice.tsx).
 
 /** The Developer's own words, shown at the bottom of Settings and Help. */
-export const FREE_NOTICE = "Progressor is free. There is no paid version or subscription; anyone selling one is not us, so beware of impostors.";
+export const FREE_NOTICE =
+  "Progressor is free for personal and noncommercial use. Companies, and anyone selling, hosting or building a product on it, need a commercial licence from us. A Pro version is coming; only we will sell it, through Progressor's website and GitHub, so anyone else selling Progressor is not us. Beware of impostors.";
+/** The first line of the top bar's support popover and of Settings' Support Progressor. */
+export const SUPPORT_LINE = "Progressor is free for personal and noncommercial use. If it keeps you on track, a coffee or a GitHub sponsorship keeps it going.";
 
 /** Which settings are kept where, under the Settings panel. */
 export const SETTINGS_WHERE =

@@ -115,7 +115,7 @@ Most apps list Progressor's commands when you type `/` in the chat. In Claude Co
 
 | Command | What it does |
 | --- | --- |
-| **status** | Where things stand, in a few lines. |
+| **status** | Where things stand, in a few lines, what waits for you, and the dashboard link. |
 | **next** | Carry on where the work was left. |
 | **plan** | Plan something new with you, before starting. |
 | **review** | Check finished work against what it should do, and say what's missing. |

@@ -5,17 +5,18 @@
 // markdown straight from disk, and pushes server-sent events when those files change. It binds to
 // the loopback interface only. The Developer can change two things there, and nothing else: stop a
 // running Progressor server, and mark a hand test on a Goal (ADR 0004).
-import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 import { type Origin, latestOrigin } from "../origin.js";
 import type { Decision, HandResult, HandTest, Message, Note, Question, TaskStatus } from "../planFile.js";
 import type { Roadmap } from "../roadmap.js";
-import { type EstimateSettings, MAX_ATTACHMENT_BYTES, MAX_PICTURE_BYTES, MIN_SAMPLES, PROGRESSOR_DIR, PROJECT_TALK, Project, ROADMAP_FILE, claimMayBeLive, processIsAlive } from "../project.js";
+import type { McpSessions, McpTimings } from "./mcpSessions.js";
+import { blockedOnTitles } from "../stuck.js";
+import { type EstimateSettings, MAX_ATTACHMENT_BYTES, MAX_PICTURE_BYTES, MIN_SAMPLES, PROGRESSOR_DIR, PROJECT_TALK, Project, ROADMAP_FILE, type SessionOf, claimMayBeLive, processIsAlive } from "../project.js";
 import { DEFAULT_EDITOR } from "./editor.js";
 import { buildGoalGraph } from "./graph.js";
-import { defaultServersDir, listServers, requestStop, sessionOfProcess } from "../servers.js";
+import { type ServerRecord, defaultServersDir, listServers, requestStop, sessionOfProcess } from "../servers.js";
 import { type SearchableProject, SearchIndex, search } from "./search.js";
 import {
   type ProjectEntry,
@@ -31,6 +32,9 @@ import { answerTooBig, dashboardToken, isCrossSite, isFromDashboardPage, json, m
 import { PairGuard, deviceCookieHeader, isPaired, lanAddresses, networkHostAllowed, sameCode, sameKey, signInPage } from "./network.js";
 import { type HubContext, featureRoutes, runFeatureRoute } from "./routes.js";
 import { runRoutinesIn } from "./routes/routines.js";
+import { buildInsights } from "./routes/insights.js";
+import { insightsFileFor, maybeSendInsights, noteApps } from "../insights.js";
+import { appFor } from "../apps.js";
 import { peopleList, waitingOnOthersLines } from "./routes/others.js";
 import { type MilestoneView, milestoneViews } from "./routes/milestones.js";
 import { seriousRiskLines } from "./routes/risks.js";
@@ -42,17 +46,18 @@ import { readSettings, settingsFileFor, writeSettings } from "../settings.js";
 import { summarizeUntried } from "../untried.js";
 import { globalFileFor, readGlobal } from "../globalRules.js";
 import type { GoalLookup } from "../dependencies.js";
-import { watchProgress } from "./watch.js";
+import { POLL_MS, type ProjectWatch, opensProject, watchLive, watchProject } from "./watch.js";
 import { defaultPlansDir } from "../sync/connect.js";
 import { defaultLinksFile } from "../sync/identity.js";
 import { syncView } from "./routes/sync.js";
 import { type Background, startBackgroundSync } from "../sync/run.js";
-import { allProjects, findProjects } from "./workspace.js";
+import { WorkspaceScans, allProjects } from "./workspace.js";
 import { calibration, combineStats, projectStats } from "../stats.js";
 import type { Prices } from "../cost.js";
 import { costPrices, costView } from "./routes/cost.js";
 import { type StatsRange, insights as rangeInsights, parseRange } from "../statsInsights.js";
 import { type RevealRunner, insideProject, revealCommand, runReveal } from "./reveal.js";
+import { CLI_PATH, VERSION } from "../paths.js";
 
 export const DEFAULT_PORT = 4747;
 /** The loopback address this process uses to reach a dashboard (its own or another Progressor's). */
@@ -68,7 +73,7 @@ export function dashboardHost(env: Record<string, string | undefined> = process.
   return env.PROGRESSOR_HOST?.trim() || HOST;
 }
 /** Bumped when the hub's API changes, so a hub from an older version is not shared. */
-const HUB_VERSION = 10;
+const HUB_VERSION = 11;
 
 export interface DashboardOptions {
   /** This Session's project; it is added to the registry. Absent when only a Workspace is opened. */
@@ -89,6 +94,8 @@ export interface DashboardOptions {
   host?: string;
   /** How often the hub re-reads the registry, for projects it was not told about. */
   rescanMs?: number;
+  /** How often a project not in use (no AI chat, page not open) is checked for plan changes; 2 s unless set. */
+  pollMs?: number;
   /** How long a Workspace's scan for projects is reused before the folder is scanned again. */
   workspaceScanMs?: number;
   /** While another process serves the dashboard, how often to check it is still there and take over if not. */
@@ -110,6 +117,8 @@ export interface DashboardOptions {
   background?: boolean;
   /** This computer's network addresses, for the dashboard on the network (network.ts); tests pass their own. */
   networkAddresses?: () => string[];
+  /** How long AI chats connected over HTTP (/mcp) stay without a word; tests shorten it (mcpSessions.ts). */
+  mcp?: McpTimings;
 }
 
 export interface Dashboard {
@@ -137,9 +146,9 @@ const MIME: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
 };
 
-export const VERSION: string = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
+export { VERSION };
 /** This Progressor's command line program, so an older background dashboard can move to it (daemon.ts). */
-const CLI = fileURLToPath(new URL("../cli.js", import.meta.url));
+const CLI = CLI_PATH;
 
 /**
  * The JSON views of one project. Each call re-reads the markdown, which is the source of truth.
@@ -147,7 +156,7 @@ const CLI = fileURLToPath(new URL("../cli.js", import.meta.url));
  */
 export function dashboardApi(
   project: Project,
-  sessionOf?: (pid: number) => string | undefined,
+  sessionOf?: SessionOf,
   estimates: () => EstimateSettings = () => ({ learn: false, window: 20 }),
   lookup?: GoalLookup,
   prices?: () => Prices,
@@ -176,12 +185,18 @@ export function dashboardApi(
     let openQuestions = 0;
     let untriedTests = 0;
     let oldestUntried: string | undefined;
+    // When the oldest step waiting on the Developer began to wait, for the Stuck page.
+    let oldestWaiting: string | undefined;
     // The step the AI is on, for "Now: ..." on Home.
     let currentStep: string | undefined;
     try {
       const plan = project.plan(goalId);
       for (const t of plan.tasks) counts[t.status]++;
       currentStep = plan.tasks.find((t) => t.status === "in progress")?.title;
+      oldestWaiting = plan.tasks
+        .filter((t) => t.status === "waiting on you" && t.waitingSince)
+        .map((t) => t.waitingSince!.at)
+        .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
       const untried = plan.handTests.filter((h) => h.result === "pending");
       untriedTests = untried.length;
       oldestUntried = summarizeUntried(untried.map((h) => ({ goal: goalId, at: h.added?.at }))).oldestAt;
@@ -207,7 +222,9 @@ export function dashboardApi(
     // The goals it waits on (dependencies.ts): blocked while one of them is not finished.
     const waiting = goal.waitsOn?.length ? project.waitingOn(goalId, lookup).map((w) => ({ raw: w.ref.raw, state: w.state, ...(w.title ? { title: w.title } : {}), ...(w.ref.project ? {} : { here: w.ref.goal }) })) : [];
     const blocked = waiting.some((w) => w.state === "open");
-    return { ...goal, planFile, done, total, counts, waitingOnYou, openQuestions, untriedTests, ...(oldestUntried ? { oldestUntried } : {}), ...(currentStep ? { currentStep } : {}), waitingSteps, updatedAt: changed(planFile) ?? changed(roadmapFile), fromElsewhere, waiting, blocked };
+    // Held by a chat that has closed: the Claim's process is gone (the next Session clears it).
+    const staleClaim = !!goal.claim && goal.status === "active" && !claimMayBeLive(goal.claim, { isAlive: processIsAlive, sessionOf });
+    return { ...goal, planFile, done, total, counts, waitingOnYou, openQuestions, untriedTests, ...(oldestUntried ? { oldestUntried } : {}), ...(oldestWaiting ? { oldestWaiting } : {}), ...(currentStep ? { currentStep } : {}), waitingSteps, updatedAt: changed(planFile) ?? changed(roadmapFile), fromElsewhere, waiting, blocked, staleClaim };
   };
   return {
     /** Only the goals' summaries, for the overview of every project: none of the rest of the roadmap view. */
@@ -323,6 +340,10 @@ const MARKS: Record<string, HandResult> = { works: "works", "doesn't work": "doe
 const MAX_MARK_BODY = 4096;
 /** A message is at most MAX_MESSAGE characters, which JSON can make a few times bigger. */
 const MAX_TALK_BODY = 16_384;
+/** A hook's JSON from Claude Code: the prompt is in it, which can be long. */
+const MAX_HOOK_BODY = 4 * 1_048_576;
+/** The hooks Claude Code may post (init.ts), by the name in the address, with the event name its answer gives. */
+const HOOK_EVENTS: Record<string, string> = { "session-start": "SessionStart", prompt: "UserPromptSubmit", stop: "Stop" };
 /** A wish has no length limit, so what is sent for one may be large (this is only a guard against runaway requests). */
 const MAX_WISH_BODY = 8 * 1024 * 1024;
 /** How much of a long wish is quoted to the AI in the message that tells it of the wish. */
@@ -415,12 +436,52 @@ function servePicture(req: IncomingMessage, res: ServerResponse, file: { path: s
     res.writeHead(206, { ...headers, "content-range": `bytes ${start}-${end}/${size}`, "content-length": end - start + 1 });
   } else res.writeHead(200, { ...headers, "content-length": size });
   if (req.method === "HEAD") return void res.end();
-  createReadStream(file.path, { start, end }).on("error", () => res.destroy()).pipe(res);
+  sendBytes(res, file.path, start, end);
+}
+
+/**
+ * Sends bytes start to end of a file, 64 KB at a time as the connection takes them. It reads them
+ * synchronously: a read stream would wake libuv's worker thread, whose 8 MB stack Windows commits for
+ * good (memory rule s11).
+ */
+function sendBytes(res: ServerResponse, path: string, start: number, end: number): void {
+  let fd: number | undefined;
+  try {
+    fd = openSync(path, "r");
+  } catch {
+    return void res.destroy();
+  }
+  const close = () => {
+    if (fd !== undefined) closeSync(fd);
+    fd = undefined;
+  };
+  res.on("close", close);
+  const chunk = Buffer.allocUnsafe(64 * 1024);
+  let at = start;
+  const pump = (): void => {
+    try {
+      while (at <= end && fd !== undefined) {
+        const n = readSync(fd, chunk, 0, Math.min(chunk.length, end - at + 1), at);
+        if (n === 0) break;
+        at += n;
+        if (!res.write(Buffer.from(chunk.subarray(0, n)))) return void res.once("drain", pump);
+      }
+      close();
+      res.end();
+    } catch {
+      close();
+      res.destroy();
+    }
+  };
+  pump();
 }
 
 /** The hub: serves every registered project, and watches each one's .progressor/ folder. */
 /** How often the hub looks for due routines. */
 const ROUTINES_EVERY_MS = 60_000;
+
+/** How often the hub looks whether the weekly usage insights are due (insights.ts). */
+const INSIGHTS_EVERY_MS = 60 * 60_000;
 
 /** How long Home's answers for a project are kept while its plan does not change (Hub.cachedFor). */
 const CACHE_MS = 2 * 60_000;
@@ -431,9 +492,11 @@ const onlyCounting = (file: string) => file === "cost" || file.startsWith("cost/
 
 class Hub {
   private readonly clients = new Set<ServerResponse>();
-  private readonly projects = new Map<string, { api: ReturnType<typeof dashboardApi>; project: Project; stop: () => void }>();
+  private readonly projects = new Map<string, { api: ReturnType<typeof dashboardApi>; project: Project; watch: ProjectWatch }>();
+  /** When each project's page on the dashboard last asked for something, so it is watched live while open (watch.ts). */
+  private readonly viewedAt = new Map<string, number>();
   private readonly timer: NodeJS.Timeout;
-  private readonly scans = new Map<string, { at: number; roots: string[] }>();
+  private readonly scans: WorkspaceScans;
   private entries: ProjectEntry[] = [];
   /** The port this hub serves on, for the links in phone notifications. */
   port = DEFAULT_PORT;
@@ -464,7 +527,13 @@ class Hub {
     return value;
   }
   private look: Look | undefined;
+  /** Projects whose plan changed since the last look: only they are looked at again. */
+  private readonly lookStale = new Set<string>();
   private readonly planSync: Background;
+  /** AI chats connected over HTTP (mcpSessions.ts), loaded with the first one. */
+  private mcpSessions: Promise<McpSessions> | undefined;
+  /** How long those chats stay without a word (tests shorten it). */
+  mcpTimings: McpTimings | undefined;
   private lookTimer: NodeJS.Timeout | undefined;
 
   constructor(
@@ -472,7 +541,7 @@ class Hub {
     private readonly uiDir: string | undefined,
     private readonly editor: string,
     rescanMs: number,
-    private readonly workspaceScanMs: number,
+    workspaceScanMs: number,
     private readonly serversDir: string,
     /** Called once a newer Progressor, or the background dashboard, has asked this hub to hand the port over. */
     private readonly onStepDown: (toBackground: boolean) => void,
@@ -482,7 +551,11 @@ class Hub {
     private readonly settingsFile: string = settingsFileFor(registryFile),
     private readonly ntfyFetch?: FetchFn,
     private readonly ciDeps?: CiDeps,
+    /** How often a project not in use is checked for plan changes (watch.ts). */
+    private readonly pollMs: number = POLL_MS,
   ) {
+    // a Workspace scanned again in the background that holds other projects now updates the list
+    this.scans = new WorkspaceScans({ maxAgeMs: workspaceScanMs, onFresh: () => this.sync() });
     this.sync();
     this.look = this.lookNow();
     // Plan sync (sync/run.js): does nothing until `progressor-mcp sync connect` has turned it on.
@@ -497,7 +570,9 @@ class Hub {
     });
     this.timer = setInterval(() => {
       this.sync();
+      this.followUse();
       this.runRoutines();
+      this.sendInsights();
     }, rescanMs);
     this.timer.unref();
     // Home's answers, worked out ahead of the first visit (warm): one project at a time, so a click
@@ -520,7 +595,8 @@ class Hub {
           const live = this.projects.get(entry.id)?.project;
           if (live) refreshProjectCi(live, entry.id, this.hubContext());
           this.cachedFor("overview", entry.id, () => this.projectOverview(entry));
-          this.statsOf(entry);
+          // Switched off under Features (features.ts): no statistics worked out in the background.
+          if (readSettings(this.settingsFile, entry.root).features.statistics !== false) this.statsOf(entry);
           this.milestonesOf(entry);
         }
       } catch {
@@ -531,6 +607,25 @@ class Hub {
     next(0);
   }
 
+  /** Whether a project is in use now (an AI chat runs in it, or its page was open lately), so watched live. */
+  private inUse(entry: ProjectEntry, records: readonly ServerRecord[]): boolean {
+    return watchLive(entry.root, { records, viewedAt: this.viewedAt.get(entry.id), now: Date.now() });
+  }
+
+  /** Watches the projects in use live and only checks the others, as chats start and end and pages close. */
+  private followUse(): void {
+    const records = listServers(this.serversDir);
+    for (const entry of this.entries) this.projects.get(entry.id)?.watch.setActive(this.inUse(entry, records));
+  }
+
+  /** A project's page asked for something: watch it live from now on, while it stays open. */
+  private viewed(id: string): void {
+    const p = this.projects.get(id);
+    if (!p) return;
+    this.viewedAt.set(id, Date.now());
+    p.watch.setActive(true);
+  }
+
   private routinesAt = 0;
   /** Recurring goals (routines.ts): adds the goals of due routines about once a minute, even with no AI chat open. */
   private runRoutines(): void {
@@ -539,10 +634,38 @@ class Hub {
     for (const e of this.entries) runRoutinesIn(e.root, this.settingsFile);
   }
 
-  /** Every project as it is now, for phone notifications; undefined when the list cannot be read. */
+  private insightsAt = 0;
+  /**
+   * Opt-in usage insights (insights.ts): about once an hour, while the switch is on and a destination
+   * is set, notes the AI apps connected now and sends the counts when a week has passed. Off, it reads nothing.
+   */
+  private sendInsights(): void {
+    if (Date.now() - this.insightsAt < INSIGHTS_EVERY_MS) return;
+    this.insightsAt = Date.now();
+    const settings = readSettings(this.settingsFile).insights;
+    if (!settings.send || !settings.destination) return;
+    const insightsFile = insightsFileFor(this.registryFile);
+    const records = listServers(this.serversDir);
+    noteApps(insightsFile, records.flatMap((r) => (r.app ? [appFor(r.app).id] : [])));
+    const projects = this.entries.flatMap((e) => {
+      const p = this.projects.get(e.id)?.project;
+      return p ? [p] : [];
+    });
+    void maybeSendInsights({ settings, file: insightsFile, build: () => buildInsights({ settingsFile: this.settingsFile, insightsFile, projects, records }) }).catch(() => undefined);
+  }
+
+  /**
+   * Every project as it is now, for phone notifications; undefined when the list cannot be read. A
+   * project whose plan has not changed since the last look keeps what that look saw: this runs after
+   * every plan change, and reading every project's plan each time kept the process busy.
+   */
   private lookNow(): Look | undefined {
+    const before = new Map((this.look ?? []).map((p) => [p.id, p]));
     try {
       return this.entries.flatMap((e) => {
+        const kept = before.get(e.id);
+        if (kept && !this.lookStale.has(e.id)) return [kept];
+        this.lookStale.delete(e.id);
         const project = this.projects.get(e.id)?.project;
         try {
           return project ? [lookAtProject(project, e.id, e.name)] : [];
@@ -577,14 +700,13 @@ class Hub {
     for (const c of this.clients) c.write(message);
   }
 
-  /** A Workspace's projects, from the last scan while it is recent, so big folders are not walked on every request. */
-  private scan = (root: string, force: boolean): string[] => {
-    const last = this.scans.get(root);
-    if (last && !force && Date.now() - last.at < this.workspaceScanMs) return last.roots;
-    const roots = findProjects(root);
-    this.scans.set(root, { at: Date.now(), roots });
-    return roots;
-  };
+  /** The project list as pages get it: each project marked when its folder could not be watched live (watch.ts). */
+  private listed(entries: ProjectEntry[]): ProjectEntry[] {
+    return entries.map((e) => (this.projects.get(e.id)?.watch.watchedLive === false ? { ...e, notWatchedLive: true } : e));
+  }
+
+  /** A Workspace's projects, from the last scan; an old one is scanned again in the background (WorkspaceScans). */
+  private scan = (root: string, force: boolean): string[] => this.scans.get(root, force);
 
   /**
    * Re-reads the registry and the Workspaces: starts watching new projects and stops watching
@@ -593,10 +715,12 @@ class Hub {
   sync(force = false): ProjectEntry[] {
     const entries = allProjects(this.registryFile, (root) => this.scan(root, force));
     let changed = false;
+    let records: ServerRecord[] | undefined;
     for (const [id, p] of this.projects)
       if (!entries.some((e) => e.id === id)) {
-        p.stop();
+        p.watch.stop();
         this.projects.delete(id);
+        this.viewedAt.delete(id);
         this.planVersion.delete(id);
         for (const key of [...this.answers.keys()]) if (key.endsWith(`:${id}`)) this.answers.delete(key);
         changed = true;
@@ -610,26 +734,37 @@ class Hub {
           clearStaleClaims: false,
           history: (root) => readSettings(this.settingsFile, root).history,
           claims: (root) => readSettings(this.settingsFile, root).claims,
+          archive: (root) => readSettings(this.settingsFile, root).archive,
         });
-        const stop = watchProgress(entry.root, (files) => {
+        // Live only while the project is in use (an AI chat, or its page open): a live watch keeps the
+        // folders open, and Windows then refuses to rename or delete the project folder (watch.ts).
+        const watch = watchProject(entry.root, (files) => {
           // the token book changes on every AI message and is no part of the plan Home shows
           if (!files.every(onlyCounting)) this.planVersion.set(entry.id, (this.planVersion.get(entry.id) ?? 0) + 1);
           this.searchIndex.drop(entry.id);
           this.send("change", { project: entry.id, files });
-          this.pushSoon();
+          // the token book is no part of what phone notifications look at
+          if (!files.every(onlyCounting)) {
+            this.lookStale.add(entry.id);
+            this.pushSoon();
+          }
           this.planSync?.changed();
+        }, {
+          active: this.inUse(entry, (records ??= listServers(this.serversDir))),
+          pollMs: this.pollMs,
+          onGiveUp: () => this.send("projects", this.listed(this.entries)),
         });
         this.projects.set(entry.id, {
           api: dashboardApi(project, (pid) => sessionOfProcess(this.serversDir, pid), () => readSettings(this.settingsFile, project.root).estimates, this.goalLookup, () => costPrices(project, this.settingsFile)),
           project,
-          stop,
+          watch,
         });
         changed = true;
       }
     // a project that moved into or out of a Workspace changes the list too
     if (!changed && JSON.stringify(entries) !== JSON.stringify(this.entries)) changed = true;
     this.entries = entries;
-    if (changed) this.send("projects", entries);
+    if (changed) this.send("projects", this.listed(entries));
     this.watchGlobal();
     return entries;
   }
@@ -714,10 +849,15 @@ class Hub {
       /** The step the AI is on, if one is in progress. */
       currentStep?: string;
       waitingSteps: number;
+      /** For the Stuck page: when the oldest step waiting on you began, what it is blocked on, a closed chat's claim. */
+      oldestWaiting?: string;
+      blocked: boolean;
+      blockedOn: string[];
+      staleClaim: boolean;
       updatedAt: number | undefined;
     }[] = [];
     try {
-      goals = (api?.goals() ?? []).map(({ id, title, status, done, total, waitingOnYou, openQuestions, untriedTests, oldestUntried, currentStep, waitingSteps, updatedAt }) => ({
+      goals = (api?.goals() ?? []).map(({ id, title, status, done, total, waitingOnYou, openQuestions, untriedTests, oldestUntried, currentStep, waitingSteps, updatedAt, oldestWaiting, blocked, waiting, staleClaim }) => ({
         id,
         title,
         status,
@@ -729,6 +869,10 @@ class Hub {
         ...(oldestUntried ? { oldestUntried } : {}),
         ...(currentStep ? { currentStep } : {}),
         waitingSteps,
+        ...(oldestWaiting ? { oldestWaiting } : {}),
+        blocked,
+        blockedOn: blockedOnTitles(waiting),
+        staleClaim,
         updatedAt,
       }));
     } catch {
@@ -1044,7 +1188,8 @@ class Hub {
     if (granted !== undefined && typeof granted !== "boolean") throw new Error("Say yes or no to whether you have it.");
     const tell = (text: string) => project.sendMessage(PROJECT_TALK, `On the dashboard I ${text}`);
     // A long wish is only started in the message (the AI reads all of it from its status), so a message never swells.
-    const quote = (wish: string) => (wish.length > WISH_QUOTE ? `"${wish.slice(0, WISH_QUOTE).trimEnd()}…" (it is long: read all of it in the wishlist)` : `"${wish}"`);
+    const quote = (full: string) => quoted(full.replace(/\s+/g, " "));
+    const quoted = (wish: string) => (wish.length > WISH_QUOTE ? `"${wish.slice(0, WISH_QUOTE).trimEnd()}…" (it is long: read all of it in the wishlist)` : `"${wish}"`);
     if (action === "wishes") {
       const added = project.addWish(text ?? "");
       tell(`added wish ${added.id} to the wishlist: ${quote(added.text)}.`);
@@ -1241,6 +1386,17 @@ class Hub {
     if (!fromNetwork && !isLocalHost(req)) return json(res, 403, { error: "The dashboard only answers on localhost." });
     const url = new URL(`http://localhost${req.url ?? "/"}`);
     const path = url.pathname;
+    if (path === "/mcp") {
+      if (fromNetwork) return json(res, 403, { error: "AI apps connect to Progressor on this computer only." });
+      return void this.mcp(req, res, url);
+    }
+    const hooked = /^\/hook\/([a-z-]+)$/.exec(path);
+    if (hooked && req.method === "POST") {
+      if (fromNetwork || req.headers.origin !== undefined) return json(res, 403, { error: "Only Claude Code on this computer sends hooks." });
+      return void this.hook(req, res, hooked[1]!);
+    }
+    const opened = req.method === "GET" && !isCrossSite(req) ? opensProject(path) : undefined;
+    if (opened) this.viewed(opened);
     if (runFeatureRoute(featureRoutes, req, res, url, this.hubContext())) return;
     const stop = /^\/api\/servers\/(\d+)\/stop$/.exec(path);
     if (req.method === "POST" && stop) return this.stopServer(req, res, Number(stop[1]));
@@ -1266,8 +1422,8 @@ class Hub {
       // Another site's page may not make the dashboard do work: its searches and rescans are not carried out.
       if (path === "/api/search") return json(res, 200, isCrossSite(req) ? [] : this.search(url.searchParams.get("q") ?? ""));
       if (path === "/api/info")
-        return json(res, 200, { app: "progressor", hub: HUB_VERSION, version: VERSION, build: uiBuild(this.uiDir), editor: this.editor, pid: process.pid, stepDown: true, cli: CLI, background: this.background });
-      if (path === "/api/projects") return json(res, 200, this.sync(url.searchParams.has("rescan") && !isCrossSite(req)));
+        return json(res, 200, { app: "progressor", hub: HUB_VERSION, version: VERSION, build: uiBuild(this.uiDir), editor: this.editor, pid: process.pid, stepDown: true, cli: CLI, background: this.background, mcp: "/mcp" });
+      if (path === "/api/projects") return json(res, 200, this.listed(this.sync(url.searchParams.has("rescan") && !isCrossSite(req))));
       if (path === "/api/workspaces") return json(res, 200, listWorkspaces(this.registryFile));
       if (path === "/api/overview") return json(res, 200, this.overview());
       if (path === "/api/stats") return json(res, 200, this.allStats(parseRange(url.searchParams.get("range"))));
@@ -1334,13 +1490,52 @@ class Hub {
     }
   }
 
+  /**
+   * A Claude Code http hook (memory rule s11): what `progressor-mcp hook <event>` printed, without a
+   * Node process for every message. The answer is the hook's JSON: the text goes in as context for the AI.
+   */
+  private async hook(req: IncomingMessage, res: ServerResponse, event: string): Promise<void> {
+    const name = HOOK_EVENTS[event];
+    if (!name) return json(res, 404, { error: "No such hook." });
+    try {
+      const input = await readBody(req, MAX_HOOK_BODY);
+      if (input === undefined) return json(res, 200, {});
+      const { runHook } = await import("../hooks.js");
+      const text = runHook({ event, input, env: { PROGRESSOR_REGISTRY: this.registryFile }, shared: true, sessionOf: (pid) => sessionOfProcess(this.serversDir, pid) });
+      return json(res, 200, text && name !== "Stop" ? { hookSpecificOutput: { hookEventName: name, additionalContext: text } } : {});
+    } catch {
+      // a hook never gets in the way of the chat
+      if (!res.headersSent) json(res, 200, {});
+    }
+  }
+
+  /** An AI chat's MCP message (one process for every chat, mcpSessions.ts). */
+  private async mcp(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+    try {
+      this.mcpSessions ??= import("./mcpSessions.js").then(
+        ({ McpSessions }) =>
+          new McpSessions({
+            registryFile: this.registryFile,
+            serversDir: this.serversDir,
+            dashboardUrl: (root) => `http://localhost:${this.port}/?project=${encodeURIComponent(projectEntry(root).id)}`,
+            ...(this.mcpTimings ? { timings: this.mcpTimings } : {}),
+          }),
+      );
+      await (await this.mcpSessions).handle(req, res, url);
+    } catch {
+      if (res.headersSent) res.destroy();
+      else json(res, 500, { error: "Something went wrong with that request." });
+    }
+  }
+
   close(): void {
     this.closed = true;
+    void this.mcpSessions?.then((m) => m.close());
     clearTimeout(this.warmTimer);
     this.planSync.stop();
     clearInterval(this.timer);
     clearTimeout(this.lookTimer);
-    for (const p of this.projects.values()) p.stop();
+    for (const p of this.projects.values()) p.watch.stop();
     this.projects.clear();
     for (const c of this.clients) c.end();
     this.clients.clear();
@@ -1515,10 +1710,11 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
       // the background dashboard takes the port a moment after this lets it go: don't take it back meanwhile
       if (toBackground) holdOffUntil = Date.now() + 4000;
       void stopServing().then(() => options.onStepDown?.());
-    }, reveal, settingsFile, options.ntfyFetch, options.ciDeps);
+    }, reveal, settingsFile, options.ntfyFetch, options.ciDeps, options.pollMs);
     hub.onSettings = () => void syncNetwork();
     hub.port = p;
     hub.background = !!options.background;
+    hub.mcpTimings = options.mcp;
     http.on("request", hub.handle);
     const previous = servers;
     [servers, port, role] = [[http], p, "serving"];

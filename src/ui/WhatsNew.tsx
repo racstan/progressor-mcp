@@ -3,6 +3,7 @@ import changelogText from "../../CHANGELOG.md";
 import { parseChangelog, releaseBody } from "./changelog.js";
 import { Icon } from "./Icon.js";
 import { SUPPORT_URL } from "./feedback.js";
+import { SUPPORT_LINE } from "./words.js";
 
 /** Where the changelog's relative links (docs/…) point. */
 const DOCS_BASE = "https://github.com/racstan/progressor-mcp/blob/main/";
@@ -36,7 +37,7 @@ export function WhatsNew({ version, onClose, autoOpen, onAutoOpen }: {
           {version && <span className="quiet">You have Progressor {version}</span>}
           <span className="sp" />
           <a className="btn ghost small changes-coffee" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer"
-            title="Progressor is free. If it keeps you on track, a coffee keeps it going." aria-label="Buy me a coffee (opens in a new tab)">
+            title={SUPPORT_LINE} aria-label="Buy me a coffee (opens in a new tab)">
             <Icon name="coffee" size={16} />
             <span className="changes-coffee-words">Buy me a coffee</span>
           </a>

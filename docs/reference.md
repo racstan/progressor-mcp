@@ -33,7 +33,7 @@ Progressor offers these as MCP prompts. Claude Code lists them in the `/` menu a
 
 | Command | What it does |
 | --- | --- |
-| `status` | A short summary of where things stand; with no Goal claimed, the Goals to pick from. |
+| `status` | A short summary of where things stand (with no Goal claimed, the Goals to pick from), then what waits for the Developer (things to try, questions, messages), the milestone, any update or sync notice, and last the dashboard link and project folder. |
 | `next` | Picks up where the plan left off: finishes an open Detour, carries on with the Task in progress or starts the next one, claiming a Goal first if needed; completes the Goal when every Task is done. |
 | `plan [goal]` | The AI proposes a title, short ID, Outcome and Tasks for the Goal described, and waits for an OK before adding it. |
 | `review [goal ID]` | The AI checks a Goal's finished Tasks against the code and its Outcome, says what is missing, and completes the Goal if nothing is. Without an ID, the claimed Goal. |
@@ -81,6 +81,8 @@ The AI calls these; the server's instructions tell it when. For a short list by 
 | `handoff` | Without `text`: the facts for a handoff of a range (`since` a date or commit, `until` a date, or exactly `commits`; since the last handoff by default). With `text` and `title`: saves the handoff the AI wrote in `.progressor/handoffs/`. |
 
 ### New in this version
+
+**Feature switches.** `src/features.ts` lists every optional feature with the AI tools and dashboard pages it owns and, in `off`, the settings (`"section.key"`) its background work and reminders follow. `readSettings` reads those as their off value while the feature's switch (`features.<id>`) is false, so every job and reminder that follows its own setting stops without its own check; `readStoredSettings` gives the values as kept, for the Settings page. `test/featureSwitches.test.ts` fails when a tool, page or settings section belongs to no feature and is not in `CORE_TOOLS`, `CORE_PAGES` or `CORE_SETTINGS`.
 
 **Settings.** Every feature has a section in `~/.progressor/settings.json` (or the file `PROGRESSOR_SETTINGS` names), beside the project list; a project can override a section. The dashboard's Settings page (`#/settings`) shows them all, grouped by `group` in `src/ui/settings/groups.ts`, each with **Reset this section**, and **Reset all settings to defaults**. `GET /api/settings?project=<id>`, `POST /api/settings` (`{section, values, project?}`) and `POST /api/settings/reset` (`{section?, project?}`), with the `settings` header.
 

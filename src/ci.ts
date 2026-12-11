@@ -12,6 +12,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fetchInChild } from "./childFetch.js";
 import { linkedBranch } from "./stepSync.js";
 
 /** What a run of CI checks came to. */
@@ -596,8 +597,14 @@ export const realCiDeps = (): CiDeps => ({
   async fetchJson(url, headers) {
     if (!/^https?:\/\//.test(url)) return undefined;
     try {
-      const res = await fetch(url, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: "error" });
-      const body = res.ok ? ((await res.json().catch(() => undefined)) as unknown) : undefined;
+      // in a child process: no DNS or TLS in the long-lived shared process (childFetch.ts)
+      const res = await fetchInChild(url, { headers, timeoutMs: FETCH_TIMEOUT_MS, redirect: "error" });
+      let body: unknown;
+      try {
+        body = res.ok ? JSON.parse(res.body) : undefined;
+      } catch {
+        body = undefined;
+      }
       return { status: res.status, body };
     } catch {
       return undefined;

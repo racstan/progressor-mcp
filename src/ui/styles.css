@@ -79,7 +79,7 @@ code { font: .92em ui-monospace, "Cascadia Code", Consolas, monospace; backgroun
    updates live, red while it has lost touch with Progressor. */
 .live { width: 10px; height: 10px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); flex: none; margin: 0 var(--s1); transition: background-color 0.3s ease, box-shadow 0.3s ease; }
 .live.off { background: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18); }
-/* Buy me a coffee, beside Help: a small icon button; a click opens a popover with the link and a Go button. */
+/* Buy me a coffee, beside Help: a small icon button; a click opens a popover with Buy me a coffee and GitHub Sponsors. */
 .coffee-wrap { position: relative; flex: none; display: inline-flex; }
 .sync-badge { flex: none; height: 24px; padding: 0 var(--s2); border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: var(--t-s); white-space: nowrap; cursor: pointer; }
 .sync-badge:hover, .sync-badge:focus-visible { background: var(--hover); color: var(--ink); }
@@ -89,15 +89,16 @@ code { font: .92em ui-monospace, "Cascadia Code", Consolas, monospace; backgroun
 [data-theme="vibrant"] .sync-badge.problem { border-color: #b45309; color: #b45309; }
 .sync-projects { list-style: none; margin: 0 0 var(--s3); padding: 0 0 0 var(--s4); }
 @media (max-width: 640px) { .sync-badge { max-width: 110px; overflow: hidden; text-overflow: ellipsis; } }
+/* On a phone the top bar has no room for it: shown only when sync needs a look (a problem or new clashes); Settings › Sync has the rest. */
+@media (max-width: 480px) { .sync-badge.ok, .sync-badge.busy { display: none; } .sync-badge { max-width: 76px; } .sync-badge.problem ~ .coffee-wrap, .sync-badge.clash ~ .coffee-wrap { display: none; } }
 .coffee-btn { border: 2px solid var(--ink); border-radius: 999px; color: var(--ink); background: var(--panel); }
 .coffee-btn:hover, .coffee-btn:focus-visible, .coffee-btn.on { background: var(--ink); color: var(--bg); }
 [data-theme="vibrant"] .coffee-btn { border-color: var(--accent); color: var(--accent); }
 [data-theme="vibrant"] .coffee-btn:hover, [data-theme="vibrant"] .coffee-btn:focus-visible, [data-theme="vibrant"] .coffee-btn.on { background: var(--accent); color: var(--on-accent); }
 .coffee-pop { position: absolute; top: calc(100% + var(--s2)); right: 0; z-index: 50; width: 260px; max-width: calc(100vw - 24px); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s2); }
 .coffee-pop p { margin: 0; color: var(--muted); font-size: var(--t-s); }
-.coffee-link { color: var(--ink); font-size: var(--t-s); word-break: break-all; }
-[data-theme="vibrant"] .coffee-link { color: var(--accent); }
-.coffee-go { align-self: flex-start; text-decoration: none; }
+.coffee-go { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.coffee-go a { text-decoration: none; }
 .live.connecting { background: var(--faint); box-shadow: 0 0 0 3px var(--line); }
 .menu-btn-phone { display: none; }
 
@@ -148,6 +149,7 @@ h2 .inline-confirm { font-weight: 400; font-size: var(--t-s); color: var(--ink);
 .side-project-row { position: relative; display: flex; align-items: center; }
 .side-project-row .side-link { padding-right: 30px; }
 .side-project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-not-watched { flex: none; font-size: 11px; color: var(--muted); border: 1px dashed var(--line); border-radius: 4px; padding: 0 4px; }
 /* A project's letter tile: says which project at a glance; pulses gently while the AI works on it. */
 .side-tile { flex: none; width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; letter-spacing: -.02em; background: var(--panel2); color: var(--ink); border: 1px solid var(--line-strong); }
 .side-project-link[aria-current="true"] .side-tile, .side-project-link:hover .side-tile { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -428,6 +430,7 @@ button.list-row:hover { background: var(--hover); }
 .hand.won-t-test .badge { color: var(--muted); }
 .hand.works .text, .hand.won-t-test .text { color: var(--muted); }
 .hand .note { font-size: var(--t-s); color: var(--muted); overflow-wrap: anywhere; }
+.hand .needs-you { margin: var(--s1, 4px) 0; font-size: var(--t-s); }
 .hand .by-ai { font-size: var(--t-s); color: var(--muted); border: 1px solid var(--border, currentColor); border-radius: 999px; padding: 0 var(--s2); }
 .hand .added { font-size: var(--t-s); color: var(--muted); }
 .hand .undo { margin-left: auto; }
@@ -490,6 +493,9 @@ button.list-row:hover { background: var(--hover); }
 .wishes li { animation: rise .18s ease-out backwards; transition: opacity .2s, background .2s; }
 .wishes .wish-tick { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--s2); cursor: pointer; }
 .wishes .wish-tick input { flex: none; cursor: pointer; }
+.wishes .wish-words { white-space: pre-wrap; }
+.wishes .wish-words.folded { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.wishes .wish-more { margin: var(--s1) 0 0 var(--s5); font-size: var(--t-s); }
 .wishes li.granted { opacity: .7; }
 .wishes li.granted .rule-text { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--muted); }
 .note-form { display: flex; flex-direction: column; gap: var(--s2); animation: rise .18s ease-out backwards; }
@@ -521,6 +527,7 @@ button.list-row:hover { background: var(--hover); }
 .option:hover { background: var(--hover); }
 .option input { margin-top: 4px; accent-color: var(--accent); }
 .option small { display: block; color: var(--muted); font-size: var(--t-s); }
+.presets { display: flex; flex-direction: column; margin-bottom: var(--s2); padding-bottom: var(--s2); border-bottom: 1px solid var(--line); }
 .goal-menu { position: fixed; z-index: 60; min-width: 190px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: var(--s1); display: flex; flex-direction: column; }
 .goal-menu button { text-align: left; background: none; border: none; border-radius: var(--r-s); padding: var(--s2) var(--s3); }
 .goal-menu button:hover, .goal-menu button:focus-visible { background: var(--hover); }
@@ -559,6 +566,9 @@ pre { font: var(--t-s)/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; b
   .shell { grid-template-columns: 1fr; }
   .sidebar { position: fixed; z-index: 30; top: 56px; bottom: 0; left: 0; width: min(300px, 86vw); transform: translateX(-100%); transition: transform .2s ease; box-shadow: var(--shadow); }
   .shell.side-open .sidebar { transform: none; }
+  /* closed, it casts no shadow onto the page's edge and its links can't be reached with Tab; hidden
+     only once it has slid away */
+  .shell:not(.side-open) .sidebar { box-shadow: none; visibility: hidden; transition: transform .26s var(--ease), visibility 0s .26s; }
   .shell.side-open .scrim { display: block; position: fixed; inset: 56px 0 0 0; z-index: 25; background: var(--bg); opacity: .6; }
   .menu-btn-phone { display: inline-flex; }
 }
@@ -571,7 +581,7 @@ pre { font: var(--t-s)/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; b
   .step-row { padding: var(--s3) var(--s1); }
   .step-detail { padding-left: calc(20px + var(--s3) + var(--s1)); }
 }
-@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sidebar, .shell:not(.side-open) .sidebar { transition: none; } }
 
 /* "Not now" beside a row on the home page */
 .list > li.with-action { display: flex; align-items: center; }
@@ -908,6 +918,14 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .update-command { font-weight: 700; word-break: break-all; }
 .update-actions { display: flex; align-items: center; gap: var(--s2); }
 /* the Settings page: a menu of its groups on the left on a wide window, everything stacked on a phone */
+.settings-menu-wrap { position: relative; }
+.settings-menu-shield { position: fixed; inset: 0; z-index: 39; }
+.settings-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: 300px; max-width: calc(100vw - 24px); display: grid; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: var(--s2); }
+.settings-menu button { display: block; text-align: left; border: none; border-left: 3px solid transparent; background: none; padding: 7px var(--s3); color: var(--ink); border-radius: 0 var(--r-s) var(--r-s) 0; }
+.settings-menu button small { display: block; color: var(--muted); font-size: var(--t-s); }
+.settings-menu button:hover { background: var(--hover); }
+.settings-menu button[aria-current="true"] { border-left-color: var(--ink); font-weight: 700; }
+[data-theme="vibrant"] .settings-menu button[aria-current="true"] { border-left-color: var(--accent); }
 .settings-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: var(--s6); margin-top: var(--s5); align-items: start; transition: grid-template-columns .2s var(--ease); }
 .settings-layout.folded { grid-template-columns: 40px minmax(0, 1fr); gap: var(--s4); }
 .settings-fold { justify-self: start; display: inline-flex; align-items: center; gap: var(--s1); width: auto; padding: 4px var(--s2); font-size: var(--t-s); color: var(--muted); }
@@ -1495,6 +1513,9 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .live-sessions li { display: flex; flex-direction: column; gap: 2px; padding-left: var(--s2); border-left: 2px solid var(--line); }
 .live-sessions li.working { border-left: var(--heavy); animation: pulse-edge 2.4s var(--ease) infinite; }
 .live-sessions .linkbtn { text-align: left; white-space: normal; }
+.live-sessions .app-card { margin: var(--s2) 0 0; padding: var(--s1) var(--s2); border: 1px solid var(--line); border-radius: var(--r-s); }
+.live-sessions .app-card summary { cursor: pointer; font-weight: 600; }
+.live-sessions .app-card p { margin: var(--s1) 0 0; white-space: normal; }
 .live-sessions .helpers { margin: var(--s2) 0 0; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 .live-sessions.over { border: var(--heavy); }
 .live-sessions .helpers.over { color: var(--ink); font-weight: 600; }
@@ -1786,3 +1807,46 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .bars.daily .bar-col .d { font-size: 11px; }
 /* a long number above the tallest bar must not make its column wider than the others (it widened and shifted that bar): centred on the bar, running over both sides */
 .bar-col .n { display: flex; justify-content: center; white-space: nowrap; }
+/* AI usage page: the limit warning is told apart by weight and border, not colour. */
+.usage-limit { margin: var(--s3) 0; padding: var(--s3) var(--s4); border: 2px solid var(--line-strong); border-radius: var(--r); font-weight: 500; }
+.usage-limit.near { border-width: 4px; font-weight: 600; }
+.usage-limit.over { border-width: 4px; border-style: double; font-weight: 700; }
+.usage .bar-col { grid-template-rows: 1fr; }
+.usage .list-row.static { grid-template-columns: minmax(0, 1fr) auto; }
+.list-row.static { cursor: default; }
+.list-row.static:hover { background: none; }
+
+/* Glossary: one entry per row, the name beside its description; a picture, when it has one, before the name. */
+.glossary-search { width: 100%; max-width: 480px; height: 36px; margin-top: var(--s4); padding: 0 var(--s3); border-radius: var(--r-s); border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font-size: var(--t-m); }
+.glossary-search:focus { outline: none; border-color: var(--accent); background: var(--panel); }
+.glossary-list { margin: 0; display: grid; gap: 0; }
+.glossary-entry { display: grid; grid-template-columns: minmax(150px, 14rem) 1fr; gap: var(--s4); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.glossary-entry dt { display: flex; align-items: center; gap: var(--s2); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.glossary-entry dd { margin: 0; color: var(--muted); }
+.glossary-pic { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel2); color: var(--ink); }
+.glossary-code { font: var(--t-s) ui-monospace, Consolas, monospace; font-weight: 600; }
+@media (max-width: 640px) { .glossary-entry { grid-template-columns: 1fr; gap: var(--s1); } }
+
+/* ---------- phones and touch screens: everything fits and is easy to tap ----------
+   Small text buttons keep their look but get a larger, invisible tap area around them (at least
+   32px tall), so the layout does not move. */
+@media (pointer: coarse), (max-width: 640px) {
+  :is(.linkbtn, .reset-section, .sort-head, .waits-chip a) { position: relative; }
+  :is(.linkbtn, .reset-section, .sort-head, .waits-chip a)::after { content: ""; position: absolute; inset: -8px -6px; }
+  .crumbs .crumb-link { padding-block: 8px; margin-block: -6px; }
+  details > summary { padding-block: 7px; }
+  .sort-head { padding-block: 8px; }
+  .ms-goals li { margin-block: 6px; }
+}
+@media (max-width: 640px) {
+  /* a row of choices wraps onto a second line instead of being cut off */
+  .choice { flex-wrap: wrap; gap: 1px; background: var(--line); }
+  .choice button { flex: 1 1 auto; }
+  .choice button + button { border-left: none; }
+}
+@media (max-width: 760px) {
+  /* the calendar's events are dots on a phone: a tap anywhere on a day opens that day */
+  .cal-cell { position: relative; }
+  .cal-cell .cal-date::after { content: ""; position: absolute; inset: 0; }
+  .cal-cell .cal-ev, .cal-cell .cal-more, .cal-time-grid:not(.one) .cal-slot .cal-ev { pointer-events: none; }
+}

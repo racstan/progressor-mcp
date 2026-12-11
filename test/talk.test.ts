@@ -622,6 +622,21 @@ describe("alternatives on the dashboard", () => {
   });
 });
 
+describe("looking at a project for phone notifications", () => {
+  it("reads the roadmap once, however many goals have no talk yet (it runs after every plan change)", () => {
+    for (let i = 0; i < 20; i++) agent.addGoal(`Goal ${i}`, [{ title: "One" }]);
+    let reads = 0;
+    const roadmap = page.roadmap.bind(page);
+    page.roadmap = () => {
+      reads++;
+      return roadmap();
+    };
+    const look = lookAtProject(page, "p", "P");
+    expect(look.goals.length).toBeGreaterThan(20);
+    expect(reads).toBe(1);
+  });
+});
+
 describe("alternatives for phone notifications", () => {
   it("are looked at apart from plain questions, until the Developer picks", () => {
     const look = () => lookAtProject(page, "p", "P").goals.find((g) => g.id === "dark-mode")!;

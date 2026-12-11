@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import {
@@ -30,14 +30,18 @@ import {
   newPlanFile,
   parsePlanFile,
 } from "./planFile.js";
+import { type Sharing, gitignoreFor, sharingOf } from "./sharing.js";
+import { ARCHIVE_DIR, type ArchivedGoal, archiveFileName, formatArchive, isArchiveFile, parseArchive, withGoal } from "./archive.js";
 import { pause, sweepTempFiles, withLock, withLockAsync } from "./lock.js";
+import { BACKUPS_DIR, FORMAT_FILE, PLAN_FORMAT, formatNote, upgradePlan } from "./planFormat.js";
 import { HISTORY_DIR, type HistoryItem, type HistorySettings, entryChanges, listHistory, recordEntry, restorePlan, tracked } from "./history.js";
 import { SETTINGS_DEFAULTS } from "./settings.js";
 import { type MarkdownDoc, findSection, parseMarkdown } from "./markdown.js";
 import { gitBranches, orphanWarnings } from "./helperWork.js";
 import type { GlobalRule } from "./globalRules.js";
 import { selectToClose } from "./backlog.js";
-import { type GitFacts, type GitRange, realGit } from "./gitFacts.js";
+import { overdueForAI } from "./untried.js";
+import { type GitFacts, type GitRange, type GitSnapshot, realGit } from "./gitFacts.js";
 import type { LiveSession } from "./liveSessions.js";
 import { type CiDeps, kickCiRefresh, readCiCache } from "./ci.js";
 import { type Report, listReports, readReport } from "./reports.js";
@@ -50,7 +54,7 @@ import { unsafeRoot } from "./root.js";
 import { type Routine, dueRoutines, formatEvery, nextAfter, nextDue, parseEvery, splitStep } from "./routines.js";
 import { formatDuration, parseDuration } from "./estimate.js";
 import { type Readiness, readiness } from "./readiness.js";
-import { COST_DIR, COST_FILE, type CostBook, type CostFallback, collectChat, pastActivity, pastDaily, readBook, writeBook } from "./cost.js";
+import { COST_DIR, COST_FILE, type CostBook, type CostFallback, chatHasNews, collectChat, pastActivity, pastDaily, pruneBook, readBook, writeBook } from "./cost.js";
 import { type Claim, type Goal, GOAL_BUNDLES, GOAL_FOR_LAUNCH, GOAL_FROM_ROUTINE, GOAL_RELEASE, GOAL_WAITS_ON, GOALS, IDEAS, type Idea, ROADMAP_REF, STANDING_INSTRUCTIONS, Roadmap, type StandingInstruction, helperLimit, ruleLimit } from "./roadmap.js";
 import { type Actor, type DateScope, stampDates } from "./dates.js";
 import { type Schedule, computeSchedule, helperCount } from "./schedule.js";
@@ -106,7 +110,7 @@ export interface ProjectOptions {
    * The Session a running Progressor process has announced (see servers.ts), when it is known; a
    * Claim whose pid now runs another Session is stale, because the pid was reused.
    */
-  sessionOf?: (pid: number) => string | undefined;
+  sessionOf?: SessionOf;
   /**
    * Whether reading the status clears Claims whose Session has ended (on by default). Off for
    * readers that are not a Session, such as the dashboard, which only shows what is in the files.
@@ -132,6 +136,8 @@ export interface ProjectOptions {
   history?: (root: string) => HistorySettings;
   /** How long a claim whose Session can't be told apart from a reused process lasts with no change (Settings › Claims). */
   claims?: (root: string) => { idleHours: number };
+  /** Whether and when finished goals move to the archive (Settings › Archive); on after 30 days unless set. */
+  archive?: (root: string) => { enabled: boolean; afterDays: number };
 }
 
 /** What going back in the plan's history did (Project.restoreHistory). */
@@ -376,7 +382,7 @@ export function claimMayBeLive(
   claim: Claim,
   options: {
     isAlive: (pid: number) => boolean;
-    sessionOf?: (pid: number) => string | undefined;
+    sessionOf?: SessionOf;
     self?: SessionIdentity;
     /** When the claimed Goal's plan last changed, and the time now: see CLAIM_IDLE_MS. */
     lastActive?: number;
@@ -393,15 +399,72 @@ export function claimMayBeLive(
   if (claim.host !== undefined && claim.host !== (options.host ?? hostName())) {
     return !(options.lastActive !== undefined && options.now !== undefined && options.now - options.lastActive > (options.idleMs ?? CLAIM_IDLE_MS));
   }
-  if (options.self && claim.pid === options.self.pid) return claim.session === options.self.id;
+  if (options.self && claim.pid === options.self.pid) {
+    if (claim.session === options.self.id) return true;
+    // a process that serves several chats over HTTP (mcpSessions.ts) says which of its Sessions are live
+    const here = options.sessionOf?.(claim.pid);
+    return Array.isArray(here) && here.includes(claim.session);
+  }
   if (!options.isAlive(claim.pid)) return false;
   const running = options.sessionOf?.(claim.pid);
-  if (running !== undefined) return running === claim.session;
+  if (running !== undefined) return Array.isArray(running) ? running.includes(claim.session) : running === claim.session;
   // Some process has that number, but nothing says it is this Session: the number may have been
   // reused after the chat closed. A claim on a plan nobody has changed for a day is taken as ended.
   if (options.lastActive !== undefined && options.now !== undefined && options.now - options.lastActive > (options.idleMs ?? CLAIM_IDLE_MS)) return false;
   return true;
 }
+
+/**
+ * Each plan file's text as last read, kept until its size or modified time changes: the dashboard reads
+ * the same plan files on every request, and a stat is much cheaper than a read. A change by another
+ * process changes the modified time, so it shows at once. One store for the whole process, so the
+ * dashboard's reader and every chat's Session in the shared process (memory rule s11) keep one copy
+ * of a file, and only the most recently used files up to TEXT_KEEP_CHARS.
+ */
+const keptTexts = new Map<string, { mtimeMs: number; size: number; text: string }>();
+let keptChars = 0;
+/** About 8 MB of text: every plan file of the projects in use, while those of the others are read again. */
+export const TEXT_KEEP_CHARS = 4_000_000;
+
+function forget(path: string): void {
+  const kept = keptTexts.get(path);
+  if (!kept) return;
+  keptTexts.delete(path);
+  keptChars -= kept.text.length;
+}
+
+/** A file's text through the store; undefined when there is no file. */
+export function readKept(path: string): string | undefined {
+  const st = statSync(path, { throwIfNoEntry: false });
+  if (!st) {
+    forget(path);
+    return undefined;
+  }
+  // Something that is not a file (a folder where the plan should be) fails to read, as it always did.
+  if (!st.isFile()) return readFileSync(path, "utf8");
+  const kept = keptTexts.get(path);
+  if (kept && kept.mtimeMs === st.mtimeMs && kept.size === st.size) {
+    // most recently used last
+    keptTexts.delete(path);
+    keptTexts.set(path, kept);
+    return kept.text;
+  }
+  forget(path);
+  const text = readFileSync(path, "utf8");
+  keptTexts.set(path, { mtimeMs: st.mtimeMs, size: st.size, text });
+  keptChars += text.length;
+  for (const [oldest] of keptTexts) {
+    if (keptChars <= TEXT_KEEP_CHARS || oldest === path) break;
+    forget(oldest);
+  }
+  return text;
+}
+
+/** How many characters the store keeps now, for tests. */
+export const keptTextChars = (): number => keptChars;
+
+/** The Session (or, for a process serving chats over HTTP, the Sessions) a process runs, when known. */
+export type SessionOf = (pid: number) => string | readonly string[] | undefined;
 
 /** The claim's session for a Goal handed to whichever chat starts next (Project.handGoal). */
 export const HANDED_TO_NEXT = "next";
@@ -442,7 +505,7 @@ export class Project {
   /** This computer's name, recorded on claims and used to judge them (see claimMayBeLive). */
   readonly host: string;
   private readonly isAlive: (pid: number) => boolean;
-  private readonly sessionOf: ((pid: number) => string | undefined) | undefined;
+  private readonly sessionOf: SessionOf | undefined;
   private readonly tidy: boolean;
   readonly now: () => Date;
   /** Who the dates on the plan say made a change (see ProjectOptions.actor). */
@@ -455,9 +518,13 @@ export class Project {
   /** The history settings for this project (see ProjectOptions.history); read when a change is recorded. */
   history: (root: string) => HistorySettings;
   claims: (root: string) => { idleHours: number };
+  archive: (root: string) => { enabled: boolean; afterDays: number };
+  /** Each archive file's goals as last parsed, so looking up many goals reads each file once. */
+  private archiveParsed = new Map<string, { text: string; goals: ArchivedGoal[] }>();
   /** While a transaction runs: what it is, and each plan file's text before its first write in it. */
   private journal: { label: string; files: Map<string, string | null> } | undefined;
   private swept = false;
+  private upgraded = false;
 
   constructor(options: ProjectOptions) {
     this.folder = options.root;
@@ -475,6 +542,7 @@ export class Project {
     this.git = options.git ?? realGit;
     this.history = options.history ?? (() => SETTINGS_DEFAULTS.history);
     this.claims = options.claims ?? (() => SETTINGS_DEFAULTS.claims);
+    this.archive = options.archive ?? (() => ({ enabled: true, afterDays: 30 }));
   }
 
   /**
@@ -526,21 +594,8 @@ export class Project {
    * the same plan files on every request, and a stat is much cheaper than a read. A change by another
    * process changes the modified time, so it shows at once.
    */
-  private readonly texts = new Map<string, { mtimeMs: number; size: number; text: string }>();
-
   private readText(path: string): string | undefined {
-    const st = statSync(path, { throwIfNoEntry: false });
-    if (!st) {
-      this.texts.delete(path);
-      return undefined;
-    }
-    // Something that is not a file (a folder where the plan should be) fails to read, as it always did.
-    if (!st.isFile()) return readFileSync(path, "utf8");
-    const kept = this.texts.get(path);
-    if (kept && kept.mtimeMs === st.mtimeMs && kept.size === st.size) return kept.text;
-    const text = readFileSync(path, "utf8");
-    this.texts.set(path, { mtimeMs: st.mtimeMs, size: st.size, text });
-    return text;
+    return readKept(path);
   }
 
   // --- history -------------------------------------------------------------
@@ -593,6 +648,25 @@ export class Project {
         this.journal = undefined;
       }
     }
+  }
+
+  /**
+   * Before the plan's first write in this Session: runs the plan format's upgrade steps (planFormat.ts),
+   * keeping their backups out of git. Every write refuses a plan written by a newer Progressor.
+   */
+  private upgradeFormat(): void {
+    const dir = join(this.root, PROGRESSOR_DIR);
+    const note = formatNote(dir);
+    if (note) throw new Error(note);
+    if (this.upgraded) return;
+    this.upgraded = true;
+    const done = upgradePlan(dir, { now: this.now() });
+    if (done.backup) this.ignoreLocal(BACKUPS_DIR, "Copies of the plan from before a Progressor update changed it stay on this computer");
+  }
+
+  /** A warning for the AI when the plan was written by a newer Progressor, else undefined. */
+  formatNote(): string | undefined {
+    return formatNote(join(this.root, PROGRESSOR_DIR));
   }
 
   /** Once per Session: removes half-written `.pid.tmp` saves left by a process that was killed mid-save. */
@@ -778,7 +852,8 @@ export class Project {
     if (this.from && !existsSync(join(this.root, PROGRESSOR_DIR)))
       throw new Error(`${this.root} has no Progressor plan, and a plan is never started from another project.`);
     const starting = !existsSync(join(this.root, PROGRESSOR_DIR));
-    if (starting) {
+    // The home folder's .progressor is Progressor's own folder (the project list), never a plan.
+    if (starting || resolve(this.root) === resolve(homedir())) {
       const why = this.unsafe(this.root);
       if (why)
         throw new Error(
@@ -786,9 +861,14 @@ export class Project {
             "Open the project's folder in the app, or set PROGRESSOR_ROOT to it in Progressor's MCP settings, then try again.",
         );
     }
+    if (!starting) this.upgradeFormat();
     this.journalBefore(path);
     mkdirSync(dirname(path), { recursive: true });
-    if (starting) writeFileSync(join(this.root, PROGRESSOR_DIR, ".gitignore"), PRIVATE_GITIGNORE);
+    if (starting) {
+      writeFileSync(join(this.root, PROGRESSOR_DIR, ".gitignore"), PRIVATE_GITIGNORE);
+      writeFileSync(join(this.root, PROGRESSOR_DIR, FORMAT_FILE), `Progressor plan format: ${PLAN_FORMAT}
+`);
+    }
     const tmp = `${path}.${process.pid}.tmp`;
     try {
       writeFileSync(tmp, text);
@@ -834,7 +914,7 @@ export class Project {
     for (const g of roadmap.goals) {
       if (g.status !== "paused") continue;
       try {
-        const text = this.readText(this.path("goals", `${g.id}.md`));
+        const text = this.readText(this.path("goals", `${g.id}.md`)) ?? this.archivedEntry(g.id)?.goal.text;
         if (text === undefined) continue;
         const plan = new PlanFile(g.id, parseMarkdown(text));
         if (plan.tasks.length === 0 || plan.openDetour || !plan.tasks.every((t) => FINISHED.includes(t.status))) continue;
@@ -847,7 +927,7 @@ export class Project {
   }
 
   plan(goalId: string): PlanFile {
-    const text = this.readText(this.path("goals", `${goalId}.md`));
+    const text = this.readText(this.path("goals", `${goalId}.md`)) ?? this.archivedEntry(goalId)?.goal.text;
     let plan: PlanFile;
     if (text !== undefined) {
       const doc = parseMarkdown(text);
@@ -868,10 +948,10 @@ export class Project {
    * apart from the Plan File, because the Plan Files are usually committed and what people type to
    * their AI should not end up in git. Read with the same parser; it has no Tasks.
    */
-  talk(goalId: string): PlanFile {
+  talk(goalId: string, goalTitle?: string): PlanFile {
     const text = this.readText(this.path(TALK_DIR, `${goalId}.md`));
-    // The roadmap is read for the title only when there is no talk file yet.
-    const title = () => (goalId === PROJECT_TALK ? "The whole project" : (this.roadmap().goal(goalId)?.title ?? goalId));
+    // The roadmap is read for the title only when there is no talk file yet, and the caller didn't give it.
+    const title = () => (goalId === PROJECT_TALK ? "The whole project" : (goalTitle ?? this.roadmap().goal(goalId)?.title ?? goalId));
     const talk = parsePlanFile(text ?? `# ${title()}: talk with the Developer\n`, goalId);
     talk.now = this.now;
     return talk;
@@ -1009,6 +1089,9 @@ export class Project {
       let pastDays: Record<string, number> | undefined;
       try {
         const old = this.costBook();
+        // Nothing new since the last message (say, the prompt right after a reply's Stop hook): no lock
+        // and no write, so the dashboard has nothing to refresh either.
+        if (old.active && old.daily && !chatHasNews(old, transcript)) return;
         past = pastActivity(old);
         pastDays = pastDaily(old);
       } catch {
@@ -1018,10 +1101,13 @@ export class Project {
         this.root,
         () => {
           const book = this.costBook();
+          const before = JSON.stringify(book);
           book.active ??= past ?? [];
           book.daily ??= pastDays ?? {};
           collectChat(book, transcript, fallback);
-          writeBook(this.path(COST_DIR, COST_FILE), book);
+          pruneBook(book, this.now().getTime());
+          // Another hook may have read the same lines first.
+          if (JSON.stringify(book) !== before) writeBook(this.path(COST_DIR, COST_FILE), book);
           this.ignoreLocal(COST_DIR, "How many tokens each goal used, counted on this computer");
         },
         { timeoutMs: 1000 },
@@ -1029,6 +1115,23 @@ export class Project {
     } catch {
       // a busy plan skips this count; the next message reads the same lines
     }
+  }
+
+  /** Whether the plan is kept on this computer (private) or in git for the team (shared); see sharing.ts. */
+  sharing(): Sharing {
+    return sharingOf(this.readText(this.path(".gitignore")));
+  }
+
+  /** Switches the plan between private and shared by rewriting `.progressor/.gitignore`; never starts a plan. */
+  setSharing(want: Sharing): Sharing {
+    if (!existsSync(join(this.root, PROGRESSOR_DIR))) throw new Error(`${this.root} has no plan yet, so there is nothing to share. Plan a Goal first.`);
+    return this.transaction(want === "shared" ? "Share the plan" : "Keep the plan private", () => {
+      const file = this.path(".gitignore");
+      const now = this.readText(file);
+      const text = gitignoreFor(want, now);
+      if (text !== now) this.writeText(file, text);
+      return want;
+    });
   }
 
   /** Makes sure `.progressor/.gitignore` keeps a folder out of git (each added once, to whatever is there). */
@@ -1175,9 +1278,108 @@ export class Project {
     }
   }
 
+  // --- archive (archive.ts) -------------------------------------------------
+
+  /** The archive files, oldest year first. */
+  private archiveFiles(): string[] {
+    try {
+      return readdirSync(this.path(ARCHIVE_DIR)).filter(isArchiveFile).sort();
+    } catch {
+      return []; // no archive yet
+    }
+  }
+
+  private archiveGoals(file: string): ArchivedGoal[] {
+    const path = this.path(ARCHIVE_DIR, file);
+    const text = this.readText(path);
+    if (text === undefined) return [];
+    const kept = this.archiveParsed.get(path);
+    if (kept?.text === text) return kept.goals;
+    const goals = parseArchive(text);
+    this.archiveParsed.set(path, { text, goals });
+    return goals;
+  }
+
+  private archivedEntry(goalId: string): { file: string; goal: ArchivedGoal } | undefined {
+    for (const file of this.archiveFiles()) {
+      const goal = this.archiveGoals(file).find((g) => g.id === goalId);
+      if (goal) return { file, goal };
+    }
+    return undefined;
+  }
+
+  /** Takes a goal out of its archive file (the file goes when it is empty); true when it was there. */
+  private removeFromArchive(goalId: string): boolean {
+    const found = this.archivedEntry(goalId);
+    if (!found) return false;
+    const path = this.path(ARCHIVE_DIR, found.file);
+    const rest = this.archiveGoals(found.file).filter((g) => g.id !== goalId);
+    if (rest.length === 0) rmSync(path, { force: true });
+    else this.writeText(path, formatArchive(Number(found.file.slice(0, 4)), rest));
+    this.archiveParsed.delete(path);
+    return true;
+  }
+
+  /** The goals whose plan files are in the archive, with the year file each is in. */
+  archivedGoals(): { id: string; year: number; archivedAt: string }[] {
+    return this.archiveFiles().flatMap((file) => this.archiveGoals(file).map((g) => ({ id: g.id, year: Number(file.slice(0, 4)), archivedAt: g.archivedAt })));
+  }
+
+  /** Puts an archived goal's plan file back into goals/; false when it was not archived. */
+  unarchiveGoal(goalId: string): boolean {
+    return this.transaction("unarchive", () => {
+      const found = this.archivedEntry(goalId);
+      if (!found) return false;
+      const file = this.path("goals", `${goalId}.md`);
+      if (!existsSync(file)) this.writeText(file, found.goal.text);
+      this.removeFromArchive(goalId);
+      return true;
+    });
+  }
+
+  /**
+   * Moves the plan files of goals finished more than `afterDays` ago (30 unless given) into the
+   * archive, and returns their IDs. A goal still held, with a step open, a side trip open or a hand
+   * test unmarked stays. Safe to run any time; the Roadmap line stays, so nothing else changes.
+   */
+  archiveFinished(options: { afterDays?: number } = {}): string[] {
+    const afterDays = options.afterDays ?? this.archive(this.root).afterDays;
+    const cutoff = this.now().getTime() - afterDays * 86_400_000;
+    const moved: string[] = [];
+    return this.transaction("archive", () => {
+      const roadmap = this.roadmap();
+      for (const g of roadmap.goals) {
+        if (g.status !== "done" || g.claim) continue;
+        const file = this.path("goals", `${g.id}.md`);
+        const text = this.readText(file);
+        if (text === undefined) continue;
+        let plan: PlanFile;
+        try {
+          plan = new PlanFile(g.id, parseMarkdown(text));
+        } catch {
+          continue;
+        }
+        if (plan.tasks.length === 0 || plan.openDetour || !plan.tasks.every((t) => FINISHED.includes(t.status)) || plan.handTests.some((h) => h.result === "pending")) continue;
+        const times = plan.tasks.flatMap((t) => (t.finishedAt ? [Date.parse(t.finishedAt)] : [])).filter(Number.isFinite);
+        const finished = times.length > 0 ? Math.max(...times) : g.updated?.at ? Date.parse(g.updated.at) : NaN;
+        if (!Number.isFinite(finished) || finished > cutoff) continue;
+        const year = new Date(finished).getUTCFullYear();
+        const archive = this.path(ARCHIVE_DIR, archiveFileName(year));
+        const goals = withGoal(this.archiveGoals(archiveFileName(year)), { id: g.id, archivedAt: this.now().toISOString(), text });
+        this.writeText(archive, formatArchive(year, goals));
+        this.journalBefore(file);
+        rmSync(file, { force: true });
+        moved.push(g.id);
+      }
+      return moved;
+    });
+  }
+
   private savePlan(plan: PlanFile): void {
     plan.assignMissingIds();
     const file = this.path("goals", `${plan.goalId}.md`);
+    // a change to an archived goal brings it back into goals/ (the live file wins from now on)
+    if (!existsSync(file)) this.removeFromArchive(plan.goalId);
     this.writeText(file, stampDates(plan.toString(), this.readText(file), PLAN_DATES, this.now(), this.actor));
   }
 
@@ -1295,7 +1497,7 @@ export class Project {
    * The locks on shared resources (see resources.ts). A reader that is not a Session (the
    * dashboard) has no `self`, so a lock held by this very process still shows as held.
    */
-  resources(sessionOf: ((pid: number) => string | undefined) | undefined = this.sessionOf): ResourceLocks {
+  resources(sessionOf: SessionOf | undefined = this.sessionOf): ResourceLocks {
     const self = this.tidy ? this.session : undefined;
     return new ResourceLocks({
       root: this.root,
@@ -1829,15 +2031,26 @@ export class Project {
       const held = this.claimedGoals();
       if (held.length === 0) return undefined;
       const at = this.now().getTime();
-      if (at - this.lastGitSync < GIT_SYNC_EVERY_MS && at >= this.lastGitSync) return undefined;
-      this.lastGitSync = at;
+      const due = !(at - this.lastGitSync < GIT_SYNC_EVERY_MS && at >= this.lastGitSync);
+      const fresh = this.gitLook !== undefined;
+      if (!due && !fresh) return undefined;
+      if (due) this.lastGitSync = at;
       const said: string[] = [];
       const goals = held.map((goal) => {
         const steps = this.plan(goal.id).tasks.flatMap((t) => (t.id ? [{ id: t.id, status: t.status, helper: t.helper, startedAt: t.startedAt, commits: t.commits, branch: t.branch, finishedAt: t.finishedAt }] : []));
         return { goal, steps, open: steps.filter((s) => !FINISHED.includes(s.status)) };
       });
       if (goals.every((g) => g.open.length === 0)) return undefined;
-      const known = this.git.branches?.(this.root);
+      // A git that can look in the background (the real one) is never asked inside a tool call, which
+      // holds the plan's lock: a look is started now, and the next call acts on what it found.
+      let view: GitSnapshot | undefined;
+      if (this.git.snapshot) {
+        if (due) this.lookAtGit((all) => [...new Set(goals.flatMap((g) => g.open.flatMap((s) => linkedBranch(s, all) ?? [])))]);
+        if (!this.gitLook) return undefined;
+        view = this.gitLook;
+        this.gitLook = undefined; // acted on once, then dropped: nothing is kept between looks
+      }
+      const known = view ? view.branches : this.git.branches?.(this.root);
       const branches = known ? [...known.exists] : [];
       // Pull requests: what is already kept, and a refresh started in the background for next time.
       const source = this.pullRequests;
@@ -1859,12 +2072,12 @@ export class Project {
           if (!b || facts[b]) continue;
           const exists = known!.exists.has(b);
           const merged = exists && known!.merged.has(b);
-          const ahead = exists && !merged ? (this.git.ahead?.(this.root, b) ?? []) : [];
+          const ahead = exists && !merged ? ((view ? view.ahead[b] : this.git.ahead?.(this.root, b)) ?? []) : [];
           if (ahead.length > 0) this.aheadSeen.set(b, ahead);
           facts[b] = { exists, merged, ahead };
           // Merged with nothing seen ahead (nobody called Progressor while the helper worked): find the merge commit.
           if (merged && !this.aheadSeen.get(b)?.length) {
-            const found = this.git.mergedInto?.(this.root, b);
+            const found = view ? view.mergedInto[b] : this.git.mergedInto?.(this.root, b);
             if (found) facts[b]!.mergedInto = found;
           }
         }
@@ -1896,6 +2109,23 @@ export class Project {
     } catch {
       return undefined;
     }
+  }
+
+  /** The look at git taken in the background (syncWithGit) and not acted on yet. */
+  private gitLook: GitSnapshot | undefined;
+  private gitLooking = false;
+
+  /** Starts a look at git in the background (GitFacts.snapshot), one at a time; a failed look is just not there. */
+  private lookAtGit(wanted: (branches: string[]) => string[]): void {
+    if (this.gitLooking || !this.git.snapshot) return;
+    this.gitLooking = true;
+    this.git
+      .snapshot(this.root, wanted)
+      .then((snapshot) => {
+        if (snapshot) this.gitLook = snapshot;
+      })
+      .catch(() => undefined)
+      .finally(() => (this.gitLooking = false));
   }
 
   /** Where this chat finds pull requests for its steps (syncWithGit); set once by the server. */
@@ -2248,9 +2478,32 @@ export class Project {
     return plan.handTest(id)!;
   }
 
+  /**
+   * Marks a hand test as needing the Developer (their real accounts, another computer, a phone), or
+   * takes that off. Like a mark, it needs no Claim and works on any Goal that is not dropped.
+   */
+  setHandTestNeedsDeveloper(goalId: string, id: string, on: boolean): HandTest {
+    const goal = this.roadmap().goal(goalId);
+    if (!goal) throw new Error(`No Goal ${goalId} on the Roadmap.`);
+    if (goal.status === "dropped") throw new Error(`Goal ${goalId} is dropped; its hand tests cannot be changed.`);
+    const plan = this.plan(goalId);
+    plan.assignMissingIds();
+    if (!plan.handTest(id)) throw new Error(`No hand test ${id} in Goal ${goalId}.`);
+    plan.setHandTestNeedsDeveloper(id, on);
+    this.markItems(plan, [id]);
+    this.savePlan(plan);
+    return plan.handTest(id)!;
+  }
+
+  /** Untried hand tests the AI should try itself: waiting more than `afterDays`, not needing the Developer, oldest first. */
+  overdueHandTests(afterDays: number): { goal: string; id: string; text: string; at?: string; needsDeveloper: boolean }[] {
+    const flat = this.untriedBacklog().flatMap((g) => g.tests.map((t) => ({ goal: g.id, ...t })));
+    return overdueForAI(flat, afterDays, this.now());
+  }
+
   /** Every goal that still has things to try by hand, with each untried thing, for the backlog view. Dropped goals are left out. */
-  untriedBacklog(): { id: string; title: string; status: string; tests: { id: string; text: string; at?: string }[] }[] {
-    const out: { id: string; title: string; status: string; tests: { id: string; text: string; at?: string }[] }[] = [];
+  untriedBacklog(): { id: string; title: string; status: string; tests: { id: string; text: string; at?: string; needsDeveloper: boolean }[] }[] {
+    const out: { id: string; title: string; status: string; tests: { id: string; text: string; at?: string; needsDeveloper: boolean }[] }[] = [];
     for (const g of this.roadmap().goals) {
       if (g.status === "dropped") continue;
       let plan: PlanFile;
@@ -2259,7 +2512,7 @@ export class Project {
       } catch {
         continue;
       }
-      const tests = plan.handTests.filter((h) => h.result === "pending" && h.id).map((h) => ({ id: h.id!, text: h.text, ...(h.added?.at ? { at: h.added.at } : {}) }));
+      const tests = plan.handTests.filter((h) => h.result === "pending" && h.id).map((h) => ({ id: h.id!, text: h.text, ...(h.added?.at ? { at: h.added.at } : {}), needsDeveloper: h.needsDeveloper === true }));
       if (tests.length > 0) out.push({ id: g.id, title: g.title, status: g.status, tests });
     }
     return out;

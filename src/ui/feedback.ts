@@ -1,6 +1,10 @@
 /** Where Progressor's issues live; the Help panel links here. */
 /** The Developer's Buy Me a Coffee page: the top bar's button and Settings. */
 export const SUPPORT_URL = "https://buymeacoffee.com/rachitasthana";
+/** The Developer's GitHub Sponsors page, beside Buy Me a Coffee. */
+export const SPONSORS_URL = "https://github.com/sponsors/racstan";
+/** Where a business asks for a commercial licence (LICENSE.md). */
+export const COMMERCIAL_URL = "https://github.com/racstan/progressor-mcp/issues/new?template=commercial_license.yml";
 /** Progressor's GitHub page (README and features); the Help panel links here. */
 export const REPO_URL = "https://github.com/racstan/progressor-mcp";
 export const ISSUES_URL = `${REPO_URL}/issues`;

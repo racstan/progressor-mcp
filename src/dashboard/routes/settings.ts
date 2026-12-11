@@ -2,7 +2,8 @@
 //   GET  /api/settings?project=<id>             the settings in effect (for that project, if named)
 //   POST /api/settings        {section, values, project?}   change one section
 //   POST /api/settings/reset  {section?, project?}          back to the defaults
-import { SETTINGS_SECTIONS, maskSecrets, readOwnSettings, readSettings, resetSettings, writeSettings } from "../../settings.js";
+//   GET  /api/settings/problem                    {problem}: the settings file can't be read (or null)
+import { SETTINGS_SECTIONS, maskSecrets, readOwnSettings, readStoredSettings, resetSettings, settingsProblem, writeSettings } from "../../settings.js";
 import type { FeatureRoute, RouteContext } from "../routes.js";
 import { isFromNetwork } from "../respond.js";
 
@@ -23,14 +24,27 @@ function projectRoot(ctx: RouteContext, id: unknown): string | undefined {
 }
 
 export function view(ctx: RouteContext, root: string | undefined) {
-  const { settings, secretsSet } = maskSecrets(readSettings(ctx.settingsFile, root));
-  return { sections: SETTINGS_SECTIONS, settings, secretsSet, project: root ? readOwnSettings(ctx.settingsFile, root) : undefined };
+  const { settings, secretsSet } = maskSecrets(readStoredSettings(ctx.settingsFile, root));
+  return {
+    sections: SETTINGS_SECTIONS,
+    settings,
+    secretsSet,
+    project: root ? readOwnSettings(ctx.settingsFile, root) : undefined,
+    problem: settingsProblem(ctx.settingsFile) ?? null,
+  };
 }
 
 /** What GET /api/settings answers. */
 export type SettingsView = ReturnType<typeof view>;
 
 export const settingsRoutes: FeatureRoute[] = [
+  {
+    method: "GET",
+    pattern: /^\/api\/settings\/problem$/,
+    handle(ctx) {
+      ctx.json(200, { problem: settingsProblem(ctx.settingsFile) ?? null });
+    },
+  },
   {
     method: "GET",
     pattern: /^\/api\/settings$/,

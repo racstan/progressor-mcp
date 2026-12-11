@@ -25,9 +25,10 @@ function projectWith(title: string, sessionId: string): Project {
 
 async function start(
   project: Project | undefined,
-  options: { port?: number; uiDir?: string; editor?: string; workspace?: string } = {},
+  options: { port?: number; uiDir?: string; editor?: string; workspace?: string; pollMs?: number } = {},
 ): Promise<Dashboard> {
-  const d = await startDashboard({ project, registryFile: registry, port: options.port ?? freePort(), ...options });
+  // A project not in use is checked every POLL_MS (10 s); these tests wait on such checks, so check often.
+  const d = await startDashboard({ project, registryFile: registry, port: options.port ?? freePort(), pollMs: 200, ...options });
   open.push(d);
   return d;
 }
@@ -242,7 +243,7 @@ describe("one dashboard for every project", () => {
 
   it("tells the page which editor opens files", async () => {
     const d = await start(agent, { editor: "cursor" });
-    expect((await get(d, "/api/info")).body).toMatchObject({ app: "progressor", hub: 10, editor: "cursor" });
+    expect((await get(d, "/api/info")).body).toMatchObject({ app: "progressor", hub: 11, editor: "cursor", mcp: "/mcp" });
   });
 
   it("serves the project's statistics", async () => {
@@ -721,6 +722,22 @@ describe("settings", () => {
     expect((await get(d, "/api/settings")).body.settings.history.keepDays).toBe(7);
     expect((await settingsPost(d, "/api/settings/reset", {})).status).toBe(200);
     expect((await get(d, "/api/settings")).body.settings.history.keepDays).toBe(30);
+  });
+
+  it("warns about a settings file that can't be read, refuses to save over it, and lets a full reset replace it", async () => {
+    const d = await start(agent);
+    expect((await get(d, "/api/settings/problem")).body).toEqual({ problem: null });
+    writeFileSync(settingsFile(), "{ broken");
+    const { problem } = (await get(d, "/api/settings/problem")).body;
+    expect(problem.backup).toBe(`${settingsFile()}.broken`);
+    expect((await get(d, "/api/settings")).body.problem.backup).toBe(`${settingsFile()}.broken`);
+    const refused = await settingsPost(d, "/api/settings", { section: "history", values: { keepDays: 7 } });
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toMatch(/can't be read/);
+    expect(readFileSync(settingsFile(), "utf8")).toBe("{ broken");
+    expect((await settingsPost(d, "/api/settings/reset", {})).status).toBe(200);
+    expect((await get(d, "/api/settings/problem")).body).toEqual({ problem: null });
+    expect(readFileSync(`${settingsFile()}.broken`, "utf8")).toBe("{ broken");
   });
 
   it("keeps one project's own settings apart, and never shows a secret", async () => {

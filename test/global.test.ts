@@ -1,6 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Dashboard, startDashboard } from "../src/dashboard/http.js";
@@ -134,6 +134,19 @@ describe("what the AI is given", () => {
     expect(at("- HARD RULE g2: Never push without asking")).toBeLessThan(at("- g1 Prefer small commits"));
     expect(at("About this computer (for everything):\nI use Windows.")).toBeGreaterThan(at("- g1 Prefer small commits"));
     expect(at("Standing Instructions:\n- s1 Write tests first")).toBeGreaterThan(at("I use Windows."));
+  });
+
+  it("get_status carries the notice of a change once, to a project with a live chat", async () => {
+    const servers = join(registry, "..", "servers");
+    mkdirSync(servers, { recursive: true });
+    const beat = new Date().toISOString();
+    writeFileSync(
+      join(servers, `${process.pid}.json`),
+      JSON.stringify({ pid: process.pid, kind: "session", root: project.root, session: "s-a", version: "9.9.9", startedAt: beat, beatAt: beat }),
+    );
+    addGlobalRule(file, "Prefer small commits");
+    expect((await call("get_status")).text).toContain('The rules for everything changed: added g1 "Prefer small commits"');
+    expect((await call("get_status")).text).not.toContain("The rules for everything changed");
   });
 
   it("get_status says nothing of them when there are none", async () => {

@@ -22,3 +22,12 @@ describe("the Settings page's sections", () => {
     expect(groupSections([{ id: "a", group: "look" }]).map((g) => g.id)).toEqual(["look"]);
   });
 });
+
+describe("one Settings page per group", () => {
+  it("has a Features page and an About page after the groups, each with its own address", async () => {
+    const { settingsPages, SETTINGS_ABOUT } = await import("../src/ui/settings/groups.js");
+    const ids = settingsPages(SETTINGS_SECTIONS).map((p) => p.id);
+    expect(ids).toEqual(["look", "notifications", "devices", "plan", "features", "records", "advanced", SETTINGS_ABOUT.id]);
+    expect(SETTINGS_SECTIONS.find((s) => s.id === "features")!.group).toBe("features");
+  });
+});

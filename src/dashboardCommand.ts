@@ -3,11 +3,11 @@
 import { spawn } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { VERSION, startDashboard } from "./dashboard/http.js";
 import { forgetWorkspace, listWorkspaces, projectEntry } from "./dashboard/registry.js";
 import { findProjects } from "./dashboard/workspace.js";
 import { announceServer } from "./servers.js";
+import { UI_DIR } from "./paths.js";
 
 const USAGE = `Usage: progressor-mcp dashboard [folder] [--no-open]
        progressor-mcp dashboard --forget [folder]
@@ -48,7 +48,7 @@ export async function runDashboardCommand(args: string[]): Promise<number> {
     workspace: folder,
     port: process.env.PROGRESSOR_PORT ? Number(process.env.PROGRESSOR_PORT) : undefined,
     editor: process.env.PROGRESSOR_EDITOR || undefined,
-    uiDir: fileURLToPath(new URL("./ui/", import.meta.url)),
+    uiDir: UI_DIR,
   });
   console.log(
     found === 0

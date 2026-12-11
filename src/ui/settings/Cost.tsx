@@ -21,6 +21,24 @@ function Price({ label, value, onSave }: { label: string; value: number; onSave:
   );
 }
 
+function Limit({ value, onSave }: { value: number; onSave: (n: number) => void }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const save = () => {
+    const n = Number(text);
+    if (Number.isFinite(n) && n >= 0 && n <= 1_000_000 && n !== value) onSave(Math.round(n * 100) / 100);
+    else setText(String(value));
+  };
+  return (
+    <label className="phone-field">
+      <span>Monthly AI limit</span>
+      <input className="picker" type="number" min={0} step={1} value={text}
+        onChange={(ev) => setText(ev.target.value)} onBlur={save} onKeyDown={(ev) => ev.key === "Enter" && save()} />
+      <small className="quiet">dollars a month, 0 for none</small>
+    </label>
+  );
+}
+
 function Cost({ ctx }: { ctx: SettingsContext }) {
   const c = ctx.computer?.settings.cost;
   if (!c) return <p className="quiet">This setting needs a newer dashboard server. Restart Progressor to use it.</p>;
@@ -29,10 +47,11 @@ function Cost({ ctx }: { ctx: SettingsContext }) {
     <>
       <Price label="Tokens your AI reads" value={c.inputPrice} onSave={(n) => save({ inputPrice: n })} />
       <Price label="Tokens your AI writes" value={c.outputPrice} onSave={(n) => save({ outputPrice: n })} />
+      <Limit value={c.monthlyLimit ?? 0} onSave={(n) => save({ monthlyLimit: n })} />
       <p className="hint">
         Each goal and step shows how many tokens your AI used on it, counted by itself as it works. Put in your AI's prices to see what that cost in
         money too (for example 3 and 15 for Claude Sonnet). Reading what it read before is cheaper, so it counts at a tenth. Leave both at 0 to see
-        tokens only.
+        tokens only. The AI usage page adds up everything you spend on AI on this computer; give it a monthly limit and it warns you when you get close.
       </p>
     </>
   );

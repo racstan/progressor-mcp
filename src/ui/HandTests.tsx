@@ -86,6 +86,7 @@ function Item({ test, about, added, pictures, projectId, goalId, onChanged, need
       {needs && <div className="kind">Try this by hand</div>}
       <RichText className="text" text={test.text} />
       {about && <div className="about">About the step: {about}</div>}
+      {test.needsDeveloper && !marked && <div className="needs-you"><span className="by-ai">Only you can try this</span> <span className="quiet">your AI leaves it to you</span></div>}
       <Pictures pictures={pictures} />
       <Dates item={test} className="origin" />
       {marked ? (

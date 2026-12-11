@@ -62,3 +62,46 @@ export function oncePerDay(clock: () => Date): (line: string | undefined) => str
     return line;
   };
 }
+
+/** A hand test still waiting, as the AI's overdue list reads it. */
+export interface WaitingTest {
+  goal: string;
+  id: string;
+  text: string;
+  /** When it was added (an ISO time), when known. */
+  at?: string | undefined;
+  /** Marked as needing the Developer: never handed to the AI. */
+  needsDeveloper?: boolean | undefined;
+}
+
+/** How many overdue tests the line names; the rest are counted. */
+const OVERDUE_NAMED = 5;
+
+/**
+ * The waiting hand tests the AI should try itself: untried for more than `afterDays` (one with no date
+ * counts as old), leaving out those that need the Developer, oldest first.
+ */
+export function overdueForAI<T extends WaitingTest>(tests: readonly T[], afterDays: number, now: Date): T[] {
+  const time = (t: WaitingTest) => (t.at ? Date.parse(t.at) : NaN);
+  return tests
+    .filter((t) => !t.needsDeveloper)
+    .filter((t) => {
+      const at = time(t);
+      return Number.isNaN(at) || now.getTime() - at > afterDays * DAY;
+    })
+    .sort((a, b) => (time(a) || 0) - (time(b) || 0));
+}
+
+const short = (text: string) => (text.length > 90 ? `${text.slice(0, 89)}…` : text);
+
+/** The line that asks the AI to try the overdue tests itself; undefined when there are none. */
+export function overdueLine(overdue: readonly WaitingTest[], afterDays: number, now: Date): string | undefined {
+  if (overdue.length === 0) return undefined;
+  const named = overdue.slice(0, OVERDUE_NAMED).map((t) => `${t.goal}/${t.id} "${short(t.text)}"${t.at ? ` (${ageWords(t.at, now)})` : ""}`);
+  const rest = overdue.length > OVERDUE_NAMED ? `, and ${overdue.length - OVERDUE_NAMED} more` : "";
+  return (
+    `Hand tests untried for more than ${afterDays} ${afterDays === 1 ? "day" : "days"}: ${named.join("; ")}${rest}. ` +
+    "Try each yourself now (the dashboard in the browser pane, the tools, the CLI) and mark it with save_hand_test (goal, id, result, note). " +
+    "One that truly needs the Developer (their real accounts, another computer, a phone) gets needs_developer: true instead and is left to them."
+  );
+}

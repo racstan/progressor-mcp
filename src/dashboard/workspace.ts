@@ -49,6 +49,85 @@ export function findProjects(workspace: string, { maxDepth = 5, maxFolders = 20_
   return found;
 }
 
+/** Folders read between pauses in findProjectsAsync. */
+const FOLDERS_PER_TURN = 50;
+
+/**
+ * Like findProjects, but pauses every few folders, so the dashboard keeps answering during a big scan.
+ * It reads each folder synchronously all the same: node's asynchronous file reads wake libuv's worker
+ * thread, whose 8 MB stack Windows commits for good (memory rule s11).
+ */
+export async function findProjectsAsync(workspace: string, { maxDepth = 5, maxFolders = 20_000 }: FindOptions = {}): Promise<string[]> {
+  const found: string[] = [];
+  let queue = [resolve(workspace)];
+  let read = 0;
+  for (let depth = 0; depth <= maxDepth && queue.length > 0; depth++) {
+    const next: string[] = [];
+    for (const dir of queue) {
+      if (read++ >= maxFolders) return found;
+      if (read % FOLDERS_PER_TURN === 0) await new Promise((r) => setImmediate(r));
+      if (existsSync(join(dir, PROGRESSOR_DIR, ROADMAP_FILE))) found.push(dir);
+      if (depth === maxDepth) continue;
+      let entries: Dirent[];
+      try {
+        entries = readdirSync(dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const e of entries)
+        if (e.isDirectory() && !e.name.startsWith(".") && !SKIPPED.has(e.name)) next.push(join(dir, e.name));
+    }
+    queue = next;
+  }
+  return found;
+}
+
+export interface WorkspaceScansOptions {
+  /** How long a scan is used before the Workspace is scanned again (in the background). */
+  maxAgeMs: number;
+  /** Called when a background scan found a different list, so the dashboard can update its pages. */
+  onFresh?: () => void;
+  scan?: (workspace: string) => string[];
+  scanAsync?: (workspace: string) => Promise<string[]>;
+  now?: () => number;
+}
+
+/**
+ * Each Workspace's Projects from its last scan. Only the first look (nothing to show yet) and a rescan
+ * that was asked for scan on the spot; a scan grown old is still used while a new one runs in the
+ * background, one at a time per Workspace, so no request waits for a big folder to be walked.
+ */
+export class WorkspaceScans {
+  private readonly last = new Map<string, { at: number; roots: string[] }>();
+  private readonly running = new Set<string>();
+  constructor(private readonly options: WorkspaceScansOptions) {}
+
+  get(workspace: string, force: boolean): string[] {
+    const { maxAgeMs, now = Date.now, scan = (w: string) => findProjects(w) } = this.options;
+    const last = this.last.get(workspace);
+    if (!last || force) {
+      const roots = scan(workspace);
+      this.last.set(workspace, { at: now(), roots });
+      return roots;
+    }
+    if (now() - last.at >= maxAgeMs && !this.running.has(workspace)) this.refresh(workspace);
+    return last.roots;
+  }
+
+  private refresh(workspace: string): void {
+    const { now = Date.now, scanAsync = (w: string) => findProjectsAsync(w) } = this.options;
+    this.running.add(workspace);
+    scanAsync(workspace)
+      .then((roots) => {
+        const before = this.last.get(workspace)?.roots;
+        this.last.set(workspace, { at: now(), roots });
+        if (JSON.stringify(before) !== JSON.stringify(roots)) this.options.onFresh?.();
+      })
+      .catch(() => undefined) // tried again at the next look
+      .finally(() => this.running.delete(workspace));
+  }
+}
+
 /** Whether a folder is the Workspace folder or inside it. */
 const within = (dir: string, workspace: string) => {
   const d = pathKey(dir);
@@ -66,10 +145,13 @@ export function allProjects(
 ): ProjectEntry[] {
   const workspaces = listWorkspaces(registryFile).sort((a, b) => b.root.length - a.root.length);
   const byId = new Map<string, ProjectEntry>();
-  for (const p of listProjects(registryFile)) byId.set(p.id, p);
-  // A project the Developer removed from the dashboard stays off it, though a Workspace still holds it.
+  // A project the Developer removed from the dashboard stays off it (and is no longer watched), though a
+  // Workspace still holds it or an older Progressor rewrote projects.json with it in; registerProject unhides it.
   const hidden = hiddenProjectIds(registryFile);
+  for (const p of listProjects(registryFile)) if (!hidden.has(p.id)) byId.set(p.id, p);
   for (const w of workspaces) for (const root of scan(w.root)) {
+    // a scan is reused for a while: a project folder renamed, moved or deleted since then is left out
+    if (!existsSync(join(root, PROGRESSOR_DIR))) continue;
     const entry = projectEntry(root);
     if (!byId.has(entry.id) && !hidden.has(entry.id)) byId.set(entry.id, entry);
   }

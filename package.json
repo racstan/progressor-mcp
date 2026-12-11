@@ -27,7 +27,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/build-ui.mjs",
+    "build": "tsc -p tsconfig.build.json && node scripts/build-server.mjs && node scripts/build-ui.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "start": "node dist/cli.js",

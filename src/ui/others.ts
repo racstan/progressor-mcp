@@ -13,6 +13,8 @@ export interface WaitLine {
   waitingFor?: string;
   /** What they need to do. */
   need?: string;
+  /** Since when it has waited (an ISO time), if the step records it. */
+  since?: string;
 }
 
 export interface PersonGroup {

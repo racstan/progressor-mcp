@@ -16,7 +16,8 @@ import { StatsPage } from "./StatsPage.js";
 import { HistoryPage } from "./HistoryPage.js";
 import { HandoffsPage } from "./HandoffsPage.js";
 import { CalendarPage } from "./CalendarPage.js";
-import { PAGE_HASH, PAGE_TITLE, type Page, type Route, breadcrumbs, everyProjectPage, initialRoute, newHash, pageHeading, routeFromHash, tabTitle } from "./route.js";
+import { GlossaryPage } from "./GlossaryPage.js";
+import { PAGE_HASH, settingsHash, PAGE_TITLE, type Page, type Route, breadcrumbs, everyProjectPage, initialRoute, newHash, pageHeading, routeFromHash, tabTitle } from "./route.js";
 import { EverywherePage } from "./EverywherePage.js";
 import { AllStatsPage } from "./AllStatsPage.js";
 import { Breadcrumbs } from "./Breadcrumbs.js";
@@ -38,8 +39,14 @@ import { Conversation } from "./Talk.js";
 import { latestReply, unreadReplies } from "./talkView.js";
 import { type Snapshot, finishedNote, newlyFinished, snapshot } from "./notify.js";
 import { Settings } from "./Settings.js";
+import { SETTINGS_SECTIONS } from "./settings/index.js";
+import { settingsPages } from "./settings/groups.js";
 import { FreeNotice } from "./FreeNotice.js";
+import { SettingsNotice } from "./SettingsNotice.js";
 import { UpdateNotice } from "./UpdateNotice.js";
+import { featureOn, pageShown } from "../features.js";
+import { StuckPage } from "./StuckPage.js";
+import { UsagePage } from "./UsagePage.js";
 import { canPopUp, editorName } from "./settings/Look.js";
 import type { SettingsContext, Theme } from "./settings/index.js";
 import { StepKey } from "./StepKey.js";
@@ -129,6 +136,8 @@ export function App() {
     return () => removeEventListener("hashchange", moved);
   }, []);
   const { page, goal: picked } = route;
+  // The top bar's Settings menu, listing the Settings pages.
+  const [settingsMenu, setSettingsMenu] = useState(false);
   const [theme, setTheme] = useStored<Theme>("progressor.theme", undefined);
   const [finished, setFinished] = useStored<Finished>("progressor.finished", undefined);
   const [showHidden, setShowHidden] = useStored<"1">("progressor.show-hidden", undefined);
@@ -271,18 +280,21 @@ export function App() {
   }, []);
   const closeAll = () => {
     setSwitcherOpen(false);
+    setSettingsMenu(false);
     setPanel(undefined);
     if (isPhone()) setDrawer(false);
   };
   /** Shows a page of the project (or Home, for Settings), keeping the project in the address. */
   const show = (r: Route) => {
-    const hash = r.page === "goal" ? (r.goal ? `#/goal/${encodeURIComponent(r.goal)}` : "") : PAGE_HASH[r.page];
+    const hash = r.page === "goal" ? (r.goal ? `#/goal/${encodeURIComponent(r.goal)}` : "") : r.page === "settings" ? settingsHash(r.settingsPage) : PAGE_HASH[r.page];
     history.replaceState(null, "", `${location.pathname}${location.search}${hash}`);
     setRoute(r);
     closeAll();
   };
   const pickGoal = (id: string) => show({ page: "goal", goal: id });
   const openPage = (p: Exclude<Page, "goal">) => show({ page: p });
+  /** Opens one Settings page (the first when none is named). */
+  const openSettings = (id?: string) => show({ page: "settings", ...(id ? { settingsPage: id } : {}) });
   const pickProject = (id: string, goalId?: string) => {
     setParams({ project: id, workspace: undefined }, "push");
     if (goalId) history.replaceState(null, "", `${location.search}#/goal/${encodeURIComponent(goalId)}`);
@@ -319,6 +331,8 @@ export function App() {
   };
   // The settings for how Progressor works, kept on this computer, as they are for the project shown.
   const [computer, setComputer] = useSettings(projectId);
+  /** Whether a page may be shown: not when its feature is switched off in Settings (features.ts). */
+  const shown = (name: string) => pageShown(computer?.settings.features, name);
   const settingsContext: SettingsContext = {
     theme, setTheme, popUps, switchPopUps, setPopUps, finished, setFinished,
     editor, info, setEditorChoice, putOff, setPutOff,
@@ -446,7 +460,7 @@ export function App() {
       <span className="why">{RISK_WHY}</span>
     </button>
   );
-  const seriousRisks = roadmap?.seriousRisks ?? [];
+  const seriousRisks = shown("risks") ? roadmap?.seriousRisks ?? [] : [];
   const menuGoal = goalMenu && goals.find((g) => g.id === goalMenu.id);
   const latest = changelog.releases[0];
   /** A release this browser has not opened What's new for yet. */
@@ -536,9 +550,21 @@ export function App() {
   // The page's heading, named after its project: "Bindery Dashboard".
   const heading = page === "goal" ? "" : pageHeading(page, project?.name);
   const main = page === "settings" ? (
-    <Settings ctx={settingsContext} />
+    <Settings ctx={settingsContext} page={route.settingsPage} onPage={openSettings} />
+  ) : page !== "goal" && !shown(page) ? (
+    <div className="placeholder">
+      <h2>This feature is switched off</h2>
+      You can switch it back on under Settings, Features. Nothing was deleted.
+      <div><button className="btn ghost" onClick={() => openSettings("features")}>Open Settings</button></div>
+    </div>
   ) : page === "statistics" ? (
     <AllStatsPage onOpenProject={(id) => { pickProject(id); openPage("dashboard"); }} onOpenGoal={(id, goal) => pickProject(id, goal)} version={overview} />
+  ) : page === "stuck" ? (
+    <StuckPage overview={overview} questions={shown("talk")} onOpen={pickProject} />
+  ) : page === "glossary" ? (
+    <GlossaryPage />
+  ) : page === "usage" ? (
+    <UsagePage version={overview} onOpenSettings={() => openSettings("plan")} />
   ) : page === "rules" || page === "computer" || page === "me" ? (
     <EverywherePage page={page} />
   ) : error && !projects ? (
@@ -556,7 +582,7 @@ export function App() {
     </div>
   ) : onHome ? (
     <Home overview={overview} layout={layout} workspaces={workspaces ?? []} only={pickedWorkspace} query={query} hits={hits}
-      putOff={putOff} onPutOff={onPutOff} onOpen={pickProject} onOpenStats={(id) => { pickProject(id); openPage("dashboard"); }} onOpenRisks={(id) => { pickProject(id); openPage("risks"); }} onOpenMilestones={(id) => { pickProject(id); openPage("milestones"); }} onShowAll={goHome} />
+      putOff={putOff} onPutOff={onPutOff} onOpen={pickProject} onOpenStats={shown("statistics") ? (id) => { pickProject(id); openPage("dashboard"); } : undefined} onOpenRisks={(id) => { pickProject(id); openPage("risks"); }} onOpenMilestones={(id) => { pickProject(id); openPage("milestones"); }} onShowAll={goHome} />
   ) : roadmap === null || (roadmap === undefined && !project) ? (
     <div className="placeholder">
       <h2>Nothing planned here yet</h2>
@@ -566,7 +592,7 @@ export function App() {
   ) : !roadmap ? (
     <Loading size="page" />
   ) : page === "dashboard" && projectId ? (
-    <StatsPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} />
+    <StatsPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} checkup={featureOn(computer?.settings.features, "checkup")} />
   ) : page === "history" && projectId ? (
     <HistoryPage heading={heading} projectId={projectId} roadmap={roadmap} toast={toast} />
   ) : page === "handoffs" && projectId ? (
@@ -664,17 +690,34 @@ export function App() {
             : "Lost touch with Progressor. It comes back by itself once your AI chat is open again."
           }
           aria-label={connection === "live" ? "Live" : connection === "connecting" ? "Connecting" : "Reconnecting"} />
-        <SyncBadge onOpen={() => { openPage("settings"); setTimeout(() => document.querySelector('[data-section="sync"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 150); }} />
+        <SyncBadge onOpen={() => openSettings("plan")} />
         <CoffeeButton />
         <button className={`iconbtn menu-btn ${panel === "help" ? "on" : ""}`} aria-haspopup="dialog" aria-expanded={panel === "help"}
           title={unseen ? "Help · What's new in this version" : "Help"} aria-label="Help" onClick={() => openPanel("help")}>
           <Icon name="help" size={18} />
           {unseen && <span className="new-dot" aria-hidden="true" />}
         </button>
-        <button data-tour="settings" className={`iconbtn ${page === "settings" ? "on" : ""}`} aria-current={page === "settings" ? "page" : undefined}
-          title="Settings" aria-label="Settings" onClick={() => openPage("settings")}>
-          <Icon name="settings" size={18} />
-        </button>
+        <div className="settings-menu-wrap">
+          <button data-tour="settings" className={`iconbtn ${page === "settings" ? "on" : ""}`} aria-current={page === "settings" ? "page" : undefined}
+            aria-haspopup="menu" aria-expanded={settingsMenu}
+            title="Settings" aria-label="Settings" onClick={() => { setPanel(undefined); setSettingsMenu(!settingsMenu); }}>
+            <Icon name="settings" size={18} />
+          </button>
+          {settingsMenu && (
+            <>
+              <div className="settings-menu-shield" onClick={() => setSettingsMenu(false)} />
+              <div className="settings-menu" role="menu" aria-label="Settings pages" onKeyDown={(e) => e.key === "Escape" && setSettingsMenu(false)}>
+                {settingsPages(SETTINGS_SECTIONS).map((p) => (
+                  <button key={p.id} role="menuitem" aria-current={page === "settings" && (route.settingsPage ?? settingsPages(SETTINGS_SECTIONS)[0]!.id) === p.id}
+                    onClick={() => openSettings(p.id)}>
+                    {p.title}
+                    <small>{p.blurb}</small>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       </header>
       {stale && (
         <div className={`stale-bar ${stale.kind}`} role="status">
@@ -709,6 +752,13 @@ export function App() {
             <button className="card" onClick={startTour}>
               Take the walkthrough again
               <small>A short walk past the main parts of the dashboard. Skip it at any time.</small>
+            </button>
+          </section>
+          <section>
+            <h3>What does this mean?</h3>
+            <button className="card" onClick={() => { setPanel(undefined); openPage("glossary"); }}>
+              Glossary
+              <small>Every button, page, setting, command and word in Progressor, in plain English. Searchable.</small>
             </button>
           </section>
           <section>
@@ -752,9 +802,19 @@ export function App() {
                 <button className="side-link" aria-current={page === "rules"} onClick={() => openPage("rules")} title="Rules your AI follows in every project, before each project's own">
                   <Icon name="list" /> {PAGE_TITLE.rules}
                 </button>
-                <button className="side-link" aria-current={page === "statistics"} onClick={() => openPage("statistics")} title="Time worked, steps per day, estimates and side trips across all your projects">
-                  <Icon name="chart" /> {PAGE_TITLE.statistics}
+                <button className="side-link" aria-current={page === "stuck"} onClick={() => openPage("stuck")} title="Everything that waits across all your projects, oldest first">
+                  <Icon name="warning" /> {PAGE_TITLE.stuck}
                 </button>
+                {shown("usage") && (
+                  <button className="side-link" aria-current={page === "usage"} onClick={() => openPage("usage")} title="How much AI you use, by day, project and model, with the money it costs">
+                    <Icon name="chart" /> {PAGE_TITLE.usage}
+                  </button>
+                )}
+                {shown("statistics") && (
+                  <button className="side-link" aria-current={page === "statistics"} onClick={() => openPage("statistics")} title="Time worked, steps per day, estimates and side trips across all your projects">
+                    <Icon name="chart" /> {PAGE_TITLE.statistics}
+                  </button>
+                )}
                 <button className="side-link" aria-current={page === "computer"} onClick={() => openPage("computer")} title="Facts about your setup your AI should know everywhere">
                   <Icon name="computer" /> {PAGE_TITLE.computer}
                 </button>
@@ -774,45 +834,65 @@ export function App() {
             <>
               <div className="side-group project-links" data-tour="project">
                 <h3 title={project?.root}>{project?.name ?? "This project"}</h3>
-                <button className="side-link" data-tour="dashboard" aria-current={page === "dashboard"} onClick={() => openPage("dashboard")} title={`${project?.name ?? "This project"}: how long steps take, how often work drifts, and what was finished each day`}>
-                  <Icon name="chart" /> Dashboard
-                </button>
-                <button className="side-link" aria-current={page === "hotfix"} onClick={() => openPage("hotfix")} title="Urgent bugs in this project, fixed before anything else: your AI finishes the step it is on, then fixes it, test first">
-                  <Icon name="flag" /> Hotfixes
-                </button>
-                <button className="side-link" data-tour="talk" aria-current={page === "talk"} onClick={() => openPage("talk")} title="Write to your AI about the whole project, not one goal">
-                  <Icon name="send" /> Message your AI
-                  {unread > 0 && <span className="n" title="New replies from your AI you haven't read yet">{unread}</span>}
-                </button>
+                {shown("dashboard") && (
+                  <button className="side-link" data-tour="dashboard" aria-current={page === "dashboard"} onClick={() => openPage("dashboard")} title={`${project?.name ?? "This project"}: how long steps take, how often work drifts, and what was finished each day`}>
+                    <Icon name="chart" /> Dashboard
+                  </button>
+                )}
+                {shown("hotfix") && (
+                  <button className="side-link" aria-current={page === "hotfix"} onClick={() => openPage("hotfix")} title="Urgent bugs in this project, fixed before anything else: your AI finishes the step it is on, then fixes it, test first">
+                    <Icon name="flag" /> Hotfixes
+                  </button>
+                )}
+                {shown("talk") && (
+                  <button className="side-link" data-tour="talk" aria-current={page === "talk"} onClick={() => openPage("talk")} title="Write to your AI about the whole project, not one goal">
+                    <Icon name="send" /> Message your AI
+                    {unread > 0 && <span className="n" title="New replies from your AI you haven't read yet">{unread}</span>}
+                  </button>
+                )}
                 <button className="side-link" aria-current={page === "context"} onClick={() => openPage("context")} title="The rules and background your AI keeps for this project">
                   <Icon name="note" /> Project notes
                 </button>
-                <button className="side-link" aria-current={page === "wishlist"} onClick={() => openPage("wishlist")} title="What you want from this project as a whole; your AI may suggest goals from it">
-                  <Icon name="star" /> Wishlist
-                </button>
-                <button className="side-link" aria-current={page === "milestones"} onClick={() => openPage("milestones")} title="Where this project was meant to go beside where it went: each milestone as first planned and as it really happened. Your AI keeps them; you only read them">
-                  <Icon name="flag" /> Milestones
-                </button>
-                <button className="side-link" aria-current={page === "risks"} onClick={() => openPage("risks")} title="What could go wrong in this project, how likely and how bad, and what is being done about it. Your AI keeps the list; you only read it">
-                  <Icon name="warning" /> Risks
-                </button>
+                {shown("wishlist") && (
+                  <button className="side-link" aria-current={page === "wishlist"} onClick={() => openPage("wishlist")} title="What you want from this project as a whole; your AI may suggest goals from it">
+                    <Icon name="star" /> Wishlist
+                  </button>
+                )}
+                {shown("milestones") && (
+                  <button className="side-link" aria-current={page === "milestones"} onClick={() => openPage("milestones")} title="Where this project was meant to go beside where it went: each milestone as first planned and as it really happened. Your AI keeps them; you only read them">
+                    <Icon name="flag" /> Milestones
+                  </button>
+                )}
+                {shown("risks") && (
+                  <button className="side-link" aria-current={page === "risks"} onClick={() => openPage("risks")} title="What could go wrong in this project, how likely and how bad, and what is being done about it. Your AI keeps the list; you only read it">
+                    <Icon name="warning" /> Risks
+                  </button>
+                )}
                 {untriedTotal > 0 && (
                   <button className={`side-link ${untriedTotal >= BACKLOG_BIG ? "grown" : ""}`} aria-current={page === "backlog"} onClick={() => openPage("backlog")} title="Every untried thing to try by hand, across all goals, with Won't test and Close old to clear a pile. Your AI can try them itself">
                     <Icon name="check" /> Things to try <span className="n">{untriedTotal}</span>
                   </button>
                 )}
-                <button className="side-link" data-tour="ready" aria-current={page === "readiness"} onClick={() => openPage("readiness")} title="Can this project ship? What still stands before its launch or next release, by who it waits on. Your AI keeps it filled">
-                  <Icon name="check" /> Ready to launch?
-                </button>
-                <button className="side-link" aria-current={page === "calendar"} onClick={() => openPage("calendar")} title="What your AI did and what comes next, by month, week or day">
-                  <Icon name="calendar" /> Calendar
-                </button>
-                <button className="side-link" aria-current={page === "history"} onClick={() => openPage("history")} title="Every change to the plan, by you or your AI, and going back to before any of them">
-                  <Icon name="history" /> History
-                </button>
-                <button className="side-link" aria-current={page === "handoffs"} onClick={() => openPage("handoffs")} title="Write-ups of the work your AI did, for whoever picks it up next">
-                  <Icon name="note" /> Handoffs
-                </button>
+                {shown("readiness") && (
+                  <button className="side-link" data-tour="ready" aria-current={page === "readiness"} onClick={() => openPage("readiness")} title="Can this project ship? What still stands before its launch or next release, by who it waits on. Your AI keeps it filled">
+                    <Icon name="check" /> Ready to launch?
+                  </button>
+                )}
+                {shown("calendar") && (
+                  <button className="side-link" aria-current={page === "calendar"} onClick={() => openPage("calendar")} title="What your AI did and what comes next, by month, week or day">
+                    <Icon name="calendar" /> Calendar
+                  </button>
+                )}
+                {shown("history") && (
+                  <button className="side-link" aria-current={page === "history"} onClick={() => openPage("history")} title="Every change to the plan, by you or your AI, and going back to before any of them">
+                    <Icon name="history" /> History
+                  </button>
+                )}
+                {shown("handoffs") && (
+                  <button className="side-link" aria-current={page === "handoffs"} onClick={() => openPage("handoffs")} title="Write-ups of the work your AI did, for whoever picks it up next">
+                    <Icon name="note" /> Handoffs
+                  </button>
+                )}
               </div>
               {projectId && !sample && <LiveSessions projectId={projectId} version={roadmap} onOpenGoal={pickGoal} />}
               <button className="side-link" aria-current={page === "settings"} onClick={() => openPage("settings")} title="How the page looks, notifications, and how your AI plans, for every project. All optional">
@@ -916,6 +996,7 @@ export function App() {
         </aside>
         <div className="scrim" onClick={() => setDrawer(false)} />
         <main className="main" id="main">
+          <SettingsNotice />
           <UpdateNotice toast={toast} />
           <Breadcrumbs trail={trail} onHome={goHome} onProject={() => projectId && pickProject(projectId)} />
           <div key={`${onHome ? "home" : projectId}:${page}`} className="page-enter">{main}</div>

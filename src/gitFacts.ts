@@ -3,7 +3,9 @@
 //
 // It only ever reads, each command with a short timeout. If git is missing, slow, or the folder is not
 // a repository, every question answers undefined instead of failing, so finishing a step never breaks.
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { type Branches, gitBranches } from "./helperWork.js";
 
 const GIT_TIMEOUT_MS = 2000;
@@ -34,6 +36,19 @@ export interface GitFacts {
    * an unmerged branch, or when git cannot say.
    */
   mergedInto?(root: string, branch: string): { commits: string[]; at: string } | undefined;
+  /**
+   * The same as branches, ahead and mergedInto, read in the background without blocking (Project.syncWithGit):
+   * the local branches, then for each branch `wanted` picks from them, its commits ahead (not merged) or its
+   * merge (merged). Undefined when git cannot say.
+   */
+  snapshot?(root: string, wanted: (branches: string[]) => string[]): Promise<GitSnapshot | undefined>;
+}
+
+/** What git said about a project's branches in one look (GitFacts.snapshot). */
+export interface GitSnapshot {
+  branches: Branches;
+  ahead: Record<string, string[]>;
+  mergedInto: Record<string, { commits: string[]; at: string } | undefined>;
 }
 
 /** Which commits: those named, or those after `from` (a commit or tag) and between `since` and `until` (ISO times). */
@@ -62,6 +77,68 @@ function run(root: string, args: string[]): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+const GIT_OPTIONS = {
+  windowsHide: true,
+  timeout: GIT_TIMEOUT_MS,
+  maxBuffer: 4 * 1024 * 1024,
+  env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" },
+};
+
+/** Like run, without blocking the process. */
+function runAsync(root: string, args: string[]): Promise<string | undefined> {
+  return new Promise((done) => {
+    try {
+      const child = execFile("git", args, { ...GIT_OPTIONS, cwd: root }, (error, stdout) => done(error ? undefined : String(stdout)));
+      child.stdin?.end();
+    } catch {
+      done(undefined);
+    }
+  });
+}
+
+type Runner = (root: string, args: string[]) => string | undefined | Promise<string | undefined>;
+const shortHashes = (out: string) => out.split("\n").map((l) => l.trim()).filter(Boolean);
+
+async function aheadWith(git: Runner, root: string, branch: string): Promise<string[] | undefined> {
+  if (!safeRef(branch)) return undefined;
+  const out = await git(root, ["log", "--format=%h", "--abbrev=7", `--max-count=${MAX_COMMITS}`, `HEAD..${branch}`, "--"]);
+  return out === undefined ? undefined : shortHashes(out);
+}
+
+async function mergedIntoWith(git: Runner, root: string, branch: string): Promise<{ commits: string[]; at: string } | undefined> {
+  if (!safeRef(branch)) return undefined;
+  const tip = (await git(root, ["rev-parse", "--verify", "-q", `${branch}^{commit}`]))?.trim();
+  if (!tip) return undefined;
+  const merges = await git(root, ["log", "--merges", "--first-parent", "--format=%H %P %cI", "-n", "100", "HEAD", "--"]);
+  if (merges === undefined) return undefined;
+  for (const line of merges.split("\n")) {
+    const [hash, first, second, at] = line.trim().split(" ");
+    if (!hash || !first || second !== tip || !at) continue;
+    const out = await git(root, ["log", "--format=%h", "--abbrev=7", `--max-count=${MAX_COMMITS}`, `${first}..${second}`, "--"]);
+    if (out === undefined) return undefined;
+    return { commits: shortHashes(out), at: new Date(at).toISOString() };
+  }
+  return undefined;
+}
+
+/** Whether `root` or a folder above it holds a repository (.git), so git is worth starting at all. */
+function inRepository(root: string): boolean {
+  for (let dir = resolve(root); ; dir = dirname(dir)) {
+    if (existsSync(join(dir, ".git"))) return true;
+    if (dirname(dir) === dir) return false;
+  }
+}
+
+/** The local branches, read without blocking; undefined when git cannot say. */
+async function branchesAsync(root: string): Promise<Branches | undefined> {
+  const list = async (args: string[]) => {
+    const out = await runAsync(root, ["for-each-ref", "--format=%(refname:lstrip=2)", ...args, "refs/heads"]);
+    return out === undefined ? undefined : new Set(out.split("\n").map((l) => l.trim()).filter(Boolean));
+  };
+  const [exists, merged] = await Promise.all([list([]), list(["--merged=HEAD"])]);
+  return exists && merged ? { exists, merged } : undefined;
 }
 
 /** How many of the plan's files git tracks in the project's repository; undefined outside one or without git. */
@@ -109,6 +186,19 @@ export function commitLinkBase(remote: string): string | undefined {
 
 export const realGit: GitFacts = {
   branches: gitBranches,
+  async snapshot(root, wanted) {
+    if (!inRepository(root)) return undefined;
+    const branches = await branchesAsync(root);
+    if (!branches) return undefined;
+    const ahead: GitSnapshot["ahead"] = {};
+    const mergedInto: GitSnapshot["mergedInto"] = {};
+    for (const b of wanted([...branches.exists])) {
+      if (!branches.exists.has(b)) continue;
+      if (branches.merged.has(b)) mergedInto[b] = await mergedIntoWith(runAsync, root, b);
+      else ahead[b] = (await aheadWith(runAsync, root, b)) ?? [];
+    }
+    return { branches, ahead, mergedInto };
+  },
   ahead(root, branch) {
     if (!safeRef(branch)) return undefined;
     const out = run(root, ["log", "--format=%h", "--abbrev=7", `--max-count=${MAX_COMMITS}`, `HEAD..${branch}`, "--"]);

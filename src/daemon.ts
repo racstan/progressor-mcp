@@ -12,10 +12,18 @@ import { dirname, join, posix, win32 } from "node:path";
 export const DAEMON_NAME = "progressor-dashboard";
 
 /**
- * The JavaScript heap cap, in MB. The dashboard holds the plans it shows and little else, so a
- * modest cap keeps it small and makes the garbage collector tidy up early.
+ * The JavaScript heap cap, in MB. The one shared process (memory rule s11: all of Progressor in 50 MB)
+ * holds the plans it shows and the chats' tool servers; a tight cap makes the garbage collector tidy up
+ * early instead of letting the heap grow to the cap.
  */
-export const MAX_OLD_SPACE_MB = 96;
+export const MAX_OLD_SPACE_MB = 64;
+
+/**
+ * Its environment. One libuv worker thread: on Windows each worker commits an 8 MB stack, and the
+ * usual four cost 34 MB for file reads and lookups that one thread does as well. Read by libuv when
+ * the process starts, so it has to be in the environment the login entry gives.
+ */
+export const DAEMON_ENV: Readonly<Record<string, string>> = { UV_THREADPOOL_SIZE: "1" };
 
 export interface DaemonFiles {
   /** `~/.progressor`, beside the project list. */
@@ -47,8 +55,18 @@ export interface DaemonState {
   name?: string;
 }
 
-/** node's arguments for the background process. */
-export const nodeArgs = (launcher: string): string[] => [`--max-old-space-size=${MAX_OLD_SPACE_MB}`, launcher];
+/**
+ * node's arguments for the background process (memory rule s11): a small heap, a 1 MB young
+ * generation, V8 told to favour size over speed (about 5 MB less with 4 chats), and one V8 helper
+ * thread instead of four (Windows commits each one's stack).
+ */
+export const nodeArgs = (launcher: string): string[] => [
+  `--max-old-space-size=${MAX_OLD_SPACE_MB}`,
+  "--max-semi-space-size=1",
+  "--optimize-for-size",
+  "--v8-pool-size=1",
+  launcher,
+];
 
 /** The launcher: picks the CLI from daemon.json beside it and runs `daemon run` in the same process. */
 export function launcherSource(): string {
@@ -131,7 +149,11 @@ export function loginItem(env: LoginItemEnv): LoginItemPlan {
     const line = command.map((c) => `"${c}"`).join(" ");
     const content =
       `' Starts Progressor's background dashboard with no window (progressor-mcp daemon install).\r\n` +
-      `CreateObject("WScript.Shell").Run ${vbsQuote(line)}, 0, False\r\n`;
+      `Set shell = CreateObject("WScript.Shell")\r\n` +
+      Object.entries(DAEMON_ENV)
+        .map(([k, v]) => `shell.Environment("Process")(${vbsQuote(k)}) = ${vbsQuote(v)}\r\n`)
+        .join("") +
+      `shell.Run ${vbsQuote(line)}, 0, False\r\n`;
     return {
       kind: "startup",
       describe: "a script in your Startup folder",
@@ -157,6 +179,12 @@ export function loginItem(env: LoginItemEnv): LoginItemPlan {
   <array>
 ${command.map((c) => `    <string>${xml(c)}</string>`).join("\n")}
   </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+${Object.entries(DAEMON_ENV)
+  .map(([k, v]) => `    <key>${xml(k)}</key>\n    <string>${xml(v)}</string>`)
+  .join("\n")}
+  </dict>
   <key>RunAtLoad</key>
   <true/>
   <key>ProcessType</key>
@@ -205,6 +233,9 @@ ${command.map((c) => `    <string>${xml(c)}</string>`).join("\n")}
 Description=Progressor dashboard in the background
 
 [Service]
+${Object.entries(DAEMON_ENV)
+  .map(([k, v]) => `Environment=${k}=${v}`)
+  .join("\n")}
 ExecStart=${exec}
 Restart=on-failure
 RestartSec=10
@@ -229,7 +260,9 @@ WantedBy=default.target
 Type=Application
 Name=Progressor dashboard
 Comment=Progressor's dashboard in the background (progressor-mcp daemon install)
-Exec=${exec}
+Exec=env ${Object.entries(DAEMON_ENV)
+            .map(([k, v]) => `${k}=${v}`)
+            .join(" ")} ${exec}
 NoDisplay=true
 X-GNOME-Autostart-enabled=true
 `,

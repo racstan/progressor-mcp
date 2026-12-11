@@ -5,6 +5,7 @@
 // and nothing is asked.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fetchInChild } from "./childFetch.js";
 
 export const LATEST_URL = "https://registry.npmjs.org/progressor-mcp/latest";
 export const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -85,6 +86,12 @@ const change = (file: string, edit: (s: UpdateState) => UpdateState) => writeUpd
 
 export type FetchLike = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
 
+/** Asks npm from a short-lived child process (childFetch.ts), never from the long-lived shared one. */
+const askInChild: FetchLike = async (url) => {
+  const r = await fetchInChild(url, { timeoutMs: 5000 });
+  return new Response(r.body, { status: r.status });
+};
+
 /** Asks npm when the last answer is a day old (or a failure an hour old), and keeps what it said. */
 export async function refreshUpdate(file: string, opts: { now?: number; fetch?: FetchLike; enabled?: boolean } = {}): Promise<UpdateState> {
   const state = readUpdateState(file);
@@ -92,7 +99,7 @@ export async function refreshUpdate(file: string, opts: { now?: number; fetch?: 
   const now = opts.now ?? Date.now();
   if (state.checkedAt !== undefined && now - state.checkedAt < CHECK_EVERY_MS) return state;
   if (state.failedAt !== undefined && now - state.failedAt < RETRY_AFTER_MS) return state;
-  const fetchFn: FetchLike = opts.fetch ?? ((url, init) => fetch(url, init));
+  const fetchFn: FetchLike = opts.fetch ?? askInChild;
   let latest: string | undefined;
   try {
     const res = await fetchFn(LATEST_URL, { signal: AbortSignal.timeout(5000) });

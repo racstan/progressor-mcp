@@ -63,6 +63,7 @@ Words: a **goal** is *Goal* in the tools, a **step** is *Task*, a **side trip** 
 | `save_decision` | Records a choice made for a goal; rewords or removes it. |
 | `save_risk` | Adds a risk to the project's risk list, or changes or closes one. |
 | `save_milestone` | Adds a milestone above the goals, or changes or cancels one, keeping its first plan. |
+| `share_plan` | Puts the plan in git for the team, or keeps it on this computer (the default). |
 
 ## Rules and background
 
@@ -77,6 +78,17 @@ Words: a **goal** is *Goal* in the tools, a **step** is *Task*, a **side trip** 
 | --- | --- |
 | `resource` | Claims, releases or lists something only one can use at a time, such as a dev window. |
 | `handoff` | Gathers the facts for a handoff, or saves the one the AI wrote. |
+
+## What apps can tell about each tool
+
+Besides its description, every tool carries the standard MCP hints, so an app can treat lookups and changes differently (for example, allow a lookup without asking and confirm a removal):
+
+- **Read-only** (`readOnlyHint`): `get_status`, `get_item` and `launch_readiness` change nothing in the plan.
+- **Can remove or overwrite** (`destructiveHint`): tools that drop something, remove it with an empty text, replace a whole text or field, or go back to an older plan, such as `drop_goal`, `update_context`, `update_tasks` (it can drop steps), `end_detour` and `plan_history`. Tools that only add, move or change a state, such as `add_goal`, `add_tasks` and `start_detour`, are not.
+- **Safe to repeat** (`idempotentHint`): calling it again with the same input changes nothing more, such as `claim_goal`, `update_task` and `move_goal`.
+- **Outside world** (`openWorldHint`): no tool reaches outside the plans on this computer.
+
+`get_status`, `get_item` and the step tools (`add_tasks`, `add_small_fix`, `update_tasks`, `update_task`, `set_task_state`, `move_task`) also answer with structured data and say its shape (an output schema): the held goals with their current and next steps for `get_status`, each item looked up for `get_item`, and the steps changed for the step tools. Their text answer is unchanged, for apps that only read text. A test fails when a new tool has no hints.
 
 ## Tools that were merged
 

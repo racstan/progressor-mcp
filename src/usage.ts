@@ -1,0 +1,355 @@
+// The usage tracker: how much AI you use, by day, project and model, across every project on this
+// computer. It reads the AI app's own logs (Claude Code keeps one JSONL transcript per chat under
+// ~/.claude/projects/<folder>/, and sub-agents under <chat>/subagents/) the way ccusage does, but with
+// no outside code and nothing leaving this computer. Logs can be gigabytes, so they are read as a
+// stream in 1 MB pieces, only what is new since the last time (a place per file), and only the totals
+// are kept (usage.json beside the project list). Money is an estimate: published prices per model.
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { open, readdir } from "node:fs/promises";
+import { homedir } from "node:os";
+import { runInNewContext } from "node:vm";
+import { setFlagsFromString } from "node:v8";
+import { basename, dirname, join } from "node:path";
+import { type Prices, type Usage, localDay, noUsage, totalTokens } from "./cost.js";
+
+/** Tokens per day -> project folder -> model. */
+export type UsageDays = Record<string, Record<string, Record<string, Usage>>>;
+
+interface FilePlace {
+  offset: number;
+  lastId?: string;
+}
+
+export interface UsageBook {
+  version: 1;
+  files: Record<string, FilePlace>;
+  days: UsageDays;
+  /** A project folder's real name, from the folder the chat ran in. */
+  names: Record<string, string>;
+}
+
+export const emptyUsageBook = (): UsageBook => ({ version: 1, files: {}, days: {}, names: {} });
+
+/** Where Claude Code keeps its chats. */
+export const claudeLogsRoot = (): string => process.env.PROGRESSOR_USAGE_LOGS || join(homedir(), ".claude", "projects");
+
+const CHUNK = 256 * 1024;
+/** A single log line longer than this (a pasted picture) is skipped rather than held in memory. */
+const MAX_LINE = 16 * 1024 * 1024;
+/** Days kept: a year and a bit, so the longest view has its data. */
+const KEEP_DAYS = 400;
+const SYNTHETIC = "<synthetic>";
+
+/** The project a log folder belongs to: a worktree's folder counts for the project it was made from. */
+const projectKey = (folder: string): string => folder.replace(/--claude-worktrees-.*$/, "");
+
+/** A project's name from its log folder ("C--Code-App" -> "App"), when the logs said no better. */
+export const projectName = (folder: string): string => projectKey(folder).split("-").filter(Boolean).at(-1) ?? folder;
+
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+
+const RE = {
+  assistant: /"type"\s*:\s*"assistant"/,
+  id: /"id"\s*:\s*"([^"]+)"/,
+  model: /"model"\s*:\s*"([^"]+)"/,
+  time: /"timestamp"\s*:\s*"([^"]+)"/,
+  cwd: /"cwd"\s*:\s*("(?:[^"\\]|\\.)*")/,
+  usage: /"usage"\s*:\s*\{([^}]*)/,
+};
+const TOKENS = {
+  input: /"input_tokens"\s*:\s*(\d+)/,
+  output: /"output_tokens"\s*:\s*(\d+)/,
+  cacheWrite: /"cache_creation_input_tokens"\s*:\s*(\d+)/,
+  cacheRead: /"cache_read_input_tokens"\s*:\s*(\d+)/,
+};
+const field = (usage: string, re: RegExp) => num(Number(re.exec(usage)?.[1]));
+/** How much of a line is looked at first (its start, its usage and its end). */
+const EDGE = 1500;
+
+function addLine(book: UsageBook, place: FilePlace, key: string, isWorktree: boolean, data: Buffer, from: number, to: number): void {
+  // Cheap test first, on the bytes: only AI replies carry usage.
+  const at = data.indexOf('"usage"', from);
+  if (at < 0 || at >= to) return;
+  // A reply's id, model and folder are at the start of its line, its usage after its (possibly huge) content, and its time at the end.
+  let text =
+    to - from <= 3 * EDGE
+      ? data.toString("utf8", from, to)
+      : [data.toString("utf8", from, from + EDGE), data.toString("utf8", at, Math.min(to, at + EDGE)), data.toString("utf8", to - EDGE, to)].join(" ");
+  if (!RE.usage.test(text) || !RE.time.test(text) || !RE.model.test(text)) text = data.toString("utf8", from, to); // not where expected: read the whole line
+  if (!RE.assistant.test(text)) return;
+  const usage = RE.usage.exec(text)?.[1];
+  const model = RE.model.exec(text)?.[1];
+  const ms = Date.parse(RE.time.exec(text)?.[1] ?? "");
+  if (usage === undefined || model === undefined || Number.isNaN(ms)) return;
+  const cwd = RE.cwd.exec(text)?.[1];
+  if (!isWorktree && !book.names[key] && cwd) {
+    try {
+      const dir = JSON.parse(cwd) as string;
+      // a helper working in a worktree inside the project (.claude/worktrees/<name>) still names the project itself
+      const own = dir.replace(/[\\/]+$/, "").replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/, "");
+      if (own) book.names[key] = basename(own);
+    } catch {
+      // a folder name that cannot be read
+    }
+  }
+  const id = RE.id.exec(text.slice(text.indexOf('"message"') >= 0 ? text.indexOf('"message"') : 0))?.[1];
+  if (id && id === place.lastId) return; // a reply split over several lines counts once
+  if (id) place.lastId = id;
+  if (model === SYNTHETIC) return;
+  const add = { input: field(usage, TOKENS.input), output: field(usage, TOKENS.output), cacheWrite: field(usage, TOKENS.cacheWrite), cacheRead: field(usage, TOKENS.cacheRead) };
+  if (totalTokens(add) === 0) return;
+  const into = ((book.days[localDay(ms)] ??= {})[key] ??= {})[model] ??= noUsage();
+  into.input += add.input;
+  into.output += add.output;
+  into.cacheWrite += add.cacheWrite;
+  into.cacheRead += add.cacheRead;
+}
+
+/**
+ * A garbage collection on request, for the first scan of gigabytes of logs: left alone, V8 lets the
+ * heap grow by tens of MB first, and Progressor stays within a memory budget. Undefined if unavailable.
+ */
+let collector: (() => void) | undefined | null = null;
+/** Set up only when a scan first runs, so a dashboard whose usage page is never opened changes no V8 flag. */
+const collect = (): void => {
+  if (collector === null) {
+    try {
+      setFlagsFromString("--expose-gc");
+      collector = runInNewContext("gc") as () => void;
+    } catch {
+      collector = undefined;
+    }
+  }
+  collector?.();
+};
+/** Bytes read between collections. */
+const COLLECT_EVERY = 8 * 1024 * 1024;
+let sinceCollect = 0;
+
+/** Reads what is new in one log, as a stream, up to its last whole line. */
+async function readNew(book: UsageBook, path: string, rel: string, key: string, isWorktree: boolean): Promise<void> {
+  const place = (book.files[rel] ??= { offset: 0 });
+  let handle;
+  try {
+    handle = await open(path, "r");
+    const size = (await handle.stat()).size;
+    if (size < place.offset) {
+      place.offset = 0; // started over
+      delete place.lastId;
+    }
+    if (size === place.offset) return;
+    // One buffer is reused: what is left of a half-read line stays at its start, and the next piece is read after it.
+    let buf = Buffer.allocUnsafe(2 * CHUNK);
+    let pos = place.offset;
+    let have = 0;
+    let skipping = false;
+    while (pos < size) {
+      if (buf.length < have + CHUNK) {
+        const bigger = Buffer.allocUnsafe(have + CHUNK);
+        buf.copy(bigger, 0, 0, have);
+        buf = bigger;
+      }
+      const { bytesRead } = await handle.read(buf, have, Math.min(CHUNK, size - pos), pos);
+      if (bytesRead === 0) break;
+      pos += bytesRead;
+      if ((sinceCollect += bytesRead) >= COLLECT_EVERY) {
+        sinceCollect = 0;
+        collect();
+      }
+      const end = have + bytesRead;
+      let from = 0;
+      for (let nl = buf.indexOf(0x0a, from); nl >= 0 && nl < end; nl = buf.indexOf(0x0a, from)) {
+        if (skipping) skipping = false;
+        else addLine(book, place, key, isWorktree, buf, from, nl);
+        from = nl + 1;
+      }
+      buf.copyWithin(0, from, end);
+      have = end - from;
+      if (have > MAX_LINE) {
+        have = 0;
+        skipping = true;
+      }
+      if (have === 0 && buf.length > 4 * CHUNK) buf = Buffer.allocUnsafe(2 * CHUNK);
+    }
+    place.offset = pos - have;
+  } catch {
+    // a log that cannot be read adds nothing
+  } finally {
+    await handle?.close();
+  }
+}
+
+const safeDir = async (dir: string): Promise<string[]> => {
+  try {
+    return await readdir(dir);
+  } catch {
+    return [];
+  }
+};
+
+/** Reads every chat log under `root` that has grown since the last scan into the book. */
+export async function scanUsage(book: UsageBook, root: string = claudeLogsRoot()): Promise<void> {
+  const seen = new Set<string>();
+  for (const folder of await safeDir(root)) {
+    const dir = join(root, folder);
+    const key = projectKey(folder);
+    const isWorktree = key !== folder;
+    for (const name of await safeDir(dir)) {
+      const files: [string, string][] = [];
+      if (name.endsWith(".jsonl")) files.push([join(dir, name), `${folder}/${name}`]);
+      else
+        for (const sub of await safeDir(join(dir, name, "subagents")))
+          if (sub.endsWith(".jsonl")) files.push([join(dir, name, "subagents", sub), `${folder}/${name}/subagents/${sub}`]);
+      for (const [path, rel] of files) {
+        seen.add(rel);
+        await readNew(book, path, rel, key, isWorktree);
+      }
+    }
+  }
+  // Only totals are kept; a log that is gone (old chats are deleted) keeps its totals but not its place.
+  if (seen.size > 0) for (const rel of Object.keys(book.files)) if (!seen.has(rel)) delete book.files[rel];
+  const first = localDay(Date.now() - KEEP_DAYS * 86_400_000);
+  for (const day of Object.keys(book.days)) if (day < first) delete book.days[day];
+}
+
+// --- Prices -------------------------------------------------------------------------------------
+
+/** Published prices in dollars per million tokens (input, output); an estimate, newest family first. */
+const PRICE_TABLE: [RegExp, Prices][] = [
+  [/opus-(?:4-[5-9]|[5-9])/, { input: 5, output: 25 }],
+  [/opus/, { input: 15, output: 75 }],
+  [/sonnet/, { input: 3, output: 15 }],
+  [/haiku-(?:4|[5-9])/, { input: 1, output: 5 }],
+  [/haiku-3-5/, { input: 0.8, output: 4 }],
+  [/haiku/, { input: 0.25, output: 1.25 }],
+];
+
+/** The price of a model, or undefined when it is not one Progressor knows. */
+export const priceOf = (model: string): Prices | undefined => PRICE_TABLE.find(([re]) => re.test(model))?.[1];
+
+/** What the tokens cost on a model (cache writes at 1.25 times input, cache reads at a tenth); the Settings prices stand in for an unknown model, none set means undefined. */
+export function usageCost(u: Usage, model: string, fallback: Prices): number | undefined {
+  const p = priceOf(model) ?? (fallback.input > 0 || fallback.output > 0 ? fallback : undefined);
+  if (!p) return undefined;
+  return (u.input * p.input + u.cacheWrite * p.input * 1.25 + u.cacheRead * p.input * 0.1 + u.output * p.output) / 1_000_000;
+}
+
+// --- The summary --------------------------------------------------------------------------------
+
+export interface UsageTotal {
+  tokens: number;
+  /** Dollars, for the models that could be priced. */
+  cost: number;
+  /** Some tokens here were on a model with no price, so the money is short. */
+  unpriced: boolean;
+}
+
+export interface UsageView {
+  today: UsageTotal;
+  week: UsageTotal;
+  month: UsageTotal;
+  /** The last 30 days, oldest first, every day present. */
+  byDay: ({ day: string } & UsageTotal)[];
+  /** This month, most first. */
+  byProject: ({ key: string; name: string } & UsageTotal)[];
+  byModel: ({ model: string } & UsageTotal)[];
+  limit?: { amount: number; spent: number; percent: number; state: "ok" | "near" | "over" };
+  /** The oldest day with any usage. */
+  since?: string;
+}
+
+const none = (): UsageTotal => ({ tokens: 0, cost: 0, unpriced: false });
+function addTo(t: UsageTotal, u: Usage, model: string, prices: Prices): void {
+  t.tokens += totalTokens(u);
+  const c = usageCost(u, model, prices);
+  if (c === undefined) t.unpriced = true;
+  else t.cost += c;
+}
+
+const slot = (m: Map<string, UsageTotal>, k: string): UsageTotal => m.get(k) ?? m.set(k, none()).get(k)!;
+
+export function usageView(book: Pick<UsageBook, "days"> & Partial<Pick<UsageBook, "names">>, opts: { now: number; prices: Prices; monthlyLimit: number }): UsageView {
+  const { now, prices } = opts;
+  const dayOf = (back: number) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() - back);
+    return localDay(d.getTime());
+  };
+  const today = dayOf(0);
+  const weekFrom = dayOf(6);
+  const monthPrefix = today.slice(0, 7);
+  const v: UsageView = { today: none(), week: none(), month: none(), byDay: Array.from({ length: 30 }, (_, i) => ({ day: dayOf(29 - i), ...none() })), byProject: [], byModel: [] };
+  const days = new Map(v.byDay.map((d) => [d.day, d]));
+  const projects = new Map<string, UsageTotal>();
+  const models = new Map<string, UsageTotal>();
+  for (const [day, byProject] of Object.entries(book.days)) {
+    if (!v.since || day < v.since) v.since = day;
+    for (const [key, byModel] of Object.entries(byProject))
+      for (const [model, u] of Object.entries(byModel)) {
+        if (day === today) addTo(v.today, u, model, prices);
+        if (day >= weekFrom && day <= today) addTo(v.week, u, model, prices);
+        const inDays = days.get(day);
+        if (inDays) addTo(inDays, u, model, prices);
+        if (day.startsWith(monthPrefix) && day <= today) {
+          addTo(v.month, u, model, prices);
+          addTo(slot(projects, key), u, model, prices);
+          addTo(slot(models, model), u, model, prices);
+        }
+      }
+  }
+  const most = (a: UsageTotal, b: UsageTotal) => b.cost - a.cost || b.tokens - a.tokens;
+  v.byProject = [...projects].map(([key, t]) => ({ key, name: book.names?.[key] ?? projectName(key), ...t })).sort(most);
+  v.byModel = [...models].map(([model, t]) => ({ model, ...t })).sort(most);
+  if (opts.monthlyLimit > 0) {
+    const percent = Math.round((v.month.cost / opts.monthlyLimit) * 100);
+    v.limit = { amount: opts.monthlyLimit, spent: v.month.cost, percent, state: percent >= 100 ? "over" : percent >= 80 ? "near" : "ok" };
+  }
+  return v;
+}
+
+// --- The kept book ------------------------------------------------------------------------------
+
+/** usage.json beside the project list. */
+export const usageFileFor = (registryFile: string): string => join(dirname(registryFile), "usage.json");
+
+export function readUsageBook(file: string): UsageBook {
+  try {
+    const data = JSON.parse(readFileSync(file, "utf8")) as Partial<UsageBook>;
+    if (data && data.version === 1 && data.files && data.days) return { version: 1, files: data.files, days: data.days, names: data.names ?? {} };
+  } catch {
+    // none, or unreadable: start again from the logs
+  }
+  return emptyUsageBook();
+}
+
+function writeUsageBook(file: string, book: UsageBook): void {
+  mkdirSync(dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(book));
+  renameSync(tmp, file);
+}
+
+let running: Promise<UsageBook> | undefined;
+let lastRun = 0;
+let lastFile = "";
+/** A scan this recent is not repeated. */
+const FRESH_MS = 15_000;
+
+/** The book, brought up to date from the logs. One scan at a time; a fresh one is reused. `root` and `force` are for tests. */
+export async function refreshUsage(file: string, root: string = claudeLogsRoot(), force = false): Promise<UsageBook> {
+  if (running) return running;
+  if (!force && lastFile === file && Date.now() - lastRun < FRESH_MS) return readUsageBook(file);
+  running = (async () => {
+    try {
+      const book = readUsageBook(file);
+      await scanUsage(book, root);
+      writeUsageBook(file, book);
+      return book;
+    } finally {
+      lastRun = Date.now();
+      lastFile = file;
+      running = undefined;
+    }
+  })();
+  return running;
+}
