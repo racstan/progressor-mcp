@@ -936,7 +936,8 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
   .main > .page-enter:has(> .settings-page) { flex: 1; min-height: 0; }
   .settings-page { height: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
   .settings-page > .settings-layout { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
-  .settings-page .settings-side { position: static; align-self: start; }
+  .settings-page .settings-side { position: static; align-self: stretch; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: var(--s5); }
+  .settings-page .settings-body { overscroll-behavior: contain; }
   .settings-page .settings-body { min-height: 0; overflow: auto; padding: 0 var(--s2) var(--s7) 0; }
 }
 .settings-side { position: sticky; top: var(--s4); display: grid; gap: var(--s2); align-content: start; }
