@@ -1,5 +1,5 @@
 // The words the dashboard shows. Its reader may not code, so every status is said in everyday words
-// (step, side trip, cancelled, finished) and never in the Agent's terms (Task, Detour, dropped).
+// (task, detour, cancelled, finished) and never in the Agent's terms (Task, Detour, dropped).
 
 import { minutesSince, roughDuration, sayDuration, timeText } from "../estimate.js";
 import type { GoalSchedule, Schedule } from "../schedule.js";
@@ -13,34 +13,34 @@ export const GOAL_WORD: Record<string, string> = {
   dropped: "Cancelled",
 };
 
-/** A step's status, and a side trip's: under way, or how it ended. */
+/** A task's status, and a detour's: under way, or how it ended. */
 export const STEP_WORD: Record<string, string> = {
   pending: "To do",
   "in progress": "Working on it",
-  "with a helper": "With a helper",
+  "with a helper": "With a subagent",
   "waiting on you": "Waiting on you",
   "waiting on someone": "Waiting on someone",
   checked: "Checked",
   done: "Done",
   released: "Released",
   dropped: "Cancelled",
-  open: "Side trip under way",
-  "merged back": "Side trip done",
+  open: "Detour under way",
+  "merged back": "Detour done",
   returned: "Back to the plan",
   recalibrated: "Plan changed",
 };
 
-/** What each of the newer step states means, for the hover, the details and the legend. */
+/** What each of the newer task states means, for the hover, the details and the legend. */
 export const STEP_HINT: Record<string, string> = {
-  "with a helper": "The AI handed this step to a helper, another AI that works on it on the side.",
-  "waiting on you": "The AI needs you for this step, for example to try something out by hand.",
-  "waiting on someone": "The step waits on someone other than you, such as a team member or a provider, to do their part.",
-  checked: "The AI looked over the helper's work and it holds up. It is not merged or released yet.",
+  "with a helper": "The AI handed this task to a subagent, another AI that works on it on the side.",
+  "waiting on you": "The AI needs you for this task, for example to try something out by hand.",
+  "waiting on someone": "The task waits on someone other than you, such as a team member or a provider, to do their part.",
+  checked: "The AI looked over the subagent's work and it holds up. It is not merged or released yet.",
   released: "Done and out: merged, shipped, installed or published.",
 };
 
 /**
- * The mark in front of a step in the list. The newer states are badges drawn in CSS (`.mk`), the same
+ * The mark in front of a task in the list. The newer states are badges drawn in CSS (`.mk`), the same
  * shapes as on the map: a half-filled ring, a filled amber "!", a ringed tick, a filled tick with an outer ring.
  */
 export const STEP_MARK: Record<string, string> = {
@@ -55,21 +55,21 @@ export const STEP_MARK: Record<string, string> = {
   released: "✓",
 };
 
-/** Whether a step's mark is one of the badges. */
+/** Whether a task's mark is one of the badges. */
 export const isBadge = (status: string) => status === "with a helper" || status === "waiting on you" || status === "checked" || status === "released";
 
 /** The class that names a status in CSS: "waiting on you" is "waiting-on-you". */
 export const statusClass = (status: string) => status.replace(/ /g, "-");
 
-/** The steps that are under way in some way, rather than waiting to start or over. */
+/** The tasks that are under way in some way, rather than waiting to start or over. */
 const UNDER_WAY = ["in progress", "with a helper", "waiting on you", "waiting on someone", "checked"];
 
-/** What a side trip's ending means, for its hover. */
+/** What a detour's ending means, for its hover. */
 export const SIDE_TRIP_HINT: Record<string, string> = {
   open: "The AI stepped off the plan to deal with something, and is still on it.",
   "merged back": "The AI dealt with something off the plan, then carried on with the plan as it was.",
-  returned: "The AI went back to the plan, adding steps for what it found.",
-  recalibrated: "What the AI found changed the plan: the remaining steps were replaced.",
+  returned: "The AI went back to the plan, adding tasks for what it found.",
+  recalibrated: "What the AI found changed the plan: the remaining tasks were replaced.",
 };
 
 const MIN = 60_000;
@@ -159,18 +159,18 @@ export function datesTitle({ added, updated }: Dated, now = Date.now()): string 
 
 type StepTimes = { status: string; startedAt?: string; finishedAt?: string; updated?: { at: string } };
 
-/** The few words at the end of a step's row; quiet for steps to do and done, which the mark says, unless a time is known. */
+/** The few words at the end of a task's row; quiet for tasks to do and done, which the mark says, unless a time is known. */
 const STEP_END: Record<string, string> = {
   "in progress": "Working on it",
-  "with a helper": "With a helper",
-  "waiting on you": "Needs you",
+  "with a helper": "With a subagent",
+  "waiting on you": "Inbox",
   "waiting on someone": "Waiting on someone",
   checked: "Checked",
   dropped: "Cancelled",
 };
 const FINISH_WORD: Record<string, string> = { done: "Done", released: "Released", dropped: "Cancelled" };
 
-/** When a step was finished; an older plan has no finish line, but a finished step last changed when it was finished. */
+/** When a task was finished; an older plan has no finish line, but a finished task last changed when it was finished. */
 export const finishedAt = (t: StepTimes) => (t.status in FINISH_WORD ? (t.finishedAt ?? t.updated?.at) : undefined);
 
 /** Only the clock for today, else the day too: "14:02", "yesterday 23:40", "3 Oct 09:00". */
@@ -179,7 +179,7 @@ const shortWhen = (iso: string, now: number) => {
   return w.startsWith("today ") ? w.slice(6) : w;
 };
 
-/** The end of a step's row: "Done 14:02", "Working on it · since 13:50", "Needs you". */
+/** The end of a task's row: "Done 14:02", "Working on it · since 13:50", "Inbox". */
 export function stepWhen(t: StepTimes, now = Date.now()): string {
   const finished = finishedAt(t);
   if (finished && timeOf(finished) !== undefined) return `${FINISH_WORD[t.status]} ${shortWhen(finished, now)}`;
@@ -188,7 +188,7 @@ export function stepWhen(t: StepTimes, now = Date.now()): string {
   return end;
 }
 
-/** A step's details: "Started today 13:50 · finished 14:02", and the exact times for the hover. */
+/** A task's details: "Started today 13:50 · finished 14:02", and the exact times for the hover. */
 export function stepTimes(t: StepTimes, now = Date.now()): { line: string; title: string } {
   const started = timeOf(t.startedAt) !== undefined ? t.startedAt : undefined;
   const fin = finishedAt(t);
@@ -213,7 +213,7 @@ export function sentWords({ sentAt, repliedAt }: { sentAt?: string; repliedAt?: 
     .join(" · ");
 }
 
-/** Which step the work is on, counting only the steps that are not cancelled. */
+/** Which task the work is on, counting only the tasks that are not cancelled. */
 export function stepOf(statuses: readonly string[]): { step: number; of: number } {
   const live = statuses.filter((s) => s !== "dropped");
   const current = live.findIndex((s) => UNDER_WAY.includes(s));
@@ -232,7 +232,7 @@ export type GoalStatus = {
   updatedAt: number | undefined;
   running: boolean | undefined;
   waitingOnYou?: boolean;
-  /** How many of its steps are with a helper. */
+  /** How many of its tasks are with a subagent. */
   helpers?: number;
   /** The latest change an AI chat in another project made to the Goal, if any. */
   fromElsewhere?: FromElsewhere;
@@ -244,7 +244,7 @@ export type GoalStatus = {
 export type FromElsewhere = { project: string; at?: string };
 
 /**
- * The tag on a goal, step, decision or note an AI chat in another project changed, such as
+ * The tag on a goal, task, decision or note an AI chat in another project changed, such as
  * "Updated from rachitkdeaichat", with its hover. Undefined when it was not changed from elsewhere.
  */
 export function elsewhereTag(origin: FromElsewhere | undefined, now = Date.now()): { label: string; hint: string } | undefined {
@@ -266,15 +266,15 @@ export function lastChangeFromElsewhere(goal: Pick<GoalStatus, "fromElsewhere" |
 
 /**
  * What the AI is doing about a Goal. `running` says whether the chat working on it is still open
- * (undefined when no chat holds it). While a step is with a helper, work is going on even if the plan
- * has not changed for a long while: helpers often work for most of an hour. Otherwise an open chat
- * that has not changed the plan for a while is most likely waiting for the person. A checked step
+ * (undefined when no chat holds it). While a task is with a subagent, work is going on even if the plan
+ * has not changed for a long while: subagents often work for most of an hour. Otherwise an open chat
+ * that has not changed the plan for a while is most likely waiting for the person. A checked task
  * does not count as work going on: it is the AI's own turn to merge and release it.
  */
 export function goalState(goal: GoalStatus, now = Date.now()): { state: GoalState; label: string; hint: string } {
   switch (goal.status) {
     case "done":
-      return { state: "finished", label: "Finished", hint: "The AI finished this and checked it against what finished looks like." };
+      return { state: "finished", label: "Finished", hint: "The AI finished this and checked it against what the goal said it was done when." };
     case "dropped":
       return { state: "cancelled", label: "Cancelled", hint: "This was cancelled and will not be done." };
     case "planned":
@@ -287,9 +287,9 @@ export function goalState(goal: GoalStatus, now = Date.now()): { state: GoalStat
         hint: "Your AI has built this. Try each thing on its list and mark it; the goal finishes by itself once you've marked the last one.",
       };
   }
-  // A step that needs the person comes before everything else: it is what they should look at.
+  // A task that needs the person comes before everything else: it is what they should look at.
   if (goal.waitingOnYou)
-    return { state: "you", label: "Waiting on you", hint: "Your AI is waiting on you: a step to check or a question to answer. Open the goal to see what." };
+    return { state: "you", label: "Waiting on you", hint: "Your AI is waiting on you: a task to check or a question to answer. Open the goal to see what." };
   if (goal.running === false)
     return {
       state: "stopped",
@@ -302,8 +302,8 @@ export function goalState(goal: GoalStatus, now = Date.now()): { state: GoalStat
   if (helpers > 0)
     return {
       state: "working",
-      label: "Helpers working",
-      hint: `Your AI handed ${helpers === 1 ? "a step" : `${helpers} steps`} to helper agents, which work on them on the side and can take a while. The page updates by itself as each one comes back.`,
+      label: "Subagents working",
+      hint: `Your AI handed ${helpers === 1 ? "a task" : `${helpers} tasks`} to subagents, which work on them on the side and can take a while. The page updates by itself as each one comes back.`,
     };
   if (goal.updatedAt !== undefined && now - goal.updatedAt > QUIET)
     return {
@@ -314,11 +314,11 @@ export function goalState(goal: GoalStatus, now = Date.now()): { state: GoalStat
   return { state: "working", label: "AI working", hint: "Your AI is working on this. The page updates by itself." };
 }
 
-const steps = (n: number) => `${n} ${n === 1 ? "step" : "steps"}`;
+const steps = (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`;
 
 /**
- * One line on where a Goal stands: "AI working · step 3 of 7 · last update 2 min ago". While helpers
- * work it counts them instead: "Helpers working · 3 of 5 steps with helpers · last update 19 min ago".
+ * One line on where a Goal stands: "AI working · task 3 of 7 · last update 2 min ago". While subagents
+ * work it counts them instead: "Subagents working · 3 of 5 tasks with subagents · last update 19 min ago".
  */
 export function statusLine(goal: GoalStatus, statuses: readonly string[], now = Date.now()): string {
   const helpers = statuses.filter((s) => s === "with a helper").length;
@@ -330,11 +330,11 @@ export function statusLine(goal: GoalStatus, statuses: readonly string[], now = 
   if (state === "cancelled") return `${label}${elsewhere}`;
   if (state === "planned") return `${label} · ${steps(of)}${elsewhere}`;
   if (state === "finished") return `${label}${when ? ` ${when}` : ""} · ${steps(of)}${elsewhere}`;
-  const where = label === "Helpers working" ? `${helpers} of ${of} ${of === 1 ? "step" : "steps"} with ${helpers === 1 ? "a helper" : "helpers"}` : of ? `step ${step} of ${of}` : "no steps yet";
+  const where = label === "Subagents working" ? `${helpers} of ${of} ${of === 1 ? "task" : "tasks"} with ${helpers === 1 ? "a subagent" : "subagents"}` : of ? `task ${step} of ${of}` : "no tasks yet";
   return [label, where, when && `last update ${when}`].filter(Boolean).join(" · ") + elsewhere;
 }
 
-/** The steps in the states that need a person's eye, as "1 waiting on you · 2 with a helper". Empty when none. */
+/** The tasks in the states that need a person's eye, as "1 waiting on you · 2 with a subagent". Empty when none. */
 export function countsLine(counts: Partial<Record<string, number>>): string {
   return (["waiting on you", "with a helper", "checked"] as const)
     .filter((k) => (counts[k] ?? 0) > 0)
@@ -342,17 +342,17 @@ export function countsLine(counts: Partial<Record<string, number>>): string {
     .join(" · ");
 }
 
-/** What a Goal's steps are doing right now, in a few words; undefined when none is under way. */
+/** What a Goal's tasks are doing right now, in a few words; undefined when none is under way. */
 export function underWay(steps: readonly { title: string; status: string }[]): string | undefined {
-  const quoted = (list: readonly { title: string }[]) => (list.length === 1 ? `"${list[0]!.title}"` : `${list.length} steps`);
+  const quoted = (list: readonly { title: string }[]) => (list.length === 1 ? `"${list[0]!.title}"` : `${list.length} tasks`);
   const waiting = steps.filter((t) => t.status === "waiting on you");
   if (waiting.length > 0) return `waiting on you for ${quoted(waiting)}`;
   const working = steps.filter((t) => t.status === "in progress");
   if (working.length > 0) return `working on ${quoted(working)}`;
   const helped = steps.filter((t) => t.status === "with a helper");
-  if (helped.length > 0) return helped.length === 1 ? `${quoted(helped)} is with a helper` : `${helped.length} steps are with helpers`;
+  if (helped.length > 0) return helped.length === 1 ? `${quoted(helped)} is with a subagent` : `${helped.length} tasks are with subagents`;
   const checked = steps.filter((t) => t.status === "checked");
-  if (checked.length > 0) return checked.length === 1 ? `${quoted(checked)} is checked, not released yet` : `${checked.length} steps are checked, not released yet`;
+  if (checked.length > 0) return checked.length === 1 ? `${quoted(checked)} is checked, not released yet` : `${checked.length} tasks are checked, not released yet`;
   return undefined;
 }
 
@@ -363,19 +363,19 @@ export function noteOrigin(from: string | undefined, goals: readonly { ref: stri
   return title ? `Found while working on ${title}` : "Found while working on another goal";
 }
 
-const stepCount = (n: number) => `${n} ${n === 1 ? "step" : "steps"}`;
+const stepCount = (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`;
 
-/** What the schedule says about one goal, as "done in about 6 h (3 steps not estimated)"; undefined when it has nothing to say. */
+/** What the schedule says about one goal, as "done in about 6 h (3 tasks not estimated)"; undefined when it has nothing to say. */
 export function finishWords(g: Pick<GoalSchedule, "finish" | "unknown" | "left">): string | undefined {
   const unknown = g.unknown > 0 ? `${stepCount(g.unknown)} not estimated` : "";
-  // A goal whose open steps are all unknown has no time of its own to give, even if it waits behind others.
+  // A goal whose open tasks are all unknown has no time of its own to give, even if it waits behind others.
   if (g.left === 0) return unknown || undefined;
   return `done in about ${roughDuration(g.finish)}${unknown ? ` (${unknown})` : ""}`;
 }
 
 /**
- * The schedule in one line, from the estimates, the order of the goals and the helper limit: "Now: 2
- * helpers busy, at most 2 at once · Next: Add logout · Phase 8 done in about 6 h (3 steps not
+ * The schedule in one line, from the estimates, the order of the goals and the subagent limit: "Now: 2
+ * subagents busy, at most 2 at once · Next: Add logout · Phase 8 done in about 6 h (3 tasks not
  * estimated)". `focus` is the goal the reader is looking at; the whole plan is added when there are
  * more goals. Undefined when the plan has no estimates and no limit.
  */
@@ -384,9 +384,9 @@ export function scheduleLine(s: Schedule, focus?: string): string | undefined {
   const own = s.running.length - s.helpers;
   const helpers =
     s.helpers > 0
-      ? `${s.helpers} ${s.helpers === 1 ? "helper" : "helpers"} busy${s.limit !== undefined ? (s.helpers > s.limit ? `, more than the ${s.limit} allowed at once` : `, at most ${s.limit} at once`) : ""}`
+      ? `${s.helpers} ${s.helpers === 1 ? "subagent" : "subagents"} busy${s.limit !== undefined ? (s.helpers > s.limit ? `, more than the ${s.limit} allowed at once` : `, at most ${s.limit} at once`) : ""}`
       : s.limit !== undefined
-        ? `no helpers busy, at most ${s.limit} at once`
+        ? `no subagents busy, at most ${s.limit} at once`
         : "";
   const now = [own > 0 ? `your AI on ${stepCount(own)}` : "", helpers].filter(Boolean).join(", ");
   const parts = [`Now: ${now || "nothing running"}`];
@@ -402,7 +402,7 @@ export function scheduleLine(s: Schedule, focus?: string): string | undefined {
   return parts.join(" · ");
 }
 
-/** A step's estimate against the time it took, for its details: "Took 1 h 10 m, estimated 45 m". */
+/** A task's estimate against the time it took, for its details: "Took 1 h 10 m, estimated 45 m". */
 export function stepTime(t: { status: string; estimate?: number; spent?: number; timingSince?: string }, now = Date.now()): string | undefined {
   const running = !!t.timingSince && ["in progress", "with a helper", "waiting on you", "checked"].includes(t.status);
   const at = t.timingSince ? Date.parse(t.timingSince) : NaN;
@@ -411,24 +411,24 @@ export function stepTime(t: { status: string; estimate?: number; spent?: number;
   return text && text[0]!.toUpperCase() + text.slice(1);
 }
 
-/** A goal's estimate and expected finish, for its banner: "Estimated 6 h · done in about 3 h (2 steps not estimated)". */
+/** A goal's estimate and expected finish, for its banner: "Estimated 6 h · done in about 3 h (2 tasks not estimated)". */
 export function goalTime(g: GoalSchedule | undefined): string | undefined {
   if (!g) return undefined;
   const finish = finishWords(g);
-  const parts = [g.estimate !== undefined ? `Estimated ${sayDuration(g.estimate)}` : undefined, finish && g.adjusted ? `${finish} (adjusted for how long steps really take)` : finish].filter(Boolean) as string[];
+  const parts = [g.estimate !== undefined ? `Estimated ${sayDuration(g.estimate)}` : undefined, finish && g.adjusted ? `${finish} (adjusted for how long tasks really take)` : finish].filter(Boolean) as string[];
   if (parts.length === 0) return undefined;
   const text = parts.join(" · ");
   return text[0]!.toUpperCase() + text.slice(1);
 }
 
-/** Where a helper's work is, for a step's details: "Helper: Sonnet · branch feat/a · folder /w/a". Undefined when not recorded. */
+/** Where a subagent's work is, for a task's details: "Subagent: Sonnet · branch feat/a · folder /w/a". Undefined when not recorded. */
 export function helperLine(h: { branch?: string; folder?: string; label?: string } | undefined): string | undefined {
   if (!h) return undefined;
   const parts = [h.label, h.branch && `branch ${h.branch}`, h.folder && `folder ${h.folder}`].filter(Boolean);
-  return parts.length > 0 ? `Helper: ${parts.join(" · ")}` : undefined;
+  return parts.length > 0 ? `Subagent: ${parts.join(" · ")}` : undefined;
 }
 
-/** What the AI checked before it called a step checked: "Checked: 715 passed, live send OK". */
+/** What the AI checked before it called a task checked: "Checked: 715 passed, live send OK". */
 export function evidenceLine(evidence: string | undefined): string | undefined {
   return evidence ? `Checked: ${evidence}` : undefined;
 }
@@ -441,7 +441,7 @@ export const HAND_WORD: Record<string, string> = {
   "won't test": "Won't test",
 };
 
-/** The summary line of a goal's things to try by hand: "2 to try · 1 works · 1 doesn't work". Empty when there are none. */
+/** The summary line of a goal's manual tests: "2 to try · 1 works · 1 doesn't work". Empty when there are none. */
 export function handTestsLine(tests: readonly { result: string }[]): string {
   const count = (r: string) => tests.filter((t) => t.result === r).length;
   const parts: [number, string][] = [
@@ -453,10 +453,10 @@ export function handTestsLine(tests: readonly { result: string }[]): string {
   return parts.filter(([n]) => n > 0).map(([n, w]) => `${n} ${w}`).join(" · ");
 }
 
-/** Whether every thing to try by hand has been marked, so the goal has nothing left waiting on the person. */
+/** Whether every manual test has been marked, so the goal has nothing left waiting on the person. */
 export const handTestsOpen = (tests: readonly { result: string }[]): number => tests.filter((t) => t.result === "pending").length;
 
-/** A shared resource in use, for the dashboard: "In use: dev window, by helper: media run, 4 m". */
+/** A shared resource in use, for the dashboard: "In use: dev window, by subagent: media run, 4 m". */
 export function resourceWords(l: { resource: string; label?: string | undefined; session: string; since: string }, now: Date): string {
   const by = l.label ?? "your AI";
   return `In use: ${l.resource.replace(/-/g, " ")}, by ${by}, ${sayDuration(Math.max(1, Math.round(minutesSince(l.since, now))))}`;
@@ -483,33 +483,33 @@ export const removingWords = (name: string): string => `Taking ${name} off the d
 export const REMOVE_TIMED_OUT = "The dashboard is busy and did not answer in time. Nothing was lost: try again in a moment.";
 
 /**
- * How many of all the finished steps were done within their estimate. How long steps take against
- * their estimates is said once, by estimateQuality (the recent steps, which the schedule also uses):
- * a total over every step would be pulled far off by a few long ones and disagree with it.
+ * How many of all the finished tasks were done within their estimate. How long tasks take against
+ * their estimates is said once, by estimateQuality (the recent tasks, which the schedule also uses):
+ * a total over every task would be pulled far off by a few long ones and disagree with it.
  */
 export function estimateWords(c: { steps: number; estimated: number; spent: number; withinEstimate: number }): string {
-  if (c.steps === 0 || c.estimated <= 0) return "No finished step has both an estimate and a time yet.";
+  if (c.steps === 0 || c.estimated <= 0) return "No finished task has both an estimate and a time yet.";
   const within = c.withinEstimate === 1 ? "was" : "were";
   const its = c.withinEstimate === 1 ? "its" : "their";
-  return `${c.steps === 1 ? "Of the 1 finished step" : `Of all ${c.steps} finished steps`} with an estimate, ${c.withinEstimate} ${within} done within ${its} estimate.`;
+  return `${c.steps === 1 ? "Of the 1 finished task" : `Of all ${c.steps} finished tasks`} with an estimate, ${c.withinEstimate} ${within} done within ${its} estimate.`;
 }
 
 /**
  * How good the estimates have been, for the card on the Dashboard page, in plain words: how far off
- * they run, and whether Progressor allows for it. `factor` is undefined until enough steps are finished.
+ * they run, and whether Progressor allows for it. `factor` is undefined until enough tasks are finished.
  */
 export function estimateQuality(e: { learn: boolean; window: number; factor: number | undefined; samples: number } | undefined): string[] {
   // a dashboard still running an older version sends statistics without this part
   if (!e) return ["Not known yet: restart your AI's app so the dashboard runs the new version."];
-  if (e.factor === undefined) return [`Too early to say: ${e.samples} of the 5 finished steps needed have both an estimate and a time.`];
+  if (e.factor === undefined) return [`Too early to say: ${e.samples} of the 5 finished tasks needed have both an estimate and a time.`];
   const f = e.factor;
   const how =
     Math.abs(f - 1) <= 0.2
       ? "Estimates have been about right."
       : f > 1
-        ? `Steps have taken about ${f.toFixed(1)}× as long as estimated.`
-        : `Steps have taken about ${f.toFixed(1)}× the time estimated: estimates have been too big.`;
-  const basis = `This looks at the last ${e.samples} finished ${e.samples === 1 ? "step" : "steps"}.`;
+        ? `Tasks have taken about ${f.toFixed(1)}× as long as estimated.`
+        : `Tasks have taken about ${f.toFixed(1)}× the time estimated: estimates have been too big.`;
+  const basis = `This looks at the last ${e.samples} finished ${e.samples === 1 ? "task" : "tasks"}.`;
   const allow = e.learn
     ? f === 1
       ? "Goal times are taken as estimated."
@@ -520,8 +520,8 @@ export function estimateQuality(e: { learn: boolean; window: number; factor: num
 
 /** How often work stepped off the plan, for the Dashboard page. */
 export function driftWords(d: { sideTrips: number; goalsWithSideTrips: number; goals: number }): string {
-  if (d.sideTrips === 0) return "No side trips: the work kept to the plan.";
-  return `${d.sideTrips} side ${d.sideTrips === 1 ? "trip" : "trips"}, in ${d.goalsWithSideTrips} of ${d.goals} ${d.goals === 1 ? "goal" : "goals"}.`;
+  if (d.sideTrips === 0) return "No detours: the work kept to the plan.";
+  return `${d.sideTrips} ${d.sideTrips === 1 ? "detour" : "detours"}, in ${d.goalsWithSideTrips} of ${d.goals} ${d.goals === 1 ? "goal" : "goals"}.`;
 }
 
 // --- settings ---
@@ -557,22 +557,22 @@ const HISTORY_TOOLS: Record<string, string> = {
   release_goal: "Let go of a goal",
   drop_goal: "Cancelled a goal",
   move_goal: "Moved a goal",
-  add_tasks: "Added steps",
-  start_task: "Started a step",
-  complete_task: "Finished a step",
-  update_task: "Changed a step",
-  update_tasks: "Changed steps",
-  drop_task: "Cancelled a step",
-  move_task: "Moved a step",
-  set_task_state: "Changed who has a step",
-  start_detour: "Started a side trip",
-  end_detour: "Ended a side trip",
+  add_tasks: "Added tasks",
+  start_task: "Started a task",
+  complete_task: "Finished a task",
+  update_task: "Changed a task",
+  update_tasks: "Changed tasks",
+  drop_task: "Cancelled a task",
+  move_task: "Moved a task",
+  set_task_state: "Changed who has a task",
+  start_detour: "Started a detour",
+  end_detour: "Ended a detour",
   add_decision: "Wrote down a decision",
   update_decision: "Changed a decision",
   add_note: "Added a note",
   update_note: "Changed a note",
-  add_hand_test: "Asked you to try something",
-  update_hand_test: "Changed something to try",
+  add_hand_test: "Added a manual test",
+  update_hand_test: "Changed a manual test",
   add_hotfix: "Added a hotfix",
   add_standing_instruction: "Added a rule",
   update_standing_instruction: "Changed a rule",
@@ -583,7 +583,7 @@ const HISTORY_TOOLS: Record<string, string> = {
   save_hand_test: "Changed what you can try",
   save_standing_instruction: "Changed a rule",
   // older tools, still named in history from before they were merged
-  update_context: "Changed the Important context",
+  update_context: "Changed the Project context",
   ask_developer: "Asked you a question",
   reply_to_developer: "Replied to you",
   attach_picture: "Showed you a picture",
@@ -607,10 +607,10 @@ export const historyWho = (actor: string) => (actor === "Developer" ? "You" : "Y
 /** A plan file in words; `goalTitle` names a goal from its ID. */
 export function historyFile(file: string, goalTitle: (id: string) => string | undefined): string {
   if (file === "roadmap.md") return "Goals and rules";
-  if (file === "context.md") return "Project notes";
-  if (file === "wishlist.md") return "Wishlist";
+  if (file === "context.md") return "Project context";
+  if (file === "wishlist.md") return "Ideas";
   const goal = /^goals\/(.+)\.md$/.exec(file);
-  if (goal) return `Steps of "${goalTitle(goal[1]!) ?? goal[1]}"`;
+  if (goal) return `Tasks of "${goalTitle(goal[1]!) ?? goal[1]}"`;
   if (file.startsWith("handoffs/")) return "A handoff";
   return file;
 }
@@ -630,12 +630,12 @@ export function historyConfirm(label: string, later: number): string {
 export function historyDone(files: number): string {
   return files === 0
     ? "The plan was already like that."
-    : "Done: the plan is back as it was. Your AI is told at its next step. To undo this, go back to before the newest change.";
+    : "Done: the plan is back as it was. Your AI is told at its next task. To undo this, go back to before the newest change.";
 }
 
 // --- evidence ---
-// Steps linked to commits and test runs.
-/** Where a finished step's work was saved in git: "2 commits on main", "on main", or undefined when git said nothing. */
+// Tasks linked to commits and test runs.
+/** Where a finished task's work was saved in git: "2 commits on main", "on main", or undefined when git said nothing. */
 export function commitsLabel(t: { commits?: string[]; branch?: string }): string | undefined {
   const n = t.commits?.length ?? 0;
   if (n === 0 && !t.branch) return undefined;
@@ -643,7 +643,7 @@ export function commitsLabel(t: { commits?: string[]; branch?: string }): string
 }
 export const testsLabel = (tests: string | undefined) => (tests?.trim() ? `Tests: ${tests.trim()}` : undefined);
 export const NOT_SAVED = "Not saved in git yet";
-export const NOT_SAVED_HINT = "When this step was finished, some of its files still had changes that were not saved (committed) in git.";
+export const NOT_SAVED_HINT = "When this task was finished, some of its files still had changes that were not saved (committed) in git.";
 
 // --- pull requests and CI checks (ci.ts) ---
 export type ChecksState = "passed" | "failed" | "running";
@@ -686,7 +686,7 @@ export function releaseChip(version: string): string {
 export const HANDOFFS_INTRO =
   "Write-ups of the work, for whoever picks it up next: another AI chat, a teammate, or you after a break. Your AI writes one after each release, and whenever you ask.";
 export const HANDOFFS_EMPTY = "No handoffs yet. Your AI writes one after each release, or ask for one above.";
-export const HANDOFFS_ASKED = "Asked your AI for a handoff. It writes it at its next step and it shows up here.";
+export const HANDOFFS_ASKED = "Asked your AI for a handoff. It writes it at its next task and it shows up here.";
 /** The line above a handoff: what it covers and when it was written. */
 export function handoffMeta(h: { range?: string; commits?: number; written?: string }): string {
   return [
@@ -705,8 +705,8 @@ export function handoffMeta(h: { range?: string; commits?: number; written?: str
 //
 
 // --- checkup ---
-// The plan check-up.
-/** What each kind of check-up finding is called on the dashboard. */
+// The health check.
+/** What each kind of health check finding is called on the dashboard. */
 export const CHECKUP_KIND: Record<string, string> = {
   "line endings": "Line endings",
   "leftover file": "Leftover file",
@@ -717,7 +717,7 @@ export const CHECKUP_KIND: Record<string, string> = {
   "missing picture": "Missing picture",
   damaged: "Can't be read",
 };
-/** One line on the last check-up: when, what was fixed and what is left. */
+/** One line on the last health check: when, what was fixed and what is left. */
 export function checkupSummary(last: { at: string; findings: { fixed: boolean }[] } | undefined): string {
   if (!last) return "Not checked yet. Your AI checks the plan at the start of each chat.";
   const fixed = last.findings.filter((f) => f.fixed).length;
@@ -751,7 +751,7 @@ export function routineWhen(r: { next?: string; paused: boolean }): string {
 // Phone notifications.
 export const PHONE_EVENTS: [key: string, label: string, hint: string][] = [
   ["question", "When the AI asks me a question", "It is waiting for your answer."],
-  ["handTest", "When something is ready to try", "A thing to try by hand is waiting."],
+  ["handTest", "When a manual test is ready", "A manual test is waiting."],
   ["goalFinished", "When a goal is finished", "One of your goals is done."],
   ["hotfix", "When a hotfix arrives", "A bug report to fix before other work."],
   ["alternatives", "When there are choices to look at", "The AI offered ways to go and wants your pick."],
@@ -779,10 +779,10 @@ export const ALT_OFFERS: [value: string, label: string][] = [["off", "Never"], [
 //
 //
 
-/** The write-ups attached to a step (Reports.tsx). */
+/** The write-ups attached to a task (Reports.tsx). */
 export const REPORTS_HEADING = "Reports";
 export const REPORT_HINT = "Opens or closes this report";
 export const REPORT_UNREADABLE = "This report could not be read.";
 
 /** What the waiting lines mean (GoalPage.tsx, Steps.tsx). */
-export const WAITED_HINT = "How long steps waited on the Developer or on someone else, such as a CI run. It is only a record; time spent is counted as before.";
+export const WAITED_HINT = "How long tasks waited on the Developer or on someone else, such as a CI run. It is only a record; time spent is counted as before.";

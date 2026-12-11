@@ -29,7 +29,7 @@ function RiskCard({ risk, onOpenGoal }: { risk: RiskView; onOpenGoal: (id: strin
           <span>How likely: <b>{likelihoodWords(risk.likelihood)}</b></span> · <span>How bad: <b>{impactWords(risk.impact)}</b></span>
           {risk.owner && <> · <span>Looked after by {risk.owner}</span></>}
         </p>
-        {risk.serious && <p className="risk-warn">{RISK_WHY}. It is also listed in Needs you.</p>}
+        {risk.serious && <p className="risk-warn">{RISK_WHY}. It is also listed in Inbox.</p>}
         {risk.mitigation && <p className="risk-reduce"><span className="label">What would reduce it:</span> {risk.mitigation}</p>}
         {risk.goals.length > 0 ? (
           <p className="risk-goals">

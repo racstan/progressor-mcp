@@ -1,5 +1,5 @@
 // The tour's sample project. While the tour runs, the page shows "Sample: Recipe box" instead of the
-// person's projects, so every step has something to point at, even on a brand-new install. It lives
+// person's projects, so every tour step has something to point at, even on a brand-new install. It lives
 // only in the page: fixed answers (sampleData.ts, made by scripts/make-sample.mjs) given in place of
 // the server's to the page's own reads (data.ts). The server never hears of it, so it is never saved,
 // listed, searched or shown to the AI, and anything sent about it is refused.

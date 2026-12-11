@@ -1,4 +1,4 @@
-// Goals that come back (routines.ts), on the Project notes page. Your AI makes and runs them by
+// Goals that come back (routines.ts), on the Project context page. Your AI makes and runs them by
 // itself; the person may pause one, let it carry on, or stop it for good.
 import { useState } from "react";
 import { type RoutineView, changeRoutine, useRoutines } from "./data.js";
@@ -54,7 +54,7 @@ function RoutineRow({ projectId, routine: r, onChanged }: { projectId: string; r
       </div>
       <p className="quiet routine-when">
         {routineWhen(r)}
-        {r.steps.length > 0 && ` · ${r.steps.length} ${r.steps.length === 1 ? "step" : "steps"} each time`}
+        {r.steps.length > 0 && ` · ${r.steps.length} ${r.steps.length === 1 ? "task" : "tasks"} each time`}
         {r.lastGoal && (
           <>
             {" · "}

@@ -12,15 +12,15 @@ import { ago, driftWords, estimateWords } from "./words.js";
 import { Loading } from "./Loading.js";
 import { WaitingOnOthers } from "./WaitingOnOthers.js";
 
-/** How many goals Things to try lists before "and N more". */
+/** How many goals Manual tests lists before "and N more". */
 const TRIES_SHOWN = 5;
 
 /**
  * The page the dashboard opens on, across every project: on the left what needs the person and the
- * things to try, on the right what is being worked on, this week's progress and the milestones coming
+ * manual tests, on the right what is being worked on, this week's progress and the milestones coming
  * up; the projects and the numbers for all of them below. The frame shows at once and each part fills
  * in as its answer comes: the overview first, then the week and the milestones. "Not now" puts off
- * things to try on one goal, in this browser only.
+ * manual tests on one goal, in this browser only.
  */
 export function Home({ overview, layout, workspaces, only, query, hits, putOff, onPutOff, onOpen, onOpenStats, onOpenRisks, onOpenMilestones, onShowAll }: {
   overview: OverviewView | undefined;
@@ -56,15 +56,15 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
         <h1 className="page-title">{title}</h1>
         <p className="page-sub">Looking at your projects…</p>
         <div className="home-grid">
-          <div className="home-col"><section className="section"><h2>Needs you</h2><Loading size="card" label="Loading what needs you" /></section></div>
-          <div className="home-col"><section className="section"><h2>Working now</h2><Loading size="card" label="Loading what's being worked on" /></section></div>
+          <div className="home-col"><section className="section"><h2>Inbox</h2><Loading size="card" label="Loading what needs you" /></section></div>
+          <div className="home-col"><section className="section"><h2>Active sessions</h2><Loading size="card" label="Loading what's being worked on" /></section></div>
         </div>
       </div>
     );
   const inWorkspace = only ? overview.filter((p) => p.workspace === only) : overview;
   const s = homeSections(sortProjects(inWorkspace), putOff);
   const needsGroups = needsByProject(s);
-  // The goals in Needs you with something untried (not the ones put off with "Not now").
+  // The goals in Inbox with something untried (not the ones put off with "Not now").
   const tryGoals = s.needsYou.filter((x) => x.canPutOff);
   const untried = untriedAcross(tryGoals.map((x) => ({ id: `${x.project.id}/${x.goal.id}`, untriedTests: x.goal.untriedTests, oldestUntried: x.goal.oldestUntried })));
   const backlog = triesBacklog(tryGoals);
@@ -84,7 +84,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
         <div className="home-grid">
           <div className="home-col">
             <section className="section needs">
-              <h2>Needs you</h2>
+              <h2>Inbox</h2>
               {needsGroups.length === 0 ? (
                 <p className="quiet">Nothing needs you right now. Anything your AI asks you, or wants you to check, shows up here.</p>
               ) : (
@@ -106,7 +106,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
                               <span className="sub you">{item.why}</span>
                             </button>
                             {item.canPutOff && (
-                              <button className="linkbtn put-off" title="Takes this goal out of Needs you until your AI adds something new to try. The plan is unchanged; only this browser remembers."
+                              <button className="linkbtn put-off" title="Takes this goal out of Inbox until your AI adds something new to try. The plan is unchanged; only this browser remembers."
                                 onClick={() => onPutOff(item.key, item.goal?.untriedTests ?? 0)}>
                                 Not now
                               </button>
@@ -122,7 +122,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
 
             {backlog.length > 0 && !hidden.has("tries") && (
               <section className="section tries">
-                <h2>Things to try <span className="n">{untried.count}</span></h2>
+                <h2>Manual tests <span className="n">{untried.count}</span></h2>
                 <div className="try-card">
                   <span className="try-line">{dashboardLine(untried, new Date())}</span>
                   <TryOneByOne count={untried.count} onClick={() => setWalking(true)} />
@@ -134,7 +134,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
                         <Ring done={goal.done} total={goal.total} />
                         <span className="t">{goal.title}</span>
                         <span className="end">{project.name}</span>
-                        <span className="sub">{count === 1 ? "1 thing to try" : `${count} things to try`}{oldestAt ? ` · waiting since ${ago(Date.parse(oldestAt))}` : ""}</span>
+                        <span className="sub">{count === 1 ? "1 manual test" : `${count} manual tests`}{oldestAt ? ` · waiting since ${ago(Date.parse(oldestAt))}` : ""}</span>
                       </button>
                     </li>
                   ))}
@@ -149,7 +149,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
           <div className="home-col">
             {!hidden.has("working") && (
               <section className="section working-now">
-                <h2>Working now</h2>
+                <h2>Active sessions</h2>
                 {s.inProgress.length === 0 ? (
                   <p className="quiet">Your AI isn't working on anything right now.</p>
                 ) : (
@@ -209,7 +209,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
   );
 }
 
-/** This week: the steps finished on each of the last seven days, across the projects shown, beside the week before. */
+/** This week: the tasks finished on each of the last seven days, across the projects shown, beside the week before. */
 function ThisWeek({ version, only }: { version: unknown; only: Set<string> }) {
   const s = useAllStats(version);
   if (s === null) return null;
@@ -260,7 +260,7 @@ function ComingUp({ version, only, onOpen }: { version: unknown; only: Set<strin
   );
 }
 
-/** The Dashboard numbers across every project: the headline numbers, each day's finished steps, estimates and side trips, and a line per project. */
+/** The Dashboard numbers across every project: the headline numbers, each day's finished tasks, estimates and detours, and a line per project. */
 function AllStats({ version, onOpen, onOpenStats }: { version: unknown; onOpen: (projectId: string, goalId?: string) => void; onOpenStats: (projectId: string) => void }) {
   const s = useAllStats(version);
   if (!s) return null;
@@ -269,20 +269,20 @@ function AllStats({ version, onOpen, onOpenStats }: { version: unknown; onOpen: 
     <section className="section stats">
       <h2>Dashboard <span className="quiet">· all your projects</span></h2>
       <div className="stat-tiles">
-        <Tile value={String(s.steps.done)} label="Steps done" sub={`${s.steps.open} to go · ${s.steps.cancelled} cancelled`} />
-        <Tile value={time(s.time.spent)} label="Time worked" sub="On every step, so far" />
+        <Tile value={String(s.steps.done)} label="Tasks done" sub={`${s.steps.open} to go · ${s.steps.cancelled} cancelled`} />
+        <Tile value={time(s.time.spent)} label="Time worked" sub="On every task, so far" />
         <Tile value={String(s.goals.finished)} label="Goals finished" sub={`${s.goals.open} open · ${s.goals.cancelled} cancelled`} />
-        <Tile value={String(s.drift.sideTrips)} label={s.drift.sideTrips === 1 ? "Side trip" : "Side trips"} sub={`In ${s.drift.goalsWithSideTrips} of ${plural(s.drift.goals, "goal")}`} />
+        <Tile value={String(s.drift.sideTrips)} label={s.drift.sideTrips === 1 ? "Detour" : "Detours"} sub={`In ${s.drift.goalsWithSideTrips} of ${plural(s.drift.goals, "goal")}`} />
       </div>
       <h3 className="stat-h">Finished each day</h3>
-      <p className="stat-lead">{fortnight === 0 ? "Nothing finished in the last two weeks." : `${plural(fortnight, "step")} finished in the last two weeks.`}</p>
+      <p className="stat-lead">{fortnight === 0 ? "Nothing finished in the last two weeks." : `${plural(fortnight, "task")} finished in the last two weeks.`}</p>
       {s.perDay.length > 0 && <Bars days={s.perDay} />}
       <p className="stat-lead stat-gap">{estimateWords(s.time.compared)} {driftWords(s.drift)}</p>
       {s.perProject.length > 1 && (
         <div className="table-wrap">
           <table className="stat-table">
             <thead>
-              <tr><th>Project</th><th title="Steps finished in the last two weeks">Last two weeks</th><th>Steps done</th><th>Time</th><th>Side trips</th><th /></tr>
+              <tr><th>Project</th><th title="Tasks finished in the last two weeks">Last two weeks</th><th>Tasks done</th><th>Time</th><th>Detours</th><th /></tr>
             </thead>
             <tbody>
               {s.perProject.map((p) => (
@@ -303,10 +303,10 @@ function AllStats({ version, onOpen, onOpenStats }: { version: unknown; onOpen: 
   );
 }
 
-/** " · 2 things to try, put off", so a put-off goal still says so quietly. */
+/** " · 2 manual tests, put off", so a put-off goal still says so quietly. */
 /**
  * A project on Home: how far it is (finished goals), what the AI is on now, when it last changed
- * something, and its Ready to launch? verdict, which loads on its own so Home never waits for it.
+ * something, and its Release checklist verdict, which loads on its own so Home never waits for it.
  */
 function ProjectCard({ project: p, you, onOpen }: { project: OverviewView[number] & { open: number; finished: number }; you: number; onOpen: (projectId: string, goalId?: string) => void }) {
   const facts = projectFacts(p.goals);
@@ -341,5 +341,5 @@ function ProjectCard({ project: p, you, onOpen }: { project: OverviewView[number
 
 function putOffNote(goal: Parameters<typeof needsWhy>[0], putOff: number | undefined): string {
   if (putOff === undefined || !goal.untriedTests || needsWhy(goal, putOff).why) return "";
-  return ` · ${goal.untriedTests === 1 ? "1 thing" : `${goal.untriedTests} things`} to try, put off`;
+  return ` · ${goal.untriedTests === 1 ? "1 manual test" : `${goal.untriedTests} manual tests`} put off`;
 }

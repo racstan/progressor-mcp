@@ -1,4 +1,4 @@
-// A step's reports: the write-ups a helper (or any chat) attached to it (reports.ts). Each is listed
+// A task's reports: the write-ups a subagent (or any chat) attached to it (reports.ts). Each is listed
 // by title and time; clicking one opens it, rendered as markdown the way the Handoffs page shows one.
 import { useEffect, useState } from "react";
 import { markdownBlocks, releaseBody } from "./changelog.js";
@@ -6,7 +6,7 @@ import type { ReportItem } from "./data.js";
 import { Loading } from "./Loading.js";
 import { REPORTS_HEADING, REPORT_HINT, REPORT_UNREADABLE, ago, exactDate } from "./words.js";
 
-/** A report's markdown without the lines that make up its header (title, step, written); lists show as lists. */
+/** A report's markdown without the lines that make up its header (title, task, written); lists show as lists. */
 function ReportText({ text }: { text: string }) {
   const body = text.replace(/^#\s+.*$/m, "").replace(/^- (step|written): .*$/gm, "");
   return <div className="handoff-text report-text">{releaseBody({ title: "", version: "", blocks: markdownBlocks(body) })}</div>;

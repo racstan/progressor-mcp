@@ -9,17 +9,17 @@ export const PAGE_HASH: Record<Exclude<Page, "goal">, string> = {
   context: "#/context",
   talk: "#/talk",
   dashboard: "#/dashboard",
-  wishlist: "#/wishlist",
+  wishlist: "#/ideas",
   risks: "#/risks",
   milestones: "#/milestones",
-  readiness: "#/ready",
-  backlog: "#/try",
+  readiness: "#/release",
+  backlog: "#/manual-tests",
   hotfix: "#/hotfix",
   history: "#/history",
   handoffs: "#/handoffs",
   calendar: "#/calendar",
   settings: "#/settings",
-  rules: "#/rules",
+  rules: "#/global-rules",
   computer: "#/computer",
   me: "#/me",
   statistics: "#/statistics",
@@ -30,20 +30,20 @@ export const PAGE_HASH: Record<Exclude<Page, "goal">, string> = {
 
 /** What each page is called, in the page's title and the sidebar. */
 export const PAGE_TITLE: Record<Exclude<Page, "goal">, string> = {
-  context: "Project notes",
+  context: "Project context",
   talk: "Message your AI",
   dashboard: "Dashboard",
-  wishlist: "Wishlist",
+  wishlist: "Ideas",
   risks: "Risks",
   milestones: "Milestones",
-  readiness: "Ready to launch?",
-  backlog: "Things to try",
+  readiness: "Release checklist",
+  backlog: "Manual tests",
   hotfix: "Hotfixes",
   history: "History",
   handoffs: "Handoffs",
   calendar: "Calendar",
   settings: "Settings",
-  rules: "Rules for everything",
+  rules: "Global rules",
   computer: "About this computer",
   me: "About me and how I work",
   statistics: "Statistics",
@@ -60,8 +60,14 @@ export interface Route {
   goal?: string;
 }
 
-/** Addresses pages had before, and where they are now: Statistics became Dashboard in 1.3.0. */
-const MOVED: Record<string, string> = { "#/stats": PAGE_HASH.dashboard };
+/** Addresses pages had before, and where they are now: Statistics became Dashboard in 1.3.0, and the Wishlist, Ready to launch?, Things to try and Rules for everything pages were renamed Ideas, Release checklist, Manual tests and Global rules. */
+const MOVED: Record<string, string> = {
+  "#/stats": PAGE_HASH.dashboard,
+  "#/wishlist": PAGE_HASH.wishlist,
+  "#/ready": PAGE_HASH.readiness,
+  "#/try": PAGE_HASH.backlog,
+  "#/rules": PAGE_HASH.rules,
+};
 
 /** The address an old hash moved to, so the page can show the new one; undefined when it did not move. */
 export const newHash = (hash: string): string | undefined => MOVED[hash];
@@ -89,7 +95,7 @@ export function initialRoute(hash: string, project: string | undefined): Route {
   return project && !named && route.page === "goal" ? { page: "dashboard" } : route;
 }
 
-/** Pages for every project at once (Settings, and the rules and notes for everything): shown with or without a project picked. */
+/** Pages for every project at once (Settings, and the global rules and notes for everything): shown with or without a project picked. */
 export const everyProjectPage = (page: Page): page is "settings" | "rules" | "computer" | "me" | "statistics" | "stuck" | "usage" | "glossary" =>
   page === "glossary" || page === "settings" || page === "rules" || page === "computer" || page === "me" || page === "statistics" || page === "stuck" || page === "usage";
 
@@ -120,7 +126,7 @@ export function breadcrumbs(at: { page: Page; project?: string; workspace?: stri
 export function pageHeading(page: Exclude<Page, "goal">, project?: string): string {
   if (!project || everyProjectPage(page)) return PAGE_TITLE[page];
   if (page === "talk") return `Message your AI about ${project}`;
-  if (page === "context") return `${project} project notes`;
+  if (page === "context") return `${project} project context`;
   return `${project} ${PAGE_TITLE[page]}`;
 }
 

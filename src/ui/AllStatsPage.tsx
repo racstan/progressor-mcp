@@ -8,8 +8,8 @@ import { useAllStats } from "./data.js";
 import { PROJECT_COLUMNS, type ProjectSort, nextSort, sortProjects } from "./projectSort.js";
 
 /**
- * Statistics across every project: what a project's own Dashboard shows (time worked, steps per day,
- * how estimates held up, side trips, the longest steps), added up, and a table with a line per project
+ * Statistics across every project: what a project's own Dashboard shows (time worked, tasks per day,
+ * how estimates held up, detours, the longest tasks), added up, and a table with a line per project
  * that can be sorted and opens each project's own page. Read-only.
  */
 export function AllStatsPage({ version, onOpenProject, onOpenGoal }: { version: unknown; onOpenProject: (projectId: string) => void; onOpenGoal: (projectId: string, goalId: string) => void }) {
@@ -18,7 +18,7 @@ export function AllStatsPage({ version, onOpenProject, onOpenGoal }: { version: 
   return (
     <div className="page stats">
       <h1 className="page-title">Statistics</h1>
-      <p className="page-sub">Every project's numbers added up: how long steps take, how often work stepped off the plan, and what was finished each day.</p>
+      <p className="page-sub">Every project's numbers added up: how long tasks take, how often work stepped off the plan, and what was finished each day.</p>
       {s === undefined ? (
         <Loading size="card" />
       ) : s === null ? (
@@ -77,7 +77,7 @@ function EachProject({ projects, onOpen }: { projects: Row[]; onOpen: (projectId
                   </button>
                 </th>
               ))}
-              {hasTrend && <th scope="col" title="Steps finished in each of the last 12 weeks">Last 12 weeks</th>}
+              {hasTrend && <th scope="col" title="Tasks finished in each of the last 12 weeks">Last 12 weeks</th>}
             </tr>
           </thead>
           <tbody>
@@ -90,7 +90,7 @@ function EachProject({ projects, onOpen }: { projects: Row[]; onOpen: (projectId
                 <td>{p.lastTwoWeeks || "–"}</td>
                 <td>{p.sideTrips || "–"}</td>
                 <td title={p.cost ? `${tokenWords(p.cost.tokens)}${p.cost.money !== undefined ? `, about ${moneyWords(p.cost.money)}` : ""}` : undefined}>{p.cost ? tokensShort(p.cost.tokens) : "–"}</td>
-                {hasTrend && <td><Sparkline values={p.trend ?? []} label={`${p.name}: steps finished per week over 12 weeks: ${(p.trend ?? []).join(", ")}`} /></td>}
+                {hasTrend && <td><Sparkline values={p.trend ?? []} label={`${p.name}: tasks finished per week over 12 weeks: ${(p.trend ?? []).join(", ")}`} /></td>}
               </tr>
             ))}
           </tbody>

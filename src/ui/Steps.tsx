@@ -20,7 +20,7 @@ import { WAITED_HINT, exactDate, NOT_SAVED, NOT_SAVED_HINT, SIDE_TRIP_HINT, STEP
 
 export type FileLink = (path: string, line?: number) => { href: string | undefined; onClick: () => void };
 
-/** The round mark in front of a step: empty to do, a dot while worked on, a tick once done. */
+/** The round mark in front of a task: empty to do, a dot while worked on, a tick once done. */
 export function StepIcon({ status }: { status: string }) {
   const tick = status === "done" || status === "released" || status === "checked";
   return (
@@ -33,8 +33,8 @@ export function StepIcon({ status }: { status: string }) {
 }
 
 /**
- * A goal's steps in plan order, each a row that opens to show what it does, what was checked and the
- * files it changed. Side trips sit under the step they left from. Cancelled steps wait behind a link.
+ * A goal's tasks in plan order, each a row that opens to show what it does, what was checked and the
+ * files it changed. Detours sit under the task they left from. Cancelled tasks wait behind a link.
  */
 export function Steps({ view, cost, ci = {}, reports = [], readReport, fileLink, onCopy, onReveal }: { view: GoalView; cost?: Record<string, CostLine>; ci?: Record<string, StepCiView>; reports?: ReportItem[]; readReport?: (id: string) => Promise<string | undefined>; fileLink: FileLink; onCopy: (text: string) => void; onReveal: () => void }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -50,7 +50,7 @@ export function Steps({ view, cost, ci = {}, reports = [], readReport, fileLink,
   const [stored, setStored] = useStored<StepsView>(STEPS_VIEW_KEY, undefined);
   const stepsView: StepsView = isStepsView(stored) ? stored : STEPS_VIEW_DEFAULT;
   if (rows.length === 0)
-    return <p className="quiet">No steps yet. Your AI adds them as it plans, and this page updates by itself.</p>;
+    return <p className="quiet">No tasks yet. Your AI adds them as it plans, and this page updates by itself.</p>;
   const shown = rows.filter((row) => !row.task || cancelled || row.task.status !== "dropped" || row.detours.length > 0);
   const items = (list: typeof rows) =>
     list.flatMap((row) => [
@@ -63,13 +63,13 @@ export function Steps({ view, cost, ci = {}, reports = [], readReport, fileLink,
   const finishedRow = (row: (typeof rows)[number]) => !!row.task && finishedAt(row.task) !== undefined;
   return (
     <>
-      <div className="steps-view" role="group" aria-label="How the steps are shown">
+      <div className="steps-view" role="group" aria-label="How the tasks are shown">
         <button className="linkbtn" aria-pressed={stepsView === "plan"} onClick={() => pick("plan")}>In plan order</button>
         <button className="linkbtn" aria-pressed={stepsView === "newest"} onClick={() => pick("newest")}>By day finished, newest first</button>
         <button className="linkbtn" aria-pressed={stepsView === "oldest"} onClick={() => pick("oldest")}>By day finished, oldest first</button>
       </div>
       {stepsView === "plan" ? (
-        <ol className="steps" aria-label="Steps in order">{items(rows)}</ol>
+        <ol className="steps" aria-label="Tasks in order">{items(rows)}</ol>
       ) : (
         stepDayGroups(shown, finishedRow, (row) => (row.task ? finishedAt(row.task) : undefined), stepsView).map((g) => (
           <section key={g.key} className="steps-day-group">
@@ -81,7 +81,7 @@ export function Steps({ view, cost, ci = {}, reports = [], readReport, fileLink,
       {dropped > 0 && (
         <div className="steps-foot">
           <button className="linkbtn" onClick={() => setCancelled(!cancelled)}>
-            {cancelled ? "Hide cancelled steps" : `Show ${dropped} cancelled ${dropped === 1 ? "step" : "steps"}`}
+            {cancelled ? "Hide cancelled tasks" : `Show ${dropped} cancelled ${dropped === 1 ? "task" : "tasks"}`}
           </button>
         </div>
       )}
@@ -89,7 +89,7 @@ export function Steps({ view, cost, ci = {}, reports = [], readReport, fileLink,
   );
 }
 
-/** What git said when a step was finished: its commits (linked when the project's remote is known), branch and tests. */
+/** What git said when a task was finished: its commits (linked when the project's remote is known), branch and tests. */
 function GitFacts({ task: t, commitLink, ci }: { task: TaskNode; commitLink: string | undefined; ci: StepCiView | undefined }) {
   const saved = commitsLabel(t);
   const tests = testsLabel(t.tests);
@@ -112,7 +112,7 @@ function GitFacts({ task: t, commitLink, ci }: { task: TaskNode; commitLink: str
   );
 }
 
-/** How long the step waited on whom: each stretch in plain words, the running one counted to now. */
+/** How long the task waited on whom: each stretch in plain words, the running one counted to now. */
 function Waits({ task: t }: { task: TaskNode }) {
   const waits = stepWaits(t, new Date());
   if (waits.length === 0) return null;
@@ -125,7 +125,7 @@ function Waits({ task: t }: { task: TaskNode }) {
 
 function Step({ task: t, open, onToggle, pictures, cost, fileLink, onCopy, onReveal, commitLink, ci, reports = [], readReport }: { task: TaskNode; open: boolean; onToggle: () => void; pictures: PictureItem[]; cost?: CostLine; fileLink: FileLink; onCopy: () => void; onReveal: () => void; commitLink?: string; ci?: StepCiView | undefined; reports?: ReportItem[]; readReport?: ((id: string) => Promise<string | undefined>) | undefined }) {
   const elsewhere = elsewhereTag(t.updatedFrom);
-  const meta = [stepTime(t), helperLine(t.helper), t.fromDetour && "Added after a side trip", elsewhere?.label].filter(Boolean).join(" · ");
+  const meta = [stepTime(t), helperLine(t.helper), t.fromDetour && "Added after a detour", elsewhere?.label].filter(Boolean).join(" · ");
   const cls = t.status === "in progress" ? "now" : t.status === "waiting on you" ? "you" : statusClass(t.status);
   const times = stepTimes(t);
   return (
@@ -162,8 +162,8 @@ function Step({ task: t, open, onToggle, pictures, cost, fileLink, onCopy, onRev
           <Pictures pictures={pictures} />
           {readReport && <Reports reports={reports} read={readReport} />}
           <div className="actions">
-            <button className="btn ghost small" onClick={onCopy} title="Copies a short pointer to this step; paste it into your AI chat and say what you want"><Icon name="copy" size={14} /> Copy for your AI</button>
-            <button className="btn ghost small" onClick={onReveal} title="Opens the folder this step's plan is saved in"><Icon name="folder" size={14} /> Show in folder</button>
+            <button className="btn ghost small" onClick={onCopy} title="Copies a short pointer to this task; paste it into your AI chat and say what you want"><Icon name="copy" size={14} /> Copy for your AI</button>
+            <button className="btn ghost small" onClick={onReveal} title="Opens the folder this task's plan is saved in"><Icon name="folder" size={14} /> Show in folder</button>
           </div>
         </div>
       )}
@@ -176,7 +176,7 @@ function SideTrip({ detour: d, open, onToggle, onCopy }: { detour: DetourNode; o
     <li className="step side">
       <button className="step-row" aria-expanded={open} onClick={onToggle} title={SIDE_TRIP_HINT[d.status]}>
         <span className={`step-icon side ${d.status === "open" ? "open" : ""}`} aria-hidden="true" />
-        <span className="t">Side trip: {d.title}</span>
+        <span className="t">Detour: {d.title}</span>
         <span className="end">{STEP_WORD[d.status]}</span>
       </button>
       {open && (

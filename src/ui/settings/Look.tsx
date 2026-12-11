@@ -77,7 +77,7 @@ const STEPS_VIEW_WORDS: Record<StepsView, string> = {
   oldest: "By day finished, oldest first",
 };
 
-/** The order and day groups of the Finished list and of a goal's steps; the same choices as the Sort link in the sidebar. */
+/** The order and day groups of the Finished list and of a goal's tasks; the same choices as the Sort link in the sidebar. */
 function FinishedOrder() {
   const [sort, setSort] = useStored<FinishedSort>(FINISHED_SORT_KEY, undefined);
   const [group, setGroup] = useStored<GroupBy>(GROUP_BY_KEY, undefined);
@@ -98,7 +98,7 @@ function FinishedOrder() {
         </select>
       </label>
       <label className="limit">
-        <span>Show a goal's steps</span>
+        <span>Show a goal's tasks</span>
         <select className="picker" value={isStepsView(steps) ? steps : STEPS_VIEW_DEFAULT} onChange={(e) => pick(setSteps, STEPS_VIEW_DEFAULT)(e.target.value as StepsView)}>
           {Object.entries(STEPS_VIEW_WORDS).map(([v, w]) => <option key={v} value={v}>{w}</option>)}
         </select>
@@ -127,7 +127,7 @@ function Advanced({ ctx }: { ctx: SettingsContext }) {
     <>
       <section>
         <h3>Open files in</h3>
-        <select className="picker" aria-label="Open files in" title="The code editor that opens when you click a file name on a step"
+        <select className="picker" aria-label="Open files in" title="The code editor that opens when you click a file name on a task"
           value={editor} onChange={(e) => ctx.setEditorChoice(e.target.value === info?.editor ? undefined : e.target.value)}>
           {info?.editor && !EDITORS.includes(info.editor) && <option value={info.editor}>Custom (PROGRESSOR_EDITOR)</option>}
           {EDITORS.filter((e) => e !== "jetbrains").map((e) => (
@@ -145,7 +145,7 @@ export const popUpsSection: SettingsSection = { id: "pop-ups", group: "notificat
 export const finishedSection: SettingsSection = {
   id: "finished",
   group: "look",
-  title: "Finished goals and steps",
+  title: "Finished goals and tasks",
   Component: FinishedGoals,
   reset: (ctx) => {
     ctx.setFinished(undefined);

@@ -12,17 +12,17 @@ const IMAGE = /\.(png|jpe?g|gif|webp)$/i;
 const sizeText = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 /**
- * What the person wants from the project as a whole, apart from goals and steps. Only they change
+ * What the person wants from the project as a whole, apart from goals and tasks. Only they change
  * it; their AI reads it and may suggest goals from it.
  */
 export function WishlistPage({ projectId, wishes, onChanged, heading }: { projectId: string; heading: string; wishes: Wish[] | undefined; onChanged: () => void }) {
-  // An older Progressor still serving the dashboard sends no wishlist (the page comes from the newer files on disk).
+  // An older Progressor still serving the dashboard sends no ideas (the page comes from the newer files on disk).
   if (!wishes)
     return (
       <div className="page">
         <h1 className="page-title">{heading}</h1>
         <p className="empty">
-          The Progressor running this dashboard is older than this page and has no wishlist yet. Restart your AI chats, then Refresh this page.
+          The Progressor running this dashboard is older than this page and has no ideas yet. Restart your AI chats, then Refresh this page.
         </p>
       </div>
     );
@@ -36,10 +36,10 @@ export function WishlistPage({ projectId, wishes, onChanged, heading }: { projec
         Paste a screenshot straight into the box, or attach images, PDFs or any file: they stay on this computer, and your AI is only told where each one is, so it opens one only when it needs to.
       </p>
       <section className="section">
-        <h2>You wish for</h2>
+        <h2>Your idea</h2>
         <AddWish projectId={projectId} onChanged={onChanged} />
         {open.length === 0 ? (
-          <p className="empty">{granted.length > 0 ? "Every wish is ticked off. Add another above." : "No wishes yet. Write the first one above."}</p>
+          <p className="empty">{granted.length > 0 ? "Every idea is ticked off. Add another above." : "No ideas yet. Write the first one above."}</p>
         ) : (
           <ul className="rules wishes">{open.map((w) => <WishRow key={w.id} projectId={projectId} wish={w} onChanged={onChanged} />)}</ul>
         )}
@@ -78,17 +78,17 @@ function AddWish({ projectId, onChanged }: { projectId: string; onChanged: () =>
     if (!sent) return;
     void run(async () => {
       const { id } = await addWish(projectId, sent);
-      // The wish is saved: clear only what was sent (the person may already be typing the next one), then attach.
+      // The idea is saved: clear only what was sent (the person may already be typing the next one), then attach.
       setText((now) => (now.trim() === sent ? "" : now));
       setFiles((now) => (now === sentFiles ? [] : now));
       for (const f of sentFiles) await attachFile(projectId, id, f).catch((e: Error) => {
-        throw new Error(`The wish was added, but this file was not attached: ${e.message}`);
+        throw new Error(`The idea was added, but this file was not attached: ${e.message}`);
       });
     });
   };
   return (
     <form className="wish-add wish-new" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <textarea value={text} rows={2} onChange={(e) => setText(e.target.value)} aria-label="A new wish"
+      <textarea value={text} rows={2} onChange={(e) => setText(e.target.value)} aria-label="A new idea"
         placeholder="For example: People can use it on their phone (paste a picture here to attach it)"
         onPaste={(e) => {
           const pictures = pastedPictures([...e.clipboardData.items]);
@@ -97,7 +97,7 @@ function AddWish({ projectId, onChanged }: { projectId: string; onChanged: () =>
         onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === "Enter" && (e.preventDefault(), submit())} />
       <div className="wish-actions">
         <FilePicker label="Attach files" disabled={busy} onPick={(picked) => setFiles((now) => [...now, ...picked])} />
-        <button type="submit" className={busyClass("btn small", busy)} disabled={busy || !text.trim()}>Add wish</button>
+        <button type="submit" className={busyClass("btn small", busy)} disabled={busy || !text.trim()}>Add idea</button>
       </div>
       {files.length > 0 && (
         <ul className="wish-files">
@@ -148,7 +148,7 @@ function WishRow({ projectId, wish: w, onChanged }: { projectId: string; wish: W
           e.preventDefault();
           if (draft.trim() && draft.trim() !== w.text) void run(() => changeWish(projectId, w.id, { text: draft.trim() })).then((ok) => ok && setMode(undefined));
         }}>
-          <textarea autoFocus value={draft} rows={5} onChange={(e) => setDraft(e.target.value)} aria-label="The wish"
+          <textarea autoFocus value={draft} rows={5} onChange={(e) => setDraft(e.target.value)} aria-label="The idea"
             onPaste={(e) => {
               const pictures = pastedPictures([...e.clipboardData.items]);
               if (pictures.length > 0) void run(async () => { for (const f of pictures) await attachFile(projectId, w.id, f); });
@@ -165,7 +165,7 @@ function WishRow({ projectId, wish: w, onChanged }: { projectId: string; wish: W
   return (
     <li className={w.granted ? "granted" : undefined}>
       <div className="rule-line">
-        <label className="wish-tick" title={w.granted ? "Put it back on the wishlist" : "Tick it off: you have what you wished for"}>
+        <label className="wish-tick" title={w.granted ? "Put it back on the ideas" : "Tick it off: you have what you wished for"}>
           <input type="checkbox" checked={w.granted} disabled={busy}
             onChange={(e) => void run(() => changeWish(projectId, w.id, { granted: e.target.checked }))} />
           <span className={`rule-text wish-words${long && !open ? " folded" : ""}`}>{w.text}</span>
@@ -185,8 +185,8 @@ function WishRow({ projectId, wish: w, onChanged }: { projectId: string; wish: W
       )}
       <Files projectId={projectId} wish={w} busy={busy} run={run} />
       {mode === "remove" && (
-        <div className="confirm" role="group" aria-label="Remove this wish?">
-          <span>Remove this wish{w.attachments?.length ? " and its files" : ""}? Your AI is told you don't want it any more.</span>
+        <div className="confirm" role="group" aria-label="Remove this idea?">
+          <span>Remove this idea{w.attachments?.length ? " and its files" : ""}? Your AI is told you don't want it any more.</span>
           <button className={busyClass("btn small", busy)} disabled={busy} onClick={() => void run(() => removeWish(projectId, w.id))}>Remove</button>
           <button className="btn ghost small" disabled={busy} onClick={() => setMode(undefined)}>Keep it</button>
         </div>

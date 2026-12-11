@@ -236,13 +236,13 @@ describe("the plan_history tool", () => {
 describe("history words", () => {
   it("names each change, who made it and the files in plain words", async () => {
     const { historyFile, historyLabel, historyWho, historyConfirm } = await import("../src/ui/words.js");
-    expect(historyLabel("complete_task")).toBe("Finished a step");
+    expect(historyLabel("complete_task")).toBe("Finished a task");
     expect(historyLabel("claim_resource")).toBe("Claim resource");
     expect(historyLabel("Marked something to try")).toBe("Marked something to try");
-    expect(historyLabel("Went back to before: start_task")).toBe('Went back to before "Started a step"');
+    expect(historyLabel("Went back to before: start_task")).toBe('Went back to before "Started a task"');
     expect(historyWho("Developer")).toBe("You");
     expect(historyWho("AI")).toBe("Your AI");
-    expect(historyFile("goals/login.md", (id) => (id === "login" ? "Login" : undefined))).toBe('Steps of "Login"');
+    expect(historyFile("goals/login.md", (id) => (id === "login" ? "Login" : undefined))).toBe('Tasks of "Login"');
     expect(historyFile("roadmap.md", () => undefined)).toBe("Goals and rules");
     expect(historyConfirm("add_goal", 2)).toMatch(/^Go back to before "Planned a goal"\?\n\nThis undoes it and the 2 changes after it\./);
   });

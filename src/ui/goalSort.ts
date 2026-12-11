@@ -1,5 +1,5 @@
 // The order of the Dashboard page's "Each goal" list: newest or oldest first, by time spent, by how
-// far over the estimate, by side trips, or A to Z. The plan lists goals oldest first.
+// far over the estimate, by detours, or A to Z. The plan lists goals oldest first.
 
 export type GoalSort = "newest" | "oldest" | "time" | "over" | "sideTrips" | "az";
 
@@ -8,7 +8,7 @@ export const GOAL_SORTS: { id: GoalSort; label: string; heading: string }[] = [
   { id: "oldest", label: "Oldest first", heading: "oldest first" },
   { id: "time", label: "Longest time spent", heading: "longest time spent first" },
   { id: "over", label: "Most over its estimate", heading: "most over its estimate first" },
-  { id: "sideTrips", label: "Most side trips", heading: "most side trips first" },
+  { id: "sideTrips", label: "Most detours", heading: "most detours first" },
   { id: "az", label: "A to Z", heading: "A to Z" },
 ];
 

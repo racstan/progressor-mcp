@@ -11,7 +11,7 @@ import { type WalkItem, type WalkState, mark, orderItems, progress, queue, skip 
 
 type Test = GoalView["handTests"][number];
 
-/** A goal to look through for things to try. */
+/** A goal to look through for manual tests. */
 export interface WalkGoal {
   projectId: string;
   projectName: string;
@@ -26,7 +26,7 @@ interface Loaded {
   pictures: PictureItem[];
 }
 
-/** The key of one thing to try across every project and goal. */
+/** The key of one manual test across every project and goal. */
 const keyOf = (g: WalkGoal, testId: string) => `${g.projectId}/${g.goalId}/${testId}`;
 
 async function load(goals: readonly WalkGoal[]): Promise<Loaded[]> {
@@ -51,8 +51,8 @@ async function load(goals: readonly WalkGoal[]): Promise<Loaded[]> {
 }
 
 /**
- * "Try them one by one": one untried thing to try at a time, oldest first across the given goals.
- * Marking uses the same call as the goal's own list, so a failure still adds a step. Esc closes it.
+ * "Try them one by one": one untried manual test at a time, oldest first across the given goals.
+ * Marking uses the same call as the goal's own list, so a failure still adds a task. Esc closes it.
  * Everything here is optional: the things stay on their goals whether or not this is used.
  */
 export function Walkthrough({ goals, showProject, onClose, onChanged }: { goals: readonly WalkGoal[]; showProject: boolean; onClose: () => void; onChanged: () => void }) {
@@ -142,7 +142,7 @@ export function Walkthrough({ goals, showProject, onClose, onChanged }: { goals:
         </div>
 
         {!loaded ? (
-          <Loading size="card" label="Looking for things to try" />
+          <Loading size="card" label="Looking for manual tests" />
         ) : items.length === 0 ? (
           <div className="walk-done">
             <p><b>Nothing left to try.</b></p>
@@ -151,9 +151,9 @@ export function Walkthrough({ goals, showProject, onClose, onChanged }: { goals:
           </div>
         ) : !current || !shown ? (
           <div className="walk-done">
-            <p><b>All done.</b> You went through {items.length} {items.length === 1 ? "thing" : "things"} to try.</p>
+            <p><b>All done.</b> You went through {items.length} {items.length === 1 ? "manual test" : "manual tests"}.</p>
             <p className="quiet">
-              {[tally.works > 0 && `${tally.works} work`, tally.broken > 0 && `${tally.broken} did not work, so your AI has ${tally.broken === 1 ? "a step" : "steps"} to fix`, tally.wont > 0 && `${tally.wont} you won't test`]
+              {[tally.works > 0 && `${tally.works} work`, tally.broken > 0 && `${tally.broken} did not work, so your AI has ${tally.broken === 1 ? "a task" : "tasks"} to fix`, tally.wont > 0 && `${tally.wont} you won't test`]
                 .filter(Boolean).join(" · ")}
             </p>
             <button type="button" className="btn" onClick={onClose}>Close</button>
@@ -164,7 +164,7 @@ export function Walkthrough({ goals, showProject, onClose, onChanged }: { goals:
               {showProject && <span>{current.projectName} › </span>}
               <span>{current.goalTitle}</span>
             </div>
-            {shown.about && <div className="about">About the step: {shown.about}</div>}
+            {shown.about && <div className="about">About the task: {shown.about}</div>}
             <RichText className="text walk-text" text={shown.test.text} />
             <Pictures pictures={shown.pictures} />
             <Dates item={shown.test} className="origin" />
@@ -175,7 +175,7 @@ export function Walkthrough({ goals, showProject, onClose, onChanged }: { goals:
                   <input autoFocus value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} onPaste={shot.onPaste} placeholder="For example: it asked twice, then froze (you can paste a screenshot)" />
                 </label>
                 <div className="buttons">
-                  <button type="submit" disabled={busy || shot.busy} className={busyClass("btn", busy)}>Doesn't work, add a step</button>
+                  <button type="submit" disabled={busy || shot.busy} className={busyClass("btn", busy)}>Doesn't work, add a task</button>
                   <button type="button" className="btn ghost" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
                   {shot.picker}
                 </div>

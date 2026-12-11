@@ -32,7 +32,7 @@ export function EverywherePage({ page }: { page: "rules" | "computer" | "me" }) 
         <p className="empty">Nothing to show here right now: the tour's sample is open, or Progressor didn't answer. It comes back by itself.</p>
       ) : page === "rules" ? (
         <section className="section every-project">
-          {view.rules.length === 0 && !adding && <p className="empty">No rules for everything yet.</p>}
+          {view.rules.length === 0 && !adding && <p className="empty">No global rules yet.</p>}
           {view.rules.length > 0 && (
             <ol className="rules">
               {hardFirst(view.rules).map((r) => <RuleRow key={r.id} api={EVERYWHERE} rule={r} onChanged={reload} told={TOLD_EVERYWHERE} />)}

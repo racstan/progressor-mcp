@@ -1,4 +1,4 @@
-// The "Things to try" section of Settings (settings.ts, "handTests"): with the switch on, a hand test
+// The "Manual tests" section of Settings (settings.ts, "handTests"): with the switch on, a manual test
 // left untried for longer than the days chosen is handed to your AI to try itself (untried.ts). One
 // marked as needing you (real accounts, another computer, a phone) always waits for you.
 import { useEffect, useState } from "react";
@@ -20,7 +20,7 @@ function HandTests({ ctx }: { ctx: SettingsContext }) {
         <input type="checkbox" checked={c.autoTry} onChange={(ev) => void ctx.save("handTests", { autoTry: ev.target.checked })} />
         <span>
           <b>Your AI tries waiting things itself</b>
-          <small>When something to try by hand has waited too long, your AI tries it in its own browser or tools and marks whether it works.</small>
+          <small>When a manual test has waited too long, your AI tries it in its own browser or tools and marks whether it works.</small>
         </span>
       </label>
       <label className="phone-field">
@@ -40,7 +40,7 @@ function HandTests({ ctx }: { ctx: SettingsContext }) {
 export const handTestsSection: SettingsSection = {
   id: "hand-tests",
   group: "plan",
-  title: "Things to try",
+  title: "Manual tests",
   Component: HandTests,
   reset: (ctx) => ctx.resetComputer("handTests"),
 };

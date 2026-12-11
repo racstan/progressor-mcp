@@ -10,7 +10,7 @@ type Goals = RoadmapView["goals"];
 type Where = { projectId: string; goalId: string; onChanged: () => void };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const TOLD = "Your AI is told at its next step.";
+const TOLD = "Your AI is told at its next task.";
 
 /**
  * What the AI noticed and decided while working on a Goal. The person can reword or delete each one,

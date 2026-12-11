@@ -1,4 +1,4 @@
-// Adding a screenshot to a thing to try: pick a file, or paste a picture into the note. Optional, like
+// Adding a screenshot to a manual test: pick a file, or paste a picture into the note. Optional, like
 // every mark; the picture is kept with the goal's pictures and your AI is told where it is.
 import { type ClipboardEvent, useRef, useState } from "react";
 import { uploadHandTestPicture } from "./data.js";
@@ -17,7 +17,7 @@ export function pastedPicture(items: DataTransferItemList | undefined): File | u
 }
 
 /**
- * The "Add a screenshot" link and a paste handler for a note field, for one thing to try. `onAdded`
+ * The "Add a screenshot" link and a paste handler for a note field, for one manual test. `onAdded`
  * loads the plan again so the picture shows.
  */
 export function useAddShot(target: { projectId: string; goalId: string; testId: string | undefined }, onAdded: () => void) {

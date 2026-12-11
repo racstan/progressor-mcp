@@ -3,7 +3,7 @@
 
 import { type UntriedSummary, summarizeUntried } from "../untried.js";
 
-/** What a goal waits on the person for: a question from the AI, steps to check, things to try. */
+/** What a goal waits on the person for: a question from the AI, tasks to check, manual tests. */
 export interface Needs {
   openQuestions?: number;
   untriedTests?: number;
@@ -11,7 +11,7 @@ export interface Needs {
 }
 
 interface GoalLike extends Needs {
-  /** When the goal's oldest untried thing to try was added (an ISO time). */
+  /** When the goal's oldest untried manual test was added (an ISO time). */
   oldestUntried?: string | undefined;
   id: string;
   title: string;
@@ -22,16 +22,16 @@ interface GoalLike extends Needs {
   updatedAt?: number | undefined;
 }
 
-/** A serious risk nothing is reducing (risks.ts): it shows in Needs you beside the goals. */
+/** A serious risk nothing is reducing (risks.ts): it shows in Inbox beside the goals. */
 export interface RiskLine {
   id: string;
   title: string;
 }
 
-/** What Needs you says under a risk. */
+/** What Inbox says under a risk. */
 export const RISK_WHY = "A serious risk has nothing reducing it";
 
-/** What Needs you says under a goal whose latest CI checks failed (ci.ts). */
+/** What Inbox says under a goal whose latest CI checks failed (ci.ts). */
 export const CHECKS_WHY = "Checks failed on its latest work";
 
 interface ProjectLike<G extends GoalLike> {
@@ -53,21 +53,21 @@ export function needsWhy(g: GoalLike, putOff?: number): { why: string; canPutOff
   return left.needs ? { why: needsWords(left) || "Waiting on you", canPutOff: (left.untriedTests ?? 0) > 0 } : { why: "", canPutOff: false };
 }
 
-/** "A question for you · 1 step to check · 2 things to try"; empty when nothing waits. */
+/** "A question for you · 1 task to check · 2 manual tests"; empty when nothing waits. */
 export function needsWords(n: Needs): string {
   const q = n.openQuestions ?? 0;
   const s = n.waitingSteps ?? 0;
   const t = n.untriedTests ?? 0;
   return [
     q === 1 ? "A question for you" : q > 1 ? `${q} questions for you` : "",
-    s > 0 ? count(s, "step to check", "steps to check") : "",
-    t > 0 ? count(t, "thing to try", "things to try") : "",
+    s > 0 ? count(s, "task to check", "tasks to check") : "",
+    t > 0 ? count(t, "manual test", "manual tests") : "",
   ]
     .filter(Boolean)
     .join(" · ");
 }
 
-/** The untried things to try across these goals: how many, in how many goals, and when the oldest was added. */
+/** The untried manual tests across these goals: how many, in how many goals, and when the oldest was added. */
 export function untriedAcross(goals: readonly Pick<GoalLike, "id" | "untriedTests" | "oldestUntried">[]): UntriedSummary {
   const mine = goals.filter((g) => (g.untriedTests ?? 0) > 0);
   const summary = summarizeUntried(mine.flatMap((g) => Array.from({ length: g.untriedTests! }, () => ({ goal: g.id }))));
@@ -75,16 +75,16 @@ export function untriedAcross(goals: readonly Pick<GoalLike, "id" | "untriedTest
   return { ...summary, ...(dates[0] ? { oldestAt: dates[0] } : {}) };
 }
 
-/** "3 of 7 steps", or "No steps yet". */
-export const progressWords = (g: { done: number; total: number }) => (g.total ? `${g.done} of ${count(g.total, "step", "steps")}` : "No steps yet");
+/** "3 of 7 tasks", or "No tasks yet". */
+export const progressWords = (g: { done: number; total: number }) => (g.total ? `${g.done} of ${count(g.total, "task", "tasks")}` : "No tasks yet");
 
 /**
- * Things to try that the person put off with "Not now", by goal: how many were untried then. Kept in
+ * Manual tests that the person put off with "Not now", by goal: how many were untried then. Kept in
  * this browser only; the plan is unchanged. A goal comes back once more are untried than were put off.
  */
 export type PutOff = Record<string, number>;
 
-/** What still needs the person, with things to try left out once put off. */
+/** What still needs the person, with manual tests left out once put off. */
 function stillNeeds(g: GoalLike, putOff: number | undefined): Needs & { needs: boolean } {
   const untried = g.untriedTests ?? 0;
   const left = { openQuestions: g.openQuestions ?? 0, waitingSteps: g.waitingSteps ?? 0, untriedTests: putOff !== undefined && untried <= putOff ? 0 : untried };
@@ -112,7 +112,7 @@ export function homeSections<G extends GoalLike, P extends ProjectLike<G>>(proje
       why: [needsWords(left) || "Waiting on you", failed.has(`${project.id}/${goal.id}`) ? CHECKS_WHY : ""].filter(Boolean).join(" · "),
       canPutOff: (left.untriedTests ?? 0) > 0,
     }));
-  // A goal already in Needs you for something else says it there instead.
+  // A goal already in Inbox for something else says it there instead.
   const failedChecks = all
     .filter(({ project, goal, left }) => !left.needs && failed.has(`${project.id}/${goal.id}`))
     .map(({ project, goal }) => ({ project, goal }));
@@ -148,13 +148,13 @@ export function sidebarSections<G extends GoalLike>(goals: G[], putOff: PutOff =
   const needs = goals.filter((g) => stillNeeds(g, putOff[g.id]).needs);
   const rest = goals.filter((g) => !needs.includes(g));
   return [
-    { label: "Needs you", goals: needs },
+    { label: "Inbox", goals: needs },
     { label: "In progress", goals: rest.filter((g) => g.status === "active") },
     { label: "Up next", goals: rest.filter((g) => g.status === "planned" || g.status === "paused" || g.status === "testing") },
   ].filter((s) => s.goals.length > 0);
 }
 
-/** How tall Home's Needs you box is before it scrolls inside (Settings › Home page). */
+/** How tall Home's Inbox box is before it scrolls inside (Settings › Home page). */
 export type NeedsBox = "short" | "medium" | "tall";
 export const NEEDS_BOX_PX: Record<NeedsBox, number> = { short: 280, medium: 440, tall: 680 };
 export const NEEDS_BOX_DEFAULT: NeedsBox = "medium";
@@ -162,7 +162,7 @@ export const NEEDS_BOX_DEFAULT: NeedsBox = "medium";
 export const NEEDS_BOX_KEY = "progressor.needs-box";
 export const isNeedsBox = (v: unknown): v is NeedsBox => typeof v === "string" && v in NEEDS_BOX_PX;
 
-/** One thing in Needs you: a goal (with why), a goal whose checks failed, or a serious risk. */
+/** One thing in Inbox: a goal (with why), a goal whose checks failed, or a serious risk. */
 export interface NeedsItem {
   kind: "goal" | "checks" | "risk";
   key: string;
@@ -174,7 +174,7 @@ export interface NeedsItem {
   canPutOff?: boolean;
 }
 
-/** Needs you grouped by project, in the projects' order, each with how many things wait; projects with none are left out. */
+/** Inbox grouped by project, in the projects' order, each with how many things wait; projects with none are left out. */
 export function needsByProject<P extends { id: string; name: string }>(s: {
   needsYou: { project: P; goal: GoalLike; why: string; canPutOff: boolean }[];
   failedChecks: { project: P; goal: GoalLike }[];
@@ -212,7 +212,7 @@ export function projectFacts(goals: readonly (GoalLike & { currentStep?: string 
   };
 }
 
-/** "Now: Write the tests · 1 of 4 steps", or only how far it is when no step is started. */
+/** "Now: Write the tests · 1 of 4 tasks", or only how far it is when no task is started. */
 export const workingWords = (g: { done: number; total: number; currentStep?: string | undefined }): string =>
   g.currentStep ? `Now: ${g.currentStep} · ${progressWords(g)}` : progressWords(g);
 
@@ -223,7 +223,7 @@ export function projectInitials(name: string): string {
   return words.slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 }
 
-/** For each project in the sidebar: how many things in Needs you are its, and whether the AI is working on it. */
+/** For each project in the sidebar: how many things in Inbox are its, and whether the AI is working on it. */
 export function sidebarFacts<G extends GoalLike, P extends ProjectLike<G>>(
   projects: readonly P[],
   sections: Parameters<typeof needsByProject<P>>[0],
@@ -232,14 +232,14 @@ export function sidebarFacts<G extends GoalLike, P extends ProjectLike<G>>(
   return new Map(projects.map((p) => [p.id, { needs: needs.get(p.id) ?? 0, working: p.goals.some((goal) => goal.status === "active") }]));
 }
 
-/** The parts of Home a person can hide in Settings › Home page; Needs you always shows. */
+/** The parts of Home a person can hide in Settings › Home page; Inbox always shows. */
 export const HOME_PARTS = [
-  { id: "working", label: "Working now", hint: "What your AI is on right now" },
-  { id: "tries", label: "Things to try", hint: "Every goal with something for you to try, the longest waiting first" },
-  { id: "week", label: "This week", hint: "Steps finished each day this week, across every project" },
+  { id: "working", label: "Active sessions", hint: "What your AI is on right now" },
+  { id: "tries", label: "Manual tests", hint: "Every goal with something for you to try, the longest waiting first" },
+  { id: "week", label: "This week", hint: "Tasks finished each day this week, across every project" },
   { id: "milestones", label: "Coming up", hint: "The next milestones across your projects, soonest first" },
   { id: "waiting", label: "Waiting on someone else", hint: "Goals held up by a person or another team" },
-  { id: "projects", label: "Projects", hint: "A card for each project: how far it is, what's happening, Ready to launch?" },
+  { id: "projects", label: "Projects", hint: "A card for each project: how far it is, what's happening, Release checklist" },
   { id: "stats", label: "Dashboard for all your projects", hint: "Numbers across every project" },
 ] as const;
 export type HomePart = (typeof HOME_PARTS)[number]["id"];
@@ -262,10 +262,10 @@ export function showPart(kept: string | undefined, id: HomePart, show: boolean):
 
 const two = (n: number) => String(n).padStart(2, "0");
 const dayKey = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-const stepsWord = (n: number) => count(n, "step", "steps");
+const stepsWord = (n: number) => count(n, "task", "tasks");
 
 /**
- * Home's This week: the steps finished on each of the last seven days (today last), across every
+ * Home's This week: the tasks finished on each of the last seven days (today last), across every
  * project, set beside the seven days before. perDay is the Dashboard's (stats.ts), oldest first.
  */
 export function weekProgress(perDay: readonly { day: string; count: number }[], now = new Date()): {
@@ -291,7 +291,7 @@ export function weekProgress(perDay: readonly { day: string; count: number }[], 
   return { days, total, before, words };
 }
 
-/** Home's Things to try: each goal with something untried, the longest waiting first (undated ones last). */
+/** Home's Manual tests: each goal with something untried, the longest waiting first (undated ones last). */
 export function triesBacklog<P, G extends { id: string; untriedTests?: number | undefined; oldestUntried?: string | undefined }>(
   items: readonly { project: P; goal: G }[],
 ): { project: P; goal: G; count: number; oldestAt?: string }[] {

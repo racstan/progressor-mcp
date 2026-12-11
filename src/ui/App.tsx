@@ -245,7 +245,7 @@ export function App() {
   const markSeen = (g: Goal) => {
     if (seen[g.id] !== doneMark(g)) setSeen({ ...seen, [g.id]: doneMark(g) });
   };
-  // This project's put-off things to try, by goal ID, for the sidebar.
+  // This project's put-off manual tests, by goal ID, for the sidebar.
   const putOffHere: PutOff = Object.fromEntries(
     Object.entries(putOff).flatMap(([k, v]) => (projectId && k.startsWith(`${projectId}/`) ? [[k.slice(projectId.length + 1), v]] : [])),
   );
@@ -254,7 +254,7 @@ export function App() {
     toast("Put off. It comes back when your AI adds something new to try.");
   };
 
-  // Every untried thing to try in this project, for the sidebar's Things to try link.
+  // Every untried manual test in this project, for the sidebar's Manual tests link.
   const untriedTotal = goals.reduce((n, g) => n + (g.status === "dropped" ? 0 : (g.untriedTests ?? 0)), 0);
   const editor = editorChoice ?? info?.editor ?? DEFAULT_EDITOR;
   const shownGoal = shownView && shownView.goal.id === effectiveGoal ? shownView : undefined;
@@ -451,7 +451,7 @@ export function App() {
       </button>
     );
   };
-  /** A serious risk nothing is reducing: a small line in Needs you that opens the Risks page. */
+  /** A serious risk nothing is reducing: a small line in Inbox that opens the Risks page. */
   const riskRow = (r: { id: string; title: string }) => (
     <button key={`risk-${r.id}`} className="goal-row you risk-row" title={`${r.title}\n${RISK_WHY}. Open the Risks page.`} onClick={() => openPage("risks")}>
       <Icon name="warning" />
@@ -600,7 +600,7 @@ export function App() {
   ) : page === "calendar" && projectId ? (
     <CalendarPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} />
   ) : page === "hotfix" && projectId ? (
-    <HotfixPage heading={heading} projectId={projectId} goals={roadmap.goals} onOpen={pickGoal} onAdded={(id) => { refresh(); pickGoal(id); toast("Hotfix added. Your AI takes it as soon as it finishes the step it is on."); }} />
+    <HotfixPage heading={heading} projectId={projectId} goals={roadmap.goals} onOpen={pickGoal} onAdded={(id) => { refresh(); pickGoal(id); toast("Hotfix added. Your AI takes it as soon as it finishes the task it is on."); }} />
   ) : page === "wishlist" && projectId ? (
     <WishlistPage heading={heading} projectId={projectId} wishes={roadmap.wishes} onChanged={refresh} />
   ) : page === "milestones" && projectId ? (
@@ -618,7 +618,7 @@ export function App() {
       <h1 className="page-title">{heading}</h1>
       <p className="page-sub">
         For anything about the whole project, such as "stop everything" or "start on the logo next". Any AI chat working in this project reads it at its
-        next step, or as soon as you type in the chat, and answers here.
+        next task, or as soon as you type in the chat, and answers here.
       </p>
       <div className="section">
         <Conversation projectId={projectId} goalId={PROJECT_TALK} onChanged={refresh}
@@ -628,7 +628,7 @@ export function App() {
   ) : goals.length === 0 ? (
     <div className="placeholder">
       <h2>No goals yet</h2>
-      Tell your AI what you want to build. It plans the work as a goal with steps, and this page follows along by itself.
+      Tell your AI what you want to build. It plans the work as a goal with tasks, and this page follows along by itself.
     </div>
   ) : !shownGoal || !projectId ? (
     <Loading size="page" />
@@ -762,7 +762,7 @@ export function App() {
             </button>
           </section>
           <section>
-            <h3>What the marks on a step mean</h3>
+            <h3>What the marks on a task mean</h3>
             <StepKey statuses={[]} all />
           </section>
           <section>
@@ -811,7 +811,7 @@ export function App() {
                   </button>
                 )}
                 {shown("statistics") && (
-                  <button className="side-link" aria-current={page === "statistics"} onClick={() => openPage("statistics")} title="Time worked, steps per day, estimates and side trips across all your projects">
+                  <button className="side-link" aria-current={page === "statistics"} onClick={() => openPage("statistics")} title="Time worked, tasks per day, estimates and detours across all your projects">
                     <Icon name="chart" /> {PAGE_TITLE.statistics}
                   </button>
                 )}
@@ -835,12 +835,12 @@ export function App() {
               <div className="side-group project-links" data-tour="project">
                 <h3 title={project?.root}>{project?.name ?? "This project"}</h3>
                 {shown("dashboard") && (
-                  <button className="side-link" data-tour="dashboard" aria-current={page === "dashboard"} onClick={() => openPage("dashboard")} title={`${project?.name ?? "This project"}: how long steps take, how often work drifts, and what was finished each day`}>
+                  <button className="side-link" data-tour="dashboard" aria-current={page === "dashboard"} onClick={() => openPage("dashboard")} title={`${project?.name ?? "This project"}: how long tasks take, how often work drifts, and what was finished each day`}>
                     <Icon name="chart" /> Dashboard
                   </button>
                 )}
                 {shown("hotfix") && (
-                  <button className="side-link" aria-current={page === "hotfix"} onClick={() => openPage("hotfix")} title="Urgent bugs in this project, fixed before anything else: your AI finishes the step it is on, then fixes it, test first">
+                  <button className="side-link" aria-current={page === "hotfix"} onClick={() => openPage("hotfix")} title="Urgent bugs in this project, fixed before anything else: your AI finishes the task it is on, then fixes it, test first">
                     <Icon name="flag" /> Hotfixes
                   </button>
                 )}
@@ -851,11 +851,11 @@ export function App() {
                   </button>
                 )}
                 <button className="side-link" aria-current={page === "context"} onClick={() => openPage("context")} title="The rules and background your AI keeps for this project">
-                  <Icon name="note" /> Project notes
+                  <Icon name="note" /> Project context
                 </button>
                 {shown("wishlist") && (
                   <button className="side-link" aria-current={page === "wishlist"} onClick={() => openPage("wishlist")} title="What you want from this project as a whole; your AI may suggest goals from it">
-                    <Icon name="star" /> Wishlist
+                    <Icon name="star" /> Ideas
                   </button>
                 )}
                 {shown("milestones") && (
@@ -869,13 +869,13 @@ export function App() {
                   </button>
                 )}
                 {untriedTotal > 0 && (
-                  <button className={`side-link ${untriedTotal >= BACKLOG_BIG ? "grown" : ""}`} aria-current={page === "backlog"} onClick={() => openPage("backlog")} title="Every untried thing to try by hand, across all goals, with Won't test and Close old to clear a pile. Your AI can try them itself">
-                    <Icon name="check" /> Things to try <span className="n">{untriedTotal}</span>
+                  <button className={`side-link ${untriedTotal >= BACKLOG_BIG ? "grown" : ""}`} aria-current={page === "backlog"} onClick={() => openPage("backlog")} title="Every untried manual test, across all goals, with Won't test and Close old to clear a pile. Your AI can try them itself">
+                    <Icon name="check" /> Manual tests <span className="n">{untriedTotal}</span>
                   </button>
                 )}
                 {shown("readiness") && (
                   <button className="side-link" data-tour="ready" aria-current={page === "readiness"} onClick={() => openPage("readiness")} title="Can this project ship? What still stands before its launch or next release, by who it waits on. Your AI keeps it filled">
-                    <Icon name="check" /> Ready to launch?
+                    <Icon name="check" /> Release checklist
                   </button>
                 )}
                 {shown("calendar") && (
@@ -900,16 +900,16 @@ export function App() {
               </button>
               {roadmap && goals.length === 0 && <p className="empty">No goals yet. Tell your AI what you want to build.</p>}
               {sidebarSections(grouped.open.filter((g) => !grouped.fresh.has(g.id)), putOffHere).map((s) => (
-                <div key={s.label} className={`side-group ${s.label === "Needs you" ? "needs" : ""}`}>
+                <div key={s.label} className={`side-group ${s.label === "Inbox" ? "needs" : ""}`}>
                   <h3>{s.label}</h3>
-                  {s.label === "Needs you" && projectId && (() => {
+                  {s.label === "Inbox" && projectId && (() => {
                     const tryGoals = s.goals.filter((g) => needsWhy(g, putOffHere[g.id]).canPutOff);
                     return (
                       <TryOneByOne count={tryGoals.reduce((n, g) => n + (g.untriedTests ?? 0), 0)}
                         onClick={() => setSideWalk(tryGoals.map((g) => ({ projectId, projectName: project?.name ?? "", goalId: g.id, goalTitle: g.title })))} />
                     );
                   })()}
-                  {s.label === "Needs you" ? (
+                  {s.label === "Inbox" ? (
                     // A fixed height that scrolls inside, so the rest of the sidebar stays close.
                     <div className="side-scroll" tabIndex={0} aria-label="Goals that need you; scroll for more">
                       {s.goals.map((g) => goalRow(g, needsWhy(g, putOffHere[g.id]).why))}
@@ -920,9 +920,9 @@ export function App() {
                   )}
                 </div>
               ))}
-              {seriousRisks.length > 0 && !sidebarSections(grouped.open.filter((g) => !grouped.fresh.has(g.id)), putOffHere).some((s) => s.label === "Needs you") && (
+              {seriousRisks.length > 0 && !sidebarSections(grouped.open.filter((g) => !grouped.fresh.has(g.id)), putOffHere).some((s) => s.label === "Inbox") && (
                 <div className="side-group needs">
-                  <h3>Needs you</h3>
+                  <h3>Inbox</h3>
                   {seriousRisks.map(riskRow)}
                 </div>
               )}
@@ -985,7 +985,7 @@ export function App() {
                 </div>
               )}
               {(roadmap?.resources ?? []).length > 0 && (
-                <div className="side-foot" title="Something only one AI chat or helper can use at a time. It is marked so the others wait.">
+                <div className="side-foot" title="Something only one AI chat or subagent can use at a time. It is marked so the others wait.">
                   {roadmap!.resources!.map((l) => (
                     <span key={l.resource} className="line"><Icon name="lock" size={12} /> {resourceWords(l, new Date())}</span>
                   ))}

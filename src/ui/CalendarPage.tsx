@@ -1,6 +1,6 @@
 // The Calendar page: everything in the plan that has a date (calendar.ts), by month, week, day or as
-// a list. It fills itself as your AI works: steps finished, goals added and finished, releases, your
-// hand tests, handoffs, and ahead of today the steps planned next, when each goal should be done and
+// a list. It fills itself as your AI works: tasks finished, goals added and finished, releases, your
+// manual tests, handoffs, and ahead of today the tasks planned next, when each goal should be done and
 // when goals that come back are due. Clicking an event shows it; its goal opens from there.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CalendarEvent, CalendarKind } from "../calendar.js";
@@ -220,7 +220,7 @@ export function CalendarPage({ projectId, roadmap, onOpenGoal, heading }: { proj
       <div className="cal-top">
         <div>
           <h1 className="page-title">{heading}</h1>
-          <p className="page-sub">What your AI did and what comes next, by date. It fills itself as your AI works; ahead of today it shows the steps planned next, when each goal should be done, and goals that come back.</p>
+          <p className="page-sub">What your AI did and what comes next, by date. It fills itself as your AI works; ahead of today it shows the tasks planned next, when each goal should be done, and goals that come back.</p>
         </div>
       </div>
       <div className="cal-bar">
@@ -257,7 +257,7 @@ export function CalendarPage({ projectId, roadmap, onOpenGoal, heading }: { proj
             <TimeGrid days={days} today={today} now={now} events={events} picked={picked?.id} onPick={setPicked} onDay={openDay} />
           )}
           {!all.length ? (
-            <p className="cal-empty">Nothing dated yet. As your AI finishes steps, they show up here by themselves.</p>
+            <p className="cal-empty">Nothing dated yet. As your AI finishes tasks, they show up here by themselves.</p>
           ) : inView === 0 && view !== "list" ? (
             <p className="cal-note">Nothing in this {view}. {hidden.size ? "Some kinds are hidden above." : ""}</p>
           ) : null}

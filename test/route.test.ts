@@ -66,13 +66,13 @@ describe("a page's heading", () => {
   it("names the project on every page that belongs to one", () => {
     const p = "Bindery";
     expect(pageHeading("dashboard", p)).toBe("Bindery Dashboard");
-    expect(pageHeading("wishlist", p)).toBe("Bindery Wishlist");
+    expect(pageHeading("wishlist", p)).toBe("Bindery Ideas");
     expect(pageHeading("hotfix", p)).toBe("Bindery Hotfixes");
     expect(pageHeading("risks", p)).toBe("Bindery Risks");
     expect(pageHeading("calendar", p)).toBe("Bindery Calendar");
     expect(pageHeading("history", p)).toBe("Bindery History");
     expect(pageHeading("handoffs", p)).toBe("Bindery Handoffs");
-    expect(pageHeading("context", p)).toBe("Bindery project notes");
+    expect(pageHeading("context", p)).toBe("Bindery project context");
     expect(pageHeading("talk", p)).toBe("Message your AI about Bindery");
   });
 
@@ -101,7 +101,7 @@ describe("the pages for every project (moved off Home)", () => {
     expect(routeFromHash("#/rules")).toEqual({ page: "rules" });
     expect(routeFromHash("#/computer")).toEqual({ page: "computer" });
     expect(routeFromHash("#/me")).toEqual({ page: "me" });
-    expect(PAGE_TITLE.rules).toBe("Rules for everything");
+    expect(PAGE_TITLE.rules).toBe("Global rules");
     expect(PAGE_TITLE.computer).toBe("About this computer");
     expect(PAGE_TITLE.me).toBe("About me and how I work");
   });
@@ -114,7 +114,7 @@ describe("the pages for every project (moved off Home)", () => {
     }
     expect(everyProjectPage("dashboard")).toBe(false);
     expect(everyProjectPage("goal")).toBe(false);
-    expect(breadcrumbs({ page: "rules" })).toEqual([{ label: "Home", to: "home" }, { label: "Rules for everything" }]);
+    expect(breadcrumbs({ page: "rules" })).toEqual([{ label: "Home", to: "home" }, { label: "Global rules" }]);
     expect(tabTitle({ page: "me", project: "Bindery" })).toBe("About me and how I work · Progressor");
   });
 });
@@ -183,5 +183,39 @@ describe("the Glossary page", () => {
     expect(PAGE_TITLE.glossary).toBe("Glossary");
     expect(everyProjectPage("glossary")).toBe(true);
     expect(pageHeading("glossary", "Bindery")).toBe("Glossary");
+  });
+});
+
+describe("pages renamed to the community's terms", () => {
+  const renamed = [
+    ["#/wishlist", "#/ideas", "wishlist", "Ideas"],
+    ["#/ready", "#/release", "readiness", "Release checklist"],
+    ["#/try", "#/manual-tests", "backlog", "Manual tests"],
+    ["#/rules", "#/global-rules", "rules", "Global rules"],
+  ] as const;
+
+  it("gives each page its new address and title", () => {
+    for (const [, hash, page, title] of renamed) {
+      expect(PAGE_HASH[page]).toBe(hash);
+      expect(PAGE_TITLE[page]).toBe(title);
+      expect(routeFromHash(hash)).toEqual({ page });
+    }
+    expect(PAGE_HASH.context).toBe("#/context");
+    expect(PAGE_TITLE.context).toBe("Project context");
+  });
+
+  it("still opens each old address, which moves to the new one", () => {
+    for (const [old, hash, page] of renamed) {
+      expect(newHash(old)).toBe(hash);
+      expect(routeFromHash(old)).toEqual({ page });
+    }
+  });
+
+  it("treats an old address as a named page, so a project link does not fall back to the Dashboard", () => {
+    for (const [old, , page] of renamed) expect(initialRoute(old, "p")).toEqual({ page });
+  });
+
+  it("names the project on the Project context page", () => {
+    expect(pageHeading("context", "Bindery")).toBe("Bindery project context");
   });
 });

@@ -76,14 +76,14 @@ export const shownInCell = (n: number, fits = 2) => (n <= fits ? n : fits - 1);
 
 /** What each kind is called in the key (`label`) and on one event (`one`). */
 export const KINDS: { kind: CalendarKind; label: string; one: string }[] = [
-  { kind: "step", label: "Steps finished", one: "Step finished" },
-  { kind: "planned", label: "Planned steps", one: "Planned step" },
+  { kind: "step", label: "Tasks finished", one: "Task finished" },
+  { kind: "planned", label: "Planned tasks", one: "Planned task" },
   { kind: "goal-done", label: "Goals finished", one: "Goal finished" },
   { kind: "release", label: "Releases", one: "Release" },
   { kind: "due", label: "Expected finish", one: "Expected finish" },
   { kind: "goal-added", label: "Goals added", one: "Goal added" },
   { kind: "hotfix", label: "Hotfixes", one: "Hotfix" },
-  { kind: "hand-test", label: "Your hand tests", one: "Your hand test" },
+  { kind: "hand-test", label: "Your manual tests", one: "Your manual test" },
   { kind: "routine", label: "Goals that come back", one: "Goal that comes back" },
   { kind: "handoff", label: "Handoffs", one: "Handoff" },
 ];

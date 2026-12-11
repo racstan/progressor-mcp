@@ -24,16 +24,16 @@ describe("untried things across goals", () => {
 
 describe("why a goal needs you", () => {
   it("says it in a few plain words, the most pressing first", () => {
-    expect(needsWords({ openQuestions: 1, untriedTests: 2, waitingSteps: 1 })).toBe("A question for you · 1 step to check · 2 things to try");
+    expect(needsWords({ openQuestions: 1, untriedTests: 2, waitingSteps: 1 })).toBe("A question for you · 1 task to check · 2 manual tests");
     expect(needsWords({ openQuestions: 2, untriedTests: 0, waitingSteps: 0 })).toBe("2 questions for you");
-    expect(needsWords({ openQuestions: 0, untriedTests: 1, waitingSteps: 3 })).toBe("3 steps to check · 1 thing to try");
+    expect(needsWords({ openQuestions: 0, untriedTests: 1, waitingSteps: 3 })).toBe("3 tasks to check · 1 manual test");
     expect(needsWords({ openQuestions: 0, untriedTests: 0, waitingSteps: 0 })).toBe("");
   });
 
   it("says how far along a goal is", () => {
-    expect(progressWords({ done: 3, total: 7 })).toBe("3 of 7 steps");
-    expect(progressWords({ done: 0, total: 0 })).toBe("No steps yet");
-    expect(progressWords({ done: 1, total: 1 })).toBe("1 of 1 step");
+    expect(progressWords({ done: 3, total: 7 })).toBe("3 of 7 tasks");
+    expect(progressWords({ done: 0, total: 0 })).toBe("No tasks yet");
+    expect(progressWords({ done: 1, total: 1 })).toBe("1 of 1 task");
   });
 });
 
@@ -48,7 +48,7 @@ describe("the home page", () => {
     const s = homeSections(overview);
     expect(s.needsYou.map((x) => [x.project.name, x.goal.id, x.why])).toEqual([
       ["Shop", "pay", "A question for you"],
-      ["Blog", "post", "2 things to try"],
+      ["Blog", "post", "2 manual tests"],
     ]);
     expect(s.inProgress.map((x) => x.goal.id)).toEqual(["cart"]);
     expect(s.projects.map((p) => [p.name, p.open, p.finished])).toEqual([
@@ -72,7 +72,7 @@ describe("the home page", () => {
   });
 });
 
-describe("serious risks in Needs you", () => {
+describe("serious risks in Inbox", () => {
   const risk = (id: string) => ({ id, title: `Risk ${id}` });
   const projects = [
     { id: "a", name: "Shop", root: "/a", goals: [], seriousRisks: [risk("r1"), risk("r2")] },
@@ -97,7 +97,7 @@ describe("serious risks in Needs you", () => {
   });
 });
 
-describe("goals whose checks failed in Needs you", () => {
+describe("goals whose checks failed in Inbox", () => {
   const projects = [
     { id: "a", name: "Shop", root: "/a", goals: [g("cart", "active"), g("pay", "active", { waitingOnYou: true, openQuestions: 1 })], failedChecks: [{ id: "cart", title: "CART" }, { id: "pay", title: "PAY" }] },
     { id: "b", name: "Blog", root: "/b", goals: [g("post", "active")] },
@@ -120,12 +120,12 @@ describe("goals whose checks failed in Needs you", () => {
   });
 });
 
-describe("things to try, put off with Not now", () => {
+describe("manual tests, put off with Not now", () => {
   const overview = [
     { id: "a", name: "Shop", root: "/a", goals: [g("pay", "active", { waitingOnYou: true, untriedTests: 2 }), g("ask", "active", { waitingOnYou: true, untriedTests: 1, openQuestions: 1 })] },
   ];
 
-  it("moves a goal that only has things to try out of Needs you", () => {
+  it("moves a goal that only has manual tests out of Inbox", () => {
     const s = homeSections(overview, { "a/pay": 2, "a/ask": 1 });
     expect(s.needsYou.map((x) => [x.goal.id, x.why])).toEqual([["ask", "A question for you"]]);
     expect(s.inProgress.map((x) => x.goal.id)).toEqual(["pay"]);
@@ -145,11 +145,11 @@ describe("things to try, put off with Not now", () => {
   it("works in the sidebar too", () => {
     const goals = [g("pay", "active", { waitingOnYou: true, untriedTests: 2 })];
     expect(sidebarSections(goals, { pay: 2 }).map((x) => x.label)).toEqual(["In progress"]);
-    expect(sidebarSections(goals, { pay: 1 }).map((x) => x.label)).toEqual(["Needs you"]);
+    expect(sidebarSections(goals, { pay: 1 }).map((x) => x.label)).toEqual(["Inbox"]);
   });
 
   it("keeps a goal the server says waits on you when it gives no reasons (an older Progressor)", () => {
-    expect(sidebarSections([{ ...g("old", "active"), waitingOnYou: true, untriedTests: undefined as unknown as number }], {}).map((x) => x.label)).toEqual(["Needs you"]);
+    expect(sidebarSections([{ ...g("old", "active"), waitingOnYou: true, untriedTests: undefined as unknown as number }], {}).map((x) => x.label)).toEqual(["Inbox"]);
   });
 });
 
@@ -158,15 +158,15 @@ describe("the sidebar", () => {
     const goals = [g("a", "active"), g("b", "paused", { waitingOnYou: true }), g("c", "planned"), g("d", "paused"), g("e", "active", { waitingOnYou: true })];
     const s = sidebarSections(goals);
     expect(s.map((x) => [x.label, x.goals.map((y) => y.id)])).toEqual([
-      ["Needs you", ["b", "e"]],
+      ["Inbox", ["b", "e"]],
       ["In progress", ["a"]],
       ["Up next", ["c", "d"]],
     ]);
   });
 
-  it("puts a goal waiting on your tests under Needs you, and under Up next once its tests are put off", () => {
+  it("puts a goal waiting on your tests under Inbox, and under Up next once its tests are put off", () => {
     const goals = [g("t", "testing", { waitingOnYou: true, untriedTests: 2 })];
-    expect(sidebarSections(goals).map((x) => x.label)).toEqual(["Needs you"]);
+    expect(sidebarSections(goals).map((x) => x.label)).toEqual(["Inbox"]);
     expect(sidebarSections(goals, { t: 2 }).map((x) => x.label)).toEqual(["Up next"]);
     expect(homeSections([{ id: "p", name: "P", root: "/p", goals }]).needsYou.map((x) => x.goal.id)).toEqual(["t"]);
     expect(homeSections([{ id: "p", name: "P", root: "/p", goals }]).projects[0]!.open).toBe(1);
@@ -177,7 +177,7 @@ describe("the sidebar", () => {
   });
 });
 
-describe("Needs you, by project", () => {
+describe("Inbox, by project", () => {
   const p = (id: string, goals: ReturnType<typeof g>[], extra: Record<string, unknown> = {}) => ({ id, name: id.toUpperCase(), root: `/${id}`, goals, ...extra });
 
   it("puts each project's goals, failed checks and serious risks together, projects in their order, with a count", () => {
@@ -229,10 +229,10 @@ describe("what a project card says", () => {
   });
 });
 
-describe("In progress names the step", () => {
-  it("says the step a goal is on, else how far it is", () => {
-    expect(workingWords({ done: 1, total: 4, currentStep: "Write the tests" })).toBe("Now: Write the tests · 1 of 4 steps");
-    expect(workingWords({ done: 1, total: 4 })).toBe("1 of 4 steps");
+describe("In progress names the task", () => {
+  it("says the task a goal is on, else how far it is", () => {
+    expect(workingWords({ done: 1, total: 4, currentStep: "Write the tests" })).toBe("Now: Write the tests · 1 of 4 tasks");
+    expect(workingWords({ done: 1, total: 4 })).toBe("1 of 4 tasks");
   });
 });
 
@@ -287,20 +287,20 @@ describe("Home's This week", () => {
     expect(w.days.map((d) => d.count)).toEqual([2, 0, 3, 0, 1, 4, 2]);
     expect(w.total).toBe(12);
     expect(w.before).toBe(7);
-    expect(w.words).toBe("12 steps finished in the last 7 days, 5 more than the week before.");
+    expect(w.words).toBe("12 tasks finished in the last 7 days, 5 more than the week before.");
   });
 
   it("says so plainly when the week is quiet or slower", () => {
     expect(weekProgress([], new Date("2026-11-29T15:00:00")).words).toBe("Nothing finished in the last 7 days.");
-    expect(weekProgress(days([3, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]), new Date("2026-11-29T15:00:00")).words).toBe("1 step finished in the last 7 days, 2 fewer than the week before.");
-    expect(weekProgress(days([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]), new Date("2026-11-29T15:00:00")).words).toBe("2 steps finished in the last 7 days.");
+    expect(weekProgress(days([3, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]), new Date("2026-11-29T15:00:00")).words).toBe("1 task finished in the last 7 days, 2 fewer than the week before.");
+    expect(weekProgress(days([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]), new Date("2026-11-29T15:00:00")).words).toBe("2 tasks finished in the last 7 days.");
     // always seven days, a quiet one at 0
     expect(weekProgress([], new Date("2026-11-29T15:00:00")).days).toHaveLength(7);
   });
 });
 
-describe("Home's Things to try", () => {
-  it("lists each goal with things to try, the longest waiting first", () => {
+describe("Home's Manual tests", () => {
+  it("lists each goal with manual tests, the longest waiting first", () => {
     const p = { id: "p", name: "Bindery" };
     const g = (id: string, untriedTests: number, oldestUntried?: string) => ({ project: p, goal: { id, title: id, untriedTests, ...(oldestUntried ? { oldestUntried } : {}) } });
     const list = triesBacklog([g("new", 2, "2026-11-28T10:00:00Z"), g("none", 0), g("old", 1, "2026-11-10T10:00:00Z"), g("undated", 3)]);

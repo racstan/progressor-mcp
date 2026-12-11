@@ -1,4 +1,4 @@
-// Ready to launch?: one page that answers "can we ship?". A verdict line, which goals count, then what is
+// Release checklist: one page that answers "can we ship?". A verdict line, which goals count, then what is
 // left grouped by who it waits on: your AI, you, other people; and serious risks nothing is reducing.
 // Your AI keeps it filled (it marks the goals a launch needs); the page only reads it.
 import type { ReactNode } from "react";
@@ -11,7 +11,7 @@ const INTRO =
   "What still stands between this project and its launch or next release, by who it waits on. Your AI keeps it filled: it marks the goals a launch needs, and with none marked every open goal counts.";
 
 function Item({ b }: { b: Blocker }) {
-  const what = b.kind === "hand test" ? "Try by hand: " : b.kind === "question" ? "Question: " : "";
+  const what = b.kind === "hand test" ? "Manual test: " : b.kind === "question" ? "Question: " : "";
   return (
     <li className={`ready-item ${b.kind.replace(" ", "-")}`}>
       <span className="ready-what">
@@ -62,10 +62,10 @@ function Summary({ r, onOpenGoal, onOpenRisks }: { r: Readiness; onOpenGoal: (id
         {r.verdict}
       </p>
       <p className="muted">{scopeLine(r).replace(/^Counting: /, "Counting ")}</p>
-      {r.you.length > 0 && <Group title="For you" hint="Things to try, questions and steps waiting on you." count={r.you.length}>{list(r.you)}</Group>}
-      {r.ai.length > 0 && <Group title="For your AI" hint="Steps still to build or finish." count={r.ai.length}>{list(r.ai)}</Group>}
+      {r.you.length > 0 && <Group title="For you" hint="Manual tests, questions and tasks waiting on you." count={r.you.length}>{list(r.you)}</Group>}
+      {r.ai.length > 0 && <Group title="For your AI" hint="Tasks still to build or finish." count={r.ai.length}>{list(r.ai)}</Group>}
       {waiting > 0 && (
-        <Group title="Waiting on others" hint="Steps waiting on someone other than you." count={waiting}>
+        <Group title="Waiting on others" hint="Tasks waiting on someone other than you." count={waiting}>
           {r.others.map((o) => (
             <div key={o.person} className="ready-person">
               <h3>{o.person}</h3>

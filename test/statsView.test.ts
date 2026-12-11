@@ -36,8 +36,8 @@ describe("the words under the Statistics charts", () => {
   it("says how estimates came out", () => {
     const b = (a: number, c: number, d: number, e: number, f: number) =>
       (["much faster", "faster", "about right", "slower", "much slower"] as const).map((id, i) => ({ id, count: [a, c, d, e, f][i]! }));
-    expect(fitWords(b(1, 2, 7, 1, 1))).toBe("Of 12 steps, 7 finished about right, 3 faster and 2 slower than estimated.");
-    expect(fitWords(b(0, 0, 0, 0, 0))).toBe("No finished steps with an estimate in this range.");
+    expect(fitWords(b(1, 2, 7, 1, 1))).toBe("Of 12 tasks, 7 finished about right, 3 faster and 2 slower than estimated.");
+    expect(fitWords(b(0, 0, 0, 0, 0))).toBe("No finished tasks with an estimate in this range.");
   });
 });
 
@@ -53,19 +53,19 @@ describe("the daily chart's Show picker", () => {
     expect(dailyValues(rows, "goals")[0]!.value).toBe(1);
     expect(dailyValues(rows, "time")[0]!).toMatchObject({ value: 90, words: "1 h 30 m worked", short: "1 h 30 m" });
     expect(dailyValues(rows, "tokens")[0]).toMatchObject({ value: 1_500_000, words: "1.5M tokens used", short: "1.5M" });
-    expect(dailyValues(rows, "steps")[0]!.words).toBe("2 steps finished");
+    expect(dailyValues(rows, "steps")[0]!.words).toBe("2 tasks finished");
     expect(dailyValues(rows, "goals")[0]!.words).toBe("1 goal finished");
-    expect(dailyValues(rows, "steps")[1]!.words).toBe("0 steps finished");
+    expect(dailyValues(rows, "steps")[1]!.words).toBe("0 tasks finished");
   });
 
   it("says what a quiet range looks like", () => {
     expect(dailySum(rows, "steps")).toBe(2);
-    expect(dailyLead(rows, "steps", "in the last 7 days")).toBe("2 steps finished in the last 7 days.");
+    expect(dailyLead(rows, "steps", "in the last 7 days")).toBe("2 tasks finished in the last 7 days.");
     expect(dailyLead(rows.slice(1), "tokens", "in the last 7 days")).toBe("No tokens used in the last 7 days.");
     expect(dailyLead(rows, "time", "over all time")).toBe("1 h 30 m of work over all time.");
   });
 
-  it("reads a kept choice, and falls back to steps", () => {
+  it("reads a kept choice, and falls back to tasks", () => {
     expect(readShow("tokens")).toBe("tokens");
     expect(readShow("nonsense")).toBe("steps");
     expect(readShow(null)).toBe("steps");

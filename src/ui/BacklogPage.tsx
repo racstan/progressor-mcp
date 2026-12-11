@@ -1,4 +1,4 @@
-// Things to try: every untried thing to try by hand across a project's goals, oldest goal first, with
+// Manual tests: every untried manual test across a project's goals, oldest goal first, with
 // bulk "Won't test" for one goal and "Close old" for everything that has waited a long time.
 // All of it is optional: your AI can try them itself, and nothing here is needed for the plan to work.
 import { useState } from "react";
@@ -46,16 +46,16 @@ export function BacklogPage({ heading, projectId, roadmap, onOpenGoal, onChanged
       <h1 className="page-title">{heading}</h1>
       <p className="page-sub">{INTRO}</p>
       {view === undefined ? (
-        <Loading size="card" label="Looking for things to try" />
+        <Loading size="card" label="Looking for manual tests" />
       ) : view === null ? (
         <p className="empty">The list could not be read. Try again in a moment.</p>
       ) : view.total === 0 ? (
-        <p className="empty">Nothing to try by hand right now.</p>
+        <p className="empty">No manual tests right now.</p>
       ) : (
         <>
           <div className="backlog-top">
             {!view.nudge && <p className="backlog-count" role="status">
-              <b>{view.total}</b> {view.total === 1 ? "thing" : "things"} to try across <b>{view.goals.length}</b> {view.goals.length === 1 ? "goal" : "goals"}
+              <b>{view.total}</b> {view.total === 1 ? "manual test" : "manual tests"} across <b>{view.goals.length}</b> {view.goals.length === 1 ? "goal" : "goals"}
               {view.oldestAt ? `; the oldest was added ${ageWords(view.oldestAt, now)}` : ""}.
             </p>}
             {view.nudge && <p className="backlog-nudge" role="status">{view.nudge}</p>}

@@ -19,14 +19,14 @@ const dayWords = (day: string) => {
   const [, m, d] = day.split("-").map(Number);
   return `${d} ${MONTHS[m! - 1]}`;
 };
-/** How side trips ended, in a few words after their count. */
-const ENDING = { "merged back": "went back to the plan as it was", returned: "added steps to the plan", recalibrated: "changed the plan", open: "still under way" } as const;
+/** How detours ended, in a few words after their count. */
+const ENDING = { "merged back": "went back to the plan as it was", returned: "added tasks to the plan", recalibrated: "changed the plan", open: "still under way" } as const;
 export const time = (minutes: number | undefined) => (minutes ? sayDuration(minutes) : "–");
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * A project's statistics, worked out from its plan: a few headline numbers, what was finished each
- * day, how the time taken compares with the estimates, how often work drifted, the longest steps and
+ * day, how the time taken compares with the estimates, how often work drifted, the longest tasks and
  * a line per goal. Read-only; it follows the plan as it changes.
  */
 export function StatsPage({ projectId, roadmap, onOpenGoal, heading, checkup = true }: { projectId: string; heading: string; roadmap: RoadmapView; onOpenGoal: (id: string) => void; /** The Health check card, unless switched off under Features. */ checkup?: boolean }) {
@@ -35,7 +35,7 @@ export function StatsPage({ projectId, roadmap, onOpenGoal, heading, checkup = t
   return (
     <div className="page stats">
       <h1 className="page-title">{heading}</h1>
-      <p className="page-sub">Worked out from this project's plan: how long steps take, how often the work stepped off the plan, and what was finished each day.</p>
+      <p className="page-sub">Worked out from this project's plan: how long tasks take, how often the work stepped off the plan, and what was finished each day.</p>
       <SinceLook key={projectId} projectId={projectId} version={roadmap} onOpenGoal={onOpenGoal} />
       <WaitingOnOthers showProject={false} onOpen={(_project, goal) => onOpenGoal(goal)}
         blocks={[{ projectId, projectName: heading, lines: roadmap.waitingOnOthers ?? [], people: roadmap.people ?? [] }]} />
@@ -65,12 +65,12 @@ function GoalCosts({ projectId, roadmap, onOpenGoal }: { projectId: string; road
     <section className="section goal-costs">
       <h2>What goals cost</h2>
       <p className="stat-lead">{costWords(s.total)} on this project's goals, counted by your AI's hooks as it works.</p>
-      {s.perStep && <p className="quiet">About {costText(s.perStep)} per finished step.</p>}
+      {s.perStep && <p className="quiet">About {costText(s.perStep)} per finished task.</p>}
       <ol className="stat-list">
         {s.ranked.map((r) => (
           <li key={r.id}>
             <button className="linkrow" onClick={() => onOpenGoal(r.id)} title={`Open the goal "${r.title}"`}>
-              <span className="t">{r.title}{r.perStep && <small>{costText(r.perStep)} per finished step</small>}</span>
+              <span className="t">{r.title}{r.perStep && <small>{costText(r.perStep)} per finished task</small>}</span>
               <span className="v">{costText(r)}</span>
             </button>
           </li>
@@ -81,7 +81,7 @@ function GoalCosts({ projectId, roadmap, onOpenGoal }: { projectId: string; road
   );
 }
 
-/** What the numbers need: a project's StatsView, or every project's (which has no goal list, and says which project each long step is in). */
+/** What the numbers need: a project's StatsView, or every project's (which has no goal list, and says which project each long task is in). */
 export type ShownStats = Omit<StatsView, "perGoal" | "longest" | "insights"> & { insights?: ShownInsights; perGoal?: StatsView["perGoal"]; longest: (StatsView["longest"][number] & { project?: string; projectId?: string })[] };
 
 export function Stats({ stats: s, onOpenGoal, onOpenLongest, scope = "goal", range, onRange }: { stats: ShownStats; range?: StatsRange; onRange?: (r: StatsRange) => void; onOpenGoal?: (id: string) => void; onOpenLongest?: (l: ShownStats["longest"][number]) => void; scope?: "goal" | "project" }) {
@@ -100,10 +100,10 @@ export function Stats({ stats: s, onOpenGoal, onOpenLongest, scope = "goal", ran
     <>
       {ins && onRange && <RangePicker range={r} onPick={onRange} />}
       <div className="stat-tiles">
-        <Tile value={String(ins ? ins.tiles.steps.now : s.steps.done)} label="Steps done" sub={`${per}${s.steps.open} to go`} trend={ins && trend(ins.tiles.steps)} />
+        <Tile value={String(ins ? ins.tiles.steps.now : s.steps.done)} label="Tasks done" sub={`${per}${s.steps.open} to go`} trend={ins && trend(ins.tiles.steps)} />
         <Tile value={time(ins ? ins.tiles.time.now : s.time.spent)} label="Time worked" sub={`${per}${scope === "project" ? "added up per project" : "overlaps counted once"}`} trend={ins && trend(ins.tiles.time)} />
         <Tile value={String(ins ? ins.tiles.goals.now : s.goals.finished)} label="Goals finished" sub={`${per}${s.goals.open} open`} trend={ins && trend(ins.tiles.goals)} />
-        <Tile value={String(s.drift.sideTrips)} label={s.drift.sideTrips === 1 ? "Side trip" : "Side trips"} sub={`In ${s.drift.goalsWithSideTrips} of ${plural(s.drift.goals, "goal")} · all time`} />
+        <Tile value={String(s.drift.sideTrips)} label={s.drift.sideTrips === 1 ? "Detour" : "Detours"} sub={`In ${s.drift.goalsWithSideTrips} of ${plural(s.drift.goals, "goal")} · all time`} />
       </div>
 
       <section className="section">
@@ -116,7 +116,7 @@ export function Stats({ stats: s, onOpenGoal, onOpenLongest, scope = "goal", ran
           </>
         ) : (
           <>
-            <p className="stat-lead">{fortnight === 0 ? "Nothing finished in the last two weeks." : `${plural(fortnight, "step")} finished in the last two weeks.`}</p>
+            <p className="stat-lead">{fortnight === 0 ? "Nothing finished in the last two weeks." : `${plural(fortnight, "task")} finished in the last two weeks.`}</p>
             <Bars days={s.perDay} />
           </>
         )}
@@ -125,7 +125,7 @@ export function Stats({ stats: s, onOpenGoal, onOpenLongest, scope = "goal", ran
       {ins && (
         <>
           <section className="section">
-            <h2>Steps finished each week</h2>
+            <h2>Tasks finished each week</h2>
             <WeeklyChart weeks={ins.weekly} stacked={stacked} />
           </section>
 
@@ -153,7 +153,7 @@ export function Stats({ stats: s, onOpenGoal, onOpenLongest, scope = "goal", ran
       {(ins?.pace || s.cost) && <PaceAndCost ins={ins} cost={s.cost} range={r} />}
 
       <section className="section">
-        <h2>Side trips</h2>
+        <h2>Detours</h2>
         <p className="stat-lead">{driftWords(s.drift)}</p>
         {s.drift.sideTrips > 0 && (
           <ul className="stat-chips">
@@ -163,13 +163,13 @@ export function Stats({ stats: s, onOpenGoal, onOpenLongest, scope = "goal", ran
           </ul>
         )}
         <p className="quiet">
-          {plural(s.drift.stepsAdded, "step")} added after a side trip · {plural(s.drift.stepsCancelled, "step")} cancelled
+          {plural(s.drift.stepsAdded, "task")} added after a detour · {plural(s.drift.stepsCancelled, "task")} cancelled
         </p>
       </section>
 
       {s.longest.length > 0 && (
         <section className="section">
-          <h2>Longest steps</h2>
+          <h2>Longest tasks</h2>
           <ol className="stat-list">
             {s.longest.map((l) => (
               <li key={`${l.goal}/${l.id}`}>
@@ -226,7 +226,7 @@ function EachGoal({ goals, onOpenGoal }: { goals: StatsView["perGoal"]; onOpenGo
       <div className="table-wrap goal-scroll" tabIndex={0} aria-label="Each goal">
         <table className="stat-table">
           <thead>
-            <tr><th>Goal</th><th>Steps</th><th>Time</th><th>Estimated</th><th>Side trips</th></tr>
+            <tr><th>Goal</th><th>Tasks</th><th>Time</th><th>Estimated</th><th>Detours</th></tr>
           </thead>
           <tbody>
             {sortGoals(goals, sort).map((g) => (
@@ -247,7 +247,7 @@ function EachGoal({ goals, onOpenGoal }: { goals: StatsView["perGoal"]; onOpenGo
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-/** How long goals take, how long steps wait, and what the AI used: the pace of the work. */
+/** How long goals take, how long tasks wait, and what the AI used: the pace of the work. */
 function PaceAndCost({ ins, cost, range }: { ins: ShownInsights | undefined; cost: ShownStats["cost"]; range: StatsRange }) {
   const lead = ins?.pace?.leadTime;
   const wait = ins?.pace?.waiting;
@@ -255,12 +255,12 @@ function PaceAndCost({ ins, cost, range }: { ins: ShownInsights | undefined; cos
     <section className="section">
       <h2>Pace and cost</h2>
       <div className="stat-tiles">
-        {lead && <Tile value={lead.median !== undefined ? spanWords(lead.median) : "–"} label="Time to finish a goal" sub={lead.goals ? `Typical, first step started to last finished · ${plural(lead.goals, "goal")} finished ${inRange(range)}` : `No goal finished ${inRange(range)}`} />}
-        {wait && <Tile value={wait.developer ? spanWords(wait.developer) : "–"} label="Waiting on you" sub={`Time steps waited on the Developer ${inRange(range)}`} />}
+        {lead && <Tile value={lead.median !== undefined ? spanWords(lead.median) : "–"} label="Time to finish a goal" sub={lead.goals ? `Typical, first task started to last finished · ${plural(lead.goals, "goal")} finished ${inRange(range)}` : `No goal finished ${inRange(range)}`} />}
+        {wait && <Tile value={wait.developer ? spanWords(wait.developer) : "–"} label="Waiting on you" sub={`Time tasks waited on the Developer ${inRange(range)}`} />}
         {wait && <Tile value={wait.others ? spanWords(wait.others) : "–"} label="Waiting on others" sub={`CI, providers, people ${inRange(range)}`} />}
         {cost && <Tile value={tokensShort(cost.tokens)} label="AI tokens" sub={cost.money !== undefined ? `${tokenWords(cost.tokens)}, about ${moneyWords(cost.money)} · counted since the hooks started` : `${tokenWords(cost.tokens)} · counted since the hooks started`} />}
       </div>
-      {lead?.slowest && <p className="chart-says">{`Slowest goal: "${lead.slowest.title}", ${spanWords(lead.slowest.minutes)} from first step to last. Time to finish is calendar time, nights and weekends included, not time worked.`}</p>}
+      {lead?.slowest && <p className="chart-says">{`Slowest goal: "${lead.slowest.title}", ${spanWords(lead.slowest.minutes)} from first task to last. Time to finish is calendar time, nights and weekends included, not time worked.`}</p>}
       {wait && wait.by.length > 1 && (
         <ul className="stat-chips">
           {wait.by.slice(0, 4).map((w) => (
@@ -291,7 +291,7 @@ export function Bars({ days }: { days: StatsView["perDay"] }) {
   return (
     <div className="bars" role="img" aria-label={days.map((d) => `${dayWords(d.day)}: ${d.count}`).join(", ")}>
       {days.map((d, i) => {
-        const words = `${i === last ? "Today" : dayWords(d.day)}: ${plural(d.count, "step")} finished`;
+        const words = `${i === last ? "Today" : dayWords(d.day)}: ${plural(d.count, "task")} finished`;
         return (
           <div key={d.day} className={`bar-col ${i === last ? "today" : ""}`} data-tip={words}>
             <span className="n">{d.count > 0 && (i === busiest || i === last) ? d.count : ""}</span>

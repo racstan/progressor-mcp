@@ -7,7 +7,7 @@ export type View = (typeof VIEWS)[number];
 export const VIEW_LABELS: Record<View, string> = {
   horizontal: "Map, left to right",
   vertical: "Map, top to bottom",
-  checklist: "List of steps",
+  checklist: "List of tasks",
 };
 
 const isView = (v: string | null | undefined): v is View => VIEWS.includes(v as View);

@@ -79,7 +79,7 @@ function Ask({ projectId, toast, onClose }: { projectId: string; toast: (text: s
       )}
       <div className="handoff-ask-actions">
         <button className={busyClass("btn", busy)} disabled={busy} onClick={() => void ask()}>{busy ? "Asking…" : "Ask your AI"}</button>
-        <small>Your AI writes it at its next step; it shows up here by itself.</small>
+        <small>Your AI writes it at its next task; it shows up here by itself.</small>
       </div>
     </section>
   );

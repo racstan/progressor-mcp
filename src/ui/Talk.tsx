@@ -18,7 +18,7 @@ interface Props {
   onChanged: () => void;
 }
 
-/** The title of a step, for "About the step: ...". */
+/** The title of a task, for "About the task: ...". */
 const stepTitle = (view: Props["view"], id: string | undefined) =>
   id ? view.graph.nodes.find((n) => n.kind === "task" && n.id === id)?.title : undefined;
 
@@ -77,7 +77,7 @@ function Alternatives({ question: q, about, pictures, projectId, goalId, onChang
     <Tag className={`needs-item question alternatives ${q.state}`}>
       <div className="kind">{done ? `${done.words}: ${q.answer}` : ALT_KIND}</div>
       <RichText className="text" text={q.text} />
-      {about && <div className="about">About the step: {about}</div>}
+      {about && <div className="about">About the task: {about}</div>}
       <ul className="alt-cards">
         {q.alternatives.map((a, i) => {
           const recommended = q.recommended === i + 1;
@@ -135,7 +135,7 @@ export function Conversation({ projectId, goalId, view, onChanged }: Props) {
       <Write projectId={projectId} goalId={goalId} onChanged={onChanged} />
       {finished > 0 && <ClearAll count={finished} onClear={() => clearFinishedTalk(projectId, goalId)} onChanged={onChanged} />}
       {earlier.length === 0 ? (
-        <p className="empty">Nothing said yet. Write to your AI above; it reads it at its next step and answers here.</p>
+        <p className="empty">Nothing said yet. Write to your AI above; it reads it at its next task and answers here.</p>
       ) : (
         <ul aria-label={talkSummary(view.messages, answered)}>
           {earlier.map((item) =>
@@ -171,7 +171,7 @@ function Ask({ question: q, about, projectId, goalId, onChanged }: { question: Q
     <li className="needs-item question">
       <div className="kind">Your AI asks</div>
       <RichText className="text" text={q.text} />
-      {about && <div className="about">About the step: {about}</div>}
+      {about && <div className="about">About the task: {about}</div>}
       {own === undefined ? (
         <div className="buttons">
           {q.choices.map((c) => (
@@ -257,7 +257,7 @@ function Said({ message: m, projectId, goalId, onChanged }: { message: MessageVi
   const remove = m.state === "new" ? null : (
     <RemoveLink what={m.reply ? "this message and its answer" : "this message"} onRemove={() => removeTalkItem(projectId, goalId, "messages", m.id!)} onChanged={onChanged} />
   );
-  // The dashboard's own notice of a change to the rules, notes or wishlist: a small line, not a message.
+  // The dashboard's own notice of a change to the rules, notes or ideas: a small line, not a message.
   if (isNotice(m.text))
     return (
       <li className={`said notice ${m.state}`}>

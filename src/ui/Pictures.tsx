@@ -33,7 +33,7 @@ export function Pictures({ pictures }: { pictures: PictureItem[] }) {
           </li>
         ))}
       </ul>
-      {/* On the page body: an animated parent (a step opening) would otherwise hold it inside itself. */}
+      {/* On the page body: an animated parent (a task opening) would otherwise hold it inside itself. */}
       {shown && createPortal(<Viewer picture={shown} onClose={() => setShown(undefined)} />, document.body)}
     </>
   );

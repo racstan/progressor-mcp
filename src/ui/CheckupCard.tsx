@@ -1,4 +1,4 @@
-// The plan check-up on a project's Dashboard page: what the last check-up fixed and what is left to
+// The health check on a project's Dashboard page: what the last health check fixed and what is left to
 // look at (checkup.ts). Your AI runs it by itself; "Check now" runs it from here.
 import { busyClass } from "./Loading.js";
 import { useEffect, useState } from "react";
@@ -30,7 +30,7 @@ export function CheckupCard({ projectId }: { projectId: string }) {
   return (
     <section className="card checkup-card">
       <div className="checkup-head">
-        <h2>Plan check-up</h2>
+        <h2>Health check</h2>
         <button className={busyClass("btn ghost small", busy)} disabled={busy} onClick={() => void run()} title="Looks over this project's plan now, and repairs what is safe to repair">
           {busy ? "Checking…" : "Check now"}
         </button>

@@ -18,16 +18,16 @@ interface Props {
   onChanged: () => void;
 }
 
-/** The title of a step, for "About: ...". */
+/** The title of a task, for "About: ...". */
 function stepTitle(view: Props["view"], id: string | undefined): string | undefined {
   const node = id ? view.graph.nodes.find((n) => n.kind === "task" && n.id === id) : undefined;
   return node?.title;
 }
 
-/** The pictures attached to a thing to try. */
+/** The pictures attached to a manual test. */
 const picturesOf = (view: Props["view"], id: string | undefined): PictureItem[] => view.pictures.filter((p) => p.handTest === id);
 
-/** The things to try not marked yet, for where the goal says what needs the person. */
+/** The manual tests not marked yet, for where the goal says what needs the person. */
 export function UntriedTests({ projectId, goalId, view, onChanged }: Props) {
   return (
     <>
@@ -40,7 +40,7 @@ export function UntriedTests({ projectId, goalId, view, onChanged }: Props) {
 
 /**
  * The things only the person can try by hand, with the AI's reason for each. They mark each one
- * themselves: works, doesn't work (with a short note, which adds a step for the AI) or won't test,
+ * themselves: works, doesn't work (with a short note, which adds a task for the AI) or won't test,
  * and can undo a mark.
  */
 export function HandTests({ projectId, goalId, view, onChanged }: Props) {
@@ -48,7 +48,7 @@ export function HandTests({ projectId, goalId, view, onChanged }: Props) {
   if (tests.length === 0) return null;
   return (
     <section className="notes-block">
-      <h3>Things to try by hand <span className="quiet">· {handTestsLine(tests)}</span></h3>
+      <h3>Manual tests by hand <span className="quiet">· {handTestsLine(tests)}</span></h3>
       <ul className="hand-list">
         {tests.map((t) => (
           <Item key={t.id} test={t} about={stepTitle(view, t.task)} added={stepTitle(view, t.taskAdded)} pictures={picturesOf(view, t.id)} projectId={projectId} goalId={goalId} onChanged={onChanged} />
@@ -85,7 +85,7 @@ function Item({ test, about, added, pictures, projectId, goalId, onChanged, need
     <li className={`hand ${test.result.replace(/[' ]/g, "-")} ${needs ? "needs-item" : ""}`}>
       {needs && <div className="kind">Try this by hand</div>}
       <RichText className="text" text={test.text} />
-      {about && <div className="about">About the step: {about}</div>}
+      {about && <div className="about">About the task: {about}</div>}
       {test.needsDeveloper && !marked && <div className="needs-you"><span className="by-ai">Only you can try this</span> <span className="quiet">your AI leaves it to you</span></div>}
       <Pictures pictures={pictures} />
       <Dates item={test} className="origin" />
@@ -94,7 +94,7 @@ function Item({ test, about, added, pictures, projectId, goalId, onChanged, need
           <span className="badge">{HAND_WORD[test.result]}</span>
           {test.by === "AI" && <span className="by-ai">Tried by the AI</span>}
           {test.note && <span className="note">“{test.note}”</span>}
-          {test.result === "doesn't work" && added && <span className="added">Added a step for your AI: {added}</span>}
+          {test.result === "doesn't work" && added && <span className="added">Added a task for your AI: {added}</span>}
           <button type="button" className="linkbtn undo" disabled={busy} onClick={() => void mark("clear")}>Undo</button>
         </div>
       ) : asking ? (
@@ -104,7 +104,7 @@ function Item({ test, about, added, pictures, projectId, goalId, onChanged, need
             <input autoFocus value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} onPaste={shot.onPaste} placeholder="For example: it asked twice, then froze (you can paste a screenshot)" />
           </label>
           <div className="buttons">
-            <button type="submit" disabled={busy || shot.busy} className={busyClass("btn", busy)}>Doesn't work, add a step</button>
+            <button type="submit" disabled={busy || shot.busy} className={busyClass("btn", busy)}>Doesn't work, add a task</button>
             <button type="button" className="btn ghost" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
             {shot.picker}
           </div>
