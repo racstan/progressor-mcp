@@ -597,7 +597,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         const text = body(p);
         if (p !== project) return text;
         const news = takeNews();
-        return [text, ...(synced ? [synced] : []), ...news].join("\n");
+        return [text, ...project.takeNotices(), ...(synced ? [synced] : []), ...news].join("\n");
       });
     });
   // The same, with a structured answer (structuredContent) beside the text, for the tools with an output schema.

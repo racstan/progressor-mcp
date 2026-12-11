@@ -1408,6 +1408,10 @@ export class Project {
     const roadmap = this.roadmap();
     const held = this.claimedGoals(roadmap);
     const planOf = (g: Goal) => loaded?.get(g.id) ?? this.plan(g.id);
+    if (held.length === 0) {
+      const back = this.takeBackEndedGoal(roadmap, goalId);
+      if (back) return { goal: back, plan: planOf(back) };
+    }
     if (goalId !== undefined) {
       const goal = held.find((g) => g.id === goalId);
       if (goal) return { goal, plan: planOf(goal) };
@@ -1415,10 +1419,51 @@ export class Project {
       if (!named) throw new Error(`No Goal ${goalId} on the Roadmap.`);
       throw new Error(this.notHeldText(named));
     }
-    if (held.length === 0) throw new Error("This Session has no Goal; claim a Goal first (claim_goal).");
+    if (held.length === 0) {
+      const ended = this.endedClaims(roadmap);
+      if (ended.length > 1)
+        throw new Error(
+          `This Session has no Goal; claim a Goal first (claim_goal). ${ended.length} Goals are held by chats that have ended, so none was taken back by guessing: ${ended.map((g) => g.id).join(", ")}. Claim the one you want.`,
+        );
+      throw new Error("This Session has no Goal; claim a Goal first (claim_goal).");
+    }
     if (held.length > 1)
       throw new Error(`This Session holds several Goals (${held.map((g) => g.id).join(", ")}); say which with goal.`);
     return { goal: held[0]!, plan: planOf(held[0]!) };
+  }
+
+  /** Lines for the reply of the call that just ran, such as a Goal taken back; read once (takeNotices). */
+  private notices: string[] = [];
+
+  /** What happened beside the call just made (a Goal taken back after a restart), once. */
+  takeNotices(): string[] {
+    const out = this.notices;
+    this.notices = [];
+    return out;
+  }
+
+  /**
+   * After the dashboard restarts, a chat's new Session holds nothing while the Goal it claimed still names
+   * the old Session. When exactly one unfinished Goal here is held by a Session that has ended (the pid is
+   * dead, or this very process does not list it), this Session takes it over and says so. With two or more
+   * it guesses nothing: the error lists them. A Goal of a Session that may still run is never taken.
+   */
+  private takeBackEndedGoal(roadmap: Roadmap, goalId?: string): Goal | undefined {
+    const ended = this.endedClaims(roadmap);
+    const pick = goalId === undefined ? (ended.length === 1 ? ended[0] : undefined) : ended.find((g) => g.id === goalId);
+    if (!pick) return undefined;
+    const old = pick.claim!;
+    roadmap.setClaim(pick.id, { session: this.session.id, pid: this.session.pid, since: this.now().toISOString(), host: this.host });
+    this.saveRoadmap(roadmap);
+    this.notices.push(`Took back Goal ${pick.id}, held by a chat that ended when the dashboard restarted (Session ${old.session}).`);
+    return roadmap.goal(pick.id)!;
+  }
+
+  /** The unfinished Goals held by another Session that has ended. */
+  private endedClaims(roadmap: Roadmap): Goal[] {
+    return roadmap.goals.filter(
+      (g) => g.claim && g.status === "active" && g.claim.session !== this.session.id && g.claim.session !== HANDED_TO_NEXT && !this.claimMayBeLive(g.claim, g),
+    );
   }
 
   /**
