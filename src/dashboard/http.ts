@@ -1174,7 +1174,7 @@ class Hub {
     if (typeof text !== "string" || !text.trim()) throw new Error("Paste the bug report first.");
     if (title !== undefined && typeof title !== "string") throw new Error("The title must be text.");
     const added = project.addHotfix(text, { title });
-    project.sendMessage(PROJECT_TALK, `On the dashboard I added hotfix ${added.id}: "${added.title}". Finish the step you are on, then claim it and fix it test first.`);
+    project.sendMessage(PROJECT_TALK, `On the dashboard I added hotfix ${added.id}: "${added.title}". Finish the Task you are on, then claim it and fix it test first.`);
     return { status: 201, body: added };
   }
 

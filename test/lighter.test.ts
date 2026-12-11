@@ -30,8 +30,8 @@ describe("short answers for the step tools", () => {
   it("start_task confirms, then says where the work stands, without the whole status", async () => {
     const { text } = await call("update_tasks", { operations: [{ action: "start", task: "t1" }] });
     expect(text).toBe("Started t1 Route.\nNow: t1 Route · Next: t2 Logout");
-    expect(text).not.toContain("Standing Instructions");
-    expect(text).not.toContain("Important context");
+    expect(text).not.toContain("Project rules");
+    expect(text).not.toContain("Project context");
   });
 
   it("complete_task confirms, and ends with the Now line", async () => {
@@ -39,23 +39,23 @@ describe("short answers for the step tools", () => {
     const { text } = await call("update_tasks", { operations: [{ action: "complete", task: "t1", code: ["a.ts"] }] });
     expect(text.split("\n")[0]).toBe("Done: t1 Route.");
     expect(text.split("\n").at(-1)).toBe("Now: no Task in progress · Next: t2 Logout (start it with update_tasks, or complete it there if it is already built)");
-    expect(text).not.toContain("Standing Instructions");
+    expect(text).not.toContain("Project rules");
   });
 
   it("drop_task and end_detour answer briefly too", async () => {
     const dropped = (await call("update_tasks", { operations: [{ action: "drop", task: "t2", reason: "not needed" }] })).text;
-    expect(dropped).not.toContain("Standing Instructions");
+    expect(dropped).not.toContain("Project rules");
     expect(dropped.split("\n").at(-1)).toMatch(/^Now: /);
     await call("start_detour", { title: "Fix build", reason: "red" });
     const ended = (await call("end_detour", { ending: "merge back" })).text;
-    expect(ended).not.toContain("Standing Instructions");
+    expect(ended).not.toContain("Project rules");
     expect(ended.split("\n").at(-1)).toMatch(/^Now: /);
   });
 
   it("claim_goal and get_status still give the whole picture", async () => {
-    expect((await call("get_status")).text).toContain("Standing Instructions");
+    expect((await call("get_status")).text).toContain("Project rules");
     await call("release_goal");
-    expect((await call("claim_goal", { goal: "login" })).text).toContain("Important context");
+    expect((await call("claim_goal", { goal: "login" })).text).toContain("Project context");
   });
 });
 
@@ -86,7 +86,7 @@ describe("the instructions", () => {
     for (const word of [
       "get_status", "add_goal", "set_task_state", "update_tasks", "claim_goal", "start_detour", "end_detour",
       "complete_goal", "save_standing_instruction", "hard: true", "update_context", "save_decision", "save_note", "save_hand_test",
-      "ask_developer", "reply_to_developer", "New from the Developer", "for_helper", "resource", "project", "dashboard", "everyday words",
+      "ask_developer", "reply_to_developer", "New from the Developer", "for_helper", "resource", "project", "dashboard", "plain words",
     ])
       expect(INSTRUCTIONS).toContain(word);
   });

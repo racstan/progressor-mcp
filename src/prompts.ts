@@ -35,7 +35,7 @@ export function setupPrompt(root: string, launch: Launch): string {
 /** Where things stand, for the Agent to sum up in a few lines. */
 export function statusPrompt(statusText: string, facts: string[] = []): string {
   return [
-    "Summarise where we are with Progressor in a few lines: the Goal and its Outcome, the current Task, any open Detour, and what comes next.",
+    "Summarise where we are with Progressor in a few lines: the Goal and its Done when, the current Task, any open Detour, and what comes next.",
     "If no Goal is claimed, list the Goals with their status and ask me which one to work on. Do not start any work yet.",
     "Then say in a line or two what waits for me (things to try, questions, messages), the milestone if there is one, and any update or sync notice.",
     "End with the dashboard link, as a link I can click, and the project folder.",
@@ -60,7 +60,7 @@ export function planPrompt(goal: string | undefined): string {
     "1. Look at the code you need to understand the work. Do not change anything yet.",
     "2. Propose:",
     "   - a title of a few words and a short ID for its refs, such as \"web-ui\";",
-    "   - an Outcome: one sentence on what done looks like, so we both know when to complete the Goal;",
+    "   - Done when (the outcome): one sentence on what done looks like, so we both know when to complete the Goal;",
     "   - the Tasks in order, each with a short title, the files it touches, a one-line summary of the change and an estimate of how long it takes (\"45m\", \"2h\").",
     "3. Show me the plan and wait for my OK. Change it if I ask.",
     "4. Then call add_goal with the title, id, outcome and tasks, and claim_goal to start.",
@@ -88,14 +88,14 @@ export function reviewPrompt(project: Project, goalId: string | undefined): stri
   );
   return [
     `Review the Progressor Goal "${goal.title}" (${goal.ref}, ${goal.status}) with me.`,
-    goal.outcome ? `Outcome: ${goal.outcome}` : "It has no Outcome yet; propose one and set it with update_goal once I agree.",
+    goal.outcome ? `Done when: ${goal.outcome}` : "It has no Done when yet; propose one and set it with update_goal once I agree.",
     `Plan File: ${project.planFilePath(goal.id)}`,
     "",
     "Tasks:",
     ...(tasks.length > 0 ? tasks : ["(none)"]),
     "",
     "1. For each done Task, check that its change is really in the code, and tell me in a line or two.",
-    "2. Compare the work with the Outcome and tell me what is missing or worth fixing.",
+    "2. Compare the work with its Done when and tell me what is missing or worth fixing.",
     "3. If more work is needed and I agree: claim_goal to claim it (a done Goal is reopened, its finished Tasks stay done), then add_tasks for the new work.",
     "4. If everything is there and the Goal is not done yet, call complete_goal and tell me in one sentence.",
   ].join("\n");
@@ -113,8 +113,8 @@ function goalStep(status: Status): string {
   if (status.waitingOnYou.length > 0)
     return `"${goal.title}" is waiting on me for ${status.waitingOnYou.map(task).join(", ")}. Remind me in a line what you need from me.`;
   if (status.withHelper.length > 0 || status.checked.length > 0)
-    return `The rest of "${goal.title}" is in a helper's hands or checked but not released: ${[...status.withHelper, ...status.checked].map(task).join(", ")}. See it through, and set_task_state as it moves on.`;
-  return `Every Task of "${goal.title}" is done or dropped. Check the work against its Outcome, then call complete_goal and tell me in one sentence that it is finished.`;
+    return `The rest of "${goal.title}" is with a subagent or checked but not released: ${[...status.withHelper, ...status.checked].map(task).join(", ")}. See it through, and set_task_state as it moves on.`;
+  return `Every Task of "${goal.title}" is done or dropped. Check the work against its Done when, then call complete_goal and tell me in one sentence that it is finished.`;
 }
 
 /** Picking the work up where it was left: the open Detour, the Task in progress, the next Task, or a Goal to claim. */

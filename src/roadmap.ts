@@ -151,7 +151,7 @@ export function hardFirst<T extends { hard: boolean }>(rules: T[]): T[] {
 
 /** A rule as the Agent reads it in a list: `s1 text`, or `HARD RULE s3: text` for a hard rule. */
 export const ruleText = (r: Pick<StandingInstruction, "id" | "text" | "hard"> & { helpersAtOnce?: number }) =>
-  (r.hard ? `HARD RULE ${r.id}: ${r.text}` : `${r.id} ${r.text}`) + (r.helpersAtOnce ? ` (limit: at most ${r.helpersAtOnce} Tasks with a helper at once)` : "");
+  (r.hard ? `HARD RULE ${r.id}: ${r.text}` : `${r.id} ${r.text}`) + (r.helpersAtOnce ? ` (limit: at most ${r.helpersAtOnce} Tasks with a subagent at once)` : "");
 
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, a: 1, single: 1 };
 const LIMITING_BEFORE = /\b(only|at most|no more than|up to|max(?:imum)?(?: of)?)\s+$/i;
@@ -163,7 +163,7 @@ const LIMITING_AFTER = /^[^.;]*?\b(at a time|at once|at the same time|in paralle
  * helpers (at a time, at once, in parallel...), so "Two helpers reviewed it" sets nothing.
  */
 export function limitFromWords(text: string): number | undefined {
-  const re = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|a|single)\s+(?:[a-z-]+\s+){0,2}?helpers?\b/gi;
+  const re = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|a|single)\s+(?:[a-z-]+\s+){0,2}?(?:helpers?|subagents?)\b/gi;
   for (const m of text.matchAll(re)) {
     const word = m[1] ?? "";
     const n = /^\d+$/.test(word) ? Number(word) : NUMBER_WORDS[word.toLowerCase()];
@@ -198,7 +198,7 @@ export const waitingHotfixes = (goals: Goal[]): Goal[] => goals.filter((g) => g.
 export function hotfixLine(goals: Goal[]): string | undefined {
   const [first, ...more] = waitingHotfixes(goals);
   if (!first) return undefined;
-  return `HOTFIX waiting: ${first.id} "${first.title}"${more.length > 0 ? ` (and ${more.length} more)` : ""}. Finish the step you are on, then claim it (claim_goal) and fix it test first: a test that shows the bug, then the fix.`;
+  return `HOTFIX waiting: ${first.id} "${first.title}"${more.length > 0 ? ` (and ${more.length} more)` : ""}. Finish the Task you are on, then claim it (claim_goal) and fix it test first: a test that shows the bug, then the fix.`;
 }
 
 function parseClaim(value: string | undefined): Claim | undefined {
@@ -548,7 +548,7 @@ export class Roadmap {
    * there is one), or with 0 takes the limit off it.
    */
   private setHelperLimit(id: string, limit: number): void {
-    if (!Number.isInteger(limit) || limit < 0) throw new Error("The helper limit must be a whole number: 1 or more, or 0 to remove it.");
+    if (!Number.isInteger(limit) || limit < 0) throw new Error("The subagent limit must be a whole number: 1 or more, or 0 to remove it.");
     const own = this.instructionBlock(id);
     if (limit > 0) for (const b of this.instructionBlocks()) if (b !== own) setDetail(b, HELPERS_AT_ONCE, undefined);
     setDetail(own, HELPERS_AT_ONCE, limit > 0 ? String(limit) : undefined);
@@ -556,7 +556,7 @@ export class Roadmap {
 
   private instructionBlock(id: string): ItemBlock {
     const b = this.instructionBlocks().find((i) => i.id === id);
-    if (!b) throw new Error(`No Standing Instruction ${id} on the Roadmap.`);
+    if (!b) throw new Error(`No Project rule ${id} on the Roadmap.`);
     return b;
   }
 

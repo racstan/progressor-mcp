@@ -257,7 +257,7 @@ describe("the Agent's tools", () => {
     await call("save_hand_test", { text: "Look at the reply" });
     const parked = await call("complete_goal");
     expect(parked.isError).toBe(false);
-    expect(parked.text).toMatch(/built and waiting on the Developer's hand tests[^]*finishes by itself/);
+    expect(parked.text).toMatch(/built and waiting on the Developer's manual tests[^]*finishes by itself/);
     await call("claim_goal", { goal: "attachments" });
     expect((await call("complete_goal", { unmarked_hand_tests_ok: true })).text).toContain("is done");
   });
@@ -268,7 +268,7 @@ describe("the Agent's tools", () => {
     await call("save_hand_test", { text: "Look at the reply" });
     await call("complete_goal");
     const { text } = await call("get_status");
-    expect(text).toContain("attachments: Attachments (built, waiting on the Developer's hand tests)");
+    expect(text).toContain("attachments: Attachments (built, waiting on the Developer's manual tests)");
     expect(text).not.toMatch(/is paused: claim it/);
   });
 
@@ -287,7 +287,7 @@ describe("the Agent's tools", () => {
     await call("save_hand_test", { text: "Look at the reply", task: "t1" });
     agent.markHandTest("attachments", "h1", "doesn't work", "blank");
     const { text } = await call("get_item", { ref: "progressor://attachments/h1" });
-    expect(text).toContain("Hand test h1: Look at the reply (DOESN'T WORK)");
+    expect(text).toContain("Manual test h1: Look at the reply (DOESN'T WORK)");
     expect(text).toContain("Developer's note: blank");
     expect(text).toContain("About Task: t1");
   });

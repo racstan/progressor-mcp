@@ -55,10 +55,10 @@ function instructions(o: ProjectOverview, global?: GlobalNotes): Part[] {
     listPart(label, text, 2, Number.POSITIVE_INFINITY, list.filter((r) => r.hard).length);
   return [
     // The rules and context for everything (globalRules.ts) come before the project's own.
-    rules("Rules for everything", everywhere, everywhere.map(globalRuleText)),
+    rules("Global rules", everywhere, everywhere.map(globalRuleText)),
     ...(global ? CONTEXT_PARTS.filter((part) => global[part]).map((part) => textPart(`${PART_TITLE[part]} (for everything):`, global[part], 1)) : []),
-    rules("Standing Instructions", own, own.map(ruleText)),
-    ...(o.context ? [textPart("Important context:", o.context, 1)] : []),
+    rules("Project rules", own, own.map(ruleText)),
+    ...(o.context ? [textPart("Project context:", o.context, 1)] : []),
   ];
 }
 
@@ -67,7 +67,7 @@ function fullStatus(s: Status): Part[] {
   return [
     fixed([
       `Goal: ${s.goal?.title} (${s.goal?.ref}), ${s.done} of ${s.total} Tasks done`,
-      ...(s.goal?.outcome ? [`Outcome: ${s.goal.outcome}`] : []),
+      ...(s.goal?.outcome ? [`Done when: ${s.goal.outcome}`] : []),
       s.currentTask ? `Current Task: ${task(s.currentTask)} (${s.planFile}:${s.currentTask.line})` : "Current Task: none started",
       ...(s.currentTask?.summary ? [`  Summary: ${s.currentTask.summary}`] : []),
       ...(d ? [`Open Detour: ${d.id} ${d.title}${d.branchedFrom ? `, branched from ${d.branchedFrom}` : ""}. Reason: ${d.reason ?? "none given"}`] : []),
@@ -148,7 +148,7 @@ function sessionText(o: ProjectOverview): { first: string; status: Part[]; last:
       listPart("Planned", o.planned.map((g) => g.title), 6, CAPS.goals),
       fixed(
         o.paused.some((s) => s.currentTask)
-          ? ["A Goal paused with a step under way was most likely left by this chat before a restart or by one that ended: claim it (claim_goal) and carry on."]
+          ? ["A Goal paused with a Task under way was most likely left by this chat before a restart or by one that ended: claim it (claim_goal) and carry on."]
           : [],
       ),
     ],
@@ -229,7 +229,7 @@ export function helperStart(project: Project, folder: string, branch: string | u
         for (const t of project.plan(g.id).tasks) {
           if (!t.id || t.status === "done" || t.status === "released" || t.status === "dropped") continue;
           if (linkedBranch({ id: t.id, helper: t.helper }, [branch]) === branch)
-            found.push({ text: `Your step: ${t.id} ${t.title} (goal ${g.title})${t.summary ? `: ${t.summary}` : ""}`, where: `goal ${g.id}, task ${t.id}` });
+            found.push({ text: `Your Task: ${t.id} ${t.title} (goal ${g.title})${t.summary ? `: ${t.summary}` : ""}`, where: `goal ${g.id}, task ${t.id}` });
         }
       } catch {
         // a plan file that can't be read names no step
@@ -241,9 +241,9 @@ export function helperStart(project: Project, folder: string, branch: string | u
     }
   }
   return [
-    `${PREFIX} This chat is a helper working in a git worktree of ${project.root}${branch ? ` (folder ${folder}, branch ${branch})` : ` (folder ${folder})`}. The main chat keeps the plan; follow your brief and these rules.`,
+    `${PREFIX} This chat is a subagent working in a git worktree of ${project.root}${branch ? ` (folder ${folder}, branch ${branch})` : ` (folder ${folder})`}. The main chat keeps the plan; follow your brief and these rules.`,
     ...(step ? [step] : []),
-    `When your work is done, attach your report to your step with attach_report (${where}) instead of writing it to a file.`,
+    `When your work is done, attach your report to your Task with attach_report (${where}) instead of writing it to a file.`,
     formatRules(project.roadmap().standingInstructions, global),
   ].join("\n");
 }
@@ -362,7 +362,7 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
         const records = listServers(registry ? defaultServersDir(registry) : defaultServersDir(), { ...(isAlive ? { isAlive } : {}), now });
         const { busy, limit, rule, chats } = project.helperLoad({ chats: liveSessions(project, records), global: global.rules });
         if (limit !== undefined && busy > limit)
-          overLimit = `${busy} helpers are at work${chats ? ` (${chats} chats in this project)` : ""}, over the helper limit of ${limit} (${rule!.id}): hand out no more until one comes back.`;
+          overLimit = `${busy} subagents are at work${chats ? ` (${chats} chats in this project)` : ""}, over the subagent limit of ${limit} (${rule!.id}): hand out no more until one comes back.`;
       } catch {
         // the reminder never fails the message
       }

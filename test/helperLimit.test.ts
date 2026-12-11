@@ -74,6 +74,8 @@ describe("a limit said only in the rule's words", () => {
     expect(limitFromWords("At most 2 helpers")).toBe(2);
     expect(limitFromWords("No more than three helper agents in parallel")).toBe(3);
     expect(limitFromWords("Run up to four helpers at once")).toBe(4);
+    expect(limitFromWords("Only one subagent at a time")).toBe(1);
+    expect(limitFromWords("At most 2 subagents in parallel")).toBe(2);
     expect(limitFromWords("Helpers must write tests first")).toBeUndefined();
     expect(limitFromWords("Give each helper one step")).toBeUndefined();
     expect(limitFromWords("Two helpers reviewed it")).toBeUndefined();
@@ -115,6 +117,6 @@ describe("the per-message warning", () => {
     put(record(12, "s-h", { worktree: join(dirname(root), "w1"), branch: "t1-x" }));
     expect(prompt()).not.toMatch(/helper limit/);
     put(record(13, "s-i", { worktree: join(dirname(root), "w2"), branch: "t2-y" }));
-    expect(prompt()).toMatch(/2 helpers are at work \(3 chats in this project\), over the helper limit of 1 \(g1\): hand out no more until one comes back\./);
+    expect(prompt()).toMatch(/2 subagents are at work \(3 chats in this project\), over the subagent limit of 1 \(g1\): hand out no more until one comes back\./);
   });
 });

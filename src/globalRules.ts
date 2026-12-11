@@ -146,7 +146,7 @@ export function updateGlobalRule(file: string, id: string, changes: { text?: str
     const said = [
       ...(r.text !== before?.text ? [`changed ${r.id} to ${quoted(r.text)}`] : []),
       ...(r.hard !== before?.hard ? [r.hard ? `made ${r.id} a HARD RULE` : `made ${r.id} a preference`] : []),
-      ...(r.helpersAtOnce !== before?.helpersAtOnce ? [r.helpersAtOnce ? `set ${r.id}'s helper limit to ${r.helpersAtOnce}` : `took away ${r.id}'s helper limit`] : []),
+      ...(r.helpersAtOnce !== before?.helpersAtOnce ? [r.helpersAtOnce ? `set ${r.id}'s subagent limit to ${r.helpersAtOnce}` : `took away ${r.id}'s subagent limit`] : []),
     ];
     return said.length > 0 ? said.join(", ") : undefined;
   });
@@ -166,10 +166,10 @@ export function setGlobalContext(file: string, part: ContextPart, text: string):
 
 /** A global rule as the AI reads it in a list: `g1 text`, or `HARD RULE g2: text`. */
 export const globalRuleText = (r: GlobalRule) =>
-  (r.hard ? `HARD RULE ${r.id}: ${r.text}` : `${r.id} ${r.text}`) + (r.helpersAtOnce ? ` (limit: at most ${r.helpersAtOnce} helpers at once)` : "");
+  (r.hard ? `HARD RULE ${r.id}: ${r.text}` : `${r.id} ${r.text}`) + (r.helpersAtOnce ? ` (limit: at most ${r.helpersAtOnce} subagents at once)` : "");
 
 const RULES_HEADING = (hard: boolean) =>
-  `Rules for everything (the Developer's: they apply in every project and anywhere you use Progressor on this computer${hard ? "; a HARD RULE must never be broken" : ""}):`;
+  `Global rules (the Developer's: they apply in every project and anywhere you use Progressor on this computer${hard ? "; a HARD RULE must never be broken" : ""}):`;
 
 /** The two context parts that have text, each under its heading. */
 export function contextLines(notes: GlobalNotes, cut?: number): string[] {

@@ -36,7 +36,7 @@ async function connect() {
   };
 }
 
-const UNCHANGED = /Standing Instructions, Important context and wishlist: unchanged since this chat last saw them/;
+const UNCHANGED = /Project rules, Project context and Ideas: unchanged since this chat last saw them/;
 
 describe("replies that don't repeat the same blocks", () => {
   it("claim_goal and add_goal leave out rules and context this chat has already been sent", async () => {

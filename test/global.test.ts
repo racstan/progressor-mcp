@@ -78,7 +78,7 @@ describe("the rules and context for everything", () => {
     setGlobalContext(file, "computer", "Windows 11.");
     setGlobalContext(file, "me", "I am not a programmer.");
     expect(globalStatusLines(readGlobal(file))).toEqual([
-      "Rules for everything (the Developer's: they apply in every project and anywhere you use Progressor on this computer; a HARD RULE must never be broken):",
+      "Global rules (the Developer's: they apply in every project and anywhere you use Progressor on this computer; a HARD RULE must never be broken):",
       "- HARD RULE g2: Never delete my notes",
       "- g1 Prefer small commits",
       "About this computer (for everything):",
@@ -97,7 +97,7 @@ describe("the rules and context for everything", () => {
     setGlobalContext(file, "computer", "x".repeat(INSTRUCTION_CONTEXT + 50));
     setGlobalContext(file, "me", "Plain words.");
     const text = serverInstructions(readGlobal(file));
-    expect(text.startsWith(`${INSTRUCTIONS}\n\nRules for everything`)).toBe(true);
+    expect(text.startsWith(`${INSTRUCTIONS}\n\nGlobal rules`)).toBe(true);
     expect(text).toContain("- HARD RULE g14: Never push\n- HARD RULE g15: Never delete notes\n- g1 Preference 1");
     expect(text).toContain("- g10 Preference 10\n- and 3 more; get_status with for_helper lists them all.");
     expect(text).not.toContain("Preference 11");
@@ -130,10 +130,10 @@ describe("what the AI is given", () => {
     setGlobalContext(file, "computer", "I use Windows.");
     const text = (await call("get_status")).text;
     const at = (s: string) => text.indexOf(s);
-    expect(at("Rules for everything")).toBeGreaterThan(-1);
+    expect(at("Global rules")).toBeGreaterThan(-1);
     expect(at("- HARD RULE g2: Never push without asking")).toBeLessThan(at("- g1 Prefer small commits"));
     expect(at("About this computer (for everything):\nI use Windows.")).toBeGreaterThan(at("- g1 Prefer small commits"));
-    expect(at("Standing Instructions:\n- s1 Write tests first")).toBeGreaterThan(at("I use Windows."));
+    expect(at("Project rules:\n- s1 Write tests first")).toBeGreaterThan(at("I use Windows."));
   });
 
   it("get_status carries the notice of a change once, to a project with a live chat", async () => {
@@ -235,7 +235,7 @@ describe("what the AI is given", () => {
   it("the session start hook shows them too", () => {
     project.addGoal("Login");
     const text = sessionStatus(project.overview(), { rules: [{ id: "g1", text: "Be brief", hard: false }, { id: "g2", text: "Never push", hard: true }], computer: "On Windows.", me: "" })!;
-    expect(text).toContain("Rules for everything: HARD RULE g2: Never push; g1 Be brief");
+    expect(text).toContain("Global rules: HARD RULE g2: Never push; g1 Be brief");
     expect(text).toContain("About this computer (for everything):\nOn Windows.");
   });
 });

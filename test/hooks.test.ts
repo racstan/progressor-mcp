@@ -78,7 +78,7 @@ describe("sessionStatus", () => {
     expect(sessionStatus(reader().overview())).toBe(
       [
         "[Progressor] The plan for this project, kept in .progressor/ by the progressor MCP server:",
-        "Standing Instructions: s1 Ask me before recalibrating",
+        "Project rules: s1 Ask me before recalibrating",
         "Goal: Ship OAuth login (progressor://ship-oauth-login), 1 of 3 Tasks done",
         "Current Task: t2 Fix callback redirect loop (.progressor/goals/ship-oauth-login.md:10)",
         "  Summary: Only set the session cookie after token exchange.",
@@ -94,7 +94,7 @@ describe("sessionStatus", () => {
     a.addStandingInstruction("Ask me before recalibrating");
     a.addStandingInstruction("Never commit secrets", true);
     expect(sessionStatus(reader().overview())).toContain(
-      "Standing Instructions: HARD RULE s2: Never commit secrets; s1 Ask me before recalibrating",
+      "Project rules: HARD RULE s2: Never commit secrets; s1 Ask me before recalibrating",
     );
   });
 
@@ -123,7 +123,7 @@ describe("sessionStatus", () => {
   it("says a paused Goal with a step under way was most likely left by this chat before a restart", () => {
     oauthInProgress().releaseGoal();
     const text = sessionStatus(reader().overview()) ?? "";
-    expect(text).toContain("A Goal paused with a step under way was most likely left by this chat before a restart or by one that ended: claim it (claim_goal) and carry on.");
+    expect(text).toContain("A Goal paused with a Task under way was most likely left by this chat before a restart or by one that ended: claim it (claim_goal) and carry on.");
   });
 });
 
@@ -322,13 +322,13 @@ describe("runHook", () => {
     const a = oauthInProgress();
     a.setContext("Dashboard on port 4747.\nReleases go out by pushing a tag.");
     const out = run("session-start", sessionStart());
-    expect(out).toContain("Important context:\nDashboard on port 4747.\nReleases go out by pushing a tag.");
-    expect(run("prompt", prompt())).not.toContain("Important context");
+    expect(out).toContain("Project context:\nDashboard on port 4747.\nReleases go out by pushing a tag.");
+    expect(run("prompt", prompt())).not.toContain("Project context");
   });
 
   it("shows the Important context even before there are Goals", () => {
     session("s-a", 100).setContext("Dashboard on port 4747.");
-    expect(run("session-start", sessionStart())).toContain("Important context:\nDashboard on port 4747.");
+    expect(run("session-start", sessionStart())).toContain("Project context:\nDashboard on port 4747.");
   });
 
   it("adds the Goal's decisions and open notes at session start", () => {
@@ -344,7 +344,7 @@ describe("runHook", () => {
     a.addStandingInstruction("x".repeat(MAX_CONTEXT + 500));
     const out = run("session-start", sessionStart());
     expect(out.length).toBeLessThanOrEqual(MAX_CONTEXT);
-    expect(out).toContain("Standing Instructions: 1 more in get_status");
+    expect(out).toContain("Project rules: 1 more in get_status");
     expect(out).not.toMatch(/cut short/);
   });
 
@@ -385,10 +385,10 @@ describe("a helper chat in a git worktree", () => {
     a.addStandingInstruction("Never push", true);
     const wt = worktree("claude/t3-e2e-1a2b3c");
     const out = hook("session-start", wt);
-    expect(out).toContain("[Progressor] This chat is a helper working in a git worktree of");
+    expect(out).toContain("[Progressor] This chat is a subagent working in a git worktree of");
     expect(out).toContain("branch claude/t3-e2e-1a2b3c");
-    expect(out).toContain("Your step: t3 End-to-end tests (goal Ship OAuth login)");
-    expect(out).toMatch(/When your work is done, attach your report to your step with attach_report \(goal [\w-]+, task t3\) instead of writing it to a file\./);
+    expect(out).toContain("Your Task: t3 End-to-end tests (goal Ship OAuth login)");
+    expect(out).toMatch(/When your work is done, attach your report to your Task with attach_report \(goal [\w-]+, task t3\) instead of writing it to a file\./);
     expect(out).toContain("HARD RULES: never break these.");
     expect(out).toContain("- Never push");
     expect(out).toContain("- Write tests first");
@@ -401,8 +401,8 @@ describe("a helper chat in a git worktree", () => {
     oauthInProgress().addStandingInstruction("Write tests first");
     const wt = worktree("helper/docs");
     const out = hook("session-start", wt);
-    expect(out).toContain("This chat is a helper");
-    expect(out).not.toContain("Your step:");
+    expect(out).toContain("This chat is a subagent");
+    expect(out).not.toContain("Your Task:");
     expect(out).toContain("attach_report (goal <id>, task <id>)");
     expect(hook("prompt", wt)).toBe("");
   });

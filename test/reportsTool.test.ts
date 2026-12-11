@@ -71,7 +71,7 @@ describe("get_item and reports", () => {
     expect(step).toContain("progressor://login/r1");
     const one = await call("get_item", { ref: "progressor://login/r1" });
     expect(one.isError).toBe(false);
-    expect(one.text).toContain("Report r1: Test run (step t1, written");
+    expect(one.text).toContain("Report r1: Test run (Task t1, written");
     expect(one.text).toContain("715 passed");
     expect((await call("get_item", { ref: "progressor://login/r9" })).isError).toBe(true);
   });

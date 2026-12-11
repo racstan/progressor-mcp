@@ -78,8 +78,8 @@ describe("the session-start text of a very large project", () => {
     const goal = out.indexOf("Goal: Main work");
     expect(goal).toBeGreaterThan(0);
     for (const h of HARD) expect(out.indexOf(h)).toBeLessThan(goal);
-    expect(out.indexOf("Important context:")).toBeGreaterThan(-1);
-    expect(out.indexOf("Important context:")).toBeLessThan(goal);
+    expect(out.indexOf("Project context:")).toBeGreaterThan(-1);
+    expect(out.indexOf("Project context:")).toBeLessThan(goal);
   });
 
   it("also keeps every hard rule when no goal is being worked on", () => {

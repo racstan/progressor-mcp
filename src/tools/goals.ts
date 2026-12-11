@@ -110,7 +110,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
           project.claimGoal(goal.id);
           return `Added hotfix ${goal.id} (${goal.ref}), claimed by this Session. Start with t1: a test that shows the bug.\n\n${status(true)}`;
         }
-        return withNow(`Added hotfix ${goal.id} (${goal.ref}) at the top of the Roadmap. Finish the step you are on, then claim it with claim_goal.`);
+        return withNow(`Added hotfix ${goal.id} (${goal.ref}) at the top of the Roadmap. Finish the Task you are on, then claim it with claim_goal.`);
       }),
   );
 
@@ -320,7 +320,7 @@ Could not claim ${next}: ${(e as Error).message}`;
         if (goal.status === "testing") {
           const left = p.plan(goal.id).handTests.filter((h) => h.result === "pending").length;
           const said =
-            `Goal ${goal.id} is built and waiting on the Developer's hand tests (${left} not marked yet); it is released. ` +
+            `Goal ${goal.id} is built and waiting on the Developer's manual tests (${left} not marked yet); it is released. ` +
             "It finishes by itself when they mark the last one, and a failure reopens it with a new Task." + unsavedLine;
           return p === project
             ? `${said} Tell the Developer in one plain sentence that "${goal.title}" is built and ${left === 1 ? "one thing is" : `${left} things are`} waiting for them to try${dashboard?.url ? ` at ${dashboard.url}` : " on the dashboard"}.${claimNext()}`

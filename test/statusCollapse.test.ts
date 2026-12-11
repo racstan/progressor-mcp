@@ -49,8 +49,8 @@ describe("another project's plan in get_status", () => {
       p.completeGoal();
     }
     const text = formatOtherProject(p, "Demo");
-    expect(text.match(/waiting on the Developer's hand tests\)$/gm)).toHaveLength(WAITING_SHOWN);
-    expect(text).toContain(`and ${12 - WAITING_SHOWN} more built, waiting on the Developer's hand tests`);
+    expect(text.match(/waiting on the Developer's manual tests\)$/gm)).toHaveLength(WAITING_SHOWN);
+    expect(text).toContain(`and ${12 - WAITING_SHOWN} more built, waiting on the Developer's manual tests`);
   });
 });
 

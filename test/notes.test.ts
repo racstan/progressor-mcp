@@ -46,7 +46,7 @@ describe("reporting a bug on the dashboard", () => {
     expect(res.status).toBe(201);
     expect(await res.json()).toMatchObject({ id: "coupon-breaks-checkout", hotfix: true, status: "planned" });
     expect(agent.roadmap().goals.map((g) => g.id)).toEqual(["coupon-breaks-checkout", "login"]);
-    expect(told()).toEqual(['On the dashboard I added hotfix coupon-breaks-checkout: "Coupon breaks checkout". Finish the step you are on, then claim it and fix it test first.']);
+    expect(told()).toEqual(['On the dashboard I added hotfix coupon-breaks-checkout: "Coupon breaks checkout". Finish the Task you are on, then claim it and fix it test first.']);
     const view = await (await fetch(new URL(`/api/projects/${id}/goals/coupon-breaks-checkout`, d.url))).json();
     expect(view.report).toBe("Checkout fails with a coupon\n- add an item\n- apply SAVE10");
     expect(view.goal.hotfix).toBe(true);

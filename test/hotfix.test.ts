@@ -83,12 +83,12 @@ describe("telling Sessions about a hotfix", () => {
     await call("add_goal", { title: "Login", tasks: [{ title: "Form" }], claim: true });
     await call("update_tasks", { operations: [{ action: "start", task: "t1" }] });
     const added = await call("add_hotfix", { report: REPORT });
-    expect(added.text).toContain("at the top of the Roadmap. Finish the step you are on, then claim it with claim_goal.");
+    expect(added.text).toContain("at the top of the Roadmap. Finish the Task you are on, then claim it with claim_goal.");
     const id = mine.roadmap().goals[0]!.id;
     expect(id).toBe("checkout-fails-with-a-500-when-the-cart-has-a-co");
     const status = await call("get_status");
     expect(status.text.split("\n")[0]).toBe(
-      `HOTFIX waiting: ${id} "Checkout fails with a 500 when the cart has a coupon". Finish the step you are on, then claim it (claim_goal) and fix it test first: a test that shows the bug, then the fix.`,
+      `HOTFIX waiting: ${id} "Checkout fails with a 500 when the cart has a coupon". Finish the Task you are on, then claim it (claim_goal) and fix it test first: a test that shows the bug, then the fix.`,
     );
     expect((await call("update_tasks", { operations: [{ action: "complete", task: "t1" }] })).text).toContain(`HOTFIX waiting: ${id}`);
 

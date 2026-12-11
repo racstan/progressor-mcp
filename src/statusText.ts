@@ -25,7 +25,7 @@ export function resourceLines(locks: ResourceLock[], now: Date): string[] {
 }
 
 /** A Goal's status as the Agent reads it in a list. */
-export const statusText = (g: Goal) => (g.status === "testing" ? "built, waiting on the Developer's hand tests" : g.status);
+export const statusText = (g: Goal) => (g.status === "testing" ? "built, waiting on the Developer's manual tests" : g.status);
 
 export function goalLine(g: Goal, waits?: string): string {
   return `- ${g.id}: ${g.hotfix ? "HOTFIX " : ""}${g.title} (${statusText(g)}${waits ? `; ${waits}` : ""})`;
@@ -98,7 +98,7 @@ export function plainNowLine(session: SessionStatus): string {
   if (held.length > 1) return `Now: ${held.map((s) => `${s.goal!.id}: ${goalNow(s)}`).join(" · ")}`;
   const s = held[0]!;
   const next = s.currentTask ?? s.nextTask;
-  if (s.openDetour) return `Now: side trip "${s.openDetour.title}" (end it with end_detour) · then ${next ? taskLine(next) : "complete_goal"}`;
+  if (s.openDetour) return `Now: Detour "${s.openDetour.title}" (end it with end_detour) · then ${next ? taskLine(next) : "complete_goal"}`;
   // Steps in other hands (a helper, the Developer, someone else) are named, never taken for done.
   const waiting = [...elsewhere(s), ...s.waitingOnOthers.map((t) => [t, `waiting on ${t.waitingFor ?? "someone"}`] as const)];
   const waitingWords = `Waiting: ${waiting.map(([t, state]) => `${taskLine(t)} (${state})`).join(", ")}`;
@@ -110,7 +110,7 @@ export function plainNowLine(session: SessionStatus): string {
 
 /** A few words on where one of several Goals stands. */
 export function goalNow(s: Status): string {
-  if (s.openDetour) return `side trip "${s.openDetour.title}"`;
+  if (s.openDetour) return `Detour "${s.openDetour.title}"`;
   if (s.currentTask) return taskLine(s.currentTask);
   if (s.nextTask) return `next ${taskLine(s.nextTask)}`;
   const waiting = elsewhere(s);
@@ -124,7 +124,7 @@ export function heldGoalLines(s: Status): string[] {
   return [
     `${g.hotfix ? "HOTFIX" : "Goal"} ${g.id}: ${g.title} (${g.ref}), ${s.done} of ${s.total} Tasks done${s.waitingOnYou.length > 0 ? ", waiting on the Developer" : ""}`,
     ...[
-      ...(g.outcome ? [`Outcome: ${g.outcome}`] : []),
+      ...(g.outcome ? [`Done when: ${g.outcome}`] : []),
       ...reportLines(s),
       s.currentTask ? `Current Task: ${taskLine(s.currentTask)} (${s.planFile}:${s.currentTask.line})` : "Current Task: none",
       ...(d ? [`Open Detour: ${d.id} ${d.title}. Reason: ${d.reason ?? "none given"}`] : []),
@@ -153,7 +153,7 @@ export function scheduleLines(schedule: Schedule, held: string[]): string[] {
   const lines: string[] = [];
   if (schedule.limit !== undefined)
     lines.push(
-      `Helper limit: at most ${schedule.limit} Tasks with a helper at once; ${schedule.helpers} now${schedule.helpers > schedule.limit ? ", over the limit: hand out no more until some come back" : ""}.`,
+      `Subagent limit: at most ${schedule.limit} Tasks with a subagent at once; ${schedule.helpers} now${schedule.helpers > schedule.limit ? ", over the limit: hand out no more until some come back" : ""}.`,
     );
   if (!schedule.estimated) return lines;
   const next = schedule.next[0];
@@ -170,7 +170,7 @@ export function scheduleLines(schedule: Schedule, held: string[]): string[] {
 
 /** What stands in for the waiting goals a long list leaves out. */
 export const hiddenWaitingLine = (n: number) =>
-  `- and ${n} more built, waiting on the Developer's hand tests (not listed: the oldest are above; get_item progressor://<goal> looks one up, and the dashboard's Try them one by one lists them all)`;
+  `- and ${n} more built, waiting on the Developer's manual tests (not listed: the oldest are above; get_item progressor://<goal> looks one up, and the dashboard's Try them one by one lists them all)`;
 
 export const isClosed = (g: Goal) => g.status === "done" || g.status === "dropped";
 
@@ -202,12 +202,12 @@ export function wishlistLines(wishes: Wish[]): string[] {
   const open = wishes.filter((w) => !w.granted);
   const granted = wishes.length - open.length;
   return [
-    "The Developer's wishlist (theirs to change: suggest goals from it when one fits, never edit it):",
+    "The Developer's Ideas (theirs to change: suggest goals from it when one fits, never edit it):",
     ...open.flatMap((w) => [
       `- ${w.id} ${w.text.replace(/\n(?=.)/g, "\n    ")}`,
       ...(w.attachments?.length ? [`  Files (open one by its path only if you need it): ${w.attachments.map((a) => a.path).join(", ")}`] : []),
     ]),
-    ...(granted > 0 ? [`Granted: ${granted} ${granted === 1 ? "wish" : "wishes"} (not listed).`] : []),
+    ...(granted > 0 ? [`Granted: ${granted} ${granted === 1 ? "idea" : "ideas"} (not listed).`] : []),
   ];
 }
 
@@ -216,9 +216,9 @@ export function estimateLine(c: { factor: number | undefined; samples: number } 
   if (!c || c.factor === undefined || Math.abs(c.factor - 1) <= 0.2) return undefined;
   // The factor is time spent over estimate: below 1, steps take less time than estimated.
   const f = c.factor;
-  if (f > 1) return `Steps here have taken about ${Number(f.toFixed(1))}× as long as estimated (last ${c.samples} steps); estimate longer.`;
+  if (f > 1) return `Tasks here have taken about ${Number(f.toFixed(1))}× as long as estimated (last ${c.samples} Tasks); estimate longer.`;
   const how = f <= 0.55 ? "half" : `${f.toFixed(1)}×`;
-  return `Steps here have taken about ${how} as long as estimated (last ${c.samples} steps); estimate shorter.`;
+  return `Tasks here have taken about ${how} as long as estimated (last ${c.samples} Tasks); estimate shorter.`;
 }
 
 /** The rules, Important context and wishlist a status ends with: those for everything first, then this project's own. */
@@ -227,24 +227,24 @@ export function instructionLines(session: SessionStatus, global?: GlobalNotes): 
   const instructions = [
     ...globalStatusLines(global),
     ...(rules.length > 0
-      ? [rules.some((r) => r.hard) ? "Standing Instructions (a HARD RULE must never be broken):" : "Standing Instructions:", ...rules.map((r) => `- ${ruleText(r)}`)]
+      ? [rules.some((r) => r.hard) ? "Project rules (a HARD RULE must never be broken):" : "Project rules:", ...rules.map((r) => `- ${ruleText(r)}`)]
       : []),
   ];
-  if (session.context) instructions.push("Important context:", session.context);
+  if (session.context) instructions.push("Project context:", session.context);
   instructions.push(...wishlistLines(session.wishes));
   return instructions;
 }
 
 /** Said instead of the rules and context when the session-start hook just gave this chat the same ones (startTold.ts). */
 export const INSTRUCTIONS_AT_START =
-  "Standing Instructions and Important context: given at the start of this chat and unchanged (get_status with full: true shows them again).";
+  "Project rules and Project context: given at the start of this chat and unchanged (get_status with full: true shows them again).";
 
 /** How long before this server started the session-start hook may have run for the same chat. */
 export const HOOK_SLACK_MS = 2 * 60_000;
 
 /** Said instead of the rules, context and wishlist when this chat was already sent them unchanged. */
 export const INSTRUCTIONS_UNCHANGED =
-  "Standing Instructions, Important context and wishlist: unchanged since this chat last saw them (get_status shows them in full).";
+  "Project rules, Project context and Ideas: unchanged since this chat last saw them (get_status shows them in full).";
 
 export function formatStatus(
   session: SessionStatus,
@@ -283,7 +283,7 @@ export function formatStatus(
     ...hotfix,
     `${s.goal.hotfix ? "HOTFIX" : "Goal"}: ${s.goal.title} (${s.goal.ref}), claimed by this Session`,
     ...reportLines(s),
-    ...(s.goal.outcome ? [`Outcome: ${s.goal.outcome}`] : []),
+    ...(s.goal.outcome ? [`Done when: ${s.goal.outcome}`] : []),
     `Plan File: ${s.planFile}`,
     `Progress: ${s.done} of ${s.total} Tasks done`,
     s.currentTask
@@ -319,7 +319,7 @@ export function goalTime(g: Goal, s: GoalSchedule | undefined): string[] {
   ];
 }
 
-export const limitText = (s: StandingInstruction) => (s.helpersAtOnce ? ` (the helper limit: at most ${s.helpersAtOnce} Tasks with a helper at once)` : "");
+export const limitText = (s: StandingInstruction) => (s.helpersAtOnce ? ` (the subagent limit: at most ${s.helpersAtOnce} Tasks with a subagent at once)` : "");
 
 /**
  * The warning after a Task was handed to a helper while the project's helper limit is passed. The
@@ -329,8 +329,8 @@ export function helperWarning(p: Pick<Project, "helperLoad">, options: Parameter
   const { busy, limit, rule, chats } = p.helperLoad(options);
   if (limit === undefined || busy <= limit) return [];
   return [
-    `Warning: ${busy} helpers are at work${chats ? ` (${chats} chats in this project)` : ""}, over the helper limit of ${limit} at once (${rule!.id}: "${rule!.text}"). ` +
-      "The change is made. Unless you have a good reason, wait for a helper to come back before handing out another, and say why if you keep going.",
+    `Warning: ${busy} subagents are at work${chats ? ` (${chats} chats in this project)` : ""}, over the subagent limit of ${limit} at once (${rule!.id}: "${rule!.text}"). ` +
+      "The change is made. Unless you have a good reason, wait for a subagent to come back before handing out another, and say why if you keep going.",
   ];
 }
 
@@ -357,7 +357,7 @@ export function formatItem(found: FoundItem, schedule?: Schedule, now = new Date
       const g = found.item;
       return [
         `Goal ${g.id}: ${g.title} (${statusText(g)})`,
-        ...(g.outcome ? [`Outcome: ${g.outcome}`] : []),
+        ...(g.outcome ? [`Done when: ${g.outcome}`] : []),
         ...(g.reason ? [`Reason: ${g.reason}`] : []),
         `Ref: ${g.ref}`,
         `Roadmap line: ${where}`,
@@ -380,7 +380,7 @@ export function formatItem(found: FoundItem, schedule?: Schedule, now = new Date
         ...(t.addedBy ? [`Added by Detour ${t.addedBy}`] : []),
         ...(t.droppedBy ? [`Dropped by Detour ${t.droppedBy}`] : []),
         ...(t.reason ? [`Reason: ${t.reason}`] : []),
-        ...(t.helper ? [`Helper: ${helperText(t)}`] : []),
+        ...(t.helper ? [`Subagent: ${helperText(t)}`] : []),
         ...(t.evidence ? [`Evidence: ${t.evidence}`] : []),
         ...(stepWaits(t, now).length > 0 ? ["Waits:", ...stepWaits(t, now).map((w) => `- ${stepWaitLine(w)} (since ${w.at})`)] : []),
         ...(found.reports.length > 0 ? ["Reports:", ...found.reports.map((r) => `- ${r.id} ${r.title} (${r.written}, ${sayBytes(r.bytes)}): progressor://${r.goal}/${r.id}`)] : []),
@@ -389,7 +389,7 @@ export function formatItem(found: FoundItem, schedule?: Schedule, now = new Date
     }
     case "report": {
       const r = found.item;
-      return [`Report ${r.id}: ${r.title} (step ${r.task}, written ${r.written}${r.session ? ` by ${r.session}` : ""})`, `Ref: ${found.ref}`, `File: ${found.file}`, "", found.text.trim()].join("\n");
+      return [`Report ${r.id}: ${r.title} (Task ${r.task}, written ${r.written}${r.session ? ` by ${r.session}` : ""})`, `Ref: ${found.ref}`, `File: ${found.file}`, "", found.text.trim()].join("\n");
     }
     case "detour":
       return [formatDetour(found.item), `Ref: ${found.ref}`, `Plan File: ${where}`].join("\n");
@@ -407,7 +407,7 @@ export function formatItem(found: FoundItem, schedule?: Schedule, now = new Date
     case "hand test": {
       const h = found.item;
       return [
-        `Hand test ${h.id}: ${h.text} (${handTestWord[h.result]})`,
+        `Manual test ${h.id}: ${h.text} (${handTestWord[h.result]})`,
         `Ref: ${found.ref}`,
         `Plan File: ${where}`,
         ...(h.task ? [`About Task: ${h.task}`] : []),
@@ -426,7 +426,7 @@ export function formatItem(found: FoundItem, schedule?: Schedule, now = new Date
       ].join("\n");
     }
     case "standing instruction":
-      return [`${found.item.hard ? "HARD RULE" : "Standing Instruction"} ${found.item.id}: ${found.item.text}`, `Ref: ${found.ref}`, `Roadmap line: ${where}`].join(
+      return [`${found.item.hard ? "HARD RULE" : "Project rule"} ${found.item.id}: ${found.item.text}`, `Ref: ${found.ref}`, `Roadmap line: ${where}`].join(
         "\n",
       );
   }
@@ -480,7 +480,7 @@ export function formatOtherProject(other: Project, name: string): string {
     ...(lines.length > 0 ? ["Goals:", ...lines] : []),
     ...(hidden > 0 ? [hiddenWaitingLine(hidden)] : []),
     ...closedGoalLines(roadmap.goals),
-    ...(rules.length > 0 ? ["Its Standing Instructions (they apply to work on it):", ...rules.map((r) => `- ${ruleText(r)}`)] : []),
+    ...(rules.length > 0 ? ["Its Project rules (they apply to work on it):", ...rules.map((r) => `- ${ruleText(r)}`)] : []),
   ].join("\n");
 }
 

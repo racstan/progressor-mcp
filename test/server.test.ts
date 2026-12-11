@@ -119,7 +119,7 @@ describe("the MCP server", () => {
         "Open Detour: d1 Fix flaky refresh, branched from t2. Reason: callback tests fail randomly",
         "Next Task: t3 Cookies",
         "For a big product or design choice, offer 2 to 4 alternatives with ask_developer (alternatives, recommended) and go ahead with your pick; nobody has to choose.",
-        "Standing Instructions:",
+        "Project rules:",
         "- s1 Ask me before recalibrating",
         NO_RISKS,
         NO_MILESTONES,
@@ -223,8 +223,8 @@ describe("shaping Goals through the tools", () => {
       "Added Goal web-ui \"Share the screens\" (progressor://web-ui)",
     );
     await call("claim_goal", { goal: "web-ui" });
-    expect((await call("get_status")).text).toContain("Outcome: Every screen works on the web");
-    expect((await call("get_item", { ref: "progressor://web-ui" })).text).toContain("Outcome: Every screen works on the web");
+    expect((await call("get_status")).text).toContain("Done when: Every screen works on the web");
+    expect((await call("get_item", { ref: "progressor://web-ui" })).text).toContain("Done when: Every screen works on the web");
   });
 
   it("refuses a duplicate title with a way out", async () => {
@@ -277,7 +277,7 @@ describe("slash commands", () => {
   it("plan asks for a plan to approve before add_goal", async () => {
     const t = await text("plan", { goal: "Dark mode for the settings page" });
     expect(t).toContain("Dark mode for the settings page");
-    expect(t).toMatch(/Outcome/);
+    expect(t).toMatch(/Done when/);
     expect(t).toMatch(/wait for my OK/i);
     expect(t).toContain("add_goal");
   });
@@ -470,9 +470,9 @@ describe("the wishlist", () => {
     const { text } = await call("get_status");
     expect(text).toContain(
       [
-        "The Developer's wishlist (theirs to change: suggest goals from it when one fits, never edit it):",
+        "The Developer's Ideas (theirs to change: suggest goals from it when one fits, never edit it):",
         "- w1 Dark mode on phones",
-        "Granted: 1 wish (not listed).",
+        "Granted: 1 idea (not listed).",
       ].join("\n"),
     );
   });
@@ -499,7 +499,7 @@ describe("update_context", () => {
     );
     const { text } = await call("get_status");
     expect(text).toContain(
-      ["- s1 Write tests first", "Important context:", "Progressor is an MCP server.", "Releases go out by pushing a tag."].join("\n"),
+      ["- s1 Write tests first", "Project context:", "Progressor is an MCP server.", "Releases go out by pushing a tag."].join("\n"),
     );
   });
 
@@ -520,7 +520,7 @@ describe("the Agent runs the loop itself", () => {
     expect(instructions).toContain("claim: true");
     expect(instructions).toContain("complete_goal");
     expect(instructions).toContain("save_standing_instruction");
-    expect(instructions).toMatch(/everyday words/);
+    expect(instructions).toMatch(/plain words/);
     expect(instructions).toMatch(/dashboard/i);
     expect(instructions).not.toMatch(/record_idea|Idea/);
   });
@@ -549,7 +549,7 @@ describe("the Agent runs the loop itself", () => {
     const added = (await call("add_tasks", { tasks: [{ title: "Logout" }] })).text;
     expect(added.split("\n").at(-1)).toBe("Now: t1 Route · Next: t2 Logout");
     const detour = (await call("start_detour", { title: "Fix the build", reason: "It is red" })).text;
-    expect(detour.split("\n").at(-1)).toBe('Now: side trip "Fix the build" (end it with end_detour) · then t1 Route');
+    expect(detour.split("\n").at(-1)).toBe('Now: Detour "Fix the build" (end it with end_detour) · then t1 Route');
   });
 });
 
@@ -581,7 +581,7 @@ describe("several Goals in one Session", () => {
         "  Decisions: c1 Old models get thinking on/off only",
         "  Notes: n1 The mic stays on (from progressor://login)",
         "For a big product or design choice, offer 2 to 4 alternatives with ask_developer (alternatives, recommended) and go ahead with your pick; nobody has to choose.",
-        "Standing Instructions:",
+        "Project rules:",
         "- s1 Write tests first",
         NO_RISKS,
         NO_MILESTONES,
@@ -679,7 +679,7 @@ describe("hard rules and the rules block for helper agents", () => {
     );
     await call("add_goal", { title: "Login", claim: true });
     expect((await call("get_status", { full: true })).text).toContain(
-      ["Standing Instructions (a HARD RULE must never be broken):", "- HARD RULE s2: Never commit secrets", "- s1 Prefer small commits"].join("\n"),
+      ["Project rules (a HARD RULE must never be broken):", "- HARD RULE s2: Never commit secrets", "- s1 Prefer small commits"].join("\n"),
     );
     expect((await call("save_standing_instruction", { id: "s1", hard: true })).text).toBe("Changed HARD RULE s1: Prefer small commits");
     expect((await call("save_standing_instruction", { id: "s2", hard: false })).text).toBe("Changed Standing Instruction s2: Never commit secrets");
@@ -713,7 +713,7 @@ describe("hard rules and the rules block for helper agents", () => {
   it("is in the instructions, for briefing helpers", () => {
     const instructions = client.getInstructions() ?? "";
     expect(instructions).toMatch(/for_helper/);
-    expect(instructions).toMatch(/brief a helper/);
+    expect(instructions).toMatch(/brief a subagent/);
     expect(instructions).toMatch(/hard: true/);
   });
 });

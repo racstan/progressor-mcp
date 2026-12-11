@@ -185,7 +185,7 @@ describe("estimates through the tools", () => {
     expect(two.text).not.toMatch(/Warning/);
     const three = await call("set_task_state", { task: "t3", state: "with a helper" });
     expect(three.isError).toBe(false);
-    expect(three.text).toContain('Warning: 3 helpers are at work, over the helper limit of 2 at once (s1: "At most 2 helpers in parallel")');
+    expect(three.text).toContain('Warning: 3 subagents are at work, over the subagent limit of 2 at once (s1: "At most 2 helpers in parallel")');
     expect(read("goals/login.md")).toContain("- [/] C ^t3\n  - state: with a helper");
   });
 
@@ -194,9 +194,9 @@ describe("estimates through the tools", () => {
     await call("add_goal", { title: "Login", claim: true, tasks: [{ title: "A", estimate: "1h" }, { title: "B" }] });
     await call("set_task_state", { task: "t1", state: "with a helper" });
     const status = (await call("get_status", { full: true })).text;
-    expect(status).toContain("Helper limit: at most 2 Tasks with a helper at once; 1 now.");
+    expect(status).toContain("Subagent limit: at most 2 Tasks with a subagent at once; 1 now.");
     expect(status).toContain("Schedule: next login/t2 B · login done in about 1 h (1 Task not estimated).");
-    expect(status).toContain("- s1 At most 2 helpers in parallel (limit: at most 2 Tasks with a helper at once)");
+    expect(status).toContain("- s1 At most 2 helpers in parallel (limit: at most 2 Tasks with a subagent at once)");
     const rules = (await call("get_status", { for_helper: true })).text;
     expect(rules).toContain("Parallel limit: at most 2 helper agents work on this project at once");
     // Moving the limit to another rule takes it off the first.
@@ -204,7 +204,7 @@ describe("estimates through the tools", () => {
     expect(read("roadmap.md")).not.toContain("helpers at once: 2");
     expect((await call("save_standing_instruction", { id: "s2", helpers_at_once: 0 })).text).toBe("Changed Standing Instruction s2: One helper at a time for now");
     // With the number taken off, the rule's own words still say the limit.
-    expect((await call("get_status")).text).toContain("Helper limit: at most 1 Tasks with a helper at once");
+    expect((await call("get_status")).text).toContain("Subagent limit: at most 1 Tasks with a subagent at once");
   });
 
   it("says how long a completed Task took against its estimate", async () => {
@@ -249,7 +249,7 @@ describe("learning from how long steps took", { timeout: 30_000 }, () => {
     const r = (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean };
     return { text: r.content.map((c) => c.text).join("\n"), isError: r.isError ?? false };
   }
-  const LONG = "Steps here have taken about 2× as long as estimated (last 5 steps); estimate longer.";
+  const LONG = "Tasks here have taken about 2× as long as estimated (last 5 Tasks); estimate longer.";
   /** Finishes five steps, each estimated 30 minutes, that take `minutes` each. */
   async function finishFive(minutes: number) {
     await call("add_goal", { title: "Past", claim: true, tasks: [1, 2, 3, 4, 5].map((n) => ({ title: `Step ${n}`, estimate: "30m" })) });
@@ -279,13 +279,13 @@ describe("learning from how long steps took", { timeout: 30_000 }, () => {
 
   it("says run short when estimates are too big", async () => {
     await finishFive(15);
-    expect((await call("get_status")).text).toContain("Steps here have taken about half as long as estimated (last 5 steps); estimate shorter.");
+    expect((await call("get_status")).text).toContain("Tasks here have taken about half as long as estimated (last 5 Tasks); estimate shorter.");
   });
 
   it("words the advice by what the steps took, not by the estimates", () => {
-    expect(estimateLine({ factor: 0.5, samples: 7 })).toBe("Steps here have taken about half as long as estimated (last 7 steps); estimate shorter.");
-    expect(estimateLine({ factor: 0.7, samples: 7 })).toBe("Steps here have taken about 0.7× as long as estimated (last 7 steps); estimate shorter.");
-    expect(estimateLine({ factor: 1.5, samples: 7 })).toBe("Steps here have taken about 1.5× as long as estimated (last 7 steps); estimate longer.");
+    expect(estimateLine({ factor: 0.5, samples: 7 })).toBe("Tasks here have taken about half as long as estimated (last 7 Tasks); estimate shorter.");
+    expect(estimateLine({ factor: 0.7, samples: 7 })).toBe("Tasks here have taken about 0.7× as long as estimated (last 7 Tasks); estimate shorter.");
+    expect(estimateLine({ factor: 1.5, samples: 7 })).toBe("Tasks here have taken about 1.5× as long as estimated (last 7 Tasks); estimate longer.");
     expect(estimateLine({ factor: 1.1, samples: 7 })).toBeUndefined();
   });
 

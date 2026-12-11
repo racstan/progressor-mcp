@@ -190,7 +190,7 @@ describe("through the tools", () => {
     expect(status).toContain("Checked, not yet released: t1 Route (evidence: 715 passed, live send OK; Sonnet, branch feat/route, folder /w/route)");
     const item = (await call("get_item", { ref: "progressor://login/t1" })).text;
     expect(item).toContain("Evidence: 715 passed, live send OK");
-    expect(item).toContain("Helper: Sonnet, branch feat/route, folder /w/route");
+    expect(item).toContain("Subagent: Sonnet, branch feat/route, folder /w/route");
     expect(read("goals/login.md")).toContain("  - helper branch: feat/route");
   });
 
