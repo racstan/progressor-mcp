@@ -98,7 +98,7 @@ describe("complete_goal with hand tests and next", () => {
     await call("update_tasks", { operations: [{ action: "start", task: "t1" }, { action: "complete", task: "t1" }] }).catch(() => undefined);
     await call("update_tasks", { operations: [{ action: "complete", task: "t1" }] });
     const r = await call("complete_goal", { hand_tests: ["Pay with a test card"], next: "login" });
-    expect(r).toContain("waiting on the Developer's hand tests");
+    expect(r).toContain("waiting on the Developer's manual tests");
     expect(project.plan("billing").handTests).toHaveLength(1);
     expect(r).toContain("Goal: Login");
     expect(project.claimedGoals().map((g) => g.id)).toEqual(["login"]);
