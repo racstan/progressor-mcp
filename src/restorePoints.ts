@@ -11,7 +11,7 @@
 //    never touched.
 // Coming forward again is the same, with the side branch as the point to go to.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Goal } from "./roadmap.js";
@@ -67,7 +67,8 @@ export function headCommit(root: string): string | undefined {
 
 /** Git's -c options that give a name to commit with when none is set up on this computer. */
 function identity(root: string): string[] {
-  const has = (key: string) => !!tryGit(root, ["config", key]);
+  const set = tryGit(root, ["config", "--get-regexp", "^user\\.(name|email)$"]) ?? "";
+  const has = (key: string) => set.split("\n").some((line) => line.startsWith(`${key} `));
   return [...(has("user.name") ? [] : ["-c", "user.name=Progressor"]), ...(has("user.email") ? [] : ["-c", "user.email=progressor@localhost"])];
 }
 
@@ -129,9 +130,9 @@ export interface Restored extends RestorePlan {
 function check(root: string, point: string): string {
   if (!inGit(root)) throw new Error("This project is not in git, so there is no restore point to go back to. Start keeping history first.");
   if (!headCommit(root)) throw new Error("This project has no commits yet, so there is nothing to go back to.");
-  for (const busy of ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"]) {
-    const path = resolve(root, git(root, ["rev-parse", "--git-path", busy]));
-    if (existsSync(path)) throw new Error("Git is in the middle of a merge or rebase here. Finish or stop it first, then go back.");
+  const busy = ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"].flatMap((name) => ["--git-path", name]);
+  for (const path of git(root, ["rev-parse", ...busy]).split("\n")) {
+    if (existsSync(resolve(root, path.trim()))) throw new Error("Git is in the middle of a merge or rebase here. Finish or stop it first, then go back.");
   }
   if (!/^[\w./-]+$/.test(point) || point.startsWith("-")) throw new Error(`"${point}" is not a commit or branch name.`);
   const target = tryGit(root, ["rev-parse", "--verify", "--quiet", `${point}^{commit}`]);
@@ -170,19 +171,39 @@ export function previewRestore(root: string, point: string, options: RestoreOpti
 /** A path for a separate index, removed after. */
 const tempIndex = (name: string) => join(tmpdir(), `progressor-${name}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
-/** Saves everything as it is now (tracked, changed and new, not ignored) as a commit, without touching the working folder or the index. */
-function saveNow(root: string, head: string, message: string): string {
+/**
+ * Saves everything as it is now (tracked, changed and new, not ignored) as a commit, without touching the
+ * working folder or the index.
+ *
+ * The separate index starts from HEAD's tree, not from a copy of the real index: entries read from a tree
+ * carry no timestamps, so `git add -A` reads and hashes every file instead of trusting the timestamps and
+ * flags in the real index. A copy would skip files marked assume-unchanged or skip-worktree, and it gets a
+ * new modified time, which turns off git's own check for files changed within the same clock tick as the
+ * index was written. Either way a change could be missed and then overwritten by going back. Files that are
+ * in the real index but not in HEAD (staged new files, files force-added past .gitignore) are added too.
+ */
+function saveNow(root: string, head: string, who: string[], message: string): string {
   const index = tempIndex("save");
   try {
-    const real = resolve(root, git(root, ["rev-parse", "--git-path", "index"]));
-    if (existsSync(real)) copyFileSync(real, index);
-    else git(root, ["read-tree", "HEAD"], { index });
     // from the top of the repository, so the whole working tree is saved
     const top = git(root, ["rev-parse", "--show-toplevel"]);
-    git(top, ["add", "-A"], { index });
+    git(top, ["read-tree", "HEAD"], { index });
+    const off = ["-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false"];
+    git(top, [...off, "add", "-A"], { index });
+    const inHead = new Set(git(top, ["ls-files", "-z"], { index }).split("\0"));
+    const staged = git(top, ["ls-files", "-z", "--cached"]).split("\0").filter((f) => f && !inHead.has(f) && existsSync(join(top, f)));
+    if (staged.length) {
+      const list = tempIndex("staged");
+      try {
+        writeFileSync(list, staged.join("\0"));
+        git(top, [...off, "add", "-f", "--pathspec-from-file", list, "--pathspec-file-nul"], { index });
+      } finally {
+        rmSync(list, { force: true });
+      }
+    }
     const tree = git(top, ["write-tree"], { index });
     if (tree === git(root, ["rev-parse", "HEAD^{tree}"])) return head;
-    return git(root, [...identity(root), "commit-tree", tree, "-p", head, "-m", message]);
+    return git(root, [...who, "commit-tree", tree, "-p", head, "-m", message]);
   } finally {
     rmSync(index, { force: true });
   }
@@ -211,16 +232,17 @@ function treeFor(root: string, target: string): string {
 /** Takes the project's code back (or forward) to `point`, saving everything first. See the top of this file. */
 export function restoreCode(root: string, point: string, options: RestoreOptions): Restored {
   const plan = previewRestore(root, point, options);
-  const head = headCommit(root)!;
+  const head = git(root, ["rev-parse", "HEAD"]);
+  const who = identity(root);
   // 1. Save what is there now on a side branch; nothing has changed yet if this fails.
-  const saved = saveNow(root, head, `Saved by Progressor before going to how the code was ${options.label} (${plan.short})`);
+  const saved = saveNow(root, head, who, `Saved by Progressor before going to how the code was ${options.label} (${plan.short})`);
   git(root, ["branch", plan.savedTo, saved]);
   // 2. A new commit on top that puts the project folder's files back.
   const tree = treeFor(root, plan.target);
   let commit: string | undefined;
   if (tree !== git(root, ["rev-parse", "HEAD^{tree}"])) {
     const message = `${point.startsWith(SAVED_PREFIX) ? "Came forward" : "Went back"} to how the code was ${options.label} (${plan.short})\n\nWhat was here before is kept on the branch ${plan.savedTo}.`;
-    commit = git(root, [...identity(root), "commit-tree", tree, "-p", head, "-m", message]);
+    commit = git(root, [...who, "commit-tree", tree, "-p", head, "-m", message]);
     git(root, ["update-ref", "-m", `progressor: went back to ${plan.short}`, "HEAD", commit, head]);
   }
   // 3. The working folder and index follow; changes and new files are safe on the side branch.

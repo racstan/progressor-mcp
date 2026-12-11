@@ -3,9 +3,9 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Dashboard, startDashboard } from "../src/dashboard/http.js";
 import { projectEntry } from "../src/dashboard/registry.js";
 import { Project } from "../src/project.js";
@@ -13,6 +13,10 @@ import { createServer } from "../src/server.js";
 import { writeSettings } from "../src/settings.js";
 import { headCommit, inGit, listSaved, previewRestore, restoreCode, startKeepingHistory } from "../src/restorePoints.js";
 import { tempDir } from "./tmp.js";
+
+// Each test runs real git dozens of times (about 4 s alone on Windows); a full parallel run can be several
+// times slower than that, so these tests get a minute instead of the usual 20 s.
+vi.setConfig({ testTimeout: 60_000 });
 
 const NOW = new Date("2026-12-11T15:30:12.000Z");
 
@@ -133,6 +137,30 @@ describe("going back", () => {
     expect(read(root, "app.txt")).toBe("three, unsaved");
     expect(read(root, "brand-new.txt")).toBe("untracked");
     expect(read(root, "new.txt")).toBe("added later");
+  });
+
+  it("saves a change git's timestamps cannot see: same size, same modified time as the last commit", () => {
+    const { root, a } = repo();
+    // "two" -> "TWO": same size, and the modified time is put back, as when a file changes within the
+    // same clock tick as the commit. Git's index then still thinks the file is unchanged.
+    const before = statSync(join(root, "app.txt"));
+    write(root, "app.txt", "TWO");
+    utimesSync(join(root, "app.txt"), before.atime, before.mtime);
+    const r = restoreCode(root, a, { label: "A", now: NOW });
+    expect(git(root, "show", `${r.savedTo}:app.txt`)).toBe("TWO");
+    restoreCode(root, r.savedTo, { label: "forward", now: new Date(NOW.getTime() + 1000) });
+    expect(read(root, "app.txt")).toBe("TWO");
+  });
+
+  it("saves changes to files marked assume-unchanged, and files force-added past .gitignore", () => {
+    const { root, a } = repo();
+    git(root, "update-index", "--assume-unchanged", "app.txt");
+    write(root, "app.txt", "changed while git was told not to look");
+    write(root, ".env", "SECRET=staged on purpose");
+    git(root, "add", "-f", ".env");
+    const r = restoreCode(root, a, { label: "A", now: NOW });
+    expect(git(root, "show", `${r.savedTo}:app.txt`)).toBe("changed while git was told not to look");
+    expect(git(root, "show", `${r.savedTo}:.env`)).toBe("SECRET=staged on purpose");
   });
 
   it("never touches ignored files such as secrets and installed packages", () => {
