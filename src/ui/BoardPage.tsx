@@ -1,4 +1,4 @@
-// A project's first page: its goals on a board, in Planned, Under way, Needs you and Done (board.ts).
+// A project's first page: its goals on a board, in Planned, Under way, Inbox and Done (board.ts).
 // A card shows the goal's title, its tasks done out of all, the task under way and what waits; it
 // opens the goal. Done shows the latest few, with Show all. On a phone the columns sit side by side
 // and scroll sideways one column at a time, with a row of column names to jump between them.

@@ -84,7 +84,7 @@ export const BUTTONS: GlossaryEntry[] = [
 
 /** What each page is for. A Record over every page, so a new page does not compile without a line. */
 export const PAGE_TEXT: Record<Exclude<Page, "goal"> | "glossary", string> = {
-  board: "A project's first page: its goals in four columns, Planned, Under way, Needs you and Done. Each card shows the tasks done, the task under way and what waits; click one to open the goal.",
+  board: "A project's first page: its goals in four columns, Planned, Under way, Inbox and Done. Each card shows the tasks done, the task under way and what waits; click one to open the goal.",
   context: "The Project context: what your AI knows about this project, and the Project rules it follows here. You can edit both; your AI reads your changes at its next check.",
   talk: "Write to your AI, answer its questions and see its replies, without going back to the chat.",
   dashboard: "One project's Statistics: what happened lately, how long tasks took, how good the estimates were, and what was finished each day. Formerly the project's Dashboard.",

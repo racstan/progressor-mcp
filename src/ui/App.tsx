@@ -845,7 +845,7 @@ export function App() {
               <div className="side-group project-links" data-tour="project">
                 <h3 title={project?.root}>{project?.name ?? "This project"}</h3>
                 {shown("board") && (
-                  <button className="side-link" data-tour="board" aria-current={page === "board"} onClick={() => openPage("board")} title={`${project?.name ?? "This project"}'s goals by where they stand: Planned, Under way, Needs you and Done`}>
+                  <button className="side-link" data-tour="board" aria-current={page === "board"} onClick={() => openPage("board")} title={`${project?.name ?? "This project"}'s goals by where they stand: Planned, Under way, Inbox and Done`}>
                     <Icon name="board" /> Board
                   </button>
                 )}

@@ -58,7 +58,7 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     title: "Board, Statistics and Calendar",
-    body: "Each project opens on its Board: its goals in Planned, Under way, Needs you and Done, with the task your AI is on highlighted. Its Statistics page starts with Since you last looked, then the numbers: time spent, estimates, detours and What goals cost. Its Calendar shows what was done and what comes next.",
+    body: "Each project opens on its Board: its goals in Planned, Under way, Inbox and Done, with the task your AI is on highlighted. Its Statistics page starts with Since you last looked, then the numbers: time spent, estimates, detours and What goals cost. Its Calendar shows what was done and what comes next.",
     targets: [".board", '[data-tour="board"]', '[data-tour="project"]', ".sidebar"],
     show: "board",
   },

@@ -1,4 +1,4 @@
-// A project's Board: its goals in four columns (Planned, Under way, Needs you, Done), the first page a
+// A project's Board: its goals in four columns (Planned, Under way, Inbox, Done), the first page a
 // project opens on. It follows the same browser choices as the sidebar (goalList.ts): hidden goals stay
 // off it, finished goals not looked at yet stay first in Done while finished goals wait for a look, and
 // Done is in the order chosen for finished goals. Pure, so it is tested; BoardPage.tsx lays it out.
@@ -9,7 +9,7 @@ import { needsWhy } from "./home.js";
 export const BOARD_COLUMNS = ["planned", "underway", "needs", "done"] as const;
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 
-export const COLUMN_TITLE: Record<BoardColumn, string> = { planned: "Planned", underway: "Under way", needs: "Needs you", done: "Done" };
+export const COLUMN_TITLE: Record<BoardColumn, string> = { planned: "Planned", underway: "Under way", needs: "Inbox", done: "Done" };
 
 /** What each column holds, in a line under its title. */
 export const COLUMN_HINT: Record<BoardColumn, string> = {

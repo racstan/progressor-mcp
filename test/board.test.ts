@@ -23,8 +23,8 @@ const ids = (list: { id: string }[]) => list.map((g) => g.id);
 const options = { finished: "auto" as const, seen: {}, hidden: [] as string[], putOff: {}, sort: "finished-new" as const };
 
 describe("the board's columns", () => {
-  it("are Planned, Under way, Needs you and Done, in that order", () => {
-    expect(BOARD_COLUMNS.map((c) => COLUMN_TITLE[c])).toEqual(["Planned", "Under way", "Needs you", "Done"]);
+  it("are Planned, Under way, Inbox and Done, in that order", () => {
+    expect(BOARD_COLUMNS.map((c) => COLUMN_TITLE[c])).toEqual(["Planned", "Under way", "Inbox", "Done"]);
   });
 
   it("put each goal in the column for where it stands", () => {
