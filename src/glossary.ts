@@ -131,6 +131,7 @@ export const SETTING_TEXT: Record<string, string> = {
   routines: "Goals that come back on a schedule, such as a weekly check.",
   alternatives: "Whether your AI lays out two to four choices for a big decision and goes ahead with its pick.",
   claims: "Goals still held by a chat that has closed, and a button to let them go.",
+  "hand-tests": "Whether your AI tries things to try by hand itself once they have waited a number of days. Things only you can try always wait for you.",
   archive: "Tidying finished goals away from the main list. They are kept, under Hidden.",
   cost: "Whether Progressor works out what each goal cost in AI use, from your AI app's logs.",
   ci: "Whether the dashboard shows the state of pull requests and automatic checks beside a step.",
@@ -227,7 +228,7 @@ const SETTING_NAMES: Record<string, string> = {
   theme: "Theme", motion: "Motion", "pop-ups": "Pop-ups", "home-page": "Homepage", finished: "Finished goals and steps", tour: "The walkthrough", features: "Features",
   phone: "Phone notifications", updates: "New versions", network: "Phone, tablet and other computers", estimates: "Estimates", evidence: "Commits and tests",
   dependencies: "Goals that wait", checkup: "Plan check-up", history: "History", release: "Releases", handoffs: "Handoffs", routines: "Goals that come back",
-  alternatives: "Alternatives", claims: "Goals held by a closed chat", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks",
+  alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Things to try", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks",
   "any-folder": "Other projects", sync: "Sync", "where-dashboard": "Where the dashboard runs", advanced: "Editor and servers",
 };
 

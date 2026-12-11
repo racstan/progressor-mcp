@@ -17,7 +17,7 @@ import { type Detour, type Note, type Task } from "./planFile.js";
 import { PROJECT_TALK, Project } from "./project.js";
 import { dashboardPrompt, nextPrompt, planPrompt, reviewPrompt, setupPrompt, statusPrompt } from "./prompts.js";
 import { elsewhereNewsLine, newsLines, projectTalkLine } from "./talkText.js";
-import { oncePerDay, reminderLine, summarizeUntried } from "./untried.js";
+import { oncePerDay, overdueLine, reminderLine, summarizeUntried } from "./untried.js";
 import { type Goal } from "./roadmap.js";
 import { type Risk, unreducedSeriousRisks } from "./risks.js";
 import { type Milestone, currentMilestone } from "./milestones.js";
@@ -476,6 +476,17 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
       return undefined; // a reminder never fails the status
     }
   };
+  // Hand tests waiting longer than the Settings say (settings.ts "handTests"): listed on every get_status
+  // while the switch is on, so the AI tries them itself. Those that need the Developer are left out.
+  const overdueReminder = (): string | undefined => {
+    try {
+      const { autoTry, afterDays } = readSettings(settingsFile, project.root).handTests;
+      if (!autoTry) return undefined;
+      return overdueLine(project.overdueHandTests(afterDays), afterDays, project.now());
+    } catch {
+      return undefined; // a reminder never fails the status
+    }
+  };
   // The risks list (risks.ts) is the AI's to keep: a project without one is nudged once per chat, and
   // serious risks nothing is reducing are named in get_status until a goal is linked or they change.
   let riskNudged = false;
@@ -596,7 +607,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     project, options, dashboard, registryFile, settingsFile, globalFile,
     status, withNow, doneIn, respondIn, planOf, nameOf, requireAnyFolder, estimatesOf, releaseFor, calibrationLine,
     recordEvidence, goalLookup, unknownWaits, goalWaits, routineLines, chatsHere, helperContext, takeNews,
-    untriedReminder, riskReminder, milestoneReminder, finishedGoalMilestone, finishedGoalRisks, finishedGoalUpkeep,
+    untriedReminder, overdueReminder, riskReminder, milestoneReminder, finishedGoalMilestone, finishedGoalRisks, finishedGoalUpkeep,
     updateLine, syncLine,
   };
   registerCoreTools(server, ctx);

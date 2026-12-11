@@ -47,6 +47,9 @@ const SCHEMA = {
   alternatives: z.object({ wait: z.string().regex(/^\d+(?:\.\d+)?\s*(?:m|min|h|d)$/), offer: z.enum(["off", "big choices", "always"]) }),
   handoffs: z.object({ afterRelease: flag, keep: count }),
   claims: z.object({ idleHours: count }),
+  // The AI tries hand tests that have waited longer than afterDays by itself (untried.ts): listed in
+  // get_status and the per-message reminder. One marked as needing the Developer is never listed.
+  handTests: z.object({ autoTry: flag, afterDays: count }),
   // Finished goals older than afterDays move their plan file into .progressor/archive/ by themselves (archive.ts).
   archive: z.object({ enabled: flag, afterDays: count }),
   // Prices per million tokens, to show what goals cost in money (cost.ts); 0 shows tokens only.
@@ -91,6 +94,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   alternatives: { wait: "0m", offer: "big choices" },
   handoffs: { afterRelease: true, keep: 50 },
   claims: { idleHours: 24 },
+  handTests: { autoTry: true, afterDays: 3 },
   archive: { enabled: true, afterDays: 30 },
   cost: { inputPrice: 0, outputPrice: 0, monthlyLimit: 0 },
   ci: { enabled: true },

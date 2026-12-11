@@ -64,6 +64,8 @@ export interface ToolContext extends FeatureToolContext {
   helperContext(p: Project): { chats?: ReturnType<typeof liveSessions>; global: ReturnType<typeof readGlobal>["rules"] };
   takeNews(): string[];
   untriedReminder(): string | undefined;
+  /** The overdue hand tests for the AI to try itself, while that setting is on (untried.ts overdueLine). */
+  overdueReminder(): string | undefined;
   riskReminder(): string | undefined;
   milestoneReminder(): string | undefined;
   finishedGoalMilestone(p: Project, goalId: string): string;

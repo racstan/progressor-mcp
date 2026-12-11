@@ -19,7 +19,7 @@ import { elsewhere, helperWarning, formatItem, isClaudeCode, formatOtherProject 
 import type { ToolContext } from "./index.js";
 
 export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
-  const { project, options, dashboard, registryFile, settingsFile, globalFile, status, respondIn, nameOf, estimatesOf, routineLines, chatsHere, untriedReminder, riskReminder, milestoneReminder, updateLine, syncLine } = ctx;
+  const { project, options, dashboard, registryFile, settingsFile, globalFile, status, respondIn, nameOf, estimatesOf, routineLines, chatsHere, untriedReminder, overdueReminder, riskReminder, milestoneReminder, updateLine, syncLine } = ctx;
   // Told once per Session: each get_status after that would only repeat it.
   let hooksChecked = false;
   let appNoticed = false;
@@ -99,6 +99,7 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
         // A rule or context for everything changed while this project had a chat running (globalNotice.ts).
         const ruleNotice = takeGlobalNotice(globalFile, project.root);
         const reminder = untriedReminder();
+        const overdue = overdueReminder();
         const risky = riskReminder();
         const milestone = milestoneReminder();
         const update = updateLine();
@@ -112,6 +113,7 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
           ...routined,
           ...checked,
           ...(reminder ? [reminder] : []),
+          ...(overdue ? [overdue] : []),
           ...(risky ? [risky] : []),
           ...(milestone ? [milestone] : []),
           ...(ruleNotice ? [ruleNotice] : []),

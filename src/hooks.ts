@@ -19,6 +19,8 @@ import { defaultServersDir, listServers } from "./servers.js";
 import { join } from "node:path";
 import { clearStartTold, markStartTold, rulesFingerprint, startToldFile } from "./startTold.js";
 import { type Part, fitParts, fixed, linesPart, listPart, textPart } from "./sessionParts.js";
+import { defaultSettingsFile, readSettings, settingsFileFor } from "./settings.js";
+import { overdueLine } from "./untried.js";
 
 const PREFIX = "[Progressor]";
 const task = (t: Task) => `${t.id} ${t.title}`;
@@ -157,11 +159,12 @@ function sessionText(o: ProjectOverview): { first: string; status: Part[]; last:
  * The one-line reminder for a prompt; silent when no Goal is being worked on. The hook prints it only
  * when it changed since the chat's last prompt (promptToldFile), so an unchanged plan costs nothing.
  */
-export function promptReminder(o: ProjectOverview, _now = new Date()): string | undefined {
+export function promptReminder(o: ProjectOverview, _now = new Date(), overdue?: string): string | undefined {
   // A waiting hotfix is said in every Session, even one with no Goal in progress, until one claims it.
   const hotfix = hotfixOf(o);
   const plan = planReminder(o);
-  const reminder = hotfix ? [`${PREFIX} ${hotfix}`, ...(plan ? [plan] : [])].join("\n") : plan;
+  // Hand tests waiting too long for the AI to try (untried.ts overdueLine), said whether or not a Goal is in progress.
+  const reminder = [...(hotfix ? [`${PREFIX} ${hotfix}`] : []), ...(plan ? [plan] : []), ...(overdue ? [`${PREFIX} ${overdue}`] : [])].join("\n") || undefined;
   // What the Developer wrote on the dashboard for the Goals in progress; get_status marks it seen.
   // Messages to the whole project show even when no Goal is in progress: they can say what to start.
   const news = promptNewsLine(
@@ -334,7 +337,18 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
       const told = startToldFile(env.PROGRESSOR_REGISTRY);
       if (start?.rulesInFull) markStartTold(told, root, rulesFingerprint(overview.standingInstructions, overview.context, global), now());
       else clearStartTold(told, root);
-    } else status = promptReminder(overview, now());
+    } else {
+      // The overdue hand tests, while that setting is on (settings.ts "handTests").
+      let overdue: string | undefined;
+      try {
+        const settingsFile = env.PROGRESSOR_REGISTRY ? settingsFileFor(env.PROGRESSOR_REGISTRY) : defaultSettingsFile();
+        const { autoTry, afterDays } = readSettings(settingsFile, root).handTests;
+        if (autoTry) overdue = overdueLine(project.overdueHandTests(afterDays), afterDays, now());
+      } catch {
+        // the reminder never fails the message
+      }
+      status = promptReminder(overview, now(), overdue);
+    }
     // More helpers at work than the project allows: said on every message until one comes back.
     let overLimit: string | undefined;
     if (kind === "prompt") {

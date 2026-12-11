@@ -16,6 +16,7 @@ import { alternativesSection } from "./Alternatives.js";
 import { routinesSection } from "./Routines.js";
 import { backgroundSection } from "./Background.js";
 import { claimsSection } from "./Claims.js";
+import { handTestsSection } from "./HandTests.js";
 import { featuresSection } from "./Features.js";
 import { archiveSection } from "./Archive.js";
 import { costSection } from "./Cost.js";
@@ -47,6 +48,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   routinesSection,
   alternativesSection,
   claimsSection,
+  handTestsSection,
   archiveSection,
   costSection,
   checksSection,

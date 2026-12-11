@@ -39,6 +39,7 @@ import { type MarkdownDoc, findSection, parseMarkdown } from "./markdown.js";
 import { gitBranches, orphanWarnings } from "./helperWork.js";
 import type { GlobalRule } from "./globalRules.js";
 import { selectToClose } from "./backlog.js";
+import { overdueForAI } from "./untried.js";
 import { type GitFacts, type GitRange, type GitSnapshot, realGit } from "./gitFacts.js";
 import type { LiveSession } from "./liveSessions.js";
 import { type CiDeps, kickCiRefresh, readCiCache } from "./ci.js";
@@ -2459,9 +2460,32 @@ export class Project {
     return plan.handTest(id)!;
   }
 
+  /**
+   * Marks a hand test as needing the Developer (their real accounts, another computer, a phone), or
+   * takes that off. Like a mark, it needs no Claim and works on any Goal that is not dropped.
+   */
+  setHandTestNeedsDeveloper(goalId: string, id: string, on: boolean): HandTest {
+    const goal = this.roadmap().goal(goalId);
+    if (!goal) throw new Error(`No Goal ${goalId} on the Roadmap.`);
+    if (goal.status === "dropped") throw new Error(`Goal ${goalId} is dropped; its hand tests cannot be changed.`);
+    const plan = this.plan(goalId);
+    plan.assignMissingIds();
+    if (!plan.handTest(id)) throw new Error(`No hand test ${id} in Goal ${goalId}.`);
+    plan.setHandTestNeedsDeveloper(id, on);
+    this.markItems(plan, [id]);
+    this.savePlan(plan);
+    return plan.handTest(id)!;
+  }
+
+  /** Untried hand tests the AI should try itself: waiting more than `afterDays`, not needing the Developer, oldest first. */
+  overdueHandTests(afterDays: number): { goal: string; id: string; text: string; at?: string; needsDeveloper: boolean }[] {
+    const flat = this.untriedBacklog().flatMap((g) => g.tests.map((t) => ({ goal: g.id, ...t })));
+    return overdueForAI(flat, afterDays, this.now());
+  }
+
   /** Every goal that still has things to try by hand, with each untried thing, for the backlog view. Dropped goals are left out. */
-  untriedBacklog(): { id: string; title: string; status: string; tests: { id: string; text: string; at?: string }[] }[] {
-    const out: { id: string; title: string; status: string; tests: { id: string; text: string; at?: string }[] }[] = [];
+  untriedBacklog(): { id: string; title: string; status: string; tests: { id: string; text: string; at?: string; needsDeveloper: boolean }[] }[] {
+    const out: { id: string; title: string; status: string; tests: { id: string; text: string; at?: string; needsDeveloper: boolean }[] }[] = [];
     for (const g of this.roadmap().goals) {
       if (g.status === "dropped") continue;
       let plan: PlanFile;
@@ -2470,7 +2494,7 @@ export class Project {
       } catch {
         continue;
       }
-      const tests = plan.handTests.filter((h) => h.result === "pending" && h.id).map((h) => ({ id: h.id!, text: h.text, ...(h.added?.at ? { at: h.added.at } : {}) }));
+      const tests = plan.handTests.filter((h) => h.result === "pending" && h.id).map((h) => ({ id: h.id!, text: h.text, ...(h.added?.at ? { at: h.added.at } : {}), needsDeveloper: h.needsDeveloper === true }));
       if (tests.length > 0) out.push({ id: g.id, title: g.title, status: g.status, tests });
     }
     return out;
