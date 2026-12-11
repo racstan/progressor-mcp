@@ -31,6 +31,7 @@ import { usageRoutes } from "./routes/usage.js";
 import { ciRoutes } from "./routes/ci.js";
 import { layoutRoutes } from "./routes/layout.js";
 import { updateRoutes } from "./routes/update.js";
+import { insightsRoutes } from "./routes/insights.js";
 import { syncRoutes } from "./routes/sync.js";
 import { backlogRoutes } from "./routes/backlog.js";
 import { networkRoutes } from "./routes/network.js";
@@ -97,6 +98,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...backlogRoutes,
   ...layoutRoutes,
   ...updateRoutes,
+  ...insightsRoutes,
   ...syncRoutes,
   ...networkRoutes,
   ...sessionRoutes,

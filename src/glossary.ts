@@ -118,6 +118,7 @@ export const SETTING_TEXT: Record<string, string> = {
   finished: "Whether finished goals and steps stay in view or fold away.",
   tour: "Whether the short walkthrough opens each time, and a button to play it again.",
   features: "Switch whole features on or off, or pick Lite, Standard or Full. A feature that is off hides its pages and its AI tools; nothing is deleted.",
+  insights: "Off unless you turn it on: an anonymous weekly count of which features you use, shown in full before anything is sent; never project names, paths or text.",
   phone: "Get a message on your phone when your AI needs you or finishes something.",
   updates: "Whether Progressor tells you when a newer version is out.",
   network: "Open this dashboard on your phone, tablet or another computer on your network, with a pairing code.",
@@ -227,7 +228,7 @@ export function glossaryEntries(): GlossaryEntry[] {
 
 /** Settings section names, as the Settings pages show them (the test compares the ids with the real sections). */
 const SETTING_NAMES: Record<string, string> = {
-  theme: "Theme", motion: "Motion", "pop-ups": "Pop-ups", "home-page": "Homepage", finished: "Finished goals and steps", tour: "The walkthrough", features: "Features",
+  theme: "Theme", motion: "Motion", "pop-ups": "Pop-ups", "home-page": "Homepage", finished: "Finished goals and steps", tour: "The walkthrough", features: "Features", insights: "Usage insights",
   phone: "Phone notifications", updates: "New versions", network: "Phone, tablet and other computers", estimates: "Estimates", evidence: "Commits and tests",
   dependencies: "Goals that wait", checkup: "Plan check-up", history: "History", release: "Releases", handoffs: "Handoffs", routines: "Goals that come back",
   alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Things to try", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks",

@@ -18,6 +18,7 @@ import { backgroundSection } from "./Background.js";
 import { claimsSection } from "./Claims.js";
 import { handTestsSection } from "./HandTests.js";
 import { featuresSection } from "./Features.js";
+import { insightsSection } from "./Insights.js";
 import { archiveSection } from "./Archive.js";
 import { costSection } from "./Cost.js";
 import { syncSection } from "./Sync.js";
@@ -35,6 +36,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   finishedSection,
   tourSection,
   featuresSection,
+  insightsSection,
   // Features' sections go here, one line each.
   phoneSection,
   updatesSection,

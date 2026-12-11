@@ -185,7 +185,7 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
 A compressed chat, a new chat or a different AI app never costs you your progress:
 
 - **Everything is saved in your project.** The goals, every step and where each one stands, the side trips and why they happened, the decisions made along the way, notes, your rules and the project's background are kept in plain files in your project folder, not in the chat.
-- **Private, and yours.** The plan is plain markdown files on your computer: nothing is sent anywhere, and it's kept out of git unless you ask your AI to share it ([how](docs/faq.md#is-my-plan-private-should-i-commit-the-progressor-folder)). You can read every file, and delete them whenever you like. Work on more than one computer? One command keeps every plan the same on all of them, through a private GitHub repo of yours ([how](docs/sync.md)).
+- **Private, and yours.** The plan is plain markdown files on your computer: your plan and code are never sent anywhere (the few things that go over the network, such as the daily update check and the opt-in usage insights, are listed in [What leaves my computer?](docs/faq.md#what-leaves-my-computer)), and it's kept out of git unless you ask your AI to share it ([how](docs/faq.md#is-my-plan-private-should-i-commit-the-progressor-folder)). You can read every file, and delete them whenever you like. Work on more than one computer? One command keeps every plan the same on all of them, through a private GitHub repo of yours ([how](docs/sync.md)).
 - **The same plan for you and the AI.** What you see on the dashboard is what the AI reads, so you always know what's done, what's under way and what's waiting on you.
 
 ## Set it up

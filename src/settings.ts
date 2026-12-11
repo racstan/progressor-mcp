@@ -22,6 +22,7 @@ import { defaultRegistryFile, pathKey } from "./dashboard/registry.js";
 import { keepBrokenCopy } from "./brokenCopy.js";
 import { withLock } from "./lock.js";
 import { FEATURES, FEATURE_IDS, type FeatureId } from "./features.js";
+import { INSIGHTS_DESTINATION, isDestination } from "./insights.js";
 
 const flag = z.boolean();
 const count = z.number().int().min(1);
@@ -68,6 +69,8 @@ const SCHEMA = {
   // Working on another project's plan from a session opened in a different folder (elsewhere.ts): on, a
   // session may also claim that project's goals and start a plan in a folder; off, only today's changes via `project`.
   anyFolder: z.object({ enabled: flag }),
+  // Opt-in usage insights (insights.ts): send is off unless turned on; nothing is sent while destination is empty.
+  insights: z.object({ send: flag, destination: z.string().refine(isDestination) }),
   // Which features are on (features.ts); one off leaves out its AI tools and hides its dashboard pages.
   features: z.object(Object.fromEntries(FEATURE_IDS.map((id) => [id, flag])) as Record<FeatureId, z.ZodBoolean>),
 };
@@ -102,6 +105,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   sync: { enabled: false, repo: "", talk: false, projects: [] },
   network: { enabled: false, key: "" },
   anyFolder: { enabled: true },
+  insights: { send: false, destination: INSIGHTS_DESTINATION },
   features: Object.fromEntries(FEATURE_IDS.map((id) => [id, true])) as Record<FeatureId, boolean>,
 };
 

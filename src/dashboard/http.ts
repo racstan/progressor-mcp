@@ -32,6 +32,9 @@ import { answerTooBig, dashboardToken, isCrossSite, isFromDashboardPage, json, m
 import { PairGuard, deviceCookieHeader, isPaired, lanAddresses, networkHostAllowed, sameCode, sameKey, signInPage } from "./network.js";
 import { type HubContext, featureRoutes, runFeatureRoute } from "./routes.js";
 import { runRoutinesIn } from "./routes/routines.js";
+import { buildInsights } from "./routes/insights.js";
+import { insightsFileFor, maybeSendInsights, noteApps } from "../insights.js";
+import { appFor } from "../apps.js";
 import { peopleList, waitingOnOthersLines } from "./routes/others.js";
 import { type MilestoneView, milestoneViews } from "./routes/milestones.js";
 import { seriousRiskLines } from "./routes/risks.js";
@@ -477,6 +480,9 @@ function sendBytes(res: ServerResponse, path: string, start: number, end: number
 /** How often the hub looks for due routines. */
 const ROUTINES_EVERY_MS = 60_000;
 
+/** How often the hub looks whether the weekly usage insights are due (insights.ts). */
+const INSIGHTS_EVERY_MS = 60 * 60_000;
+
 /** How long Home's answers for a project are kept while its plan does not change (Hub.cachedFor). */
 const CACHE_MS = 2 * 60_000;
 /** When the hub starts working out Home's answers ahead of the first visit (Hub.warm). */
@@ -566,6 +572,7 @@ class Hub {
       this.sync();
       this.followUse();
       this.runRoutines();
+      this.sendInsights();
     }, rescanMs);
     this.timer.unref();
     // Home's answers, worked out ahead of the first visit (warm): one project at a time, so a click
@@ -625,6 +632,26 @@ class Hub {
     if (Date.now() - this.routinesAt < ROUTINES_EVERY_MS) return;
     this.routinesAt = Date.now();
     for (const e of this.entries) runRoutinesIn(e.root, this.settingsFile);
+  }
+
+  private insightsAt = 0;
+  /**
+   * Opt-in usage insights (insights.ts): about once an hour, while the switch is on and a destination
+   * is set, notes the AI apps connected now and sends the counts when a week has passed. Off, it reads nothing.
+   */
+  private sendInsights(): void {
+    if (Date.now() - this.insightsAt < INSIGHTS_EVERY_MS) return;
+    this.insightsAt = Date.now();
+    const settings = readSettings(this.settingsFile).insights;
+    if (!settings.send || !settings.destination) return;
+    const insightsFile = insightsFileFor(this.registryFile);
+    const records = listServers(this.serversDir);
+    noteApps(insightsFile, records.flatMap((r) => (r.app ? [appFor(r.app).id] : [])));
+    const projects = this.entries.flatMap((e) => {
+      const p = this.projects.get(e.id)?.project;
+      return p ? [p] : [];
+    });
+    void maybeSendInsights({ settings, file: insightsFile, build: () => buildInsights({ settingsFile: this.settingsFile, insightsFile, projects, records }) }).catch(() => undefined);
   }
 
   /**
