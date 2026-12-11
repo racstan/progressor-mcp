@@ -7,7 +7,7 @@ import { listProjects, registerProject } from "../src/dashboard/registry.js";
 import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
 import { SETTINGS_DEFAULTS, readSettings, settingsFileFor, writeSettings } from "../src/settings.js";
-import { tempDir } from "./tmp.js";
+import { tempDir, writeSettingsAllOn } from "./tmp.js";
 
 // "here" is where the Agent works; "there" is another project it works on from here.
 let registry: string;
@@ -28,6 +28,7 @@ const local = (root: string, id: string, pid: number) => {
 
 beforeEach(() => {
   registry = join(tempDir("progressor-registry-"), "projects.json");
+  writeSettingsAllOn(settingsFileFor(registry));
   here = folder("here-app");
   there = folder("there-app");
   registerProject(here, registry);

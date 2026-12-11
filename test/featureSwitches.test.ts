@@ -13,6 +13,7 @@ import { SETTINGS_SECTIONS, readSettings, readStoredSettings, writeSettings } fr
 import { PAGE_HASH } from "../src/ui/route.js";
 import { tempDir } from "./tmp.js";
 
+const allOn = Object.fromEntries(FEATURE_IDS.map((id) => [id, true])) as Record<FeatureId, boolean>;
 const settingsFile = () => join(tempDir("progressor-set-"), "settings.json");
 
 async function connect(file = settingsFile()) {
@@ -67,22 +68,24 @@ describe("every optional part has a switch (fails when a new one has none)", () 
 describe.each(FEATURES.map((f) => [f.id, f] as const))("%s switched off", (id, f) => {
   it("leaves out its tools and hides its pages", async () => {
     const { file, names } = await connect();
-    writeSettings(file, "features", { [id]: false });
+    writeSettings(file, "features", { ...allOn, [id]: false });
     const list = await names();
     for (const t of f.tools as readonly string[]) expect(list).not.toContain(t);
-    expect(offTools({ [id]: false } as Record<FeatureId, boolean>)).toEqual(new Set(f.tools));
-    expect(pagesOff({ [id]: false } as Record<FeatureId, boolean>)).toEqual([...f.pages]);
+    expect(offTools({ ...allOn, [id]: false })).toEqual(new Set(f.tools));
+    expect(pagesOff({ ...allOn, [id]: false })).toEqual([...f.pages]);
   });
 
   it("turns off the settings its background work and reminders follow, and keeps what is stored", () => {
     const file = settingsFile();
-    writeSettings(file, "features", { [id]: false });
+    writeSettings(file, "features", { ...allOn, [id]: false });
     const now = readSettings(file);
     for (const [path, value] of offSettings(f)) expect(valueAt(now, path), path).toEqual(value);
     const stored = readStoredSettings(file);
-    for (const [path] of offSettings(f)) expect(valueAt(stored, path), path).toEqual(valueAt(readSettings(settingsFile()), path));
+    for (const [path] of offSettings(f)) expect(valueAt(stored, path), path).toEqual(valueAt(readStoredSettings(settingsFile()), path));
     writeSettings(file, "features", { [id]: true });
-    expect(readSettings(file)).toEqual(readSettings(settingsFile()));
+    // on again, everything is as it was with the feature on: the stored values came back untouched
+    for (const [path] of offSettings(f)) expect(valueAt(readSettings(file), path), path).toEqual(valueAt(stored, path));
+    expect(readSettings(file).features[id]).toBe(true);
   });
 });
 

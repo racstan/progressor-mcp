@@ -6,7 +6,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
-import { tempDir } from "./tmp.js";
+import { tempDir, allFeaturesSettings } from "./tmp.js";
 
 let p: Project;
 let today: Date;
@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 
 async function connect() {
-  const server = createServer(p, { registryFile: join(tempDir("progressor-reg-"), "registry.json"), settingsFile: join(tempDir("progressor-settings-"), "settings.json") });
+  const server = createServer(p, { registryFile: join(tempDir("progressor-reg-"), "registry.json"), settingsFile: allFeaturesSettings() });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await server.connect(a);
   const client = new Client({ name: "t", version: "1" });

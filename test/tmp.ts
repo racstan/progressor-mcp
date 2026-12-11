@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { FEATURE_IDS } from "../src/features.js";
 
 const made: string[] = [];
 
@@ -18,4 +19,16 @@ export function removeTempDirs(): void {
 /** A plan file's text without its `added` and `updated` lines, for tests that are about something else (see dates.test.ts). */
 export function withoutDates(text: string): string {
   return text.replace(/^ {2}- (?:added|updated): .*\r?\n/gm, "");
+}
+
+/** A settings file with every feature switched on (the six that start off included), for tests about those features. */
+export function allFeaturesSettings(prefix = "progressor-set-"): string {
+  const file = join(tempDir(prefix), "settings.json");
+  writeSettingsAllOn(file);
+  return file;
+}
+
+/** Writes every feature on, at the current settings version, into `file`. */
+export function writeSettingsAllOn(file: string): void {
+  writeFileSync(file, JSON.stringify({ settingsVersion: 1, features: Object.fromEntries(FEATURE_IDS.map((id) => [id, true])) }));
 }

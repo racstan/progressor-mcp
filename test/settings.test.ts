@@ -2,12 +2,14 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { pathKey } from "../src/dashboard/registry.js";
+import { FEATURE_IDS } from "../src/features.js";
 import {
   SETTINGS_DEFAULTS,
   SETTINGS_SECTIONS,
   maskSecrets,
   newTopic,
   readSettings,
+  readStoredSettings,
   renewTopic,
   resetSettings,
   settingsFileFor,
@@ -15,6 +17,8 @@ import {
 } from "../src/settings.js";
 import { tempDir } from "./tmp.js";
 
+/** The defaults as read: the features that start off turn the settings they own off too (settings.ts withFeatures). */
+const IN_EFFECT = { ...SETTINGS_DEFAULTS, routines: { ...SETTINGS_DEFAULTS.routines, enabled: false }, handoffs: { ...SETTINGS_DEFAULTS.handoffs, afterRelease: false } };
 const fresh = () => join(tempDir("progressor-settings-"), "settings.json");
 const raw = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 
@@ -27,7 +31,8 @@ describe("settings defaults", () => {
     expect(s.checkup).toEqual({ autoRepair: true, onStatus: true });
     expect(s.release).toEqual({ files: ["package.json", "server.json"], changelog: "CHANGELOG.md" });
     expect(s.dependencies).toEqual({ warnOnClaim: true });
-    expect(s.routines).toEqual({ enabled: true, createFromDashboard: true });
+    expect(s.routines).toEqual({ enabled: false, createFromDashboard: true });
+    expect(readStoredSettings(fresh()).routines.enabled).toBe(true);
     expect(s.ntfy).toEqual({
       enabled: false,
       server: "https://ntfy.sh",
@@ -37,14 +42,14 @@ describe("settings defaults", () => {
       includeTitles: true,
     });
     expect(s.alternatives).toEqual({ wait: "0m", offer: "big choices" });
-    expect(s.handoffs).toEqual({ afterRelease: true, keep: 50 });
+    expect(s.handoffs).toEqual({ afterRelease: false, keep: 50 });
     expect(SETTINGS_SECTIONS).toEqual(Object.keys(SETTINGS_DEFAULTS));
   });
 
   it("reads a broken file as the defaults, and a wrong value as its default", () => {
     const file = fresh();
     writeFileSync(file, "{ not json");
-    expect(readSettings(file)).toEqual(SETTINGS_DEFAULTS);
+    expect(readSettings(file)).toEqual(IN_EFFECT);
     writeFileSync(file, JSON.stringify({ history: { keepDays: "lots", maxEntries: 9 }, alternatives: { offer: "sometimes" } }));
     const s = readSettings(file);
     expect(s.history.keepDays).toBe(30);
@@ -64,7 +69,7 @@ describe("changing settings", () => {
     const file = fresh();
     const s = writeSettings(file, "history", { keepDays: 7 });
     expect(s.history).toEqual({ enabled: true, keepDays: 7, maxEntries: 500, maxMB: 20 });
-    expect(raw(file)).toEqual({ history: { keepDays: 7 } });
+    expect(raw(file)).toEqual({ settingsVersion: 1, history: { keepDays: 7 } });
     writeSettings(file, "history", { enabled: false });
     expect(readSettings(file).history).toMatchObject({ enabled: false, keepDays: 7 });
   });
@@ -88,7 +93,7 @@ describe("changing settings", () => {
     writeFileSync(file, JSON.stringify({ future: { on: true }, history: { keepDays: 3, colour: "blue" } }));
     expect((readSettings(file).history as Record<string, unknown>).colour).toBe("blue");
     writeSettings(file, "history", { maxMB: 5 });
-    expect(raw(file)).toEqual({ future: { on: true }, history: { keepDays: 3, colour: "blue", maxMB: 5 } });
+    expect(raw(file)).toEqual({ future: { on: true }, history: { keepDays: 3, colour: "blue", maxMB: 5 }, settingsVersion: 1 });
   });
 
   it("makes up a private topic the first time phone notifications are turned on", () => {
@@ -160,7 +165,7 @@ describe("resetting settings", () => {
     writeSettings(file, "history", { keepDays: 10 });
     writeSettings(file, "routines", { enabled: false }, shop);
     expect(resetSettings(file)).toEqual(SETTINGS_DEFAULTS);
-    expect(readSettings(file, shop)).toEqual(SETTINGS_DEFAULTS);
+    expect(readSettings(file, shop)).toEqual(IN_EFFECT);
   });
 
   it("refuses to reset a section that does not exist", () => {
@@ -190,5 +195,45 @@ describe("where settings are kept", () => {
     expect(shown.secretsSet).toEqual(["ntfy.token"]);
     expect(s.ntfy.token).toBe("tk_secret");
     expect(maskSecrets(readSettings(fresh())).secretsSet).toEqual([]);
+  });
+});
+
+describe("the settings version (quieter defaults)", () => {
+  const allOld = () => Object.fromEntries(FEATURE_IDS.map((id) => [id, true]));
+  const six = ["handoffs", "milestones", "readiness", "hotfixes", "resources", "routines"] as const;
+
+  it("switches the six rarely used features off once for a file from before, and saves that", () => {
+    const file = join(tempDir("progressor-set-"), "settings.json");
+    writeFileSync(file, JSON.stringify({ features: allOld(), history: { keepDays: 9 } }));
+    const s = readSettings(file);
+    for (const id of six) expect(s.features[id], id).toBe(false);
+    expect(s.features.risks).toBe(true);
+    expect(s.history.keepDays).toBe(9);
+    const saved = JSON.parse(readFileSync(file, "utf8"));
+    expect(saved.settingsVersion).toBe(1);
+    expect(saved.features.handoffs).toBe(false);
+  });
+
+  it("keeps a feature the Developer turns back on afterwards", () => {
+    const file = join(tempDir("progressor-set-"), "settings.json");
+    writeFileSync(file, JSON.stringify({ features: allOld() }));
+    expect(readSettings(file).features.milestones).toBe(false);
+    writeSettings(file, "features", { milestones: true });
+    expect(readSettings(file).features.milestones).toBe(true);
+    expect(readSettings(file).features.hotfixes).toBe(false);
+  });
+
+  it("does not undo a first write into a file that had no version", () => {
+    const file = join(tempDir("progressor-set-"), "settings.json");
+    expect(readSettings(file).features.hotfixes).toBe(false);
+    writeSettings(file, "features", { hotfixes: true });
+    expect(readSettings(file).features.hotfixes).toBe(true);
+    expect(JSON.parse(readFileSync(file, "utf8")).settingsVersion).toBe(1);
+  });
+
+  it("does not create a settings file just by reading", () => {
+    const file = join(tempDir("progressor-set-"), "settings.json");
+    readSettings(file);
+    expect(existsSync(file)).toBe(false);
   });
 });

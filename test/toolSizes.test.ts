@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
 import { toolSizes, sizeTable } from "../src/toolSizes.js";
-import { tempDir } from "./tmp.js";
+import { allFeaturesSettings, tempDir } from "./tmp.js";
 
 describe("toolSizes", () => {
   it("counts about four characters a token, for the description and the input schema, biggest first", () => {
@@ -28,10 +28,11 @@ describe("toolSizes", () => {
   });
 });
 
-async function listed() {
+/** The tools an AI app loads: with the default settings (no settings file) unless `settingsFile` says otherwise. */
+async function listed(settingsFile = `${tempDir("progressor-set-")}/settings.json`) {
   const root = tempDir("progressor-sizes-");
   const project = new Project({ root, session: { id: "s", pid: process.pid }, isAlive: (p) => p === process.pid });
-  const server = createServer(project, { registryFile: `${tempDir("progressor-reg-")}/projects.json` });
+  const server = createServer(project, { registryFile: `${tempDir("progressor-reg-")}/projects.json`, settingsFile });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "0" });
   await Promise.all([server.connect(b), client.connect(a)]);
@@ -39,8 +40,12 @@ async function listed() {
 }
 
 describe("Progressor's own tools", () => {
-  it("stay within the token budget", async () => {
+  it("stay within the token budget at the default settings, where six rarely used features are off", async () => {
     expect(toolSizes(await listed()).total).toBeLessThanOrEqual(BUDGET);
+  });
+
+  it("stay within the larger budget with every feature switched on", async () => {
+    expect(toolSizes(await listed(allFeaturesSettings())).total).toBeLessThanOrEqual(BUDGET_ALL_ON);
   });
 
   it("leave out the JSON Schema version line, which tells the AI nothing", async () => {
@@ -52,4 +57,7 @@ describe("Progressor's own tools", () => {
 });
 
 /** Set after the trim (lighter-tools), lowered after p-mcp-hygiene: raise it only for a new tool, not for longer wording. */
-const BUDGET = 9660; // + restore_code (restore points), + import_plan (100), + check on complete_goal and update_goal (60; a field, not a tool)
+const BUDGET_ALL_ON = 9660; // + restore_code (restore points), + import_plan (100), + check on complete_goal and update_goal (60; a field, not a tool)
+
+/** At the defaults: without the tools of Handoffs, Milestones, Release checklist, Hotfixes and Shared things (quieter-defaults). */
+const BUDGET = 8416;

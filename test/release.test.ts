@@ -10,7 +10,7 @@ vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 import { bumpVersion, latestChangelogEntry, releaseFacts } from "../src/facts.js";
 import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
-import { tempDir } from "./tmp.js";
+import { tempDir, allFeaturesSettings } from "./tmp.js";
 
 let root: string;
 const agent = () => new Project({ root, session: { id: "s", pid: process.pid } });
@@ -88,7 +88,7 @@ describe("the facts a release goal gives the AI", () => {
 
 describe("release goals through the tools", () => {
   async function connect() {
-    const server = createServer(agent(), { settingsFile: join(tempDir("progressor-set-"), "settings.json") });
+    const server = createServer(agent(), { settingsFile: allFeaturesSettings() });
     const [x, y] = InMemoryTransport.createLinkedPair();
     await server.connect(x);
     const client = new Client({ name: "t", version: "1" });
@@ -126,7 +126,7 @@ describe("a finished release asks for its handoff", () => {
   it("tells the AI to write one, unless the setting is off", async () => {
     const { writeSettings } = await import("../src/settings.js");
     finished(agent(), "Plan history");
-    const settings = join(tempDir("progressor-set-"), "settings.json");
+    const settings = allFeaturesSettings();
     const server = createServer(agent(), { settingsFile: settings });
     const [x, y] = InMemoryTransport.createLinkedPair();
     await server.connect(x);

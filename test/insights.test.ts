@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { type Dashboard, startDashboard } from "../src/dashboard/http.js";
-import { FEATURE_IDS } from "../src/features.js";
+import { DEFAULT_OFF, FEATURE_IDS } from "../src/features.js";
 import {
   INSIGHTS_DESTINATION,
   SEND_EVERY_MS,
@@ -45,9 +45,9 @@ describe("what would be sent", () => {
     expect(p.features).not.toContain("risks");
   });
 
-  it("names every feature that is on (unknown switches count as on), and nothing else", () => {
+  it("names every feature that is on (a missing switch counts as its default), and nothing else", () => {
     const p = insightsPayload({ version: "1.0.0", platform: "win32", apps: [], features: {}, counts: { goals: 0, tasks: 0 } });
-    expect(p.features).toEqual([...FEATURE_IDS].sort());
+    expect(p.features).toEqual(FEATURE_IDS.filter((id) => !DEFAULT_OFF.includes(id)).sort());
     expect(p.os).toBe("windows");
   });
 

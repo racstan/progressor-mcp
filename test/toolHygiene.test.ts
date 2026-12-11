@@ -9,13 +9,13 @@ import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
 import { writeSettings } from "../src/settings.js";
 import { TOOL_ANNOTATIONS } from "../src/tools/annotations.js";
-import { tempDir } from "./tmp.js";
+import { tempDir, allFeaturesSettings } from "./tmp.js";
 
 let client: Client;
 let settingsFile: string;
 
 async function connect() {
-  settingsFile = join(tempDir("progressor-set-"), "settings.json");
+  settingsFile = allFeaturesSettings();
   const project = new Project({ root: tempDir("progressor-hyg-"), session: { id: "s", pid: process.pid }, isAlive: (p) => p === process.pid });
   const server = createServer(project, { settingsFile, registryFile: join(tempDir("progressor-reg-"), "projects.json") });
   const [a, b] = InMemoryTransport.createLinkedPair();

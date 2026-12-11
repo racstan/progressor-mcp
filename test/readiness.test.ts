@@ -210,11 +210,11 @@ describe("the tools", () => {
     const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
     const { Project } = await import("../src/project.js");
     const { createServer } = await import("../src/server.js");
-    const { tempDir } = await import("./tmp.js");
+    const { tempDir, allFeaturesSettings } = await import("./tmp.js");
     const p = new Project({ root: tempDir("progressor-ready-tool-"), session: { id: "s", pid: process.pid } });
     p.addGoal("Login", [{ title: "Route" }]);
     p.addGoal("Docs", [{ title: "Write" }]);
-    const server = createServer(p, { registryFile: join(tempDir("progressor-reg-"), "registry.json"), settingsFile: join(tempDir("progressor-settings-"), "settings.json") });
+    const server = createServer(p, { registryFile: join(tempDir("progressor-reg-"), "registry.json"), settingsFile: allFeaturesSettings() });
     const [a, b] = InMemoryTransport.createLinkedPair();
     await server.connect(a);
     const client = new Client({ name: "t", version: "1" });

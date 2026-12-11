@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { upkeepAtFinish } from "../src/planUpkeep.js";
 import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
-import { tempDir } from "./tmp.js";
+import { tempDir, allFeaturesSettings } from "./tmp.js";
 
 describe("upkeepAtFinish", () => {
   it("asks for both when the project has neither", () => {
@@ -44,7 +44,7 @@ describe("complete_goal asks for milestones and risks", () => {
   });
 
   async function connect() {
-    const server = createServer(p, { registryFile: join(tempDir("progressor-reg-"), "registry.json"), settingsFile: join(tempDir("progressor-settings-"), "settings.json") });
+    const server = createServer(p, { registryFile: join(tempDir("progressor-reg-"), "registry.json"), settingsFile: allFeaturesSettings() });
     const [a, b] = InMemoryTransport.createLinkedPair();
     await server.connect(a);
     const client = new Client({ name: "t", version: "1" });

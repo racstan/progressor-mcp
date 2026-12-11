@@ -21,7 +21,7 @@ import * as z from "zod";
 import { defaultRegistryFile, pathKey } from "./dashboard/registry.js";
 import { keepBrokenCopy } from "./brokenCopy.js";
 import { withLock } from "./lock.js";
-import { FEATURES, FEATURE_IDS, type FeatureId } from "./features.js";
+import { DEFAULT_OFF, FEATURES, FEATURE_IDS, type FeatureId } from "./features.js";
 import { INSIGHTS_DESTINATION, isDestination } from "./insights.js";
 import { MAX_HOOKS, WEBHOOK_EVENTS, isWebhookUrl } from "./webhooks.js";
 
@@ -123,7 +123,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   anyFolder: { enabled: true },
   insights: { send: false, destination: INSIGHTS_DESTINATION },
   webhooks: { enabled: true, hooks: [] },
-  features: Object.fromEntries(FEATURE_IDS.map((id) => [id, true])) as Record<FeatureId, boolean>,
+  features: Object.fromEntries(FEATURE_IDS.map((id) => [id, !(DEFAULT_OFF as string[]).includes(id)])) as Record<FeatureId, boolean>,
 };
 
 export const SETTINGS_SECTIONS = Object.keys(SCHEMA) as SettingsSection[];
@@ -191,14 +191,46 @@ function load(file: string): { data: Json; problem?: SettingsProblem } {
   };
 }
 
+/**
+ * Settings files carry `settingsVersion`. Version 1 is when Handoffs, Milestones, Release checklist,
+ * Hotfixes, Shared things and Recurring goals began starting off: a file from before has every switch
+ * written as "on" by default, never chosen, so the first load switches those six off, once. After that
+ * a feature the Developer turns back on stays on. Plan data is never touched.
+ */
+export const SETTINGS_VERSION = 1;
+
+/** Brings stored settings up to date in memory; whether anything changed. */
+function migrate(data: Json): boolean {
+  const version = typeof data.settingsVersion === "number" ? data.settingsVersion : 0;
+  if (version >= SETTINGS_VERSION) return false;
+  if (isObject(data.features)) for (const id of DEFAULT_OFF) if (id in data.features) data.features[id] = false;
+  data.settingsVersion = SETTINGS_VERSION;
+  return true;
+}
+
 function readRaw(file: string): Json {
-  return load(file).data;
+  const { data, problem } = load(file);
+  if (problem || Object.keys(data).length === 0) return data;
+  if (migrate(data)) {
+    // saved once, so a later choice is kept; a file that can't be written now is simply tried again next time
+    try {
+      hold(file, () => {
+        const fresh = load(file);
+        if (!fresh.problem && Object.keys(fresh.data).length > 0 && migrate(fresh.data)) writeRaw(file, fresh.data);
+      });
+    } catch {
+      // read-only settings: the upgraded values are still used for this read
+    }
+  }
+  return data;
 }
 
 /** The stored settings for a change; throws, leaving the file alone, when it can't be read. */
 function readForChange(file: string): Json {
   const { data, problem } = load(file);
   if (problem) throw new Error(problem.message);
+  if (Object.keys(data).length > 0) migrate(data);
+  else data.settingsVersion = SETTINGS_VERSION;
   return data;
 }
 

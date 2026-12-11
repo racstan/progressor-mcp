@@ -10,11 +10,11 @@ import { createServer } from "../src/server.js";
 import { SETTINGS_SECTIONS } from "../src/ui/settings/index.js";
 import { PAGE_HASH, PAGE_TITLE } from "../src/ui/route.js";
 import { GOAL_WORD, HAND_WORD, STEP_WORD } from "../src/ui/words.js";
-import { tempDir } from "./tmp.js";
+import { tempDir, allFeaturesSettings } from "./tmp.js";
 
 async function connect() {
   const project = new Project({ root: tempDir("progressor-"), session: { id: "s-a", pid: process.pid } });
-  const server = createServer(project, { settingsFile: join(tempDir("progressor-set-"), "settings.json"), registryFile: join(tempDir("progressor-reg-"), "registry.json") });
+  const server = createServer(project, { settingsFile: allFeaturesSettings(), registryFile: join(tempDir("progressor-reg-"), "registry.json") });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "0" });
   await Promise.all([server.connect(b), client.connect(a)]);

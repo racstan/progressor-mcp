@@ -10,7 +10,7 @@ import type { GitFacts, GitRange } from "../src/gitFacts.js";
 import { handoffFacts, handoffName, listHandoffs, readHandoff, saveHandoff } from "../src/handoff.js";
 import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
-import { tempDir } from "./tmp.js";
+import { tempDir, allFeaturesSettings } from "./tmp.js";
 
 let root: string;
 let clock: Date;
@@ -125,7 +125,7 @@ describe("saved handoffs", () => {
 
 describe("the handoff tool and the dashboard", () => {
   async function connect(settings?: string) {
-    const server = createServer(agent(), { settingsFile: settings ?? join(tempDir("progressor-set-"), "settings.json") });
+    const server = createServer(agent(), { settingsFile: settings ?? allFeaturesSettings() });
     const [x, y] = InMemoryTransport.createLinkedPair();
     await server.connect(x);
     const client = new Client({ name: "t", version: "1" });

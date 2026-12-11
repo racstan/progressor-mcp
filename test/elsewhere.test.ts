@@ -13,8 +13,9 @@ import { formatOrigin, parseOrigin } from "../src/origin.js";
 import { parsePlanFile } from "../src/planFile.js";
 import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
+import { settingsFileFor } from "../src/settings.js";
 import { elsewhereTag, lastChangeFromElsewhere, statusLine } from "../src/ui/words.js";
-import { tempDir } from "./tmp.js";
+import { tempDir, writeSettingsAllOn } from "./tmp.js";
 
 // Two projects: "here" (where the Agent works) and "there" (the plan it changes from here).
 let registry: string;
@@ -37,6 +38,7 @@ const local = (root: string, id = "s-here", pid = 100) => {
 
 beforeEach(() => {
   registry = join(tempDir("progressor-registry-"), "projects.json");
+  writeSettingsAllOn(settingsFileFor(registry));
   here = folder("kdeaichat");
   there = folder("progressor-mcp");
   registerProject(here, registry);

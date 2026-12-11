@@ -5,7 +5,7 @@ import { listHistory } from "../src/history.js";
 import { Project } from "../src/project.js";
 import { dueRoutines, everyWords, nextDue, parseEvery } from "../src/routines.js";
 import { writeSettings } from "../src/settings.js";
-import { tempDir } from "./tmp.js";
+import { tempDir, allFeaturesSettings } from "./tmp.js";
 
 let root: string;
 let clock: Date;
@@ -170,7 +170,7 @@ describe("routines in the plan", () => {
 });
 
 describe("routines through the AI's tools", () => {
-  async function connect(settingsFile = join(tempDir("progressor-set-"), "settings.json")) {
+  async function connect(settingsFile = allFeaturesSettings()) {
     const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
     const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
     const { createServer } = await import("../src/server.js");
@@ -215,7 +215,7 @@ describe("routines through the AI's tools", () => {
   });
 
   it("makes nothing while routines are turned off in settings", async () => {
-    const settings = join(tempDir("progressor-set-"), "settings.json");
+    const settings = allFeaturesSettings();
     const call = await connect(settings);
     await call("add_goal", { title: "Audit", repeat: "1d" });
     await call("drop_goal", { goal: "audit", reason: "skip" });
@@ -229,7 +229,7 @@ describe("routines through the AI's tools", () => {
 describe("routines on the dashboard", () => {
   it("the dashboard's timer adds a due goal as the AI, unless the settings say not to", async () => {
     const { runRoutinesIn } = await import("../src/dashboard/routes/routines.js");
-    const settings = join(tempDir("progressor-set-"), "settings.json");
+    const settings = allFeaturesSettings();
     const p = agent();
     p.addGoal("Audit");
     p.repeatGoal("audit", "1d");

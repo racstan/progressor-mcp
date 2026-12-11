@@ -718,7 +718,7 @@ describe("settings", () => {
     const saved = await settingsPost(d, "/api/settings", { section: "history", values: { keepDays: 7 } });
     expect(saved.status).toBe(200);
     expect((await saved.json()).settings.history.keepDays).toBe(7);
-    expect(JSON.parse(readFileSync(settingsFile(), "utf8"))).toEqual({ history: { keepDays: 7 } });
+    expect(JSON.parse(readFileSync(settingsFile(), "utf8"))).toEqual({ settingsVersion: 1, history: { keepDays: 7 } });
     expect((await get(d, "/api/settings")).body.settings.history.keepDays).toBe(7);
     expect((await settingsPost(d, "/api/settings/reset", {})).status).toBe(200);
     expect((await get(d, "/api/settings")).body.settings.history.keepDays).toBe(30);
