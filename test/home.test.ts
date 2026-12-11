@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHECKS_WHY, RISK_WHY, inboxParts, NEEDS_BOX_DEFAULT, NEEDS_BOX_PX, homeSections, isNeedsBox, projectInitials, sidebarFacts, HOME_PARTS, hiddenParts, showPart, needsWords, progressWords, projectFacts, sidebarSections, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "../src/ui/home.js";
+import { CHECKS_WHY, olderLine, RISK_WHY, inboxParts, NEEDS_BOX_DEFAULT, NEEDS_BOX_PX, homeSections, isNeedsBox, projectInitials, sidebarFacts, HOME_PARTS, hiddenParts, showPart, needsWords, progressWords, projectFacts, sidebarSections, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "../src/ui/home.js";
 
 const g = (id: string, status: string, extra: Partial<{ oldestUntried: string; done: number; total: number; waitingOnYou: boolean; openQuestions: number; untriedTests: number; waitingSteps: number; updatedAt: number }> = {}) => ({
   id,
@@ -349,5 +349,47 @@ describe("Home's Coming up (milestones across projects)", () => {
   it("says when one is overdue or due today, and keeps only a few", () => {
     const list = upcomingMilestones([{ projectId: "a", projectName: "A", milestones: [m("m1", { target: "2026-11-26" }), m("m2", { target: "2026-11-29" }), m("m3", { target: "2026-11-30" })] }], today, 2);
     expect(list.map((x) => x.when)).toEqual(["3 days late", "Due today"]);
+  });
+});
+
+describe("manual tests from projects nobody has worked on lately", () => {
+  const DAY = 86_400_000;
+  const now = Date.parse("2026-12-11T12:00:00Z");
+  const project = (id: string, daysAgo: number | undefined, tests: number) => ({
+    id,
+    name: id.toUpperCase(),
+    root: `/${id}`,
+    goals: [g("t1", "paused", { waitingOnYou: tests > 0, untriedTests: tests, ...(daysAgo === undefined ? {} : { updatedAt: now - daysAgo * DAY }) }), g("t2", "paused", { waitingOnYou: tests > 0, untriedTests: tests, updatedAt: now - (daysAgo ?? 0) * DAY - DAY })],
+  });
+  const projects = [project("fresh", 2, 3), project("edge", 13, 1), project("stale", 20, 5), project("ancient", 90, 4)];
+
+  it("counts only the tests of projects that changed in the last 14 days", () => {
+    const s = homeSections(projects, {}, now);
+    expect(s.needsYou.map((x) => x.project.id)).toEqual(["fresh", "fresh", "edge", "edge"]);
+    expect(s.summary).toContain("8 manual tests in 2 projects");
+    expect(inboxParts(s).tests.map((t) => [t.project.id, t.count])).toEqual([["fresh", 6], ["edge", 2]]);
+  });
+
+  it("folds the older ones into one line by project, deleting nothing", () => {
+    const { older } = homeSections(projects, {}, now);
+    expect(older.count).toBe(18);
+    expect(older.projects.map((p) => [p.project.id, p.count])).toEqual([["stale", 10], ["ancient", 8]]);
+    expect(older.projects[0]!.goals.map((x) => x.goal.id)).toEqual(["t1", "t2"]);
+    expect(olderLine(older)).toBe("Older projects: 18 manual tests in 2 projects not worked on for 2 weeks");
+  });
+
+  it("keeps questions of an old project in the Inbox", () => {
+    const old = { id: "o", name: "O", root: "/o", goals: [g("ask", "paused", { waitingOnYou: true, openQuestions: 1, untriedTests: 2, updatedAt: 1 })] };
+    const s = homeSections([old], {}, now);
+    expect(inboxParts(s).urgent[0]!.items[0]!.why).toBe("A question for you");
+    expect(s.older.count).toBe(2);
+    expect(inboxParts(s).tests).toEqual([]);
+  });
+
+  it("treats a project with no known change time as recent, and says nothing when there is no older one", () => {
+    const s = homeSections([project("unknown", undefined, 0), { id: "x", name: "X", root: "/x", goals: [{ ...g("a", "paused", { waitingOnYou: true, untriedTests: 2 }) }] }], {}, now);
+    expect(s.needsYou.map((x) => x.project.id)).toEqual(["x"]);
+    expect(s.older.count).toBe(0);
+    expect(olderLine(s.older)).toBe("");
   });
 });

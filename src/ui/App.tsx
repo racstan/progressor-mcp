@@ -209,7 +209,7 @@ export function App() {
   const overview = useOverview(true);
   const [layout, saveLayout] = useProjectLayout();
   // The sidebar's counts and working marks, from the same overview Home uses.
-  const sideFacts = overview ? sidebarFacts(overview, homeSections(overview, putOff)) : undefined;
+  const sideFacts = overview ? sidebarFacts(overview, homeSections(overview, putOff, Date.now())) : undefined;
   const [popUps, setPopUps] = useStored<"on">("progressor.pop-ups", undefined);
   const lastLook = useRef<Snapshot | undefined>(undefined);
 

@@ -589,6 +589,8 @@ pre { font: var(--t-s)/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; b
 .tests-fold > .with-action .list-row { flex: 1; min-width: 0; }
 .tests-fold > .with-action .put-off { flex: none; padding: 0 var(--s4); color: var(--muted); }
 .tests-fold > .with-action .put-off:hover { color: var(--ink); }
+.needs-older { margin-top: var(--s4); }
+.needs-older > .list-row .t { color: var(--muted); }
 .tests-goals { margin-left: var(--s5, 24px); border-left: 1px solid var(--line); }
 .list > li.with-action .list-row { flex: 1; min-width: 0; }
 .list > li.with-action .put-off { flex: none; padding: 0 var(--s4); color: var(--muted); opacity: 0; transition: opacity .15s var(--ease); }

@@ -85,23 +85,60 @@ export const progressWords = (g: { done: number; total: number }) => (g.total ? 
 export type PutOff = Record<string, number>;
 
 /** What still needs the person, with manual tests left out once put off. */
-function stillNeeds(g: GoalLike, putOff: number | undefined): Needs & { needs: boolean } {
+function stillNeeds(g: GoalLike, putOff: number | undefined, ignoreTests = false): Needs & { needs: boolean } {
   const untried = g.untriedTests ?? 0;
-  const left = { openQuestions: g.openQuestions ?? 0, waitingSteps: g.waitingSteps ?? 0, untriedTests: putOff !== undefined && untried <= putOff ? 0 : untried };
+  const left = { openQuestions: g.openQuestions ?? 0, waitingSteps: g.waitingSteps ?? 0, untriedTests: ignoreTests || (putOff !== undefined && untried <= putOff) ? 0 : untried };
   // An older Progressor sends no reasons: trust its waitingOnYou.
   const noReasons = !g.openQuestions && !g.waitingSteps && !g.untriedTests;
   const needs = g.waitingOnYou && open(g) && (noReasons || left.openQuestions > 0 || left.waitingSteps > 0 || left.untriedTests > 0);
   return { ...left, needs };
 }
 
+/** A project whose plan changed within this many days counts its manual tests in Inbox; older ones fold into one line. */
+export const RECENT_DAYS = 14;
+
+/** Whether a project's plan changed in the last RECENT_DAYS days; one with no known change time counts as recent. */
+export function recentlyChanged(goals: readonly Pick<GoalLike, "updatedAt">[], now: number): boolean {
+  const last = Math.max(0, ...goals.map((g) => g.updatedAt ?? 0));
+  return last === 0 || now - last <= RECENT_DAYS * 86_400_000;
+}
+
+/** The manual tests of projects not worked on for two weeks: nothing is deleted or marked, they only leave the Inbox count. */
+export interface OlderTests<P, G> {
+  count: number;
+  projects: { project: P; count: number; goals: { goal: G; count: number; key: string }[] }[];
+}
+
+/** "Older projects: 712 manual tests in 21 projects not worked on for 2 weeks"; empty when there are none. */
+export function olderLine(o: { count: number; projects: readonly unknown[] }): string {
+  return o.count > 0 ? `Older projects: ${count(o.count, "manual test", "manual tests")} in ${count(o.projects.length, "project", "projects")} not worked on for 2 weeks` : "";
+}
+
 const open = (g: GoalLike) => g.status === "active" || g.status === "paused" || g.status === "testing" || g.status === "planned";
 const newestFirst = (a: { goal: GoalLike }, b: { goal: GoalLike }) => (b.goal.updatedAt ?? 0) - (a.goal.updatedAt ?? 0);
 
 /** The home page: what needs the person, what is being worked on, and every project with its counts. */
-export function homeSections<G extends GoalLike, P extends ProjectLike<G>>(projects: P[], putOff: PutOff = {}) {
-  const all = projects.flatMap((project) =>
-    project.goals.map((goal) => ({ project, goal, left: stillNeeds(goal, putOff[`${project.id}/${goal.id}`]) })),
-  );
+export function homeSections<G extends GoalLike, P extends ProjectLike<G>>(projects: P[], putOff: PutOff = {}, now?: number) {
+  // With `now`, the manual tests of a project not changed for two weeks leave Inbox and its counts, into `older`.
+  const older: OlderTests<P, G> = { count: 0, projects: [] };
+  const all = projects.flatMap((project) => {
+    const stale = now !== undefined && !recentlyChanged(project.goals, now);
+    const folded: { goal: G; count: number; key: string }[] = [];
+    const rows = project.goals.map((goal) => {
+      const key = `${project.id}/${goal.id}`;
+      if (stale && open(goal)) {
+        const n = stillNeeds(goal, putOff[key]).untriedTests ?? 0;
+        if (n > 0) folded.push({ goal, count: n, key });
+      }
+      return { project, goal, left: stillNeeds(goal, putOff[key], stale) };
+    });
+    if (folded.length > 0) {
+      const total = folded.reduce((n, f) => n + f.count, 0);
+      older.count += total;
+      older.projects.push({ project, count: total, goals: folded });
+    }
+    return rows;
+  });
   const failed = new Set(projects.flatMap((p) => (p.failedChecks ?? []).map((f) => `${p.id}/${f.id}`)));
   const needsYou = all
     .filter(({ left }) => left.needs)
@@ -153,6 +190,7 @@ export function homeSections<G extends GoalLike, P extends ProjectLike<G>>(proje
     seriousRisks,
     failedChecks,
     inProgress,
+    older,
     projects: projects.map((p) => ({ ...p, open: p.goals.filter(open).length, finished: p.goals.filter((g) => g.status === "done").length })),
   };
 }

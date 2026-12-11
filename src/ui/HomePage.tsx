@@ -1,7 +1,7 @@
 import { type ProjectLayout, arrange } from "../projectLayout.js";
 import { useState } from "react";
 import { type OverviewView, type SearchView, type WorkspaceEntry, useAllMilestones, useAllStats, useReadiness, useStored } from "./data.js";
-import { NEEDS_BOX_DEFAULT, NEEDS_BOX_KEY, NEEDS_BOX_PX, type NeedsBox, type PutOff, HOME_HIDDEN_KEY, hiddenParts, homeSections, inboxParts, isNeedsBox, needsWhy, projectFacts, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "./home.js";
+import { NEEDS_BOX_DEFAULT, NEEDS_BOX_KEY, NEEDS_BOX_PX, type NeedsBox, type PutOff, HOME_HIDDEN_KEY, hiddenParts, homeSections, inboxParts, isNeedsBox, needsWhy, olderLine, projectFacts, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "./home.js";
 import { TryOneByOne, Walkthrough } from "./TryOneByOne.js";
 import { dashboardLine } from "../untried.js";
 import { Icon, Ring } from "./Icon.js";
@@ -46,6 +46,8 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
   const [walking, setWalking] = useState(false);
   // The projects whose manual tests are unfolded in Inbox.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  // Whether the folded line of manual tests from older projects is open.
+  const [olderOpen, setOlderOpen] = useState(false);
   const toggle = (id: string) => setOpened((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [boxChoice] = useStored<NeedsBox>(NEEDS_BOX_KEY, undefined);
   const needsBox = isNeedsBox(boxChoice) ? boxChoice : NEEDS_BOX_DEFAULT;
@@ -65,7 +67,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
       </div>
     );
   const inWorkspace = only ? overview.filter((p) => p.workspace === only) : overview;
-  const s = homeSections(sortProjects(inWorkspace), putOff);
+  const s = homeSections(sortProjects(inWorkspace), putOff, Date.now());
   const inbox = inboxParts(s);
   // The goals in Inbox with something untried (not the ones put off with "Not now").
   const tryGoals = s.needsYou.filter((x) => x.canPutOff);
@@ -154,6 +156,26 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
                         })}
                       </ul>
                     </div>
+                  )}
+                </div>
+              )}
+              {s.older.count > 0 && (
+                <div className="needs-project needs-older">
+                  <button className="list-row" aria-expanded={olderOpen} onClick={() => setOlderOpen((o) => !o)} title={olderOpen ? "Fold the older projects away" : "Show these projects. Nothing is deleted or marked."}>
+                    <Icon name={olderOpen ? "chevronDown" : "chevronRight"} />
+                    <span className="t sub">{olderLine(s.older)}</span>
+                  </button>
+                  {olderOpen && (
+                    <ul className="list tests-goals">
+                      {s.older.projects.map(({ project, count: n, goals }) => (
+                        <li key={project.id}>
+                          <button className="list-row" onClick={() => onOpen(project.id)} title={`Open ${project.name}`}>
+                            <span className="t">{project.name}</span>
+                            <span className="sub">{n === 1 ? "1 manual test" : `${n} manual tests`}{goals.length > 1 ? ` in ${goals.length} goals` : ""}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
               )}
