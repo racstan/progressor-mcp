@@ -14,6 +14,7 @@ import { ContextPage } from "./ContextPage.js";
 import { WishlistPage } from "./WishlistPage.js";
 import { StatsPage } from "./StatsPage.js";
 import { BoardPage } from "./BoardPage.js";
+import { ImportPlan } from "./ImportPlan.js";
 import { HistoryPage } from "./HistoryPage.js";
 import { HandoffsPage } from "./HandoffsPage.js";
 import { CalendarPage } from "./CalendarPage.js";
@@ -600,6 +601,7 @@ export function App() {
     <Loading size="page" />
   ) : page === "board" && projectId ? (
     <BoardPage heading={heading} goals={goals} working={(g) => goalState(stateOf(g)).state === "working"} onOpenGoal={pickGoal}
+      extra={featureOn(computer?.settings.features, "importPlans") ? <ImportPlan projectId={projectId} toast={toast} /> : undefined}
       options={{ finished: finished ?? "auto", seen: visited ? seen : seenOnFirstVisit(goals), hidden, putOff: putOffHere, sort: finishedSort }} />
   ) : page === "dashboard" && projectId ? (
     <StatsPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} checkup={featureOn(computer?.settings.features, "checkup")} />

@@ -1,0 +1,59 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": 1,
+        "title": "Set up the Express server",
+        "description": "Create the Node.js server with Express and basic routes.",
+        "status": "done",
+        "dependencies": [],
+        "priority": "high",
+        "details": "Use Express 5, add a health route.",
+        "testStrategy": "GET /health answers 200.",
+        "subtasks": []
+      },
+      {
+        "id": 2,
+        "title": "Add user login",
+        "description": "Let people sign in with email and password.",
+        "status": "in-progress",
+        "dependencies": [1],
+        "priority": "high",
+        "details": "Hash passwords with argon2.",
+        "testStrategy": "A wrong password is refused.",
+        "subtasks": [
+          { "id": 1, "title": "Users table", "description": "Create the users table.", "status": "done", "dependencies": [], "details": "" },
+          { "id": 2, "title": "Login form", "description": "The sign-in page.", "status": "pending", "dependencies": [1], "details": "" }
+        ]
+      },
+      {
+        "id": 3,
+        "title": "Old idea: fax support",
+        "description": "Send documents by fax.",
+        "status": "cancelled",
+        "dependencies": [],
+        "priority": "low",
+        "details": "",
+        "testStrategy": "",
+        "subtasks": []
+      }
+    ],
+    "metadata": { "created": "2026-11-01T10:00:00.000Z", "updated": "2026-11-20T10:00:00.000Z", "description": "Tasks for master context" }
+  },
+  "feature-billing": {
+    "tasks": [
+      {
+        "id": 1,
+        "title": "Add Stripe checkout",
+        "description": "Take card payments with Stripe Checkout.",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "details": "",
+        "testStrategy": "",
+        "subtasks": []
+      }
+    ],
+    "metadata": { "created": "2026-11-05T10:00:00.000Z", "updated": "2026-11-05T10:00:00.000Z", "description": "Billing work" }
+  }
+}

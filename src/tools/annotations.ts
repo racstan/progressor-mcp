@@ -44,6 +44,8 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   end_detour: remove,
   plan_history: remove,
   restore_code: remove,
+  // adds goals; a repeat adds nothing (goals already in the plan are skipped)
+  import_plan: set,
   save_decision: remove,
   save_note: remove,
   save_risk: remove,

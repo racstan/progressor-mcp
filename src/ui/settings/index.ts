@@ -40,6 +40,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   insightsSection,
   // Features' sections go here, one line each.
   phoneSection,
+  webhooksSection,
   updatesSection,
   networkSection,
   estimatesSection,

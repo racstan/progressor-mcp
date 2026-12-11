@@ -2,19 +2,21 @@
 // A card shows the goal's title, its tasks done out of all, the task under way and what waits; it
 // opens the goal. Done shows the latest few, with Show all. On a phone the columns sit side by side
 // and scroll sideways one column at a time, with a row of column names to jump between them.
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { BOARD_COLUMNS, type BoardColumn, type BoardGoal, type BoardOptions, COLUMN_HINT, COLUMN_TITLE, DONE_SHOWN, boardColumns, cardWaits, doneList } from "./board.js";
 import { progressWords } from "./home.js";
 
 type Card = BoardGoal & { hotfix?: boolean };
 
-export function BoardPage<G extends Card>({ heading, goals, options, working, onOpenGoal }: {
+export function BoardPage<G extends Card>({ heading, goals, options, working, onOpenGoal, extra }: {
   heading: string;
   goals: G[];
   options: BoardOptions;
   /** Whether an AI is working on the goal right now: its card and its task under way are highlighted and gently animated. */
   working: (g: G) => boolean;
   onOpenGoal: (id: string) => void;
+  /** Shown under the page's heading, such as the Import a plan button. */
+  extra?: ReactNode;
 }) {
   const board = boardColumns(goals, options);
   const [allDone, setAllDone] = useState(false);
@@ -58,6 +60,7 @@ export function BoardPage<G extends Card>({ heading, goals, options, working, on
     <div className="page board-page">
       <h1 className="page-title">{heading}</h1>
       <p className="page-sub">Every goal in this project, by where it stands. Click a card to open the goal.</p>
+      {extra}
       <nav className="board-jump" aria-label="Columns">
         {BOARD_COLUMNS.map((c) => (
           <button key={c} className={`board-jump-btn ${c}`} onClick={() => jump(c)}>

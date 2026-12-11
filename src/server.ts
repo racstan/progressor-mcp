@@ -97,6 +97,7 @@ export const TOOL_EXAMPLES: Record<string, string> = {
   update_context: 'update_context({ text: "What the project is, in a few lines" })',
   plan_history: 'plan_history({ restore: "20261107T101500123Z-1" })',
   restore_code: 'restore_code({ to: "login-page", go: true })',
+  import_plan: 'import_plan({ from: "specs", go: true })',
   handoff: 'handoff({ since: "2026-11-01", title: "Week of 2 November", text: "# Week of 2 November ..." })',
 };
 

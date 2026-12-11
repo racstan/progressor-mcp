@@ -1,0 +1,7 @@
+{
+  "meta": { "projectName": "Todo app", "version": "1.0.0" },
+  "tasks": [
+    { "id": 1, "title": "Create the todo list page", "description": "List todos.", "status": "pending", "dependencies": [], "priority": "high", "details": "", "testStrategy": "", "subtasks": [] },
+    { "id": 2, "title": "Save todos in local storage", "description": "Keep todos between visits.", "status": "pending", "dependencies": [1], "priority": "medium", "details": "", "testStrategy": "", "subtasks": [] }
+  ]
+}

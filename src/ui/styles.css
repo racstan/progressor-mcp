@@ -1094,6 +1094,12 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .phone-actions { display: flex; gap: var(--s2); margin: var(--s2) 0; }
 .webhook { border: 1px solid var(--line); border-radius: var(--r-s); padding: var(--s2) var(--s3); margin: var(--s3) 0; }
 .webhook-add input { flex: 1 1 260px; min-width: 0; }
+.import-open { margin: 0 0 var(--s3); }
+.import-plan { border: var(--heavy); border-radius: var(--r-s); padding: var(--s3); margin: 0 0 var(--s4); max-width: 760px; }
+.import-plan h2 { margin: 0 0 var(--s2); font-size: var(--t-m); }
+.import-plan .picker { flex: 1 1 260px; min-width: 0; }
+.import-goals { margin: var(--s2) 0; padding-left: var(--s4); }
+.import-goals li { margin: 2px 0; }
 
 
 /* ---------- alternatives: alternatives to choose from ---------- */

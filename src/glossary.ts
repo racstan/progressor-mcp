@@ -71,7 +71,7 @@ export const BUTTONS: GlossaryEntry[] = [
   { id: "button:menu", kind: "button", name: "Menu", icon: "menu", text: "On a narrow screen, opens the sidebar with your projects and pages." },
   { id: "button:search", kind: "button", name: "Search", icon: "search", text: "Finds a goal, task or project by any word in it." },
   { id: "button:help", kind: "button", name: "Help", icon: "help", text: "Opens Help: what is new, the walkthrough, what the marks on a task mean, this Glossary, and where to report a problem. A dot on it means a new version has news." },
-  { id: "button:settings", kind: "button", name: "Settings", icon: "settings", text: "Opens a menu of Settings pages: how the page looks, notifications, phone and network, features, usage insights, goals, estimates and cost, checks, manual tests, sync, sharing, history and advanced options." },
+  { id: "button:settings", kind: "button", name: "Settings", icon: "settings", text: "Opens a menu of Settings pages: how the page looks, notifications, webhooks, phone and network, features, usage insights, goals, estimates and cost, checks, manual tests, sync, sharing, history and advanced options." },
   { id: "button:refresh", kind: "button", name: "Refresh", icon: "refresh", text: "Loads the newest version of this page. It appears when Progressor has been updated while the page was open." },
   { id: "button:home", kind: "button", name: "Home", icon: "home", text: "Back to the list of every project, with what each is working on." },
   { id: "button:coffee", kind: "button", name: "Coffee", icon: "coffee", text: "Ways to support Progressor if it helps you. Nothing is locked behind it." },
@@ -123,6 +123,7 @@ export const SETTING_TEXT: Record<string, string> = {
   features: "Switch whole features on or off, or pick Lite, Standard or Full. A feature that is off hides its pages and its AI tools; nothing is deleted.",
   insights: "Off unless you turn it on: an anonymous weekly count of which features you use, shown in full before anything is sent; never project names, paths or text.",
   phone: "Get a message on your phone when your AI needs you or finishes something.",
+  webhooks: "Web addresses that get a signed message when a goal finishes, a Task starts, a question or manual test waits, or CI checks fail, for Slack, n8n, Zapier or your own script. Nothing is sent until you add one.",
   updates: "Whether Progressor tells you when a newer version is out.",
   network: "Open this dashboard on your phone, tablet or another computer on your network, with a pairing code.",
   estimates: "How your AI guesses how long tasks take and learns from how long they really took.",
@@ -183,6 +184,7 @@ export const TOOL_TEXT: Record<string, string> = {
   update_context: "Your AI updates the Project context it reads at the start of each chat.",
   plan_history: "Your AI looks back at earlier versions of the plan, and can undo a change.",
   restore_code: "Your AI takes your code back to how it was when a goal was finished, or forward again, keeping what you have on a side branch first.",
+  import_plan: "Your AI brings in goals and tasks you planned in Spec Kit, Taskmaster or a tasks.md checklist, showing you what it would add first.",
   handoff: "Your AI writes up what was done and what is left for whoever picks the work up.",
 };
 
@@ -233,7 +235,7 @@ export function glossaryEntries(): GlossaryEntry[] {
 /** Settings section names, as the Settings pages show them (the test compares the ids with the real sections). */
 const SETTING_NAMES: Record<string, string> = {
   theme: "Theme", motion: "Motion", "pop-ups": "Pop-ups", "home-page": "Home page", finished: "Finished goals and tasks", tour: "The walkthrough", features: "Features", insights: "Usage insights",
-  phone: "Phone notifications", updates: "New versions", network: "Phone, tablet and other computers", estimates: "Estimates", evidence: "Commits and tests",
+  phone: "Phone notifications", webhooks: "Webhooks", updates: "New versions", network: "Phone, tablet and other computers", estimates: "Estimates", evidence: "Commits and tests",
   dependencies: "Goals that wait", checkup: "Health check", history: "History", release: "Releases", handoffs: "Handoffs", routines: "Goals that come back",
   alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Manual tests", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks",
   "any-folder": "Other projects", sync: "Sync", sharing: "Share with your team", "where-dashboard": "Where the dashboard runs", advanced: "Editor and servers",

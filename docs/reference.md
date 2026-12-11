@@ -76,6 +76,7 @@ The AI calls these; the server's instructions tell it when. For a short list by 
 | `update_context` | Replaces the project's Project context (at most 4000 characters), or clears it with an empty text. With `global: true` and `part` (`"computer"` for About this computer, `"me"` for About me and how I work), that part of the context for everything instead, only when the Developer asks. |
 | `plan_history` | The plan's last changes, newest first (`list`, 10 unless set), or `restore` a change's ID to go back to before it. Going back is itself a change that can be undone. |
 | `restore_code` | Takes the project's code back to a finished goal's restore point (`to`: its ID), or forward again (`to`: a `progressor/before-restore-…` branch). Without `go: true` it only says what would happen; with no `to` it lists the points. |
+| `import_plan` | Adds goals and tasks from Spec Kit (`specs/`), Taskmaster (`.taskmaster/tasks/tasks.json`) or a `tasks.md` checklist (`from`: the file or folder; found by itself when left out). Without `go: true` it only shows what would be added; goals already in the plan are skipped. See [Importing a plan](import.md). |
 | `handoff` | Without `text`: the facts for a handoff of a range (`since` a date or commit, `until` a date, or exactly `commits`; since the last handoff by default). With `text` and `title`: saves the handoff the AI wrote in `.progressor/handoffs/`. |
 
 ### New in this version
