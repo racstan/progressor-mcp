@@ -30,7 +30,7 @@ function Estimates({ ctx }: { ctx: SettingsContext }) {
 
 export const estimatesSection: SettingsSection = {
   id: "estimates",
-  group: "plan",
+  group: "estimates",
   title: "Estimates",
   Component: Estimates,
   reset: (ctx) => ctx.resetComputer("estimates"),

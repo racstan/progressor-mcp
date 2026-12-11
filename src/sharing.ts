@@ -98,7 +98,7 @@ export function noPlanText(root: string): string | undefined {
   return (
     "There is no plan in this project on this computer yet. That's normal for a teammate: whoever set Progressor up keeps their plan " +
     "private unless they share it through git. Nothing is broken. To start your own, plan the first Goal with add_goal (claim: true). " +
-    "If the team wants one shared plan, whoever has it shares it (share_plan, or Settings › Share with your team on the dashboard) " +
+    "If the team wants one shared plan, whoever has it shares it (share_plan, or Settings › Sharing on the dashboard) " +
     "and you git pull."
   );
 }

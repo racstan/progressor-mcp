@@ -22,9 +22,9 @@ Your plan, your code and your project's names and folders stay on your computer.
 | **Phone notifications** | only once you set them up | A short message to your ntfy server (ntfy.sh unless you choose another) when your AI asks something or a Goal is finished. It includes the Goal's title unless you untick that in Settings › Notifications. | Yes |
 | **Plan sync** | only once you connect it | Your plans, pushed with git to *your own* private GitHub repository. | Yes |
 | **Pull requests and CI checks** | while a project uses git | `git` and GitHub's `gh` (or your Gitea's web API) asked about the pull requests and checks for your own commits, with your own login. Nothing new is uploaded. | No: on, switch it off with *Pull requests and CI checks* |
-| **Usage insights** | only once you turn it on, at most once a week | An anonymous count: the Progressor version, the operating system (windows, macos or linux), which AI apps connected, which features are on, and how many Goals and Tasks were finished in the last 7 days. **Never** project names, paths, file names, titles, messages or any other text. Settings › Features › Usage insights shows exactly what would be sent before you turn it on. No destination is set yet in this version, so nothing is sent even when it is on. | Yes |
+| **Usage insights** | only once you turn it on, at most once a week | An anonymous count: the Progressor version, the operating system (windows, macos or linux), which AI apps connected, which features are on, and how many Goals and Tasks were finished in the last 7 days. **Never** project names, paths, file names, titles, messages or any other text. Settings › Usage insights shows exactly what would be sent before you turn it on. No destination is set yet in this version, so nothing is sent even when it is on. | Yes |
 
-The dashboard on your network (Settings › Other devices) sends nothing anywhere, but while it is on, devices on your network that you sign in can open the dashboard.
+The dashboard on your network (Settings › Phone and network) sends nothing anywhere, but while it is on, devices on your network that you sign in can open the dashboard.
 
 ## Does it slow my AI down?
 
@@ -46,7 +46,7 @@ Ask your AI to change it: *"Add a task to send a copy to the customer."* The pla
 
 Your plan is private by default. It is a set of plain markdown files in your project's `.progressor/` folder, on your computer, and nothing is sent anywhere. When Progressor starts a plan, it puts a `.gitignore` in that folder that keeps the whole plan out of git, so it doesn't end up in your project's history or on GitHub.
 
-Sharing it is up to you. Committing the plan keeps the history of how the project was built, and lets everyone working on it (people and AIs, on any computer) see the same plan. To share it, just ask your AI: *"Share the Progressor plan with the team."*, or choose it on the dashboard under Settings › AI & plan › Share with your team. Ask again to make it private. What you write to your AI on the dashboard, its screenshots, cost and the plan's history stay out of git either way. See [Sharing a plan with your team](teams.md).
+Sharing it is up to you. Committing the plan keeps the history of how the project was built, and lets everyone working on it (people and AIs, on any computer) see the same plan. To share it, just ask your AI: *"Share the Progressor plan with the team."*, or choose it on the dashboard under Settings › Sharing. Ask again to make it private. What you write to your AI on the dashboard, its screenshots, cost and the plan's history stay out of git either way. See [Sharing a plan with your team](teams.md).
 
 Projects that had a plan before version 1.0.0 are left as they were.
 

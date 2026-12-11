@@ -1368,7 +1368,7 @@ class Hub {
       return signedIn();
     }
     this.pairGuard.failed(address);
-    return signIn(res, 401, "That code is not right. Check it in Settings > Other devices on the computer that runs Progressor.");
+    return signIn(res, 401, "That code is not right. Check it in Settings > Phone and network on the computer that runs Progressor.");
   }
 
   private guarded(res: ServerResponse, body: () => void): void {

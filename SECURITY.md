@@ -17,11 +17,11 @@ Fixes go into the latest release. Update with `npm install -g progressor-mcp@lat
 
 ## What Progressor does with your data
 
-Progressor runs on your own computer. The plan is kept in your project's `.progressor/` folder, and the dashboard listens on localhost only (inside Docker, on the container's address, which you publish to `127.0.0.1`), unless you turn on **Settings › Other devices** (below). It sends nothing anywhere unless you set up phone notifications through ntfy, which sends only the notification text to the ntfy server you choose.
+Progressor runs on your own computer. The plan is kept in your project's `.progressor/` folder, and the dashboard listens on localhost only (inside Docker, on the container's address, which you publish to `127.0.0.1`), unless you turn on **Settings › Phone and network** (below). It sends nothing anywhere unless you set up phone notifications through ntfy, which sends only the notification text to the ntfy server you choose.
 
 ## The dashboard on your network
 
-**Settings › Other devices › Open this dashboard on my phone, tablet or other computers** is off by default. When you turn it on:
+**Settings › Phone and network › Open this dashboard on my phone, tablet or other computers** is off by default. When you turn it on:
 
 - The dashboard also listens on this computer's network addresses (its Wi-Fi and cable ones, such as `192.168.1.20`), on the same port. Anything on the same network can then reach it, so turn it on only at home or on another network you trust, never on public Wi-Fi.
 - **Every request that comes in on a network address needs a signed-in device**, whatever host name it uses. A device signs in by scanning the QR code shown in Settings on this computer (a link with a 192-bit key) or by typing the 8-character code shown beside it. Signing in gives the device a cookie (`HttpOnly`, `SameSite=Lax`) that lasts a year. Until then it sees only the sign-in page: no plans, no live updates, not even the version.

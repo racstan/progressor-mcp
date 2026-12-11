@@ -1,4 +1,4 @@
-// "Usage insights" on Settings › Features (insights.ts, routes/insights.ts): an anonymous weekly count
+// "Usage insights" on Settings › Usage insights (insights.ts, routes/insights.ts): an anonymous weekly count
 // of which features are used, off until turned on, with exactly what would be sent shown below the switch.
 import { useEffect, useState } from "react";
 import { getJson } from "../data.js";
@@ -68,7 +68,7 @@ function Insights({ ctx }: { ctx: SettingsContext }) {
 
 export const insightsSection: SettingsSection = {
   id: "insights",
-  group: "features",
+  group: "insights",
   title: "Usage insights",
   Component: Insights,
   reset: (ctx) => (ctx.computer === null ? undefined : ctx.resetComputer("insights")),

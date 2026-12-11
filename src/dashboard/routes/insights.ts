@@ -1,4 +1,4 @@
-// Opt-in usage insights (insights.ts) on Settings › Features: the switch's state, where the counts
+// Opt-in usage insights (insights.ts) on Settings › Usage insights: the switch's state, where the counts
 // would go, and exactly what would be sent now.
 //   GET /api/insights   { send, destination, preview, lastSent?, lastSentAt?, nextAt? }
 // The switch itself is saved like any setting (POST /api/settings, section "insights").

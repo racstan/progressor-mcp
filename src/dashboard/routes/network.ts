@@ -1,4 +1,4 @@
-// The dashboard on the Developer's network (network.ts), for Settings > Other devices.
+// The dashboard on the Developer's network (network.ts), for Settings > Phone and network.
 //   GET  /api/network            whether it is on and the addresses to open; on this computer only,
 //                                also the sign-in link, its QR code and the code to type
 //   POST /api/network/new-key    a new code, which signs every device out (this computer only)

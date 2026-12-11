@@ -1,4 +1,4 @@
-// The "Other devices" section of Settings: the dashboard on this computer's network too, so a phone,
+// The "Phone and network" page of Settings: the dashboard on this computer's network too, so a phone,
 // tablet or other computer on the same network can open it (src/dashboard/network.ts). Off until
 // turned on. On this computer it shows the addresses, a QR code that signs a device in, and the code
 // to type; on another device only the addresses.
@@ -90,7 +90,7 @@ function Network({ ctx }: { ctx: SettingsContext }) {
 
 export const networkSection: SettingsSection = {
   id: "network",
-  group: "devices",
+  group: "network",
   title: "Phone, tablet and other computers",
   Component: Network,
   reset: (ctx) => (ctx.computer === null ? undefined : ctx.resetComputer("network")),

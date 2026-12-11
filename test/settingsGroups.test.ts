@@ -27,7 +27,29 @@ describe("one Settings page per group", () => {
   it("has a Features page and an About page after the groups, each with its own address", async () => {
     const { settingsPages, SETTINGS_ABOUT } = await import("../src/ui/settings/groups.js");
     const ids = settingsPages(SETTINGS_SECTIONS).map((p) => p.id);
-    expect(ids).toEqual(["look", "notifications", "devices", "plan", "features", "records", "advanced", SETTINGS_ABOUT.id]);
+    expect(ids).toEqual(["look", "notifications", "network", "features", "insights", "goals", "estimates", "checks", "manual-tests", "sync", "sharing", "history", "advanced", SETTINGS_ABOUT.id]);
     expect(SETTINGS_SECTIONS.find((s) => s.id === "features")!.group).toBe("features");
+  });
+
+  it("gives Sync, Sharing, Manual tests and Usage insights a page each", () => {
+    const pages = groupSections(SETTINGS_SECTIONS);
+    for (const [page, section] of [["sync", "sync"], ["sharing", "sharing"], ["manual-tests", "hand-tests"], ["insights", "insights"]] as const)
+      expect(pages.find((p) => p.id === page)!.sections.map((s) => s.id), page).toEqual([section]);
+  });
+
+  it("keeps every page short enough to scan", () => {
+    for (const p of groupSections(SETTINGS_SECTIONS)) expect(p.sections.length, p.id).toBeLessThanOrEqual(6);
+  });
+});
+
+describe("old Settings page addresses", () => {
+  it("open the page that now holds what they showed", async () => {
+    const { settingsPageFor, isSettingsPage } = await import("../src/ui/settings/groups.js");
+    expect(settingsPageFor("devices")).toBe("network");
+    expect(settingsPageFor("plan")).toBe("goals");
+    expect(settingsPageFor("records")).toBe("history");
+    expect(settingsPageFor("sync")).toBe("sync");
+    expect(settingsPageFor("nonsense")).toBeUndefined();
+    for (const old of ["look", "notifications", "devices", "plan", "features", "records", "advanced", "about"]) expect(isSettingsPage(settingsPageFor(old)!), old).toBe(true);
   });
 });

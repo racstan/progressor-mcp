@@ -51,7 +51,7 @@ function Archive({ ctx }: { ctx: SettingsContext }) {
 
 export const archiveSection: SettingsSection = {
   id: "archive",
-  group: "plan",
+  group: "history",
   title: "Finished goals",
   Component: Archive,
   reset: (ctx) => ctx.resetComputer("archive"),

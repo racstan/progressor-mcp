@@ -54,6 +54,10 @@ _Avoid_: Root, parent folder, monorepo, directory
 The on/off switch for one optional part of Progressor under Settings › Features (its pages, its AI tools, its background work and reminders), with the presets Lite, Standard and Full. Everything outside the core plan (Goals, Tasks, notes, Manual tests, rules) has one; off hides and stops it without deleting anything.
 _Avoid_: Plugin, module, toggle, flag
 
+**Settings page**:
+One of the small pages Settings is split into (Look, Notifications, Phone and network, Features, Usage insights, Goals, Estimates & cost, Checks, Manual tests, Sync, Sharing, History & releases, Advanced, About), each at `#/settings/<page>`. A feature with settings of its own gets a page to itself. Formerly grouped into fewer pages: Other devices (now Phone and network), AI & plan (now Goals, Estimates & cost, Checks, Manual tests, Sync and Sharing) and History & releases; their old addresses still open the right page.
+_Avoid_: Settings group, tab, panel
+
 ### Planning
 
 **Roadmap**:

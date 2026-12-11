@@ -21,7 +21,7 @@ function Checkup({ ctx }: { ctx: SettingsContext }) {
 
 export const checkupSection: SettingsSection = {
   id: "checkup",
-  group: "plan",
+  group: "checks",
   title: "Health check",
   Component: Checkup,
   reset: (ctx) => ctx.resetComputer("checkup"),

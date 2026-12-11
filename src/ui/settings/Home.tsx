@@ -103,7 +103,7 @@ function AnyFolder({ ctx }: { ctx: SettingsContext }) {
 
 export const anyFolderSection: SettingsSection = {
   id: "any-folder",
-  group: "plan",
+  group: "goals",
   title: "Other projects",
   Component: AnyFolder,
   reset: (ctx) => ctx.resetComputer("anyFolder"),
@@ -131,7 +131,7 @@ export const homePageSection: SettingsSection = {
 
 export const checksSection: SettingsSection = {
   id: "ci",
-  group: "plan",
+  group: "checks",
   title: "Pull requests and checks",
   Component: Checks,
   reset: (ctx) => ctx.resetComputer("ci"),

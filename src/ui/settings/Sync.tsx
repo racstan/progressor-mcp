@@ -154,7 +154,7 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
 
 export const syncSection: SettingsSection = {
   id: "sync",
-  group: "plan",
+  group: "sync",
   title: "Sync",
   Component: Sync,
   reset: (ctx) => ctx.resetComputer("sync"),

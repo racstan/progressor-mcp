@@ -71,7 +71,7 @@ export const BUTTONS: GlossaryEntry[] = [
   { id: "button:menu", kind: "button", name: "Menu", icon: "menu", text: "On a narrow screen, opens the sidebar with your projects and pages." },
   { id: "button:search", kind: "button", name: "Search", icon: "search", text: "Finds a goal, task or project by any word in it." },
   { id: "button:help", kind: "button", name: "Help", icon: "help", text: "Opens Help: what is new, the walkthrough, what the marks on a task mean, this Glossary, and where to report a problem. A dot on it means a new version has news." },
-  { id: "button:settings", kind: "button", name: "Settings", icon: "settings", text: "Opens a menu of Settings pages: how the page looks, notifications, other devices, how your AI plans, features, history and advanced options." },
+  { id: "button:settings", kind: "button", name: "Settings", icon: "settings", text: "Opens a menu of Settings pages: how the page looks, notifications, phone and network, features, usage insights, goals, estimates and cost, checks, manual tests, sync, sharing, history and advanced options." },
   { id: "button:refresh", kind: "button", name: "Refresh", icon: "refresh", text: "Loads the newest version of this page. It appears when Progressor has been updated while the page was open." },
   { id: "button:home", kind: "button", name: "Home", icon: "home", text: "Back to the list of every project, with what each is working on." },
   { id: "button:coffee", kind: "button", name: "Coffee", icon: "coffee", text: "Ways to support Progressor if it helps you. Nothing is locked behind it." },

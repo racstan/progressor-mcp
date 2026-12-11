@@ -1671,7 +1671,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 [data-theme="vibrant"] .ms-drift.late { color: var(--you); }
 @media (max-width: 560px) { .ms-cols { grid-template-columns: 1fr; } .ms-col.planned { border-right: none; padding-right: 0; border-bottom: 1px dashed var(--line-strong); padding-bottom: var(--s3); } }
 
-/* Settings > Other devices: the dashboard on the network (settings/Network.tsx) */
+/* Settings > Phone and network: the dashboard on the network (settings/Network.tsx) */
 .network-addresses ul { list-style: none; margin: var(--s1) 0 var(--s2); padding: 0; display: grid; gap: var(--s1); }
 .network-addresses code { font-weight: 700; overflow-wrap: anywhere; padding: 4px var(--s2); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel2); }
 .network-pair { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; margin: var(--s2) 0 var(--s3); }

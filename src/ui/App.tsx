@@ -564,7 +564,7 @@ export function App() {
   ) : page === "glossary" ? (
     <GlossaryPage />
   ) : page === "usage" ? (
-    <UsagePage version={overview} onOpenSettings={() => openSettings("plan")} />
+    <UsagePage version={overview} onOpenSettings={() => openSettings("estimates")} />
   ) : page === "rules" || page === "computer" || page === "me" ? (
     <EverywherePage page={page} />
   ) : error && !projects ? (
@@ -690,7 +690,7 @@ export function App() {
             : "Lost touch with Progressor. It comes back by itself once your AI chat is open again."
           }
           aria-label={connection === "live" ? "Live" : connection === "connecting" ? "Connecting" : "Reconnecting"} />
-        <SyncBadge onOpen={() => openSettings("plan")} />
+        <SyncBadge onOpen={() => openSettings("sync")} />
         <CoffeeButton />
         <button className={`iconbtn menu-btn ${panel === "help" ? "on" : ""}`} aria-haspopup="dialog" aria-expanded={panel === "help"}
           title={unseen ? "Help · What's new in this version" : "Help"} aria-label="Help" onClick={() => openPanel("help")}>

@@ -1,7 +1,7 @@
 // Which page the address shows: `#/goal/<id>` for a goal, or one hash per page. The project is in
 // the address's ?project= part, so each page works on Home and in any project alike.
 
-import { isSettingsPage } from "./settings/groups.js";
+import { settingsPageFor } from "./settings/groups.js";
 export type Page = "goal" | "context" | "talk" | "dashboard" | "wishlist" | "risks" | "milestones" | "readiness" | "backlog" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me" | "statistics" | "stuck" | "usage" | "glossary";
 
 /** The hash of every page other than a goal's. */
@@ -78,7 +78,10 @@ export const settingsHash = (id: string | undefined) => (id ? `${PAGE_HASH.setti
 export function routeFromHash(hash: string): Route {
   hash = newHash(hash) ?? hash;
   const sub = /^#\/settings\/([^/]+)$/.exec(hash);
-  if (sub) return isSettingsPage(sub[1]!) ? { page: "settings", settingsPage: sub[1]! } : { page: "settings" };
+  if (sub) {
+    const settingsPage = settingsPageFor(sub[1]!);
+    return settingsPage ? { page: "settings", settingsPage } : { page: "settings" };
+  }
   const goal = /^#\/goal\/(.+)$/.exec(hash);
   if (goal) return { page: "goal", goal: decodeURIComponent(goal[1]!) };
   for (const [page, h] of Object.entries(PAGE_HASH)) if (h === hash) return { page: page as Page };

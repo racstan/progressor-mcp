@@ -31,7 +31,7 @@ function Claims({ ctx }: { ctx: SettingsContext }) {
 
 export const claimsSection: SettingsSection = {
   id: "claims",
-  group: "plan",
+  group: "goals",
   title: "Goals held by a closed chat",
   Component: Claims,
   reset: (ctx) => ctx.resetComputer("claims"),

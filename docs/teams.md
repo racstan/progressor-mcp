@@ -7,7 +7,7 @@ A Progressor plan is private by default: it lives in your project's `.progressor
 Pick one:
 
 - Ask your AI: *"Share the Progressor plan with the team."* It uses its `share_plan` tool.
-- On the dashboard, open the project, then **Settings › AI & plan › Share with your team** and choose **Share the plan with your team**.
+- On the dashboard, open the project, then **Settings › Sharing** and choose **Share the plan with your team**.
 
 Either way Progressor rewrites `.progressor/.gitignore`: the `*` line goes, and each person's own folders stay listed (see below). Then commit the plan on its own:
 
@@ -42,7 +42,7 @@ If the project's setup is in git (its `.mcp.json` or `.claude/settings.json` sta
 
 ## Two people working at once
 
-Each chat claims the Goal it works on, and a claim records the computer it was made on, so two teammates' AIs don't work on the same Goal. A claim made on someone else's computer counts as let go once its Goal's plan has gone a while without a change (Settings › AI & plan › Goals held by a closed chat). Merge conflicts in plan files are plain markdown: keep both sides' lines.
+Each chat claims the Goal it works on, and a claim records the computer it was made on, so two teammates' AIs don't work on the same Goal. A claim made on someone else's computer counts as let go once its Goal's plan has gone a while without a change (Settings › Goals › Goals held by a closed chat). Merge conflicts in plan files are plain markdown: keep both sides' lines.
 
 ## Sharing and plan sync are different
 

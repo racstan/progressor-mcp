@@ -31,7 +31,7 @@ function Alternatives({ ctx }: { ctx: SettingsContext }) {
 
 export const alternativesSection: SettingsSection = {
   id: "alternatives",
-  group: "plan",
+  group: "goals",
   title: "Alternatives",
   Component: Alternatives,
   reset: (ctx) => ctx.resetComputer("alternatives"),
