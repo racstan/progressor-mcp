@@ -1,9 +1,9 @@
 // What happened between one look at every project and the next, as plain data: the AI asked a
 // question, something is ready to try by hand, a goal finished, a hotfix arrived, alternatives were
-// offered. Pure, with no file or network use, so the page (desktop pop-ups, ui/notify.ts) and the
+// offered, a Task started, CI checks failed. Pure, with no file or network use, so the page (desktop pop-ups, ui/notify.ts) and the
 // dashboard server (phone pushes, ntfy.ts) share one diff.
 
-export type EventKind = "question" | "handTest" | "goalFinished" | "hotfix" | "alternatives";
+export type EventKind = "question" | "handTest" | "goalFinished" | "hotfix" | "alternatives" | "taskStarted" | "checkFailed";
 
 /** One goal as seen at a look: its state and the IDs of what waits on the Developer. */
 export interface LookGoal {
@@ -17,6 +17,10 @@ export interface LookGoal {
   tests?: string[];
   /** Alternatives offered and not yet chosen (their IDs); the alternatives feature fills this in. */
   alternatives?: string[];
+  /** Tasks in progress now (webhooks.ts). */
+  started?: { id: string; title: string }[];
+  /** Whether the goal's latest CI checks failed (ci.ts), when the CI feature is on. */
+  checksFailed?: boolean;
 }
 
 export interface LookProject {
@@ -33,10 +37,15 @@ export interface PlanEvent {
   key: string;
   project: { id: string; name: string };
   goal: { id: string; title: string };
+  /** The Task, for a Task started. */
+  task?: { id: string; title: string };
 }
 
-/** The new happenings between two looks. Nothing on the first look; new projects are not announced. */
-export function eventsBetween(before: Look | undefined, after: Look): PlanEvent[] {
+/**
+ * The new happenings between two looks. Nothing on the first look; new projects are not announced.
+ * `lookedAt` (the time of the look) tells one spell of failing checks from the next in their keys.
+ */
+export function eventsBetween(before: Look | undefined, after: Look, lookedAt = ""): PlanEvent[] {
   if (!before) return [];
   const events: PlanEvent[] = [];
   for (const project of after) {
@@ -55,6 +64,9 @@ export function eventsBetween(before: Look | undefined, after: Look): PlanEvent[
       added("question", goal.questions, old?.questions);
       added("handTest", goal.tests, old?.tests);
       added("alternatives", goal.alternatives, old?.alternatives);
+      for (const task of goal.started ?? [])
+        if (old && !(old.started ?? []).some((t) => t.id === task.id)) events.push({ ...base, kind: "taskStarted", key: `taskStarted/${prefix}/${task.id}`, task });
+      if (old && goal.checksFailed && !old.checksFailed) events.push({ ...base, kind: "checkFailed", key: `checkFailed/${prefix}/${lookedAt}` });
     }
   }
   return events;

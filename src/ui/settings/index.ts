@@ -19,6 +19,7 @@ import { claimsSection } from "./Claims.js";
 import { handTestsSection } from "./HandTests.js";
 import { featuresSection } from "./Features.js";
 import { insightsSection } from "./Insights.js";
+import { webhooksSection } from "./Webhooks.js";
 import { archiveSection } from "./Archive.js";
 import { costSection } from "./Cost.js";
 import { syncSection } from "./Sync.js";

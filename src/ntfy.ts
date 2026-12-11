@@ -20,7 +20,11 @@ export type FetchFn = (url: string, init: { method: string; headers: Record<stri
 export const LEDGER_KEEP = 500;
 
 /** What each kind of event says. Headers must be plain ASCII, so goal titles go in the message only. */
-const WORDS: Record<EventKind, { title: string; text: string; tag: string; priority?: string }> = {
+/** The kinds a phone is told about; a Task started and failed checks go to webhooks only. */
+type PhoneKind = Exclude<EventKind, "taskStarted" | "checkFailed">;
+const isPhoneKind = (kind: EventKind): kind is PhoneKind => kind !== "taskStarted" && kind !== "checkFailed";
+
+const WORDS: Record<PhoneKind, { title: string; text: string; tag: string; priority?: string }> = {
   question: { title: "Progressor has a question", text: "The AI is waiting for your answer.", tag: "question" },
   handTest: { title: "Something is ready to try", text: "There is something for you to try by hand.", tag: "test_tube" },
   goalFinished: { title: "A goal is finished", text: "A goal is finished.", tag: "white_check_mark" },
@@ -37,7 +41,7 @@ export function goalUrl(dashboardUrl: string, projectId: string, goalId: string)
 
 /** The request for one event: where it goes, its headers and its message. */
 export function buildRequest(settings: NtfySettings, event: PlanEvent, dashboardUrl: string) {
-  const words = WORDS[event.kind];
+  const words = WORDS[event.kind as PhoneKind];
   const where = settings.includeTitles ? ` In "${event.goal.title}" (${event.project.name}).` : "";
   const headers: Record<string, string> = { Title: words.title, Tags: words.tag, Click: goalUrl(dashboardUrl, event.project.id, event.goal.id) };
   if (words.priority) headers.Priority = words.priority;
@@ -63,7 +67,7 @@ async function post(request: { url: string; headers: Record<string, string>; bod
 
 /** Sends one event if phone notifications and that kind of event are on. True when it went out; never throws. */
 export async function send(settings: NtfySettings, event: PlanEvent, fetchFn: FetchFn = defaultFetch, dashboardUrl = "http://localhost:4747"): Promise<boolean> {
-  if (!settings.enabled || !settings.topic || !settings.events[event.kind]) return false;
+  if (!settings.enabled || !settings.topic || !isPhoneKind(event.kind) || !settings.events[event.kind]) return false;
   return (await post(buildRequest(settings, event, dashboardUrl), fetchFn)).ok;
 }
 
@@ -111,12 +115,17 @@ export async function sendNew(settingsFile: string, settings: NtfySettings, even
   return sent;
 }
 
-/** One project as seen now: its goals and the IDs of open questions, alternatives and manual tests. A plan that cannot be read shows without them. */
-export function lookAtProject(project: Project, id: string, name: string): LookProject {
+/**
+ * One project as seen now: its goals, the IDs of open questions, alternatives and manual tests, the
+ * Tasks in progress, and (from `failed`, the goals whose CI checks failed) whether checks failed. A plan
+ * that cannot be read shows without them.
+ */
+export function lookAtProject(project: Project, id: string, name: string, failed: ReadonlySet<string> = new Set()): LookProject {
   const goals = project.roadmap().goals.map((g) => {
     let questions: string[] = [];
     let tests: string[] = [];
     let alternatives: string[] = [];
+    let started: { id: string; title: string }[] = [];
     try {
       // the goal's title is at hand: a goal with no talk yet costs no second read of the roadmap
       const asked = project.talk(g.id, g.title).questions;
@@ -124,11 +133,13 @@ export function lookAtProject(project: Project, id: string, name: string): LookP
       questions = asked.filter((q) => q.state === "open" && q.alternatives.length === 0).map(key);
       // Alternatives offered and not picked by the Developer, even once the AI has gone ahead with its own.
       alternatives = asked.filter((q) => q.alternatives.length > 0 && (q.state === "open" || q.chosenBy === "AI")).map(key);
-      tests = project.plan(g.id).handTests.filter((h) => h.result === "pending").map((h) => h.id ?? h.ref ?? h.text);
+      const plan = project.plan(g.id);
+      tests = plan.handTests.filter((h) => h.result === "pending").map((h) => h.id ?? h.ref ?? h.text);
+      started = plan.tasks.flatMap((t) => (t.status === "in progress" && t.id ? [{ id: t.id, title: t.title }] : []));
     } catch {
       // keep the goal, without what waits on the Developer
     }
-    return { id: g.id, title: g.title, status: g.status, ...(g.hotfix ? { hotfix: true } : {}), questions, tests, alternatives };
+    return { id: g.id, title: g.title, status: g.status, ...(g.hotfix ? { hotfix: true } : {}), questions, tests, alternatives, started, ...(failed.has(g.id) ? { checksFailed: true } : {}) };
   });
   return { id, name, goals };
 }

@@ -42,6 +42,7 @@ import { failedCheckLines, refreshProjectCi } from "./routes/ci.js";
 import type { CiDeps } from "../ci.js";
 import { type FetchFn, lookAtProject, sendNew } from "../ntfy.js";
 import { type Look, eventsBetween } from "../events.js";
+import { sendWebhooks } from "../webhooks.js";
 import { readSettings, settingsFileFor, writeSettings } from "../settings.js";
 import { forDeveloper, summarizeUntried } from "../untried.js";
 import { globalFileFor, readGlobal } from "../globalRules.js";
@@ -677,7 +678,9 @@ class Hub {
         this.lookStale.delete(e.id);
         const project = this.projects.get(e.id)?.project;
         try {
-          return project ? [lookAtProject(project, e.id, e.name)] : [];
+          if (!project) return [];
+          const failed = new Set(failedCheckLines(project, this.registryFile, this.settingsFile).map((g) => g.id));
+          return [lookAtProject(project, e.id, e.name, failed)];
         } catch {
           return []; // a roadmap that cannot be read leaves the project out of this look
         }
@@ -687,7 +690,7 @@ class Hub {
     }
   }
 
-  /** Phone notifications: only this hub sends them, a moment after the plan files settle, each once (ntfy.ts). */
+  /** Phone notifications and webhooks: only this hub sends them, a moment after the plan files settle, each once (ntfy.ts, webhooks.ts). */
   private pushSoon(): void {
     clearTimeout(this.lookTimer);
     this.lookTimer = setTimeout(() => {
@@ -695,11 +698,13 @@ class Hub {
       const after = this.lookNow();
       if (!after) return;
       this.look = after;
-      const settings = readSettings(this.settingsFile).ntfy;
-      if (!settings.enabled) return;
+      const { ntfy, webhooks } = readSettings(this.settingsFile);
+      if (!ntfy.enabled && !(webhooks.enabled && webhooks.hooks.length > 0)) return;
+      const events = eventsBetween(before, after, new Date().toISOString().slice(0, 16));
       // On the network, the link in a notification opens the dashboard on the phone itself.
       const host = this.networkAddresses[0] ?? "localhost";
-      void sendNew(this.settingsFile, settings, eventsBetween(before, after), `http://${host}:${this.port}`, this.ntfyFetch).catch(() => undefined);
+      if (ntfy.enabled) void sendNew(this.settingsFile, ntfy, events, `http://${host}:${this.port}`, this.ntfyFetch).catch(() => undefined);
+      void sendWebhooks(this.settingsFile, webhooks, events, `http://${host}:${this.port}`).catch(() => undefined);
     }, 400);
     this.lookTimer.unref();
   }
@@ -1322,7 +1327,12 @@ class Hub {
         // new CI results, or settings that change what Home shows: worked out again (cachedFor)
         if (event === "settings") this.answers.clear();
         const ci = event === "ci" ? (data as { project?: unknown } | undefined)?.project : undefined;
-        if (typeof ci === "string") this.planVersion.set(ci, (this.planVersion.get(ci) ?? 0) + 1);
+        if (typeof ci === "string") {
+          this.planVersion.set(ci, (this.planVersion.get(ci) ?? 0) + 1);
+          // new check results may be a failure to tell webhooks about
+          this.lookStale.add(ci);
+          this.pushSoon();
+        }
       },
       networkUrls: () => this.networkAddresses.map((a) => `http://${a}:${this.port}/`),
       refresh: () => void this.sync(),

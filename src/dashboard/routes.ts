@@ -36,6 +36,7 @@ import { syncRoutes } from "./routes/sync.js";
 import { backlogRoutes } from "./routes/backlog.js";
 import { networkRoutes } from "./routes/network.js";
 import { restoreRoutes } from "./routes/restore.js";
+import { webhookRoutes } from "./routes/webhooks.js";
 import type { CiDeps } from "../ci.js";
 
 /** What the hub gives every feature route. */
@@ -100,6 +101,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...layoutRoutes,
   ...updateRoutes,
   ...insightsRoutes,
+  ...webhookRoutes,
   ...syncRoutes,
   ...networkRoutes,
   ...sessionRoutes,

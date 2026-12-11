@@ -23,6 +23,7 @@ import { keepBrokenCopy } from "./brokenCopy.js";
 import { withLock } from "./lock.js";
 import { FEATURES, FEATURE_IDS, type FeatureId } from "./features.js";
 import { INSIGHTS_DESTINATION, isDestination } from "./insights.js";
+import { MAX_HOOKS, WEBHOOK_EVENTS, isWebhookUrl } from "./webhooks.js";
 
 const flag = z.boolean();
 const count = z.number().int().min(1);
@@ -71,6 +72,21 @@ const SCHEMA = {
   anyFolder: z.object({ enabled: flag }),
   // Opt-in usage insights (insights.ts): send is off unless turned on; nothing is sent while destination is empty.
   insights: z.object({ send: flag, destination: z.string().refine(isDestination) }),
+  // Webhooks (webhooks.ts): the addresses events are posted to, each with its secret and events. Nothing
+  // is sent while hooks is empty; enabled reads as false while the Webhooks feature is switched off.
+  webhooks: z.object({
+    enabled: flag,
+    hooks: z
+      .array(
+        z.object({
+          id: z.string().regex(/^[0-9a-f]{8}$/),
+          url: z.string().refine(isWebhookUrl, "A webhook address starts with https:// or http://"),
+          secret: z.string().regex(/^[0-9a-f]{48}$/),
+          events: z.object(Object.fromEntries(WEBHOOK_EVENTS.map((e) => [e, flag])) as Record<(typeof WEBHOOK_EVENTS)[number], z.ZodBoolean>),
+        }),
+      )
+      .max(MAX_HOOKS),
+  }),
   // Which features are on (features.ts); one off leaves out its AI tools and hides its dashboard pages.
   features: z.object(Object.fromEntries(FEATURE_IDS.map((id) => [id, flag])) as Record<FeatureId, z.ZodBoolean>),
 };
@@ -106,6 +122,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   network: { enabled: false, key: "" },
   anyFolder: { enabled: true },
   insights: { send: false, destination: INSIGHTS_DESTINATION },
+  webhooks: { enabled: true, hooks: [] },
   features: Object.fromEntries(FEATURE_IDS.map((id) => [id, true])) as Record<FeatureId, boolean>,
 };
 
@@ -363,5 +380,7 @@ export function maskSecrets(settings: Settings): { settings: Settings; secretsSe
     if (typeof group[key] === "string" && group[key]) secretsSet.push(`${section}.${key}`);
     group[key] = "";
   }
+  // each webhook's signing secret is shown only on Settings › Webhooks (dashboard/routes/webhooks.ts)
+  for (const hook of shown.webhooks.hooks) hook.secret = "";
   return { settings: shown, secretsSet };
 }
