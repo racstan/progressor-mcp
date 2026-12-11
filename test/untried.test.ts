@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageWords, dashboardLine, oncePerDay, reminderLine, summarizeUntried, thingsWords } from "../src/untried.js";
+import { ageWords, dashboardLine, oncePerDay, reminderLine, summarizeUntried, thingsWords, forDeveloper } from "../src/untried.js";
 
 const NOW = new Date("2026-11-17T12:00:00.000Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000 - 3_600_000).toISOString();
@@ -54,5 +54,21 @@ describe("oncePerDay", () => {
     const once = oncePerDay(() => NOW);
     expect(once(undefined)).toBeUndefined();
     expect(once("x")).toBe("x");
+  });
+});
+
+describe("which manual tests wait on the Developer", () => {
+  const at = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+  const tests = [
+    { goal: "g", id: "h1", text: "new", at: at(1) },
+    { goal: "g", id: "h2", text: "old", at: at(5) },
+    { goal: "g", id: "h3", text: "phone", at: at(0), needsDeveloper: true },
+    { goal: "g", id: "h4", text: "no date" },
+  ];
+  it("leaves out the ones the AI can still try, until they are older than the auto-try days", () => {
+    expect(forDeveloper(tests, { autoTry: true, afterDays: 3 }, NOW).map((t) => t.id)).toEqual(["h2", "h3", "h4"]);
+  });
+  it("shows them all when the AI does not try them", () => {
+    expect(forDeveloper(tests, { autoTry: false, afterDays: 3 }, NOW).map((t) => t.id)).toEqual(["h1", "h2", "h3", "h4"]);
   });
 });

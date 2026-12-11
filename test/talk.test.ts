@@ -412,6 +412,19 @@ describe("what the dashboard says a goal needs", () => {
   });
 });
 
+describe("manual tests the AI can still try", () => {
+  it("stay out of what the dashboard says a goal needs until they are older than the auto-try days; ones needing the Developer always count", () => {
+    const summary = (autoTry: boolean) => dashboardApi(page, undefined, undefined, undefined, undefined, () => ({ autoTry, afterDays: 3 })).roadmap().goals.find((x) => x.id === "dark-mode")!;
+    agent.addHandTest("Try the switch");
+    agent.addHandTest("Try it on a phone");
+    agent.setHandTestNeedsDeveloper("dark-mode", "h2", true);
+    expect(summary(true)).toMatchObject({ waitingOnYou: true, untriedTests: 1 });
+    expect(summary(false)).toMatchObject({ untriedTests: 2 });
+    later(4 * 24 * 60);
+    expect(summary(true)).toMatchObject({ untriedTests: 2 });
+  });
+});
+
 describe("alternatives to choose from", () => {
   const layouts = [
     { title: "Cards", about: "Big tiles with a picture each" },

@@ -585,6 +585,11 @@ pre { font: var(--t-s)/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; b
 
 /* "Not now" beside a row on the home page */
 .list > li.with-action { display: flex; align-items: center; }
+.tests-fold > .with-action { display: flex; align-items: center; }
+.tests-fold > .with-action .list-row { flex: 1; min-width: 0; }
+.tests-fold > .with-action .put-off { flex: none; padding: 0 var(--s4); color: var(--muted); }
+.tests-fold > .with-action .put-off:hover { color: var(--ink); }
+.tests-goals { margin-left: var(--s5, 24px); border-left: 1px solid var(--line); }
 .list > li.with-action .list-row { flex: 1; min-width: 0; }
 .list > li.with-action .put-off { flex: none; padding: 0 var(--s4); color: var(--muted); opacity: 0; transition: opacity .15s var(--ease); }
 /* "Not now" shows on the row being pointed at or moved to, and always on touch screens. */
@@ -1862,6 +1867,6 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 }
 
 /* Light and Vibrant use pure white behind everything, so hover and "selected" show as an outline, not a grey fill. */
-:root:not([data-theme="dark"]) :is(.btn.ghost, .iconbtn, .brand, .crumb .project-btn, .sync-badge, .side-link, .side-remove, .settings-menu button, .card):is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px var(--line-strong); }
+:root:not([data-theme="dark"]) :is(.btn.ghost, .iconbtn, .brand, .crumb .project-btn, .sync-badge, .side-link, .side-remove, .settings-menu button, .card, button.list-row):is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px var(--line-strong); }
 :root:not([data-theme="dark"]) :is(.side-link[aria-current="true"], .search-results .hit[aria-selected="true"]) { box-shadow: inset 3px 0 0 var(--ink); }
 :root[data-theme="vibrant"] :is(.side-link[aria-current="true"], .search-results .hit[aria-selected="true"]) { box-shadow: inset 3px 0 0 var(--accent); }

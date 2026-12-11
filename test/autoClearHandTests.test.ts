@@ -1,7 +1,7 @@
 // The AI clears waiting hand tests by itself: a Settings switch and a number of days (settings.ts
 // "handTests"), the overdue list in get_status and the per-message reminder (untried.ts, hooks.ts), and
 // hand tests marked as needing the Developer, which are never handed to the AI.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -177,6 +177,17 @@ describe("the AI is told", () => {
     expect(hook()).toContain("login/h1");
     writeSettings(settingsFile, "handTests", { autoTry: false });
     expect(runHook({ event: "prompt", input: JSON.stringify({ cwd: root, session_id: "chat-2" }), env: { PROGRESSOR_REGISTRY: registryFile }, now: () => NOW, canRun: () => true })).not.toContain("login/h1");
+  });
+
+  it("in a project set up before the feature: settings with no manual-test section, a test with no date", async () => {
+    writeFileSync(settingsFile, JSON.stringify({ archive: { enabled: true, afterDays: 30 } }));
+    const planPath = join(root, ".progressor", "goals", "login.md");
+    const text = readFileSync(planPath, "utf8");
+    const undated = text.replace(/(Open the login page in the browser pane[^\n]*\n(?:  - (?!added)[^\n]*\n)*)  - added: [^\n]*\n/, "$1");
+    expect(undated).not.toBe(text);
+    writeFileSync(planPath, undated);
+    expect((await call("get_status")).text).toContain('login/h1 "Open the login page in the browser pane"');
+    expect(runHook({ event: "prompt", input: JSON.stringify({ cwd: root, session_id: "chat-3" }), env: { PROGRESSOR_REGISTRY: registryFile }, now: () => NOW, canRun: () => true })).toContain("login/h1");
   });
 
   it("promptReminder adds the overdue line even when no goal is being worked on", () => {

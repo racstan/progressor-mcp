@@ -105,3 +105,14 @@ export function overdueLine(overdue: readonly WaitingTest[], afterDays: number, 
     "One that truly needs the Developer (their real accounts, another computer, a phone) gets needs_developer: true instead and is left to them."
   );
 }
+
+/**
+ * The waiting manual tests that show in the Developer's Inbox, in their order: those marked as needing
+ * the Developer, and, while the AI tries tests itself (Settings' auto-try), only those it has left for
+ * more than `afterDays`; with auto-try off, every one.
+ */
+export function forDeveloper<T extends WaitingTest>(tests: readonly T[], handTests: { autoTry: boolean; afterDays: number }, now: Date): T[] {
+  if (!handTests.autoTry) return [...tests];
+  const overdue = new Set(overdueForAI(tests, handTests.afterDays, now));
+  return tests.filter((t) => t.needsDeveloper || overdue.has(t));
+}

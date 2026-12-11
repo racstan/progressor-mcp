@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHECKS_WHY, RISK_WHY, NEEDS_BOX_DEFAULT, NEEDS_BOX_PX, homeSections, isNeedsBox, needsByProject, projectInitials, sidebarFacts, HOME_PARTS, hiddenParts, showPart, needsWords, progressWords, projectFacts, sidebarSections, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "../src/ui/home.js";
+import { CHECKS_WHY, RISK_WHY, inboxParts, NEEDS_BOX_DEFAULT, NEEDS_BOX_PX, homeSections, isNeedsBox, projectInitials, sidebarFacts, HOME_PARTS, hiddenParts, showPart, needsWords, progressWords, projectFacts, sidebarSections, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "../src/ui/home.js";
 
 const g = (id: string, status: string, extra: Partial<{ oldestUntried: string; done: number; total: number; waitingOnYou: boolean; openQuestions: number; untriedTests: number; waitingSteps: number; updatedAt: number }> = {}) => ({
   id,
@@ -59,7 +59,7 @@ describe("the home page", () => {
   });
 
   it("counts it all for the line at the top", () => {
-    expect(homeSections(overview).summary).toBe("2 goals need you · 1 in progress · 3 projects");
+    expect(homeSections(overview).summary).toBe("1 question for you · 2 manual tests · 1 in progress · 3 projects");
     expect(homeSections([]).summary).toBe("No projects yet");
   });
 
@@ -88,7 +88,7 @@ describe("serious risks in Inbox", () => {
   });
 
   it("counts them in the line at the top", () => {
-    expect(homeSections(projects).summary).toBe("1 goal needs you · 2 serious risks · 3 projects");
+    expect(homeSections(projects).summary).toBe("1 question for you · 2 serious risks · 3 projects");
     expect(homeSections([{ ...projects[0]!, seriousRisks: [risk("r1")] }]).summary).toBe("1 serious risk · 1 project");
   });
 
@@ -112,7 +112,7 @@ describe("goals whose checks failed in Inbox", () => {
   });
 
   it("counts them in the line at the top", () => {
-    expect(homeSections(projects).summary).toBe("1 goal needs you · 1 goal with failed checks · 1 in progress · 2 projects");
+    expect(homeSections(projects).summary).toBe("1 question for you · 2 goals with failed checks · 1 in progress · 2 projects");
   });
 
   it("works for an older server that sends none", () => {
@@ -177,30 +177,7 @@ describe("the sidebar", () => {
   });
 });
 
-describe("Inbox, by project", () => {
-  const p = (id: string, goals: ReturnType<typeof g>[], extra: Record<string, unknown> = {}) => ({ id, name: id.toUpperCase(), root: `/${id}`, goals, ...extra });
-
-  it("puts each project's goals, failed checks and serious risks together, projects in their order, with a count", () => {
-    const projects = [
-      p("one", [g("a", "active", { waitingOnYou: true, untriedTests: 1 }), g("b", "active", { waitingOnYou: true, openQuestions: 1 })], { seriousRisks: [{ id: "r1", title: "Leak" }] }),
-      p("two", [g("c", "active"), g("d", "testing", { waitingOnYou: true, untriedTests: 2 })], { failedChecks: [{ id: "c", title: "C" }] }),
-      p("three", [g("e", "active")]),
-    ];
-    const groups = needsByProject(homeSections(projects));
-    expect(groups.map((x) => [x.project.id, x.count])).toEqual([
-      ["one", 3],
-      ["two", 2],
-    ]);
-    expect(groups[0]!.items.map((i) => [i.kind, i.title])).toEqual([
-      ["goal", "A"],
-      ["goal", "B"],
-      ["risk", "Leak"],
-    ]);
-    expect(groups[1]!.items.map((i) => [i.kind, i.title])).toEqual([
-      ["goal", "D"],
-      ["checks", "C"],
-    ]);
-  });
+describe("Inbox box", () => {
 
   it("sits in a box of a fixed height, medium unless chosen, that scrolls inside", () => {
     expect(NEEDS_BOX_DEFAULT).toBe("medium");
@@ -209,6 +186,47 @@ describe("Inbox, by project", () => {
     expect(isNeedsBox("tall")).toBe(true);
     expect(isNeedsBox("huge")).toBe(false);
     expect(isNeedsBox(undefined)).toBe(false);
+  });
+});
+
+describe("a calm Inbox: what needs you first, manual tests folded by project", () => {
+  const p = (id: string, goals: ReturnType<typeof g>[], extra: Record<string, unknown> = {}) => ({ id, name: id.toUpperCase(), root: `/${id}`, goals, ...extra });
+  const projects = [
+    p("bindery", [g("t1", "testing", { waitingOnYou: true, untriedTests: 50 }), g("t2", "paused", { waitingOnYou: true, untriedTests: 36 })]),
+    p("shop", [g("pay", "active", { waitingOnYou: true, openQuestions: 1, untriedTests: 2 }), g("cart", "active"), g("ship", "active", { waitingOnYou: true, waitingSteps: 2 })], { failedChecks: [{ id: "cart", title: "CART" }] }),
+    p("blog", [g("post", "paused")], { seriousRisks: [{ id: "r1", title: "Leak" }] }),
+  ];
+
+  it("lists questions, tasks to check, failed checks and serious risks first, without the manual tests", () => {
+    const { urgent } = inboxParts(homeSections(projects));
+    expect(urgent.map((x) => [x.project.id, x.items.map((i) => [i.kind, i.id, i.why])])).toEqual([
+      ["shop", [["goal", "pay", "A question for you"], ["goal", "ship", "2 tasks to check"], ["checks", "cart", CHECKS_WHY]]],
+      ["blog", [["risk", "r1", RISK_WHY]]],
+    ]);
+  });
+
+  it("folds manual tests into one line per project, the goals inside", () => {
+    const { tests } = inboxParts(homeSections(projects));
+    expect(tests.map((x) => [x.project.id, x.count, x.goals.map((y) => [y.goal.id, y.count, y.key])])).toEqual([
+      ["bindery", 86, [["t1", 50, "bindery/t1"], ["t2", 36, "bindery/t2"]]],
+      ["shop", 2, [["pay", 2, "shop/pay"]]],
+    ]);
+  });
+
+  it("leaves out tests put off with Not now", () => {
+    const { tests } = inboxParts(homeSections(projects, { "bindery/t1": 50, "bindery/t2": 36 }));
+    expect(tests.map((x) => x.project.id)).toEqual(["shop"]);
+  });
+
+  it("counts only what needs you in the line at the top, tests by number, not goals", () => {
+    expect(homeSections(projects).summary).toBe("1 question for you · 2 tasks to check · 1 goal with failed checks · 1 serious risk · 88 manual tests in 2 projects · 3 projects");
+    expect(homeSections([projects[0]!]).summary).toBe("86 manual tests · 1 project");
+  });
+
+  it("still names a goal an older server says waits on you without saying why", () => {
+    const old = [p("old", [{ ...g("x", "active"), waitingOnYou: true, untriedTests: undefined as unknown as number }])];
+    expect(inboxParts(homeSections(old)).urgent[0]!.items.map((i) => [i.id, i.why])).toEqual([["x", "Waiting on you"]]);
+    expect(homeSections(old).summary).toBe("1 goal waits on you · 1 project");
   });
 });
 
@@ -256,6 +274,11 @@ describe("a project in the sidebar", () => {
     expect(facts.get("p")).toEqual({ needs: 1, working: true });
     expect(facts.get("q")).toEqual({ needs: 1, working: false });
     expect(facts.get("z")).toEqual({ needs: 0, working: false });
+  });
+
+  it("counts a project's manual tests as one line, as Inbox folds them", () => {
+    const projects = [{ id: "b", name: "B", root: "/b", goals: [g("x", "testing", { waitingOnYou: true, untriedTests: 50 }), g("y", "testing", { waitingOnYou: true, untriedTests: 36 }), g("q", "active", { waitingOnYou: true, openQuestions: 1, untriedTests: 1 })] }];
+    expect(sidebarFacts(projects, homeSections(projects)).get("b")).toEqual({ needs: 2, working: true });
   });
 });
 

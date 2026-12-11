@@ -43,7 +43,7 @@ import type { CiDeps } from "../ci.js";
 import { type FetchFn, lookAtProject, sendNew } from "../ntfy.js";
 import { type Look, eventsBetween } from "../events.js";
 import { readSettings, settingsFileFor, writeSettings } from "../settings.js";
-import { summarizeUntried } from "../untried.js";
+import { forDeveloper, summarizeUntried } from "../untried.js";
 import { globalFileFor, readGlobal } from "../globalRules.js";
 import type { GoalLookup } from "../dependencies.js";
 import { POLL_MS, type ProjectWatch, opensProject, watchLive, watchProject } from "./watch.js";
@@ -160,10 +160,12 @@ export function dashboardApi(
   estimates: () => EstimateSettings = () => ({ learn: false, window: 20 }),
   lookup?: GoalLookup,
   prices?: () => Prices,
+  /** Settings' auto-try: tests the AI can still try stay off what a goal needs from the Developer. */
+  handTestSettings: () => { autoTry: boolean; afterDays: number } = () => ({ autoTry: false, afterDays: 3 }),
 ) {
   const roadmapFile = `${PROGRESSOR_DIR}/${ROADMAP_FILE}`;
   // `roadmap` is passed in when the caller already read it, so a list of goals reads it once, not once per goal.
-  const goalSummary = (goalId: string, roadmap: Roadmap = project.roadmap()) => {
+  const goalSummary = (goalId: string, roadmap: Roadmap = project.roadmap(), tests = handTestSettings()) => {
     const goal = roadmap.goal(goalId);
     if (!goal) return undefined;
     let done = 0;
@@ -197,7 +199,12 @@ export function dashboardApi(
         .filter((t) => t.status === "waiting on you" && t.waitingSince)
         .map((t) => t.waitingSince!.at)
         .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
-      const untried = plan.handTests.filter((h) => h.result === "pending");
+      // Only the ones waiting on the Developer: those needing them, and those the AI has left too long.
+      const untried = forDeveloper(
+        plan.handTests.filter((h) => h.result === "pending").map((h) => ({ ...h, goal: goalId, id: h.id ?? "", at: h.added?.at })),
+        tests,
+        project.now(),
+      );
       untriedTests = untried.length;
       oldestUntried = summarizeUntried(untried.map((h) => ({ goal: goalId, at: h.added?.at }))).oldestAt;
       openQuestions = project.openQuestions(goalId);
@@ -230,10 +237,12 @@ export function dashboardApi(
     /** Only the goals' summaries, for the overview of every project: none of the rest of the roadmap view. */
     goals: () => {
       const roadmap = project.roadmap();
-      return roadmap.goals.map((g) => goalSummary(g.id, roadmap)!);
+      const tests = handTestSettings();
+      return roadmap.goals.map((g) => goalSummary(g.id, roadmap, tests)!);
     },
     roadmap: () => {
       const roadmap = project.roadmap();
+      const tests = handTestSettings();
       const projectTalkMessages = (): Message[] => {
         try {
           return project.talk(PROJECT_TALK).messages;
@@ -244,7 +253,7 @@ export function dashboardApi(
       return {
         root: project.root,
         file: roadmapFile,
-        goals: roadmap.goals.map((g) => goalSummary(g.id, roadmap)!),
+        goals: roadmap.goals.map((g) => goalSummary(g.id, roadmap, tests)!),
         sessions: roadmap.goals
           .filter((g) => g.claim && g.status === "active")
           .map((g) => {
@@ -755,7 +764,7 @@ class Hub {
           onGiveUp: () => this.send("projects", this.listed(this.entries)),
         });
         this.projects.set(entry.id, {
-          api: dashboardApi(project, (pid) => sessionOfProcess(this.serversDir, pid), () => readSettings(this.settingsFile, project.root).estimates, this.goalLookup, () => costPrices(project, this.settingsFile)),
+          api: dashboardApi(project, (pid) => sessionOfProcess(this.serversDir, pid), () => readSettings(this.settingsFile, project.root).estimates, this.goalLookup, () => costPrices(project, this.settingsFile), () => readSettings(this.settingsFile, project.root).handTests),
           project,
           watch,
         });

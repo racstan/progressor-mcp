@@ -111,6 +111,8 @@ export function homeSections<G extends GoalLike, P extends ProjectLike<G>>(proje
       goal,
       why: [needsWords(left) || "Waiting on you", failed.has(`${project.id}/${goal.id}`) ? CHECKS_WHY : ""].filter(Boolean).join(" · "),
       canPutOff: (left.untriedTests ?? 0) > 0,
+      left,
+      failed: failed.has(`${project.id}/${goal.id}`),
     }));
   // A goal already in Inbox for something else says it there instead.
   const failedChecks = all
@@ -121,13 +123,25 @@ export function homeSections<G extends GoalLike, P extends ProjectLike<G>>(proje
     .filter(({ project, goal, left }) => goal.status === "active" && !left.needs && !failed.has(`${project.id}/${goal.id}`))
     .map(({ project, goal }) => ({ project, goal }))
     .sort(newestFirst);
+  // The line at the top counts what needs the person: questions, tasks to check, failed checks, risks,
+  // then the manual tests themselves (not the goals they are in).
+  const sum = (f: (x: (typeof needsYou)[number]) => number) => needsYou.reduce((n, x) => n + f(x), 0);
+  const questions = sum((x) => x.left.openQuestions ?? 0);
+  const toCheck = sum((x) => x.left.waitingSteps ?? 0);
+  const tests = sum((x) => x.left.untriedTests ?? 0);
+  const testProjects = new Set(needsYou.filter((x) => (x.left.untriedTests ?? 0) > 0).map((x) => x.project.id)).size;
+  const unexplained = needsYou.filter((x) => !x.left.openQuestions && !x.left.waitingSteps && !x.left.untriedTests).length;
+  const checksFailed = failedChecks.length + needsYou.filter((x) => x.failed).length;
   const summary =
     projects.length === 0
       ? "No projects yet"
       : [
-          needsYou.length > 0 ? count(needsYou.length, "goal needs you", "goals need you") : "",
+          questions > 0 ? count(questions, "question for you", "questions for you") : "",
+          toCheck > 0 ? count(toCheck, "task to check", "tasks to check") : "",
+          unexplained > 0 ? count(unexplained, "goal waits on you", "goals wait on you") : "",
+          checksFailed > 0 ? count(checksFailed, "goal with failed checks", "goals with failed checks") : "",
           seriousRisks.length > 0 ? count(seriousRisks.length, "serious risk", "serious risks") : "",
-          failedChecks.length > 0 ? count(failedChecks.length, "goal with failed checks", "goals with failed checks") : "",
+          tests > 0 ? `${count(tests, "manual test", "manual tests")}${testProjects > 1 ? ` in ${testProjects} projects` : ""}` : "",
           inProgress.length > 0 ? `${inProgress.length} in progress` : "",
           count(projects.length, "project", "projects"),
         ]
@@ -174,25 +188,43 @@ export interface NeedsItem {
   canPutOff?: boolean;
 }
 
-/** Inbox grouped by project, in the projects' order, each with how many things wait; projects with none are left out. */
-export function needsByProject<P extends { id: string; name: string }>(s: {
-  needsYou: { project: P; goal: GoalLike; why: string; canPutOff: boolean }[];
+/**
+ * Home's Inbox, calm: first what truly needs the person (questions, tasks to check, failed checks and
+ * serious risks), by project; then the manual tests folded into one line per project, which opens to
+ * show its goals. Both in the projects' order.
+ */
+export function inboxParts<P extends { id: string; name: string }>(s: {
+  needsYou: { project: P; goal: GoalLike; left: Needs; failed: boolean }[];
   failedChecks: { project: P; goal: GoalLike }[];
   seriousRisks: { project: P; risk: RiskLine }[];
-}): { project: P; count: number; items: NeedsItem[] }[] {
-  const groups = new Map<string, { project: P; items: NeedsItem[] }>();
+}): {
+  urgent: { project: P; items: NeedsItem[] }[];
+  tests: { project: P; count: number; goals: { goal: GoalLike; count: number; key: string }[] }[];
+} {
+  const urgent = new Map<string, { project: P; items: NeedsItem[] }>();
   const into = (project: P, item: NeedsItem) => {
-    const g = groups.get(project.id) ?? { project, items: [] };
+    const g = urgent.get(project.id) ?? { project, items: [] };
     g.items.push(item);
-    groups.set(project.id, g);
+    urgent.set(project.id, g);
   };
-  for (const { project, goal, why, canPutOff } of s.needsYou)
-    into(project, { kind: "goal", key: `${project.id}/${goal.id}`, id: goal.id, title: goal.title, why, goal, canPutOff });
+  for (const { project, goal, left, failed } of s.needsYou) {
+    const why = needsWords({ openQuestions: left.openQuestions ?? 0, waitingSteps: left.waitingSteps ?? 0 });
+    const unexplained = !left.openQuestions && !left.waitingSteps && !left.untriedTests;
+    if (why || unexplained || failed)
+      into(project, { kind: "goal", key: `${project.id}/${goal.id}`, id: goal.id, title: goal.title, why: [why || (unexplained ? "Waiting on you" : ""), failed ? CHECKS_WHY : ""].filter(Boolean).join(" · "), goal });
+  }
   for (const { project, goal } of s.failedChecks) into(project, { kind: "checks", key: `checks/${project.id}/${goal.id}`, id: goal.id, title: goal.title, why: CHECKS_WHY, goal });
   for (const { project, risk } of s.seriousRisks) into(project, { kind: "risk", key: `risk/${project.id}/${risk.id}`, id: risk.id, title: risk.title, why: RISK_WHY });
-  // Map keeps the order projects first came up in, which is the projects' own order for goals; a
-  // project with only a failed check or a risk comes after, in the order it came up.
-  return [...groups.values()].map((g) => ({ ...g, count: g.items.length }));
+  const tests = new Map<string, { project: P; count: number; goals: { goal: GoalLike; count: number; key: string }[] }>();
+  for (const { project, goal, left } of s.needsYou) {
+    const n = left.untriedTests ?? 0;
+    if (n === 0) continue;
+    const t = tests.get(project.id) ?? { project, count: 0, goals: [] };
+    t.count += n;
+    t.goals.push({ goal, count: n, key: `${project.id}/${goal.id}` });
+    tests.set(project.id, t);
+  }
+  return { urgent: [...urgent.values()], tests: [...tests.values()] };
 }
 
 /** What a project's card on Home says: finished goals out of those not cancelled, what the AI is on now, and its last change. */
@@ -223,12 +255,14 @@ export function projectInitials(name: string): string {
   return words.slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 }
 
-/** For each project in the sidebar: how many things in Inbox are its, and whether the AI is working on it. */
+/** For each project in the sidebar: how many lines in Inbox are its (its manual tests fold into one), and whether the AI is working on it. */
 export function sidebarFacts<G extends GoalLike, P extends ProjectLike<G>>(
   projects: readonly P[],
-  sections: Parameters<typeof needsByProject<P>>[0],
+  sections: Parameters<typeof inboxParts<P>>[0],
 ): Map<string, { needs: number; working: boolean }> {
-  const needs = new Map(needsByProject(sections).map((n) => [n.project.id, n.count]));
+  const { urgent, tests } = inboxParts(sections);
+  const needs = new Map<string, number>(urgent.map((u) => [u.project.id, u.items.length]));
+  for (const t of tests) needs.set(t.project.id, (needs.get(t.project.id) ?? 0) + 1);
   return new Map(projects.map((p) => [p.id, { needs: needs.get(p.id) ?? 0, working: p.goals.some((goal) => goal.status === "active") }]));
 }
 

@@ -1,7 +1,7 @@
 import { type ProjectLayout, arrange } from "../projectLayout.js";
 import { useState } from "react";
 import { type OverviewView, type SearchView, type WorkspaceEntry, useAllMilestones, useAllStats, useReadiness, useStored } from "./data.js";
-import { NEEDS_BOX_DEFAULT, NEEDS_BOX_KEY, NEEDS_BOX_PX, type NeedsBox, type PutOff, HOME_HIDDEN_KEY, hiddenParts, homeSections, isNeedsBox, needsByProject, needsWhy, projectFacts, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "./home.js";
+import { NEEDS_BOX_DEFAULT, NEEDS_BOX_KEY, NEEDS_BOX_PX, type NeedsBox, type PutOff, HOME_HIDDEN_KEY, hiddenParts, homeSections, inboxParts, isNeedsBox, needsWhy, projectFacts, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "./home.js";
 import { TryOneByOne, Walkthrough } from "./TryOneByOne.js";
 import { dashboardLine } from "../untried.js";
 import { Icon, Ring } from "./Icon.js";
@@ -44,6 +44,9 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
   onShowAll: () => void;
 }) {
   const [walking, setWalking] = useState(false);
+  // The projects whose manual tests are unfolded in Inbox.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) => setOpened((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [boxChoice] = useStored<NeedsBox>(NEEDS_BOX_KEY, undefined);
   const needsBox = isNeedsBox(boxChoice) ? boxChoice : NEEDS_BOX_DEFAULT;
   const [hiddenKept] = useStored<string>(HOME_HIDDEN_KEY, undefined);
@@ -63,7 +66,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
     );
   const inWorkspace = only ? overview.filter((p) => p.workspace === only) : overview;
   const s = homeSections(sortProjects(inWorkspace), putOff);
-  const needsGroups = needsByProject(s);
+  const inbox = inboxParts(s);
   // The goals in Inbox with something untried (not the ones put off with "Not now").
   const tryGoals = s.needsYou.filter((x) => x.canPutOff);
   const untried = untriedAcross(tryGoals.map((x) => ({ id: `${x.project.id}/${x.goal.id}`, untriedTests: x.goal.untriedTests, oldestUntried: x.goal.oldestUntried })));
@@ -85,37 +88,73 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
           <div className="home-col">
             <section className="section needs">
               <h2>Inbox</h2>
-              {needsGroups.length === 0 ? (
+              {inbox.urgent.length === 0 && inbox.tests.length === 0 ? (
                 <p className="quiet">Nothing needs you right now. Anything your AI asks you, or wants you to check, shows up here.</p>
               ) : (
                 <div className="needs-box" style={{ maxHeight: NEEDS_BOX_PX[needsBox] }} tabIndex={0} aria-label="Everything that needs you; scroll for more">
-                  {needsGroups.map(({ project, count, items }) => (
+                  {inbox.urgent.map(({ project, items }) => (
                     <div key={project.id} className="needs-project">
-                      {needsGroups.length > 1 || inWorkspace.length > 1 ? (
+                      {inbox.urgent.length > 1 || inbox.tests.length > 0 || inWorkspace.length > 1 ? (
                         <h3 className="needs-project-name">
-                          <button className="linkbtn" onClick={() => onOpen(project.id)} title={`Open ${project.name}`}>{project.name}</button> <span className="n">{count}</span>
+                          <button className="linkbtn" onClick={() => onOpen(project.id)} title={`Open ${project.name}`}>{project.name}</button> <span className="n">{items.length}</span>
                         </h3>
                       ) : null}
                       <ul className="list">
                         {items.map((item) => (
-                          <li key={item.key} className={item.canPutOff ? "with-action" : undefined}>
+                          <li key={item.key}>
                             <button className="list-row" onClick={() => (item.kind === "risk" ? onOpenRisks(project.id) : onOpen(project.id, item.id))}
                               title={item.kind === "risk" ? "Open this project's Risks page" : item.kind === "checks" ? "Open this goal to see which pull request or commit failed its checks" : undefined}>
                               {item.kind === "risk" ? <Icon name="warning" /> : <Ring done={item.goal!.done} total={item.goal!.total} />}
                               <span className="t">{item.title}</span>
                               <span className="sub you">{item.why}</span>
                             </button>
-                            {item.canPutOff && (
-                              <button className="linkbtn put-off" title="Takes this goal out of Inbox until your AI adds something new to try. The plan is unchanged; only this browser remembers."
-                                onClick={() => onPutOff(item.key, item.goal?.untriedTests ?? 0)}>
-                                Not now
-                              </button>
-                            )}
                           </li>
                         ))}
                       </ul>
                     </div>
                   ))}
+                  {inbox.tests.length > 0 && (
+                    <div className="needs-project needs-tests">
+                      <h3 className="needs-project-name">Manual tests waiting on you <span className="n">{inbox.tests.reduce((n, t) => n + t.count, 0)}</span></h3>
+                      <ul className="list">
+                        {inbox.tests.map(({ project, count, goals }) => {
+                          const isOpen = opened.has(project.id);
+                          return (
+                            <li key={project.id} className="tests-fold">
+                              <div className="with-action">
+                                <button className="list-row" aria-expanded={isOpen} onClick={() => toggle(project.id)} title={isOpen ? "Fold these manual tests away" : "Show the goals these manual tests are in"}>
+                                  <Icon name={isOpen ? "chevronDown" : "chevronRight"} />
+                                  <span className="t">{project.name}</span>
+                                  <span className="sub you">{count === 1 ? "1 manual test" : `${count} manual tests`}{goals.length > 1 ? ` in ${goals.length} goals` : ""}</span>
+                                </button>
+                                <button className="linkbtn put-off" title="Takes these manual tests out of Inbox until your AI adds something new to try. The plan is unchanged; only this browser remembers."
+                                  onClick={() => goals.forEach((x) => onPutOff(x.key, x.count))}>
+                                  Not now
+                                </button>
+                              </div>
+                              {isOpen && (
+                                <ul className="list tests-goals">
+                                  {goals.map(({ goal, count: n, key }) => (
+                                    <li key={key} className="with-action">
+                                      <button className="list-row" onClick={() => onOpen(project.id, goal.id)}>
+                                        <Ring done={goal.done} total={goal.total} />
+                                        <span className="t">{goal.title}</span>
+                                        <span className="sub">{n === 1 ? "1 manual test" : `${n} manual tests`}</span>
+                                      </button>
+                                      <button className="linkbtn put-off" title="Takes this goal out of Inbox until your AI adds something new to try. The plan is unchanged; only this browser remembers."
+                                        onClick={() => onPutOff(key, n)}>
+                                        Not now
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )}
             </section>
