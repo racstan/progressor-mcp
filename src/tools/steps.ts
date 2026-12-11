@@ -1,4 +1,4 @@
-// Tasks: Tasks (Tasks): adding, starting, finishing and moving them. One register function so the area can be switched on or off (feature-toggles).
+// steps: Tasks: adding, starting, finishing and moving them. One register function so the area can be switched on or off (feature-toggles).
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import { sayDuration } from "../estimate.js";
