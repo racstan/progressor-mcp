@@ -1,5 +1,5 @@
 // "Since you last looked": a readable feed of what happened in a project, worked out from the dates
-// the plan already keeps (when a step was finished, a decision or hand test added, a question asked
+// the plan already keeps (when a task was finished, a decision or manual test added, a question asked
 // or answered, a goal finished), not from the history entries: the dates are on the items
 // themselves, so the feed works even with History turned off. Pure, so the page and the server
 // share it and it is easy to test.
@@ -32,7 +32,7 @@ export interface FeedItem {
   kind: FeedKind;
   /** Who did it: the AI working in a chat, or the Developer on the dashboard. */
   by: Who;
-  /** In plain words, after the actor: "finished step t3 Fix callback". */
+  /** In plain words, after the actor: "finished task t3 Fix callback". */
   text: string;
   goalId: string;
   goalTitle: string;
@@ -53,12 +53,12 @@ export function buildFeed(goals: FeedGoal[], limit = 200): FeedItem[] {
     };
     if (g.status === "done") add("goal", "done", g.updated?.at, g.updated?.by ?? "AI", `finished goal ${g.title}`);
     g.tasks.forEach((t, i) => {
-      if (t.status === "done" || t.status === "released") add("step", t.id ?? String(i), t.finishedAt, t.updated?.by ?? "AI", `finished step ${t.id ? `${t.id} ` : ""}${t.title}`);
+      if (t.status === "done" || t.status === "released") add("step", t.id ?? String(i), t.finishedAt, t.updated?.by ?? "AI", `finished task ${t.id ? `${t.id} ` : ""}${t.title}`);
     });
     g.decisions.forEach((d, i) => add("decision", d.id ?? String(i), d.added?.at, d.added?.by ?? "AI", "added a decision"));
     g.handTests.forEach((h, i) => {
       const id = h.id ?? String(i);
-      add("handTest", id, h.added?.at, h.added?.by ?? "AI", "added something to try", h.result === "pending");
+      add("handTest", id, h.added?.at, h.added?.by ?? "AI", "added a manual test", h.result === "pending");
       add("tried", id, h.markedAt, "Developer", "tried something");
     });
     g.questions.forEach((q, i) => {
@@ -88,7 +88,7 @@ export function digestLines(items: FeedItem[], since: number | undefined, now = 
   const of = (k: FeedKind, onlyOpen = false) => fresh.filter((i) => i.kind === k && (!onlyOpen || i.open));
   const parts: string[] = [];
   const steps = of("step").length;
-  if (steps) parts.push(`${count(steps, "step")} finished`);
+  if (steps) parts.push(`${count(steps, "task")} finished`);
   const goals = of("goal");
   if (goals.length === 1) parts.push(`goal ${goals[0]!.goalTitle} finished`);
   else if (goals.length) parts.push(`${count(goals.length, "goal")} finished`);
@@ -97,7 +97,7 @@ export function digestLines(items: FeedItem[], since: number | undefined, now = 
   const questions = of("question", true).length;
   if (questions) parts.push(`${count(questions, "question")} waiting for you`);
   const tests = of("handTest", true).length;
-  if (tests) parts.push(`${count(tests, "thing")} to try`);
+  if (tests) parts.push(`${count(tests, "manual test")} to try`);
   if (parts.length === 0) return "Nothing new since you last looked.";
   return `Since you last looked (${ago(since, now)}): ${parts.join(", ")}`;
 }

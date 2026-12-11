@@ -37,7 +37,7 @@ export function statusPrompt(statusText: string, facts: string[] = []): string {
   return [
     "Summarise where we are with Progressor in a few lines: the Goal and its Done when, the current Task, any open Detour, and what comes next.",
     "If no Goal is claimed, list the Goals with their status and ask me which one to work on. Do not start any work yet.",
-    "Then say in a line or two what waits for me (things to try, questions, messages), the milestone if there is one, and any update or sync notice.",
+    "Then say in a line or two what waits for me (manual tests to try, questions, messages), the milestone if there is one, and any update or sync notice.",
     "End with the dashboard link, as a link I can click, and the project folder.",
     "",
     statusText,
@@ -50,7 +50,7 @@ export function statusPrompt(statusText: string, facts: string[] = []): string {
  * (Claude's app refuses links and formatting there), so the Developer can always answer in the chat.
  */
 const askInChat = (what: string) =>
-  `Ask me what ${what}. I will answer in my next message, which can hold anything: several lines, links, code or pasted text. Once I have, follow these steps:`;
+  `Ask me what ${what}. I will answer in my next message, which can hold anything: several lines, links, code or pasted text. Once I have, follow these Tasks:`;
 
 /** Turning a piece of work the Developer describes into a Goal, with the Developer's OK first. */
 export function planPrompt(goal: string | undefined): string {

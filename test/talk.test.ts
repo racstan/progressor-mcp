@@ -401,7 +401,7 @@ describe("messages to the whole project", () => {
 });
 
 describe("what the dashboard says a goal needs", () => {
-  it("counts questions, steps waiting and things to try, and any of them makes the goal wait on you", () => {
+  it("counts questions, steps waiting and manual tests to try, and any of them makes the goal wait on you", () => {
     const summary = () => dashboardApi(page).roadmap().goals.find((x) => x.id === "dark-mode")!;
     expect(summary()).toMatchObject({ waitingOnYou: false, openQuestions: 0, untriedTests: 0, waitingSteps: 0 });
     agent.addHandTest("Try the switch");

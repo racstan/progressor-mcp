@@ -34,16 +34,16 @@ export interface ProjectStats {
   goals: { finished: number; open: number; cancelled: number };
   steps: { done: number; open: number; cancelled: number };
   time: {
-    /** Minutes worked on every step, a step still running counted up to now. */
+    /** Minutes worked on every task, a task still running counted up to now. */
     spent: number;
-    /** The finished steps that have both an estimate and a time: their sums, and how many took no longer than estimated. */
+    /** The finished tasks that have both an estimate and a time: their sums, and how many took no longer than estimated. */
     compared: { steps: number; estimated: number; spent: number; withinEstimate: number };
   };
   /** Over the goals that were not cancelled. */
   drift: { sideTrips: number; goalsWithSideTrips: number; goals: number; endings: Record<DetourStatus, number>; stepsAdded: number; stepsCancelled: number };
-  /** Steps finished on each of the last 14 days, oldest first; `day` is the local date. */
+  /** Tasks finished on each of the last 14 days, oldest first; `day` is the local date. */
   perDay: { day: string; count: number }[];
-  /** The finished steps that took longest, longest first. */
+  /** The finished tasks that took longest, longest first. */
   longest: { goal: string; goalTitle: string; id: string | undefined; title: string; spent: number; estimate: number | undefined }[];
   /** One line per goal that was not cancelled, in plan order. */
   perGoal: { id: string; title: string; status: GoalStatus; done: number; total: number; spent: number; estimate: number | undefined; sideTrips: number }[];
@@ -56,7 +56,7 @@ const FINISHED: TaskStatus[] = ["done", "released"];
 const two = (n: number) => String(n).padStart(2, "0");
 const dayOf = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 
-/** Minutes worked on a step, a stretch still running counted up to now. */
+/** Minutes worked on a task, a stretch still running counted up to now. */
 export const worked = (t: StatsTask, now: Date) => {
   const since = t.timingSince ? Date.parse(t.timingSince) : NaN;
   return t.spent + (Number.isNaN(since) ? 0 : Math.max(0, Math.round((now.getTime() - since) / 60_000)));
@@ -70,9 +70,9 @@ const FINISHED_STATES: TaskStatus[] = ["done", "released", "dropped"];
 const WORKING: TaskStatus[] = ["in progress", "with a helper"];
 
 /**
- * When a step was being worked on, as one stretch [start, end] in ms: from its start until it finished,
- * up to now while the AI or a helper works on it, or until its last change when it waits or was set
- * back. Undefined for a step that never started. Pauses inside are found by activeMinutes.
+ * When a task was being worked on, as one stretch [start, end] in ms: from its start until it finished,
+ * up to now while the AI or a subagent works on it, or until its last change when it waits or was set
+ * back. Undefined for a task that never started. Pauses inside are found by activeMinutes.
  */
 export function stepStretch(t: StatsTask, now: Date): [number, number] | undefined {
   const at = (s: string | undefined) => (s ? Date.parse(s) : NaN);
@@ -104,9 +104,9 @@ function merged(ranges: [number, number][], join = 0): [number, number][] {
 }
 
 /**
- * Minutes worked: the time inside the steps' stretches (overlaps counted once) when work was going on.
+ * Minutes worked: the time inside the tasks' stretches (overlaps counted once) when work was going on.
  * Each sign of activity (ms) covers 5 minutes; a gap of up to 20 minutes between them still counts,
- * a longer one (a night, a weekend, a step left waiting) does not.
+ * a longer one (a night, a weekend, a task left waiting) does not.
  */
 export function activeMinutes(stretches: [number, number][], activity: number[], idleMs = IDLE_MS): number {
   const busy = merged(
@@ -126,7 +126,7 @@ export function activeMinutes(stretches: [number, number][], activity: number[],
 const MIN_REAL_MINUTES = 2;
 
 /**
- * Whether a finished step's time can be trusted for learning: not a step finished without ever being
+ * Whether a finished task's time can be trusted for learning: not a task finished without ever being
  * started, nor one started and done within 2 minutes, nor one whose worked time is under 2 minutes.
  * Older plans that recorded neither time are given the benefit of the doubt.
  */
@@ -140,11 +140,11 @@ export function realTime(t: StatsTask, now: Date): boolean {
 }
 
 /**
- * Statistics worked out from the plan: how long steps take against their estimates, how often work
- * drifts, what was finished day by day, the longest steps and a line per goal. Reads only.
+ * Statistics worked out from the plan: how long tasks take against their estimates, how often work
+ * drifts, what was finished day by day, the longest tasks and a line per goal. Reads only.
  */
 export function projectStats(goals: StatsGoal[], now: Date, activity?: number[]): ProjectStats {
-  // With signs of activity, time worked is the time work was going on (overlaps once); without, every step's clock added up.
+  // With signs of activity, time worked is the time work was going on (overlaps once); without, every task's clock added up.
   const timeOn = (ts: StatsTask[]) =>
     activity
       ? activeMinutes(
@@ -202,7 +202,7 @@ export function projectStats(goals: StatsGoal[], now: Date, activity?: number[])
       stepsCancelled: tasks.filter(({ t }) => t.status === "dropped").length,
     },
     perDay: days.map((day) => ({ day, count: perDay.get(day)! })),
-    // each step's working time (as time worked counts it), not the clock from start to finish, which runs through nights
+    // each task's working time (as time worked counts it), not the clock from start to finish, which runs through nights
     longest: tasks
       .filter(({ t }) => isDone(t) && t.spent > 0)
       .map(({ goal, t }) => ({ goal, t, spent: timeOn([t]) }))
@@ -229,15 +229,15 @@ export function projectStats(goals: StatsGoal[], now: Date, activity?: number[])
 
 /** How far the estimates have been off, as a factor to multiply an estimate by; see calibration(). */
 export interface Calibration {
-  /** Median of time spent over the estimate (below 1: steps take less time than estimated), kept between 0.5 and 3; undefined with too few steps to say. */
+  /** Median of time spent over the estimate (below 1: tasks take less time than estimated), kept between 0.5 and 3; undefined with too few tasks to say. */
   factor: number | undefined;
-  /** How many finished steps with both an estimate and a time were looked at (at most the window). */
+  /** How many finished tasks with both an estimate and a time were looked at (at most the window). */
   samples: number;
 }
 
 /**
- * How long steps really take against their estimates: the median of time spent over estimate across
- * the most recent `window` finished steps that have both. Without `min` such steps there is no factor.
+ * How long tasks really take against their estimates: the median of time spent over estimate across
+ * the most recent `window` finished tasks that have both. Without `min` such tasks there is no factor.
  */
 export function calibration(goals: StatsGoal[], now: Date, { window, min }: { window: number; min: number }): Calibration {
   const stamp = (t: StatsTask) => {
@@ -272,7 +272,7 @@ export interface ProjectCost {
 
 /** Every project's statistics added up, for Home and the Statistics page for every project. */
 export interface AllStats extends Omit<ProjectStats, "longest" | "perGoal"> {
-  /** How far estimates have run off across the projects: each project's factor weighed by the steps it looked at. */
+  /** How far estimates have run off across the projects: each project's factor weighed by the tasks it looked at. */
   estimates: Estimates;
   /** The richer numbers for the range asked for (statsInsights.ts); missing when a project's hub is older. */
   insights?: AllInsights;
@@ -280,7 +280,7 @@ export interface AllStats extends Omit<ProjectStats, "longest" | "perGoal"> {
   cost?: ProjectCost;
   longest: (ProjectStats["longest"][number] & { project: string; projectId: string })[];
   /** One line per project, the busiest of the last two weeks first. */
-  perProject: { id: string; name: string; done: number; open: number; goalsFinished: number; goalsOpen: number; spent: number; sideTrips: number; lastTwoWeeks: number; /** Steps finished in the last seven days. */ lastWeek: number; /** Steps finished in each of the last 12 weeks, oldest first (empty from an older hub). */ trend: number[]; cost?: ProjectCost }[];
+  perProject: { id: string; name: string; done: number; open: number; goalsFinished: number; goalsOpen: number; spent: number; sideTrips: number; lastTwoWeeks: number; /** Tasks finished in the last seven days. */ lastWeek: number; /** Tasks finished in each of the last 12 weeks, oldest first (empty from an older hub). */ trend: number[]; cost?: ProjectCost }[];
 }
 
 export function combineStats(projects: { id: string; name: string; stats: ProjectStats & { estimates?: Estimates; insights?: Insights; cost?: ProjectCost } }[], range: StatsRange = 30): AllStats {

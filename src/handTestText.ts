@@ -1,4 +1,4 @@
-// How get_status and the Claude Code hooks say the hand tests. It is its own small module so the
+// How get_status and the Claude Code hooks say the manual tests. It is its own small module so the
 // hooks, a short-lived process run on every prompt, do not load the whole MCP server to say it.
 import type { HandTest } from "./planFile.js";
 
@@ -29,14 +29,14 @@ export function handTestLines(tests: HandTest[]): string[] {
   const fresh = tests.filter((h) => h.result !== "pending" && !h.seen);
   const sentence = (text: string) => `${text.replace(/[.\s]+$/, "")}.`;
   return [
-    `Hand tests (for the Developer to try; they mark them on the dashboard): ${parts.join(", ")}.`,
+    `Manual tests (for the Developer to try; they mark them on the dashboard): ${parts.join(", ")}.`,
     ...(open.length > 0 ? ["Not tried yet:", ...open.map((h) => `- ${h.id} ${h.text}${h.task ? ` (about ${h.task})` : ""}`)] : []),
     ...(fresh.length > 0
       ? [
           "New marks from the Developer since the last status:",
           ...fresh.map(
             (h) =>
-              `- ${h.id} ${handTestWord[h.result]}: ${h.note ? `${sentence(h.text)} Their note: ${h.note}` : h.text}${h.taskAdded ? ` (step ${h.taskAdded} was added to fix it)` : ""}`,
+              `- ${h.id} ${handTestWord[h.result]}: ${h.note ? `${sentence(h.text)} Their note: ${h.note}` : h.text}${h.taskAdded ? ` (Task ${h.taskAdded} was added to fix it)` : ""}`,
           ),
         ]
       : []),

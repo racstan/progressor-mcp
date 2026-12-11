@@ -207,7 +207,7 @@ export interface ServerOptions {
   updateFile?: string;
   /** The running Progressor processes (servers.ts), for the chats in this project; read from `servers/` beside the registry unless set. */
   servers?: () => ServerRecord[];
-  /** How pull requests are asked for (ci.ts), so steps follow them; the real commands and network unless set, and not used under the tests unless set. */
+  /** How pull requests are asked for (ci.ts), so Tasks follow them; the real commands and network unless set, and not used under the tests unless set. */
   ci?: CiDeps;
 }
 
@@ -249,7 +249,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     }
   };
   withoutSchemaVersion(server, offNow);
-  // Steps follow pull requests (stepSync.ts): the kept answers beside the project list, as the dashboard keeps them.
+  // Tasks follow pull requests (stepSync.ts): the kept answers beside the project list, as the dashboard keeps them.
   const ciDeps = options.ci ?? (process.env.VITEST ? undefined : realCiDeps());
   if (ciDeps) {
     const registry = options.registryFile ?? defaultRegistryFile();
@@ -267,7 +267,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     });
   }
   const servers = options.servers ?? (() => listServers(defaultServersDir(options.registryFile ?? defaultRegistryFile())));
-  /** What the helper limit is counted against: the chats here (this project only) and the rules for everything. */
+  /** What the subagent limit is counted against: the chats here (this project only) and the global rules. */
   const helperContext = (p: Project) => ({ ...(p === project ? { chats: chatsHere() } : {}), global: readGlobal(globalFile).rules });
   /** The chats running in this project now, this one included. */
   const chatsHere = () => {
@@ -293,7 +293,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         .filter((id) => project.hasNewFromDeveloper(id))
         .map((id) => ({ goal: id, from: project.takeNewFromDeveloper(id) })),
     );
-  // The rules, context and wishlist this chat was last sent; tools that end with a status leave them
+  // The rules, context and ideas this chat was last sent; tools that end with a status leave them
   // out while they are unchanged. get_status leaves them out too, but only in Claude Code with the hooks set up.
   let sentInstructions: string | undefined;
   const started = Date.now();
@@ -405,14 +405,14 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     });
   };
   const calibrationLine = (p: Project) => estimateLine(p.calibration(estimatesOf(p)));
-  // Steps linked to their commits and tests (gitFacts.ts): recorded as they finish, with one warning
-  // line for a step whose files still have changes not saved in git.
+  // Tasks linked to their commits and tests (gitFacts.ts): recorded as they finish, with one warning
+  // line for a Task whose files still have changes not saved in git.
   const recordEvidence = (p: Project, finished: { task: Task; goal?: string; commits?: string[]; tests?: string }[]): string[] => {
     const s = readSettings(settingsFile, p.root).evidence;
     if (!s.record) return [];
     return finished.flatMap(({ task, goal, commits, tests }) => {
       if (task.status !== "done" && task.status !== "released") return [];
-      // Said once per goal: later steps of a goal that is committed at the end stay quiet (complete_goal says it again).
+      // Said once per goal: later Tasks of a goal that is committed at the end stay quiet (complete_goal says it again).
       const warned = s.warnUncommitted && p.uncommittedWarned(task.id!, goal);
       const t = p.recordEvidence(task.id!, goal, { commits, tests });
       return s.warnUncommitted && t.uncommitted && !warned ? [`Warning: ${t.id} is done but its files have changes not saved in git. This is said once for each goal; the files still need saving before the goal is finished.`] : [];
@@ -474,14 +474,14 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
       const grown = backlogNudge(untried, project.now()) !== undefined;
       return remindOnce(
         line && grown
-          ? `${line} The pile has grown: try them yourself now (save_hand_test with an id and a result), and tell the Developer the dashboard's Things to try page can close the old ones in one go.`
+          ? `${line} The pile has grown: try them yourself now (save_hand_test with an id and a result), and tell the Developer the dashboard's Manual tests page can close the old ones in one go.`
           : line,
       );
     } catch {
       return undefined; // a reminder never fails the status
     }
   };
-  // Hand tests waiting longer than the Settings say (settings.ts "handTests"): listed on every get_status
+  // Manual tests waiting longer than the Settings say (settings.ts "handTests"): listed on every get_status
   // while the switch is on, so the AI tries them itself. Those that need the Developer are left out.
   const overdueReminder = (): string | undefined => {
     try {
@@ -583,7 +583,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     respond(() => {
       const p = planOf(wanted);
       return p.transaction(toolName.getStore() ?? "tool", () => {
-        // Steps follow local git by themselves (stepSync.ts); a failure here never fails the tool.
+        // Tasks follow local git by themselves (stepSync.ts); a failure here never fails the tool.
         let synced: string | undefined;
         if (p === project) {
           try {
@@ -634,7 +634,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
 
   server.registerPrompt(
     "status",
-    { title: "Progressor status", description: "Where the work stands: the Goals, their Outcomes, the current Tasks, any open Detour and what comes next." },
+    { title: "Progressor status", description: "Where the work stands: the Goals, their Done whens, the current Tasks, any open Detour and what comes next." },
     () => {
       const text = project.transaction("status", status);
       // What get_status ends with and this text leaves out: where the dashboard is, and what waits for the Developer.
@@ -657,7 +657,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     "plan",
     {
       title: "Plan a Goal",
-      description: "Turn a piece of work into a Goal with an Outcome and Tasks, agreed with you before anything is added.",
+      description: "Turn a piece of work into a Goal with a Done when and Tasks, agreed with you before anything is added.",
       argsSchema: {
         goal: z.string().optional().describe("What you want done, in plain words. Leave it empty to describe it in the chat, with links or code."),
       },
@@ -669,7 +669,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     "review",
     {
       title: "Review a Goal",
-      description: "Go through a Goal's Tasks against its Outcome, find what is missing, and reopen it with new Tasks if needed.",
+      description: "Go through a Goal's Tasks against its Done when, find what is missing, and reopen it with new Tasks if needed.",
       argsSchema: { goal: z.string().optional().describe("The Goal ID; the claimed Goal when left out.") },
     },
     ({ goal }) => message(reviewPrompt(project, goal?.trim() || undefined)),

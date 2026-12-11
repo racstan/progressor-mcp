@@ -615,7 +615,7 @@ export class PlanFile {
   addTasks(tasks: NewTask[], addedBy?: string, options: { finishedNow?: boolean } = {}): Task[] {
     this.assignMissingIds();
     const ids: string[] = [];
-    if (tasks.some((t) => !oneLine(t.title))) throw new Error("Every step needs a title with words in it.");
+    if (tasks.some((t) => !oneLine(t.title))) throw new Error("Every Task needs a title with words in it.");
     const blocks = tasks.map((t) => {
       const id = nextId([...this.allIds(), ...ids], "t");
       ids.push(id);
@@ -904,7 +904,7 @@ export class PlanFile {
 
   private handBlock(id: string): ItemBlock {
     const b = this.handBlocks().find((h) => h.id === id);
-    if (!b) throw new Error(`No hand test ${id} in Goal ${this.goalId}.`);
+    if (!b) throw new Error(`No manual test ${id} in Goal ${this.goalId}.`);
     return b;
   }
 

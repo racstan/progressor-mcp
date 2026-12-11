@@ -32,7 +32,7 @@ beforeEach(async () => {
   await Promise.all([server.connect(s), client.connect(c)]);
 });
 
-describe("the AI marking a hand test", () => {
+describe("the AI marking a manual test", () => {
   it("records who marked it and keeps the note for every result, already seen", () => {
     const t = agent.markHandTest("attachments", "h1", "works", "Opened it, the reply showed", "AI");
     expect(t).toMatchObject({ result: "works", note: "Opened it, the reply showed", by: "AI", seen: true });
@@ -52,7 +52,7 @@ describe("the AI marking a hand test", () => {
     expect(plan().handTest("h1")!.by).toBeUndefined();
   });
 
-  it("adds a step for 'doesn't work', like the Developer's mark", () => {
+  it("adds a task for 'doesn't work', like the Developer's mark", () => {
     const t = agent.markHandTest("attachments", "h1", "doesn't work", "froze", "AI");
     expect(t.taskAdded).toBe("t2");
     expect(plan().task("t2")).toMatchObject({ status: "pending", title: "Fix: Allow the prompt and check the reply" });
@@ -65,16 +65,16 @@ describe("save_hand_test with a result", () => {
     await call("complete_goal");
     const r = await call("save_hand_test", { goal: "attachments", id: "h1", result: "works", note: "Tried it" });
     expect(r.isError).toBe(false);
-    expect(r.text).toContain("Marked hand test h1: works");
+    expect(r.text).toContain("Marked manual test h1: works");
     expect(r.text).toContain("finished");
     expect(plan().handTest("h1")).toMatchObject({ result: "works", by: "AI" });
     const status = await call("get_status");
     expect(status.text).not.toContain("New marks");
   });
 
-  it("reports the step added for a failure", async () => {
+  it("reports the task added for a failure", async () => {
     const r = await call("save_hand_test", { id: "h1", result: "doesn't work", note: "froze" });
-    expect(r.text).toContain("Step t2 was added");
+    expect(r.text).toContain("Task t2 was added");
   });
 
   it("attaches a picture as proof", async () => {

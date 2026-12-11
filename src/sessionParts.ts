@@ -43,7 +43,7 @@ export function listPart(label: string, items: string[], rank: number, cap: numb
   return { lines: listLine(label, items, cap, keep), rank, shrink: (room) => listLine(label, items, Math.min(room, cap), keep) };
 }
 
-/** A heading and a block of text (Important context), cut short with a pointer to the rest when needed. */
+/** A heading and a block of text (Project context), cut short with a pointer to the rest when needed. */
 export function textPart(title: string, text: string, rank: number): Part {
   const lines = [title, text];
   return {

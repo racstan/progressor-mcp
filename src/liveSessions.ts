@@ -1,6 +1,6 @@
 // The AI chats working on a project right now. Each chat's Progressor server keeps a heartbeat record
 // (servers.ts, refreshed every 15 s and dropped a minute after it stops); this joins the fresh records
-// for the project with the goals each chat holds and the step it is on. Reads only.
+// for the project with the goals each chat holds and the task it is on. Reads only.
 import { type AppInfo, appFor } from "./apps.js";
 import { pathKey } from "./dashboard/registry.js";
 import type { Project } from "./project.js";
@@ -11,7 +11,7 @@ export interface LiveSession {
   /** The chat's session ID. */
   session: string;
   pid: number;
-  /** For a helper chat working in a git worktree of the project: that folder and its branch. */
+  /** For a subagent chat working in a git worktree of the project: that folder and its branch. */
   worktree?: string;
   branch?: string;
   /** The app the chat runs in, once it has said (apps.ts). */
@@ -20,9 +20,9 @@ export interface LiveSession {
   since: string;
   /** Its last heartbeat. */
   seen: string;
-  /** A helper chat in a worktree, shown on the step its branch is for (in a goal another chat holds). */
+  /** A subagent chat in a worktree, shown on the task its branch is for (in a goal another chat holds). */
   helper?: boolean;
-  /** The goals it holds, each with the step in progress when there is one. */
+  /** The goals it holds, each with the task in progress when there is one. */
   goals: { id: string; title: string; step?: { id: string; title: string } }[];
 }
 
@@ -43,7 +43,7 @@ export function liveSessions(project: Project, records: readonly ServerRecord[])
             const t = project.plan(g.id).tasks.find((x) => x.status === "in progress");
             if (t?.id) step = { id: t.id, title: t.title };
           } catch {
-            // a plan file that can't be read shows the goal without its step
+            // a plan file that can't be read shows the goal without its task
           }
           return { id: g.id, title: g.title, ...(step ? { step } : {}) };
         });
@@ -63,7 +63,7 @@ export function liveSessions(project: Project, records: readonly ServerRecord[])
 }
 
 /**
- * The step a helper chat's branch is for, in one of the goals some chat holds: the unfinished step that
+ * The task a subagent chat's branch is for, in one of the goals some chat holds: the unfinished task that
  * records that branch, else the one the branch name names (t3-export is t3).
  */
 function helperStep(project: Project, goals: { id: string; title: string }[], branch: string): LiveSession["goals"][number] | undefined {

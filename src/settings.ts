@@ -48,14 +48,14 @@ const SCHEMA = {
   alternatives: z.object({ wait: z.string().regex(/^\d+(?:\.\d+)?\s*(?:m|min|h|d)$/), offer: z.enum(["off", "big choices", "always"]) }),
   handoffs: z.object({ afterRelease: flag, keep: count }),
   claims: z.object({ idleHours: count }),
-  // The AI tries hand tests that have waited longer than afterDays by itself (untried.ts): listed in
+  // The AI tries manual tests that have waited longer than afterDays by itself (untried.ts): listed in
   // get_status and the per-message reminder. One marked as needing the Developer is never listed.
   handTests: z.object({ autoTry: flag, afterDays: count }),
   // Finished goals older than afterDays move their plan file into .progressor/archive/ by themselves (archive.ts).
   archive: z.object({ enabled: flag, afterDays: count }),
   // Prices per million tokens, to show what goals cost in money (cost.ts); 0 shows tokens only.
   cost: z.object({ inputPrice: z.number().min(0).max(1000), outputPrice: z.number().min(0).max(1000), monthlyLimit: z.number().min(0).max(1_000_000) }),
-  // Looking up pull requests and CI checks for goals and steps (ci.ts); off asks git, gh and the network nothing.
+  // Looking up pull requests and CI checks for goals and Tasks (ci.ts); off asks git, gh and the network nothing.
   ci: z.object({ enabled: flag }),
   // Asking npm once a day whether a newer Progressor is out (updateCheck.ts); off asks nothing.
   updates: z.object({ check: flag }),

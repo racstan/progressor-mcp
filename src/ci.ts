@@ -1,4 +1,4 @@
-// Pull requests and CI checks for the commits a step was finished with (Task.commits, gitFacts.ts).
+// Pull requests and CI checks for the commits a task was finished with (Task.commits, gitFacts.ts).
 //
 // GitHub is asked through the `gh` command (its own login); any other git host is taken to be Gitea
 // and asked through its web API, with the token in GITEA_TOKEN when there is one. What comes back is
@@ -28,7 +28,7 @@ export interface PullRequest {
   /** The commit at its tip, whose checks are its checks. */
   headSha?: string;
   checks?: Checks;
-  /** Steps its title or body points at with `progressor://<goal>/<step>`, as `<goal>/<step>`. */
+  /** Tasks its title or body points at with `progressor://<goal>/<step>`, as `<goal>/<task>`. */
   refs?: string[];
   /** For a merged one: the commit the merge made, when the host says. */
   mergeSha?: string;
@@ -51,7 +51,7 @@ export interface CiCache {
   commits: Record<string, CiEntry>;
   /** By branch name. */
   branches: Record<string, CiEntry>;
-  /** The repository's recent pull requests, asked for when a step is not finished (to find the ones that point at a step). */
+  /** The repository's recent pull requests, asked for when a task is not finished (to find the ones that point at a task). */
   recent?: CiEntry;
 }
 
@@ -75,24 +75,24 @@ export interface CiDeps {
   now(): number;
 }
 
-/** The part of a step this needs (planFile.ts Task). */
+/** The part of a task this needs (planFile.ts Task). */
 export interface CiTask {
   id: string;
   status: string;
   commits?: string[] | undefined;
   branch?: string | undefined;
   finishedAt?: string | undefined;
-  /** The branch recorded with the step's helper info, which an unfinished step is looked up by. */
+  /** The branch recorded with the task's subagent info, which an unfinished task is looked up by. */
   helperBranch?: string | undefined;
 }
 
-/** What a step shows: its pull requests and the checks that matter for it. */
+/** What a task shows: its pull requests and the checks that matter for it. */
 export interface StepCi {
   prs: PullRequest[];
   checks?: Checks;
 }
 
-/** What a goal shows: every pull request of its steps, its latest checks, and each step's. */
+/** What a goal shows: every pull request of its tasks, its latest checks, and each task's. */
 export interface GoalCi {
   prs: PullRequest[];
   checks?: Checks;
@@ -103,7 +103,7 @@ export interface GoalCi {
 export const FRESH_MS = 5 * 60_000;
 /** …or this long once settled: its pull requests all merged or closed, and nothing running. */
 export const SETTLED_MS = 6 * 60 * 60_000;
-/** At most this many steps are followed: the most recently finished. */
+/** At most this many tasks are followed: the most recently finished. */
 const MAX_STEPS = 30;
 /** At most this many are asked in one refresh; the rest wait for the next. */
 const MAX_PER_REFRESH = 15;
@@ -288,26 +288,26 @@ function writeCiCache(file: string, cache: CiCache, now: number): void {
 
 const SAFE_SHA = /^[0-9a-f]{4,40}$/i;
 const SAFE_BRANCH = /^[\w./-]+$/;
-/** Branches whose pull requests are not a step's own. */
+/** Branches whose pull requests are not a task's own. */
 const TRUNKS = new Set(["main", "master", "trunk", "develop", "HEAD"]);
 
 export interface Lookup {
-  /** Set for a finished step: the commit it ended with. */
+  /** Set for a finished Task: the commit it ended with. */
   sha?: string;
   branch?: string;
 }
 
 const DONE = new Set(["done", "released", "dropped"]);
-/** Whether a step is still open: not done, released or dropped. */
+/** Whether a task is still open: not done, released or dropped. */
 export const isOpenStep = (t: Pick<CiTask, "status">) => !DONE.has(t.status);
 const safeBranch = (b: string | undefined) => (b && SAFE_BRANCH.test(b) && !b.startsWith("-") && !TRUNKS.has(b) ? b : undefined);
 
 const finishedTime = (t: CiTask) => (t.finishedAt ? Date.parse(t.finishedAt) || 0 : 0);
 
 /**
- * The newest commit (and branch) of each of the most recently finished steps that have commits, then the
- * branch of each open step that links to one: the one recorded with its helper info, else, when the
- * caller knows the repository's branches, one naming the step (stepSync.ts linkedBranch).
+ * The newest commit (and branch) of each of the most recently finished tasks that have commits, then the
+ * branch of each open task that links to one: the one recorded with its subagent info, else, when the
+ * caller knows the repository's branches, one naming the task (stepSync.ts linkedBranch).
  */
 export function stepLookups(tasks: readonly CiTask[], branches: readonly string[] = []): Lookup[] {
   const finished = tasks
@@ -329,20 +329,20 @@ export function stepLookups(tasks: readonly CiTask[], branches: readonly string[
   return [...finished, ...open];
 }
 
-// --- what a step and a goal show ------------------------------------------------------------------
+// --- what a task and a goal show ------------------------------------------------------------------
 
 function unique(prs: PullRequest[]): PullRequest[] {
   const seen = new Set<string>();
   return prs.filter((p) => !seen.has(p.url) && !!seen.add(p.url));
 }
 
-/** The kept branch a step is looked up by: its own, its helper's, or (while open) the branch naming it. */
+/** The kept branch a task is looked up by: its own, its subagent's, or (while open) the branch naming it. */
 function stepBranch(task: CiTask, cache: CiCache): CiCache["branches"][string] | undefined {
   const name = task.branch ?? task.helperBranch ?? (isOpenStep(task) ? linkedBranch({ id: task.id }, Object.keys(cache.branches)) : undefined);
   return name ? cache.branches[name] : undefined;
 }
 
-/** A step's pull requests and checks: an open pull request's first, else its commit's own, else any pull request's. */
+/** A task's pull requests and checks: an open pull request's first, else its commit's own, else any pull request's. */
 export function stepCi(task: CiTask, cache: CiCache): StepCi | undefined {
   const sha = task.commits?.[0];
   const commit = sha ? cache.commits[sha] : undefined;
@@ -355,7 +355,7 @@ export function stepCi(task: CiTask, cache: CiCache): StepCi | undefined {
   return { prs, ...(checks ? { checks } : {}) };
 }
 
-/** A goal's pull requests (each once), its steps', and the checks of its most recently finished step that has some. */
+/** A goal's pull requests (each once), its tasks', and the checks of its most recently finished task that has some. */
 export function goalCi(tasks: readonly CiTask[], cache: CiCache): GoalCi {
   const steps: Record<string, StepCi> = {};
   for (const t of tasks) {
@@ -372,7 +372,7 @@ export function goalCi(tasks: readonly CiTask[], cache: CiCache): GoalCi {
 
 const OPEN_GOALS = new Set(["planned", "active", "paused", "testing"]);
 
-/** The open goals whose latest checks failed: for Needs you. */
+/** The open goals whose latest checks failed: for Inbox. */
 export function failedGoals(goals: readonly { id: string; title: string; status: string; tasks: readonly CiTask[] }[], cache: CiCache): { id: string; title: string }[] {
   return goals.filter((g) => OPEN_GOALS.has(g.status) && goalCi(g.tasks, cache).checks === "failed").map(({ id, title }) => ({ id, title }));
 }
@@ -457,7 +457,7 @@ async function ask(forges: Forge[], q: (f: Forge) => Promise<PullRequest[] | und
 }
 
 /**
- * Asks the project's git hosts about the steps' commits and branches that are not fresh, and keeps
+ * Asks the project's git hosts about the tasks' commits and branches that are not fresh, and keeps
  * the answers in `file`. True when something was kept.
  */
 export async function refreshCi(root: string, lookups: readonly Lookup[], deps: CiDeps, file: string, options: { recent?: boolean } = {}): Promise<boolean> {
@@ -537,7 +537,7 @@ export function kickCiRefresh(
   file: string,
   deps: CiDeps,
   changed: () => void,
-  /** The repository's branch names, when the caller knows them, so open steps are found by a branch naming them. */
+  /** The repository's branch names, when the caller knows them, so open tasks are found by a branch naming them. */
   branches: readonly string[] = [],
 ): Promise<void> | undefined {
   const now = deps.now();
@@ -551,7 +551,7 @@ export function kickCiRefresh(
   try {
     const all = tasks();
     lookups = stepLookups(all, branches);
-    // Pull requests that point at a step matter only while some step is open.
+    // Pull requests that point at a task matter only while some task is open.
     recent = all.some(isOpenStep);
   } catch {
     return undefined;

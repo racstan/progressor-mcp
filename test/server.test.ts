@@ -98,7 +98,7 @@ describe("the MCP server", () => {
     );
   });
 
-  it("summarises the current Goal, Task, open Detour, next Task and Standing Instructions", async () => {
+  it("summarises the current Goal, Task, open Detour, next Task and Project rules", async () => {
     await call("add_goal", {
       title: "Login",
       tasks: [{ title: "Add route" }, { title: "Handle callback" }, { title: "Cookies" }],
@@ -218,7 +218,7 @@ describe("the MCP server", () => {
 });
 
 describe("shaping Goals through the tools", () => {
-  it("adds a Goal with a short ID and an Outcome, and shows the Outcome in the status", async () => {
+  it("adds a Goal with a short ID and a Done when, and shows the Done when in the status", async () => {
     expect((await call("add_goal", { title: "Share the screens", id: "web-ui", outcome: "Every screen works on the web" })).text).toContain(
       "Added Goal web-ui \"Share the screens\" (progressor://web-ui)",
     );
@@ -452,17 +452,17 @@ describe("update_standing_instruction", () => {
     await call("save_standing_instruction", { text: "Ask before pushing" });
     await call("save_standing_instruction", { text: "Write tests first" });
     expect((await call("save_standing_instruction", { id: "s1", text: "Ask before pushing or publishing" })).text).toBe(
-      "Changed Standing Instruction s1: Ask before pushing or publishing",
+      "Changed Project rule s1: Ask before pushing or publishing",
     );
-    expect((await call("save_standing_instruction", { id: "s2", text: "" })).text).toBe("Removed Standing Instruction s2.");
+    expect((await call("save_standing_instruction", { id: "s2", text: "" })).text).toBe("Removed Project rule s2.");
     const { text } = await call("get_status");
     expect(text).toContain("- s1 Ask before pushing or publishing");
     expect(text).not.toContain("Write tests first");
   });
 });
 
-describe("the wishlist", () => {
-  it("is shown by get_status: open wishes listed, granted ones only counted", async () => {
+describe("the ideas", () => {
+  it("is shown by get_status: open ideas listed, granted ones only counted", async () => {
     const developer = new Project({ root, session: { id: "s-b", pid: process.pid } });
     developer.addWish("Dark mode on phones");
     developer.addWish("Export to PDF");
@@ -477,7 +477,7 @@ describe("the wishlist", () => {
     );
   });
 
-  it("lists a wish's attached files by path only, never their contents", async () => {
+  it("lists an idea's attached files by path only, never their contents", async () => {
     const developer = new Project({ root, session: { id: "s-b", pid: process.pid } });
     developer.addWish("Make the logo like this");
     developer.attachToWish("w1", "logo.png", Buffer.from("SECRET-PIXELS"));
@@ -492,10 +492,10 @@ describe("the wishlist", () => {
 });
 
 describe("update_context", () => {
-  it("replaces the Important context, which get_status then shows after the rules", async () => {
+  it("replaces the Project context, which get_status then shows after the rules", async () => {
     await call("save_standing_instruction", { text: "Write tests first" });
     expect((await call("update_context", { text: "Progressor is an MCP server.\nReleases go out by pushing a tag." })).text).toMatch(
-      /^Saved the Important context \(\d+ of 4000 characters\)\./,
+      /^Saved the Project context \(\d+ of 4000 characters\)\./,
     );
     const { text } = await call("get_status");
     expect(text).toContain(
@@ -671,7 +671,7 @@ describe("Task states, decisions and notes through the tools", () => {
   });
 });
 
-describe("hard rules and the rules block for helper agents", () => {
+describe("hard rules and the rules block for subagent agents", () => {
   it("saves a hard rule, lists hard rules first in the status, and changes the flag alone", async () => {
     await call("save_standing_instruction", { text: "Prefer small commits" });
     expect((await call("save_standing_instruction", { text: "Never commit secrets", hard: true })).text.split("\n")[0]).toBe(
@@ -682,12 +682,12 @@ describe("hard rules and the rules block for helper agents", () => {
       ["Project rules (a HARD RULE must never be broken):", "- HARD RULE s2: Never commit secrets", "- s1 Prefer small commits"].join("\n"),
     );
     expect((await call("save_standing_instruction", { id: "s1", hard: true })).text).toBe("Changed HARD RULE s1: Prefer small commits");
-    expect((await call("save_standing_instruction", { id: "s2", hard: false })).text).toBe("Changed Standing Instruction s2: Never commit secrets");
+    expect((await call("save_standing_instruction", { id: "s2", hard: false })).text).toBe("Changed Project rule s2: Never commit secrets");
     expect((await call("save_standing_instruction", { id: "s2" })).isError).toBe(true);
   });
 
-  it("gives a ready-to-paste block for a helper's brief, hard rules first", async () => {
-    expect((await call("get_status", { for_helper: true })).text).toMatch(/^No Standing Instructions/);
+  it("gives a ready-to-paste block for a subagent's brief, hard rules first", async () => {
+    expect((await call("get_status", { for_helper: true })).text).toMatch(/^No Project rules/);
     await call("save_standing_instruction", { text: "Ask me before recalibrating" });
     await call("save_standing_instruction", { text: "Never commit secrets", hard: true });
     expect((await call("get_status", { for_helper: true })).text).toBe(
@@ -710,7 +710,7 @@ describe("hard rules and the rules block for helper agents", () => {
     expect(soft).toContain("- Ask me before recalibrating");
   });
 
-  it("is in the instructions, for briefing helpers", () => {
+  it("is in the instructions, for briefing subagents", () => {
     const instructions = client.getInstructions() ?? "";
     expect(instructions).toMatch(/for_helper/);
     expect(instructions).toMatch(/brief a subagent/);
@@ -738,12 +738,12 @@ describe("update_tasks", () => {
     );
   });
 
-  it("says a step once when one call starts and finishes it", async () => {
+  it("says a task once when one call starts and finishes it", async () => {
     const r = await call("update_tasks", { operations: [{ action: "complete", task: "t1" }, { action: "start", task: "t2" }, { action: "complete", task: "t2" }] });
     expect(r.text.split("\n")[0]).toBe("Updated: t1 Record is done; t2 Transcribe is done.");
   });
 
-  it("does not call every step done while one waits on someone", async () => {
+  it("does not call every task done while one waits on someone", async () => {
     const r = await call("update_tasks", {
       operations: [
         { action: "complete", task: "t1" },
@@ -828,12 +828,12 @@ describe("the hooks check in get_status", () => {
 });
 
 describe("small finished work in one call", () => {
-  it("records a done step and its hand test together", async () => {
+  it("records a done task and its manual test together", async () => {
     await call("add_goal", { title: "Login", claim: true, tasks: [{ title: "Form" }] });
     const r = await call("add_tasks", { tasks: [{ title: "Fix typo", done: true, code: ["a.ts"], hand_test: "Open the login page and read the button" }] });
     expect(r.isError).toBe(false);
     expect(r.text).toContain("Added: t2 Fix typo");
-    expect(r.text).toContain("hand test h1 about t2");
+    expect(r.text).toContain("manual test h1 about t2");
     const { text } = await call("get_status");
     expect(text).toContain("- h1 Open the login page and read the button");
   });
@@ -882,7 +882,7 @@ describe("get_item", () => {
     expect((await call("get_item", { ref: "http://x/y" })).isError).toBe(true);
   });
 
-  it("lists a Goal's open steps with their summaries, and which are finished", async () => {
+  it("lists a Goal's open tasks with their summaries, and which are finished", async () => {
     await call("add_goal", {
       title: "Login",
       claim: true,

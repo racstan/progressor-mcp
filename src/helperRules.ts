@@ -1,18 +1,18 @@
-// The rules block for a helper's brief (get_status for_helper), and what a helper chat started in a
+// The rules block for a subagent's brief (get_status for_helper), and what a subagent chat started in a
 // git worktree of the project is told by itself at session start (hooks.ts). Kept apart from the
 // server, so the hook starts quickly.
 import { type GlobalNotes, contextLines } from "./globalRules.js";
 import { type StandingInstruction, hardFirst, helperLimit, ruleLimit } from "./roadmap.js";
 
 /**
- * The rules as a block to paste into a helper agent's brief: hard rules first, then the others.
- * A helper does not see the Standing Instructions, but it is bound by them.
+ * The rules as a block to paste into a subagent agent's brief: hard rules first, then the others.
+ * A subagent does not see the Project rules, but it is bound by them.
  */
 export function formatRules(instructions: StandingInstruction[], global?: GlobalNotes): string {
   const everywhere = global ? hardFirst(global.rules) : [];
   const everywhereContext = global ? contextLines(global) : [];
   if (instructions.length === 0 && everywhere.length === 0 && everywhereContext.length === 0)
-    return "No Standing Instructions are set for this project, so there is no rules block to add to the brief.";
+    return "No Project rules are set for this project, so there is no rules block to add to the brief.";
   const hard = instructions.filter((i) => i.hard);
   const other = instructions.filter((i) => !i.hard);
   const own = helperLimit(instructions)?.limit;
@@ -36,7 +36,7 @@ export function formatRules(instructions: StandingInstruction[], global?: Global
       ? ["HARD RULES: never break these. If the work seems to need breaking one, stop and report back instead.", ...hard.map((i) => `- ${i.text}`)]
       : []),
     ...(other.length > 0 ? [...(hard.length > 0 ? ["Other rules:"] : []), ...other.map((i) => `- ${i.text}`)] : []),
-    ...(limit ? [`Parallel limit: at most ${limit} helper agents work on this project at once, counting you, so do not start helper agents of your own.`] : []),
+    ...(limit ? [`Parallel limit: at most ${limit} subagent agents work on this project at once, counting you, so do not start subagent agents of your own.`] : []),
     "Do not edit anything in .progressor/; the Agent that briefed you keeps the plan there.",
   ].join("\n");
 }

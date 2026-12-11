@@ -1,6 +1,6 @@
-// Cost per goal: how many tokens each goal and step used. Claude Code gives its hooks the chat's
+// Cost per goal: how many tokens each goal and task used. Claude Code gives its hooks the chat's
 // transcript (a JSONL file): every AI reply there carries its token use, and the chat's own Progressor
-// tool calls (claim_goal, update_tasks...; older chats used start_task and complete_task) say which goal and step it was on. The hooks
+// tool calls (claim_goal, update_tasks...; older chats used start_task and complete_task) say which goal and task it was on. The hooks
 // read what is new in the transcript on each message (collectTranscript) and add it up in
 // .progressor/cost/tokens.json. Nothing needs setting up; a price in Settings turns tokens into money.
 import { closeSync, copyFileSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
@@ -20,7 +20,7 @@ export interface Usage {
   cacheRead: number;
 }
 
-/** Where one chat's transcript was read up to, and the goal and step it was on there. */
+/** Where one chat's transcript was read up to, and the goal and task it was on there. */
 interface ChatPlace {
   offset: number;
   goal?: string;
@@ -29,19 +29,19 @@ interface ChatPlace {
   lastId?: string;
 }
 
-/** The cost file's format. Raise it with a new step in COST_UPGRADES, never by starting the book again. */
+/** The cost file's format. Raise it with a new task in COST_UPGRADES, never by starting the book again. */
 export const COST_VERSION = 1;
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** One upgrade step for the cost file: the version it brings the book to, and the change, which keeps every count. */
+/** One upgrade task for the cost file: the version it brings the book to, and the change, which keeps every count. */
 export interface CostUpgrade {
   to: number;
   run: (data: Json) => Json;
 }
 
-/** Every upgrade step, oldest first. A book from before versions (no version) is version 0. */
+/** Every upgrade task, oldest first. A book from before versions (no version) is version 0. */
 export const COST_UPGRADES: CostUpgrade[] = [{ to: 1, run: (data) => data }];
 
 export interface CostBook {
@@ -182,7 +182,7 @@ export const sumUsage = (list: Usage[]): Usage => {
 };
 export const totalTokens = (u: Usage): number => u.input + u.output + u.cacheWrite + u.cacheRead;
 
-/** A goal's whole use: its own and its steps'. */
+/** A goal's whole use: its own and its tasks'. */
 export function goalCost(book: CostBook, goalId: string): Usage {
   const g = book.goals[goalId];
   return g ? sumUsage([g.usage, ...Object.values(g.steps)]) : noUsage();
@@ -248,7 +248,7 @@ function follow(place: ChatPlace, tool: string, input: Record<string, unknown>):
 }
 
 /** Adds one transcript line to the book; lines that are not AI replies, or cannot be read, add nothing. */
-/** Where a chat's tokens go while its own tool calls name no goal: a helper's step, or the step its parent chat is on. */
+/** Where a chat's tokens go while its own tool calls name no goal: a subagent's task, or the task its parent chat is on. */
 export interface CostFallback {
   goal?: string | undefined;
   task?: string | undefined;
@@ -308,7 +308,7 @@ export function collectTranscript(book: CostBook, file: string, fallback?: CostF
 
 /**
  * Reads what is new in a chat's transcript and in its sub-agents' (Claude Code keeps those in
- * `<transcript>/subagents/*.jsonl`): a sub-agent's tokens go to the step the chat is on, unless its
+ * `<transcript>/subagents/*.jsonl`): a sub-agent's tokens go to the task the chat is on, unless its
  * own Progressor calls say otherwise. `fallback` is where the chat's go while it names no goal itself.
  */
 export function collectChat(book: CostBook, file: string, fallback?: CostFallback): void {
@@ -391,7 +391,7 @@ function versionOnDisk(file: string): number | undefined {
 }
 
 /**
- * The book in .progressor/cost/tokens.json. An older one is brought up to date by the upgrade steps,
+ * The book in .progressor/cost/tokens.json. An older one is brought up to date by the upgrade tasks,
  * keeping every count; a newer Progressor's is read as it is. An empty book when there is none, or
  * when it can't be read: a damaged file is first copied to tokens.json.broken, so its counts are kept.
  */

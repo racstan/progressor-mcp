@@ -26,7 +26,7 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
   let hooksChecked = false;
   let appNoticed = false;
   let hooksMissing = false;
-  // The plan check-up runs by itself once per Session (see get_status).
+  // The health check runs by itself once per Session (see get_status).
   let checkedUp = false;
   let archivedOnce = false;
   const hooksLine = (): string | undefined => {
@@ -42,12 +42,12 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Get status",
       description:
-        "Where the work stands: the Goals this Session holds (current, waiting and next Tasks, open Detour, decisions, open notes) and the Standing Instructions. Call it at the start of every conversation and after context compression. project: another project's plan. for_helper: only the rules, for a helper's brief. For one item, use get_item.",
+        "Where the work stands: the Goals this Session holds (current, waiting and next Tasks, open Detour, decisions, open notes) and the Project rules. Call it at the start of every conversation and after context compression. project: another project's plan. for_helper: only the rules, for a subagent's brief. For one item, use get_item.",
       inputSchema: {
         project: otherProject,
-        check: flag().optional().describe("Also run the plan check-up and list everything it found."),
-        for_helper: flag().optional().describe("Only the rules (for everything, then this project's, hard rules first), as a block for a helper's brief."),
-        full: flag().optional().describe("Print the Standing Instructions, Important context and wishlist in full even if unchanged."),
+        check: flag().optional().describe("Also run the health check and list everything it found."),
+        for_helper: flag().optional().describe("Only the rules (global rules, then this project's, hard rules first), as a block for a subagent's brief."),
+        full: flag().optional().describe("Print the Project rules, Project context and ideas in full even if unchanged."),
       },
       outputSchema: statusOutput,
     },
@@ -73,12 +73,12 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
         const noPlan = noPlanText(project.root);
         // A Goal another chat handed to the next one is taken by the first get_status of a chat that holds none.
         const handed = project.takeHandedGoals().map((g) => `Goal ${g.id} was handed to this chat; it is claimed for you.`);
-        // The plan check-up (checkup.ts): once per Session by itself, or every finding when asked.
+        // The health check (checkup.ts): once per Session by itself, or every finding when asked.
         const settings = readSettings(settingsFile, project.root).checkup;
         let checked: string[] = [];
         if (check) {
           const r = checkUp(project, { repair: settings.autoRepair });
-          checked = r.findings.length === 0 ? ["Plan check-up: nothing wrong."] : ["Plan check-up:", ...r.findings.map((f) => `- ${f.fixed ? "Fixed: " : ""}${f.text}`)];
+          checked = r.findings.length === 0 ? ["Health check: nothing wrong."] : ["Health check:", ...r.findings.map((f) => `- ${f.fixed ? "Fixed: " : ""}${f.text}`)];
         } else if (settings.onStatus && !checkedUp) {
           checkedUp = true;
           const line = checkupLine(checkUp(project, { repair: settings.autoRepair }));
@@ -107,7 +107,7 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
           const quiet = !full && !hooksMissing && isClaudeCode(server);
           now = status(quiet, quiet);
         } catch (e) {
-          // A plan that can't be read still gets what the check-up found, which says why.
+          // A plan that can't be read still gets what the health check found, which says why.
           throw checked.length > 0 ? new Error(`${(e as Error).message}\n${checked.join("\n")}`) : e;
         }
         const elsewhere = takeElsewhereLine(project, seenFile(registryFile));
@@ -153,7 +153,7 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Get item",
       description:
-        "Look up one Goal, Task, Detour, decision, note or Standing Instruction by ref (progressor://<goal>/<item> or progressor://roadmap/<instruction>), with its file and line. Read-only; for where the work stands overall, use get_status.",
+        "Look up one Goal, Task, Detour, decision, note or Project rule by ref (progressor://<goal>/<item> or progressor://roadmap/<instruction>), with its file and line. Read-only; for where the work stands overall, use get_status.",
       inputSchema: {
         ref: z.string().optional().describe("A ref such as progressor://login/t2 or progressor://roadmap/i1."),
         refs: z.array(z.string()).max(10).optional().describe("Up to 10 refs instead of ref; a bad one reports its own error."),

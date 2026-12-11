@@ -1,4 +1,4 @@
-// Dates on everything: when a Goal, step, decision, note or hand test was added and when it last
+// Dates on everything: when a Goal, Task, decision, note or manual test was added and when it last
 // changed, and by whom. They are `added` and `updated` lines in the plan files, written when the
 // Project saves (see stampDates), never by the tools one by one.
 import { type ItemBlock, getDetail, itemsIn, parseMarkdown, serialiseMarkdown } from "./markdown.js";

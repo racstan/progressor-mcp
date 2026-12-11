@@ -7,10 +7,10 @@
 // - A Task takes its estimate minus the time already spent on it (never below zero). A Goal's own
 //   estimate covers its open Tasks that have none: what the estimated ones leave of it is split evenly
 //   between them. Any other Task without an estimate is unknown: it counts as no time, and is counted
-//   so the finish can say how many steps it leaves out, instead of guessing.
+//   so the finish can say how many tasks it leaves out, instead of guessing.
 // - Tasks in progress or with a helper are running now. Tasks waiting on the Developer or checked add
 //   no time: they wait on someone, not on work.
-// - At most `capacity` Tasks run at once: the project's helper limit, or without one as many as run
+// - At most `capacity` Tasks run at once: the project's subagent limit, or without one as many as run
 //   now (at least one). Each next Task starts as soon as a slot is free, in order.
 
 import { timeSpent, type Task, type TaskStatus } from "./planFile.js";
@@ -48,7 +48,7 @@ export interface GoalSchedule {
 }
 
 export interface Schedule {
-  /** The project's helper limit, if one is set. */
+  /** The project's subagent limit, if one is set. */
   limit: number | undefined;
   /** How many Tasks the schedule runs at once. */
   capacity: number;
@@ -65,7 +65,7 @@ export interface Schedule {
   unknown: number;
   /** Whether any open Task or Goal has an estimate: without one there is no schedule to speak of. */
   estimated: boolean;
-  /** What estimates were multiplied by (how long steps really take, see calibration in stats.ts); undefined when none was. */
+  /** What estimates were multiplied by (how long tasks really take, see calibration in stats.ts); undefined when none was. */
   factor: number | undefined;
 }
 
@@ -81,8 +81,8 @@ const OPEN_TASK = (s: TaskStatus) => s !== "done" && s !== "released" && s !== "
 const OPEN_GOAL = (s: string) => s === "planned" || s === "active" || s === "paused";
 
 /**
- * How many helpers are at work on these goals: steps with a helper that share a branch (or, without
- * one, a folder) are one helper; a step with neither counts on its own.
+ * How many subagents are at work on these goals: tasks with a helper that share a branch (or, without
+ * one, a folder) are one subagent; a task with neither counts on its own.
  */
 export function helperCount(roadmap: readonly PlannedGoal[]): number {
   const keys = new Set<string>();

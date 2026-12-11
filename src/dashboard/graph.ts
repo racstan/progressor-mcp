@@ -41,7 +41,7 @@ export interface TaskNode extends NodeBase {
   /** When work on it first began, and when it was finished (while it is), as ISO times; unknown in older plans. */
   startedAt?: string;
   finishedAt?: string;
-  /** Where the helper's work is, when the Agent recorded it. */
+  /** Where the subagent's work is, when the Agent recorded it. */
   helper?: HelperInfo;
   /** What was checked, when the Task was checked with evidence. */
   evidence?: string;
@@ -173,7 +173,7 @@ export function buildGoalGraph(plan: { tasks: Task[]; detours: Detour[] }): Goal
     return line[line.indexOf(anchor) + 1];
   };
 
-  // Steps: every stop sits right of the one before it, a Detour right of its anchor, and the stop
+  // Tasks: every stop sits right of the one before it, a Detour right of its anchor, and the stop
   // after a Detour that ended (merge back, or the first Task of a new line) right of the Detour.
   // Constraints only push stops right, so repeating until nothing moves settles the layout.
   for (let changed = true; changed; ) {
@@ -197,7 +197,7 @@ export function buildGoalGraph(plan: { tasks: Task[]; detours: Detour[] }): Goal
   }
 
   // Lanes: each branch takes the nearest free lane below the line it splits off from. A Detour
-  // occupies its own step; a Recalibration also holds its lane for the whole of its new line.
+  // occupies its own task; a Recalibration also holds its lane for the whole of its new line.
   const taken: { lane: number; from: number; to: number }[] = [];
   const free = (lane: number, from: number, to: number) =>
     !taken.some((r) => r.lane === lane && r.from <= to && from <= r.to);

@@ -54,7 +54,7 @@ interface Chat {
   since: string;
   /** Whether the folder is known (from the address or the app's roots). */
   placed: boolean;
-  /** For a helper chat in a git worktree of the project: that folder and its branch. */
+  /** For a subagent chat in a git worktree of the project: that folder and its branch. */
   worktree?: string;
   branch?: string;
   /** Until the app has said which folder it has open (MCP roots): requests wait for the answer. */
@@ -63,7 +63,7 @@ interface Chat {
   askRoots?: () => void;
 }
 
-/** The biggest MCP message read: tool arguments are small, wishes and notes are the largest. */
+/** The biggest MCP message read: tool arguments are small, ideas and notes are the largest. */
 const MAX_BODY = 4 * 1_048_576;
 
 const jsonError = (res: ServerResponse, status: number, message: string) => {

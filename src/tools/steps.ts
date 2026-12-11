@@ -1,4 +1,4 @@
-// steps: steps (Tasks): adding, starting, finishing and moving them. One register function so the area can be switched on or off (feature-toggles).
+// Tasks: Tasks (Tasks): adding, starting, finishing and moving them. One register function so the area can be switched on or off (feature-toggles).
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import { sayDuration } from "../estimate.js";
@@ -29,7 +29,7 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         const tests = tasks.flatMap((t, i) => [t.hand_test, ...(t.hand_tests ?? [])].flatMap((text) => (text?.trim() ? [p.addHandTest(text, goal, added[i]!.id)] : [])));
         for (const text of said) p.addDecision(text, goal);
         const warnings = recordEvidence(p, added.map((task) => ({ task, goal })));
-        const text = doneIn(p, [`Added: ${added.map(taskLine).join("; ")}`, ...[calibrationLine(p)].filter((l): l is string => !!l), ...tests.map((h) => `Saved hand test ${h.id} about ${h.task}: ${h.text}`), ...warnings].join("\n"));
+        const text = doneIn(p, [`Added: ${added.map(taskLine).join("; ")}`, ...[calibrationLine(p)].filter((l): l is string => !!l), ...tests.map((h) => `Saved manual test ${h.id} about ${h.task}: ${h.text}`), ...warnings].join("\n"));
         return { text, data: { tasks: added.map(taskData) } };
       }),
   );
@@ -54,7 +54,7 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         const { goal, task, handTest } = p.addSmallFix({ title, summary, code, handTest: hand_test });
         const text = doneIn(
           p,
-          [`Recorded ${goal.id}/${taskLine(task)} as done under ${goal.title}.`, ...(handTest ? [`Saved hand test ${handTest.id} about ${handTest.task}: ${handTest.text}`] : [])].join("\n"),
+          [`Recorded ${goal.id}/${taskLine(task)} as done under ${goal.title}.`, ...(handTest ? [`Saved manual test ${handTest.id} about ${handTest.task}: ${handTest.text}`] : [])].join("\n"),
         );
         return { text, data: { tasks: [taskData(task)] } };
       }),
@@ -65,7 +65,7 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Set Task state",
       description:
-        "Set one Task's state as it changes. 'with a helper': give helper_branch, helper_folder and helper_label. 'waiting on you': on the Developer; tell them what you need. 'waiting on someone': give person and need. 'checked': a helper's work checked, not merged; give evidence. 'released': merged and out; counts as done. Also pending, in progress (one per Goal) and done. Keep within the helper limit get_status shows. Does not drop a Task (update_tasks) or change its text (update_task).",
+        "Set one Task's state as it changes. 'with a helper': give helper_branch, helper_folder and helper_label. 'waiting on you': on the Developer; tell them what you need. 'waiting on someone': give person and need. 'checked': a subagent's work checked, not merged; give evidence. 'released': merged and out; counts as done. Also pending, in progress (one per Goal) and done. Keep within the subagent limit get_status shows. Does not drop a Task (update_tasks) or change its text (update_task).",
       inputSchema: {
         goal: heldGoal,
         task: taskId,
@@ -184,7 +184,7 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         const text = doneIn(
           p,
           [
-            // A step changed twice in one call (started, then finished) is said once, as it ends up.
+            // A Task changed twice in one call (started, then finished) is said once, as it ends up.
             ...(() => {
               const last = changed.map((c, i) => ({ c, i })).filter(({ c }, j, all) => !all.slice(j + 1).some((o) => o.c.goal === c.goal && o.c.task.id === c.task.id));
               return [last.length === 1 ? one(last[0]!.c, last[0]!.i) : `Updated: ${last.map(({ c, i }) => `${name(c)} is ${c.task.status}${est(c.task, i)}`).join("; ")}.`];
@@ -195,7 +195,7 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
             ),
             ...(operations.some((o) => o.state === "with a helper") ? helperWarning(p, helperContext(p)) : []),
             ...(handTests + decisions > 0
-              ? [`Saved ${[handTests ? `${handTests} hand test${handTests === 1 ? "" : "s"}` : "", decisions ? `${decisions} decision${decisions === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ")}.`]
+              ? [`Saved ${[handTests ? `${handTests} manual test${handTests === 1 ? "" : "s"}` : "", decisions ? `${decisions} decision${decisions === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ")}.`]
               : []),
             ...warnings,
           ].join("\n"),

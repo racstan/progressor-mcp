@@ -1,4 +1,4 @@
-// Tells whether a folder is a linked git worktree (what Claude desktop makes for each helper chat) and
+// Tells whether a folder is a linked git worktree (what Claude desktop makes for each subagent chat) and
 // which project it belongs to. Reads a few small files, never runs git, and never throws: anything
 // unexpected answers undefined, as if the folder were an ordinary one.
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -44,7 +44,7 @@ export function worktreeOf(folder: string): WorktreeInfo | undefined {
 
 /**
  * Where a chat started in `folder` should keep its plan: the main checkout when `folder` is a linked
- * worktree whose main checkout has a plan, so a helper chat shares the project's plan. Otherwise the
+ * worktree whose main checkout has a plan, so a subagent chat shares the project's plan. Otherwise the
  * folder as it is.
  */
 export function planRootFor(folder: string): { root: string; worktree?: string; branch?: string } {

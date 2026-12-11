@@ -1,6 +1,6 @@
 // Telling AI chats that are running when a rule or context for everything changes (globalRules.ts).
 //
-// A chat reads the rules for everything when it starts; a change made later (on the dashboard, or by
+// A chat reads the global rules when it starts; a change made later (on the dashboard, or by
 // another chat) would go unseen until its next get_status with the rules in full. So each change
 // leaves a one-line notice for every project that has an AI chat running right now (its server's
 // heartbeat record, servers.ts), and the project's next reminder carries it once: the prompt hook's
@@ -52,8 +52,8 @@ export function noticeLine(changes: readonly string[]): string {
   const shown = changes.slice(-SHOWN);
   const earlier = changes.length - shown.length;
   return (
-    `The rules for everything changed: ${shown.join("; ")}${earlier > 0 ? ` (and ${earlier} earlier changes)` : ""}. ` +
-    "Follow the new version from your next step; get_status shows them in full."
+    `The global rules changed: ${shown.join("; ")}${earlier > 0 ? ` (and ${earlier} earlier changes)` : ""}. ` +
+    "Follow the new version from your next Task; get_status shows them in full."
   );
 }
 

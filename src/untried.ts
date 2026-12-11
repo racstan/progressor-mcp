@@ -1,6 +1,6 @@
-// Things to try by hand that are still untried: how many, across how many goals, and how old the
+// Manual tests by hand that are still untried: how many, across how many goals, and how old the
 // oldest is, in plain words. Pure, so it is tested; the AI's reminder (server.ts) and the dashboard's
-// Needs you card (ui/home.ts) both read it.
+// Inbox card (ui/home.ts) both read it.
 
 const DAY = 86_400_000;
 
@@ -32,9 +32,9 @@ export function ageWords(iso: string, now: Date): string {
   return days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 }
 
-/** "7 things to try across 3 goals", "1 thing to try", "2 things to try in 1 goal". */
+/** "7 manual tests to try across 3 goals", "1 manual test to try", "2 manual tests to try in 1 goal". */
 export function thingsWords(s: Pick<UntriedSummary, "count" | "goals">): string {
-  const things = `${s.count} ${s.count === 1 ? "thing" : "things"} to try`;
+  const things = `${s.count} ${s.count === 1 ? "manual test" : "manual tests"} to try`;
   return s.count === 1 ? things : s.goals === 1 ? `${things} in 1 goal` : `${things} across ${s.goals} goals`;
 }
 
@@ -45,7 +45,7 @@ export function reminderLine(s: UntriedSummary, now: Date): string | undefined {
   return `The Developer has ${thingsWords(s)}${oldest}; mention them once when you next report, and point to the dashboard's Try them one by one.`;
 }
 
-/** What the dashboard's Needs you card says; undefined when nothing is untried. */
+/** What the dashboard's Inbox card says; undefined when nothing is untried. */
 export function dashboardLine(s: UntriedSummary, now: Date): string | undefined {
   if (s.count === 0) return undefined;
   return s.oldestAt ? `${thingsWords(s)} · the oldest was added ${ageWords(s.oldestAt, now)}` : thingsWords(s);
@@ -63,7 +63,7 @@ export function oncePerDay(clock: () => Date): (line: string | undefined) => str
   };
 }
 
-/** A hand test still waiting, as the AI's overdue list reads it. */
+/** A manual test still waiting, as the AI's overdue list reads it. */
 export interface WaitingTest {
   goal: string;
   id: string;
@@ -78,7 +78,7 @@ export interface WaitingTest {
 const OVERDUE_NAMED = 5;
 
 /**
- * The waiting hand tests the AI should try itself: untried for more than `afterDays` (one with no date
+ * The waiting manual tests the AI should try itself: untried for more than `afterDays` (one with no date
  * counts as old), leaving out those that need the Developer, oldest first.
  */
 export function overdueForAI<T extends WaitingTest>(tests: readonly T[], afterDays: number, now: Date): T[] {
@@ -100,7 +100,7 @@ export function overdueLine(overdue: readonly WaitingTest[], afterDays: number, 
   const named = overdue.slice(0, OVERDUE_NAMED).map((t) => `${t.goal}/${t.id} "${short(t.text)}"${t.at ? ` (${ageWords(t.at, now)})` : ""}`);
   const rest = overdue.length > OVERDUE_NAMED ? `, and ${overdue.length - OVERDUE_NAMED} more` : "";
   return (
-    `Hand tests untried for more than ${afterDays} ${afterDays === 1 ? "day" : "days"}: ${named.join("; ")}${rest}. ` +
+    `Manual tests untried for more than ${afterDays} ${afterDays === 1 ? "day" : "days"}: ${named.join("; ")}${rest}. ` +
     "Try each yourself now (the dashboard in the browser pane, the tools, the CLI) and mark it with save_hand_test (goal, id, result, note). " +
     "One that truly needs the Developer (their real accounts, another computer, a phone) gets needs_developer: true instead and is left to them."
   );

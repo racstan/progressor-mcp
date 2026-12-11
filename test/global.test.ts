@@ -145,8 +145,8 @@ describe("what the AI is given", () => {
       JSON.stringify({ pid: process.pid, kind: "session", root: project.root, session: "s-a", version: "9.9.9", startedAt: beat, beatAt: beat }),
     );
     addGlobalRule(file, "Prefer small commits");
-    expect((await call("get_status")).text).toContain('The rules for everything changed: added g1 "Prefer small commits"');
-    expect((await call("get_status")).text).not.toContain("The rules for everything changed");
+    expect((await call("get_status")).text).toContain('The global rules changed: added g1 "Prefer small commits"');
+    expect((await call("get_status")).text).not.toContain("The global rules changed");
   });
 
   it("get_status says nothing of them when there are none", async () => {
@@ -169,7 +169,7 @@ describe("what the AI is given", () => {
     expect(other.getInstructions()).toContain("- HARD RULE g1: Never push without asking");
   });
 
-  it("get_rules puts them in the helper's brief, hard ones first", async () => {
+  it("get_rules puts them in the subagent's brief, hard ones first", async () => {
     addGlobalRule(file, "Prefer small commits");
     addGlobalRule(file, "Never push without asking", true);
     setGlobalContext(file, "me", "I use Windows.");
@@ -191,8 +191,8 @@ describe("what the AI is given", () => {
   });
 
   it("formatRules without global rules is as before", () => {
-    expect(formatRules([])).toMatch(/^No Standing Instructions/);
-    expect(formatRules([], { rules: [], computer: "", me: "" })).toMatch(/^No Standing Instructions/);
+    expect(formatRules([])).toMatch(/^No Project rules/);
+    expect(formatRules([], { rules: [], computer: "", me: "" })).toMatch(/^No Project rules/);
   });
 
   it("add_standing_instruction with global: true saves a rule for everything, not in this one", async () => {
@@ -201,8 +201,8 @@ describe("what the AI is given", () => {
     expect(res.text).toMatch(/^Saved HARD RULE g1 for everything: Answer in plain English/);
     expect(readGlobal(file).rules).toEqual([{ id: "g1", text: "Answer in plain English", hard: true }]);
     expect(project.roadmap().standingInstructions).toEqual([]);
-    // A rule for everything can hold the helper limit, for every project.
-    expect((await call("save_standing_instruction", { text: "One helper at a time", global: true, helpers_at_once: 1 })).text).toContain("g2");
+    // A rule for everything can hold the subagent limit, for every project.
+    expect((await call("save_standing_instruction", { text: "One subagent at a time", global: true, helpers_at_once: 1 })).text).toContain("g2");
     expect(readGlobal(file).rules[1]).toMatchObject({ id: "g2", helpersAtOnce: 1 });
   });
 

@@ -1,6 +1,6 @@
 // The Calendar: everything in a project's plan that has a date, as one list of events for the
-// dashboard's month, week and day views. Past events come from what the plan recorded (steps finished,
-// goals added and finished, hand tests marked, handoffs written); future ones from the schedule (steps
+// dashboard's month, week and day views. Past events come from what the plan recorded (tasks finished,
+// goals added and finished, manual tests marked, handoffs written); future ones from the schedule (tasks
 // planned next, when each open goal should finish) and from routines (when each comes back).
 // Nothing here is typed in by the Developer: the calendar fills itself as the AI works.
 import type { HandoffSummary } from "./handoff.js";
@@ -10,14 +10,14 @@ import { type Routine, nextAfter, nextDue, parseEvery } from "./routines.js";
 import type { Schedule } from "./schedule.js";
 
 export type CalendarKind =
-  | "step" // a step finished
+  | "step" // a task finished
   | "goal-done" // a goal finished
   | "release" // a release goal finished
   | "goal-added" // a goal added
   | "hotfix" // a hotfix added
-  | "planned" // a step the schedule runs now or next
+  | "planned" // a task the schedule runs now or next
   | "due" // when an open goal should be finished
-  | "hand-test" // the Developer marked a hand test
+  | "hand-test" // the Developer marked a manual test
   | "handoff" // a handoff written
   | "routine"; // a goal that comes back is due
 
@@ -26,7 +26,7 @@ export interface CalendarEvent {
   id: string;
   kind: CalendarKind;
   title: string;
-  /** ISO times; `end` only when the event has a length (a step worked on from start to finish). */
+  /** ISO times; `end` only when the event has a length (a task worked on from start to finish). */
   start: string;
   end?: string;
   /** The goal it belongs to, to open from the calendar. */
@@ -47,7 +47,7 @@ export interface CalendarInput {
 }
 
 const MINUTE = 60_000;
-/** A step with a start further back than this before its finish is shown at its finish only. */
+/** A task with a start further back than this before its finish is shown at its finish only. */
 const LONGEST_BLOCK = 24 * 60 * MINUTE;
 /** At most this many future turns of one routine. */
 const MAX_TURNS = 60;
@@ -87,7 +87,7 @@ export function calendarEvents(input: CalendarInput): CalendarEvent[] {
         start: block ? iso(began!) : t.finishedAt,
         ...(block ? { end: t.finishedAt } : {}),
         ...of,
-        detail: t.status === "released" ? "Handed over" : "Step finished",
+        detail: t.status === "released" ? "Handed over" : "Task finished",
       });
     }
     if (goal.status === "done") {
@@ -140,7 +140,7 @@ export function calendarEvents(input: CalendarInput): CalendarEvent[] {
         start: at(g.finish),
         goal: g.id,
         goalTitle: g.title,
-        detail: g.unknown ? `Expected finish; ${g.unknown} step${g.unknown === 1 ? "" : "s"} without an estimate not counted` : "Expected finish, from the estimates",
+        detail: g.unknown ? `Expected finish; ${g.unknown} task${g.unknown === 1 ? "" : "s"} without an estimate not counted` : "Expected finish, from the estimates",
       });
     }
   }
@@ -169,7 +169,7 @@ export function calendarEvents(input: CalendarInput): CalendarEvent[] {
     out.push({ id: `handoff:${h.file}`, kind: "handoff", title: `Handoff: ${h.title}`, start: h.written, ...(h.range ? { detail: `Covers ${h.range}` } : {}) });
   }
 
-  // At the same moment, a goal's last step comes before the goal finishing.
+  // At the same moment, a goal's last task comes before the goal finishing.
   const rank = (e: CalendarEvent) => (e.kind === "goal-done" || e.kind === "release" ? 1 : 0);
   return out.sort((a, b) => a.start.localeCompare(b.start) || rank(a) - rank(b) || a.id.localeCompare(b.id));
 }

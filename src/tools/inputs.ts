@@ -15,7 +15,7 @@ export const resourceLabel = z
   .string()
   .max(100)
   .optional()
-  .describe("Who it is held for when not this Session, such as 'helper: media run'; claim and release with the same label.");
+  .describe("Who it is held for when not this Session, such as 'subagent: media run'; claim and release with the same label.");
 
 export const estimateText = z
   .string()
@@ -53,7 +53,7 @@ export const newTaskInput = taskInput.extend({
   done: flag().optional().describe("Add it already done, for finished work."),
 });
 
-export const handTestsInput = z.array(z.string()).optional().describe("Things to try by hand, saved as hand tests on this Task.");
+export const handTestsInput = z.array(z.string()).optional().describe("Manual tests to try by hand, saved on this Task.");
 export const decisionsInput = z.array(z.string()).optional().describe("Choices a later session would not expect, saved as decisions.");
 /** The non-empty texts of a list, or an error naming what is empty: checked before anything is changed. */
 export function filled(texts: string[] | undefined, what: string): string[] {
@@ -62,13 +62,13 @@ export function filled(texts: string[] | undefined, what: string): string[] {
   return list;
 }
 
-/** A Task added to a claimed Goal, which can bring the hand test for it along. */
+/** A Task added to a claimed Goal, which can bring the manual test for it along. */
 export const addTaskInput = newTaskInput.extend({
   hand_tests: handTestsInput,
   hand_test: z
     .string()
     .optional()
-    .describe("One thing only the Developer can try by hand for this Task, saved as a hand test."),
+    .describe("One thing only the Developer can try by hand for this Task, saved as a manual test."),
 });
 
 export const goalId = z.string().describe("The Goal ID, such as 'ship-oauth-login'.");
@@ -84,17 +84,17 @@ export const heldGoal = z
   .string()
   .optional()
   .describe("The claimed Goal's ID, if this Session holds several.");
-export const helperBranch = z.string().max(200).optional().describe("With 'with a helper': its git branch, unless named with the step's ID (t3-export).");
+export const helperBranch = z.string().max(200).optional().describe("With 'with a helper': its git branch, unless named with the Task's ID (t3-export).");
 export const helperFolder = z.string().max(500).optional().describe("With 'with a helper': its worktree path.");
 export const helperLabel = z.string().max(100).optional().describe("With 'with a helper': a label, such as its model ('Sonnet').");
 export const evidence = z
   .string()
   .max(300)
   .optional()
-  .describe("With 'checked': one line on what you checked ('715 passed'), shown on the step.");
+  .describe("With 'checked': one line on what you checked ('715 passed'), shown on the Task.");
 export const taskId = z.string().describe("The Task ID, such as 't3'.");
 export const states = ["pending", "in progress", "with a helper", "waiting on you", "waiting on someone", "checked", "done", "released"] as const satisfies readonly TaskStatus[];
-/** Who a step waits on, and what they need to do, with the state 'waiting on someone'. */
+/** Who a Task waits on, and what they need to do, with the state 'waiting on someone'. */
 export const personInput = z.string().optional().describe("With 'waiting on someone': who, by name or ID ('Priya', 'CI'); someone new is added to the people.");
 export const needInput = z.string().optional().describe("With 'waiting on someone': what they need to do, in one line.");
 export const helpersAtOnce = z
@@ -103,7 +103,7 @@ export const helpersAtOnce = z
   .min(0)
   .optional()
   .describe(
-    "Makes this rule the helper limit (in every project, with global): the most helper chats at once, such as 1 for 'one helper at a time'. 0 removes it.",
+    "Makes this rule the subagent limit (in every project, with global): the most subagent chats at once, such as 1 for 'one subagent at a time'. 0 removes it.",
   );
 export const hardFlag = z
   .boolean()

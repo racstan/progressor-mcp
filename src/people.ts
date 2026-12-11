@@ -1,5 +1,5 @@
 /**
- * The people a project's steps can wait on, other than the Developer: a team member, a lawyer, a
+ * The people a project's Tasks can wait on, other than the Developer: a team member, a lawyer, a
  * payments provider. Kept in .progressor/people.md, one per line:
  *
  *   # People
@@ -7,7 +7,7 @@
  *   - Priya: payments lawyer ^p1
  *   - Stripe support ^p2
  *
- * The AI adds them as they come up (a step set to wait on someone new adds them); nothing needs setting up.
+ * The AI adds them as they come up (a Task set to wait on someone new adds them); nothing needs setting up.
  */
 
 export const PEOPLE_FILE = "people.md";

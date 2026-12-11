@@ -1,6 +1,6 @@
 // The richer numbers on the Statistics pages (stats.ts has the basic ones): a time range with the change
-// against the period before, steps per week, a calendar of active days, when in the day work happens,
-// how steps came out against their estimates, and pace (how long goals take, how long steps wait).
+// against the period before, tasks per week, a calendar of active days, when in the day work happens,
+// how tasks came out against their estimates, and pace (how long goals take, how long tasks wait).
 // Pure: worked out on the hub per project and range, then added up across projects (combineInsights).
 import { type StatsGoal, type StatsTask, activeMinutes, realTime, stepStretch, worked } from "./stats.js";
 import { DEVELOPER, stepWaits } from "./waits.js";
@@ -25,7 +25,7 @@ export interface Pair {
 export const BUCKETS = ["much faster", "faster", "about right", "slower", "much slower"] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
-/** One day on the daily chart: steps and goals finished, minutes of work going on, tokens used. */
+/** One day on the daily chart: tasks and goals finished, minutes of work going on, tokens used. */
 export interface DayRow {
   day: string;
   steps: number;
@@ -40,9 +40,9 @@ const MAX_DAILY_DAYS = 366;
 export interface Insights {
   range: StatsRange;
   tiles: { steps: Pair; time: Pair; goals: Pair };
-  /** Steps finished in each of the last 12 weeks (Monday's date), oldest first. */
+  /** Tasks finished in each of the last 12 weeks (Monday's date), oldest first. */
   weekly: { weekStart: string; count: number }[];
-  /** Every day from the Monday 25 weeks ago to today: minutes of work going on, and steps finished. */
+  /** Every day from the Monday 25 weeks ago to today: minutes of work going on, and tasks finished. */
   calendar: { day: string; minutes: number; steps: number }[];
   /** Minutes of work going on in each hour of the day (0 to 23), over the period. */
   hours: number[];
@@ -51,7 +51,7 @@ export interface Insights {
   estimateFit: {
     total: number;
     buckets: { id: Bucket; count: number }[];
-    /** The median of time spent over the estimate for each of the last 12 weeks; none for a week with under 2 steps. */
+    /** The median of time spent over the estimate for each of the last 12 weeks; none for a week with under 2 tasks. */
     weekly: { weekStart: string; factor: number | undefined; samples: number }[];
   };
   pace: {
@@ -71,14 +71,14 @@ const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), 
 const mondayOf = (d: Date) => addDays(startOfDay(d), -((d.getDay() + 6) % 7));
 const FINISHED = ["done", "released"];
 
-/** When a finished step finished, in ms; undefined for a step not finished or with no usable time. */
+/** When a finished task finished, in ms; undefined for a task not finished or with no usable time. */
 function finishedMs(t: StatsTask): number | undefined {
   if (!FINISHED.includes(t.status)) return undefined;
   const ms = Date.parse(t.finishedAt ?? t.updated?.at ?? "");
   return Number.isNaN(ms) ? undefined : ms;
 }
 
-/** The first start and last finish of a goal's steps, for how long the goal took; undefined when they are not both known. */
+/** The first start and last finish of a goal's tasks, for how long the goal took; undefined when they are not both known. */
 export function leadTimeOf(g: StatsGoal): { start: number; end: number } | undefined {
   const starts = g.tasks.map((t) => Date.parse(t.startedAt ?? "")).filter((n) => !Number.isNaN(n));
   const ends = g.tasks.flatMap((t) => {
@@ -91,7 +91,7 @@ export function leadTimeOf(g: StatsGoal): { start: number; end: number } | undef
   return end > start ? { start, end } : undefined;
 }
 
-/** Where a step's time over its estimate puts it. */
+/** Where a task's time over its estimate puts it. */
 export function bucketOf(ratio: number): Bucket {
   if (ratio < 0.5) return "much faster";
   if (ratio < 0.8) return "faster";
@@ -106,7 +106,7 @@ const median = (xs: number[]) => {
   return s.length % 2 === 1 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
 };
 
-/** Minutes of work inside [from, to): the steps' stretches clipped to it, with pauses left out when there are signs of activity. */
+/** Minutes of work inside [from, to): the tasks' stretches clipped to it, with pauses left out when there are signs of activity. */
 function timeBetween(stretches: [number, number][], activity: number[] | undefined, from: number, to: number): number {
   const clipped = stretches.flatMap(([a, b]) => (Math.min(b, to) > Math.max(a, from) ? [[Math.max(a, from), Math.min(b, to)] as [number, number]] : []));
   if (activity) return activeMinutes(clipped, activity);
@@ -183,7 +183,7 @@ export function insights(goals: StatsGoal[], now: Date, activity: number[] | und
     if (row) row.steps++;
   }
 
-  // The daily chart: each day of the period with its steps, goals, minutes (5-minute slots, as the calendar) and tokens.
+  // The daily chart: each day of the period with its tasks, goals, minutes (5-minute slots, as the calendar) and tokens.
   const tally = (times: Iterable<number>) => {
     const m = new Map<string, number>();
     for (const ms of times) m.set(dayOf(new Date(ms)), (m.get(dayOf(new Date(ms))) ?? 0) + 1);
@@ -205,7 +205,7 @@ export function insights(goals: StatsGoal[], now: Date, activity: number[] | und
     daily.push({ day: key, steps: stepDays.get(key) ?? 0, goals: goalDays.get(key) ?? 0, minutes: (minuteDays.get(key) ?? 0) * 5, tokens: Math.round(tokensPerDay?.[key] ?? 0) });
   }
 
-  // Finished steps with an estimate and a time that says something.
+  // Finished tasks with an estimate and a time that says something.
   const compared = tasks.flatMap((t) => {
     const ms = finishedMs(t);
     if (ms === undefined || t.estimate === undefined || t.estimate <= 0 || worked(t, now) <= 0 || !realTime(t, now)) return [];
@@ -270,10 +270,10 @@ export function trendWords(p: Pair, range: StatsRange): string | undefined {
   return `${p.now > p.before ? "up" : "down"} ${pct}% on ${period}`;
 }
 
-/** Every project's insights added up (the calendar, hours and buckets are sums; the weekly steps are kept by project). */
+/** Every project's insights added up (the calendar, hours and buckets are sums; the weekly tasks are kept by project). */
 export interface AllInsights extends Omit<Insights, "weekly" | "pace"> {
   weekly: { weekStart: string; total: number; parts: { id: string; name: string; count: number }[] }[];
-  /** Each project's steps finished per week, oldest first. */
+  /** Each project's tasks finished per week, oldest first. */
   projectWeeks: Record<string, number[]>;
   pace: Insights["pace"];
 }

@@ -44,15 +44,15 @@ const stored = (name: string) => join(root, ".progressor/pictures/dark-mode", na
 const ignore = () => readFileSync(join(root, ".progressor/.gitignore"), "utf8");
 
 describe("attach_picture", () => {
-  it("attaches to the goal, a step or a hand test, with a safe stored name", async () => {
+  it("attaches to the goal, a task or a manual test, with a safe stored name", async () => {
     expect((await call({ path: shot(), caption: "The switch" })).text).toMatch(/^Attached p1 to the Goal: The switch\. The Developer sees it on the dashboard\./);
-    expect((await call({ path: shot("Weird Name.JPG"), caption: "Step view", task: "t1" })).text).toMatch(/^Attached p2 to step t1: Step view\./);
-    expect((await call({ path: shot("rec.webm"), caption: "Recording", hand_test: "h1" })).text).toMatch(/^Attached p3 to hand test h1: Recording\./);
+    expect((await call({ path: shot("Weird Name.JPG"), caption: "Task view", task: "t1" })).text).toMatch(/^Attached p2 to Task t1: Task view\./);
+    expect((await call({ path: shot("rec.webm"), caption: "Recording", hand_test: "h1" })).text).toMatch(/^Attached p3 to manual test h1: Recording\./);
     expect(readFileSync(stored("p1.png"))).toEqual(PNG);
     expect(existsSync(stored("p2.jpg"))).toBe(true);
     expect(agent.pictures("dark-mode")).toEqual([
       { id: "p1", file: "p1.png", caption: "The switch", kind: "image", addedAt: NOW.toISOString() },
-      { id: "p2", file: "p2.jpg", caption: "Step view", task: "t1", kind: "image", addedAt: NOW.toISOString() },
+      { id: "p2", file: "p2.jpg", caption: "Task view", task: "t1", kind: "image", addedAt: NOW.toISOString() },
       { id: "p3", file: "p3.webm", caption: "Recording", handTest: "h1", kind: "video", addedAt: NOW.toISOString() },
     ]);
     expect(JSON.parse(readFileSync(stored("index.json"), "utf8"))).toHaveLength(3);
@@ -70,10 +70,10 @@ describe("attach_picture", () => {
     expect(agent.pictures("dark-mode")[0]!.caption).toHaveLength(200);
   });
 
-  it("is refused for an unknown step or hand test, a missing file, a wrong type, a big file or an empty caption", async () => {
+  it("is refused for an unknown task or manual test, a missing file, a wrong type, a big file or an empty caption", async () => {
     const bad: [Record<string, unknown>, RegExp][] = [
-      [{ path: shot(), caption: "c", task: "t9" }, /No step t9/],
-      [{ path: shot(), caption: "c", hand_test: "h9" }, /No hand test h9/],
+      [{ path: shot(), caption: "c", task: "t9" }, /No Task t9/],
+      [{ path: shot(), caption: "c", hand_test: "h9" }, /No manual test h9/],
       [{ path: join(shots, "nope.png"), caption: "c" }, /no file/i],
       [{ path: shot("notes.txt", Buffer.from("hi")), caption: "c" }, /cannot be attached/],
       [{ path: shot("huge.png", Buffer.alloc(10 * 1024 * 1024 + 1)), caption: "c" }, /limit is 10 MB/],

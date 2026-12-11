@@ -1,4 +1,4 @@
-// The backlog of things to try by hand across a project's goals: which to close in bulk ("Won't test"
+// The backlog of manual tests to try by hand across a project's goals: which to close in bulk ("Won't test"
 // for a whole goal, "Close old" for everything that has waited a long time), and when to nudge that it
 // has grown. Pure, so it is tested; project.ts reads and marks, the dashboard shows it.
 import { type Untried, summarizeUntried, thingsWords, ageWords } from "./untried.js";

@@ -51,37 +51,37 @@ const ROADMAP = ".progressor/roadmap.md";
 describe("Copy for your AI", () => {
   it("points at a step: what it is, where it stands, and how to look it up", () => {
     expect(copyAsPrompt({ kind: "node", node: node("t4"), goal, graph })).toBe(
-      '[Progressor] Step t4 "Callback route" (in progress) in goal "Ship OAuth login". Look it up with get_item progressor://login/t4 (.progressor/goals/login.md:11).',
+      '[Progressor] Task t4 "Callback route" (in progress) in goal "Ship OAuth login". Look it up with get_item progressor://login/t4 (.progressor/goals/login.md:11).',
     );
   });
 
-  it("says a cancelled step is not part of the plan", () => {
+  it("says a cancelled task is not part of the plan", () => {
     expect(copyAsPrompt({ kind: "node", node: node("t2"), goal, graph })).toBe(
-      '[Progressor] Step t2 "Callback route" (cancelled, not part of the plan) in goal "Ship OAuth login". Look it up with get_item progressor://login/t2 (.progressor/goals/login.md:6).',
+      '[Progressor] Task t2 "Callback route" (cancelled, not part of the plan) in goal "Ship OAuth login". Look it up with get_item progressor://login/t2 (.progressor/goals/login.md:6).',
     );
   });
 
-  it("points at a side trip", () => {
+  it("points at a Detour", () => {
     expect(copyAsPrompt({ kind: "node", node: node("d2"), goal, graph })).toBe(
-      '[Progressor] Side trip d2 "Logger refactor" (open) in goal "Ship OAuth login". Look it up with get_item progressor://login/d2 (.progressor/goals/login.md:24).',
+      '[Progressor] Detour d2 "Logger refactor" (open) in goal "Ship OAuth login". Look it up with get_item progressor://login/d2 (.progressor/goals/login.md:24).',
     );
   });
 
   it("points at a goal, with how far along it is", () => {
     expect(copyAsPrompt({ kind: "goal", goal, graph })).toBe(
-      '[Progressor] Goal "Ship OAuth login" (active, 2 of 4 steps done). Look it up with get_item progressor://login (.progressor/goals/login.md).',
+      '[Progressor] Goal "Ship OAuth login" (active, 2 of 4 Tasks done). Look it up with get_item progressor://login (.progressor/goals/login.md).',
     );
   });
 
   it("tells the AI how to reopen a finished goal", () => {
     expect(copyAsPrompt({ kind: "goal", goal: { ...goal, status: "done", claim: undefined }, graph })).toBe(
-      '[Progressor] Goal "Ship OAuth login" (finished, 2 of 4 steps done). Look it up with get_item progressor://login (.progressor/goals/login.md). For more work on it, reopen it with claim_goal.',
+      '[Progressor] Goal "Ship OAuth login" (finished, 2 of 4 Tasks done). Look it up with get_item progressor://login (.progressor/goals/login.md). For more work on it, reopen it with claim_goal.',
     );
   });
 
-  it("counts released steps as done", () => {
+  it("counts released tasks as done", () => {
     const g = buildGoalGraph(parsePlanFile("# G\n\n## Tasks\n\n- [x] One ^t1\n  - state: released\n- [/] Two ^t2\n  - state: with a helper\n", "login"));
-    expect(copyAsPrompt({ kind: "goal", goal, graph: g })).toContain("(active, 1 of 2 steps done)");
+    expect(copyAsPrompt({ kind: "goal", goal, graph: g })).toContain("(active, 1 of 2 Tasks done)");
   });
 
   it("marks an idea as parked, so the AI does not start building it", () => {
@@ -94,13 +94,13 @@ describe("Copy for your AI", () => {
     ).toBe('[Progressor] Idea i1 "Magic-link login" (parked: not planned, do not build it unless I ask). Look it up with get_item progressor://roadmap/i1 (.progressor/roadmap.md:20).');
   });
 
-  it("points at a standing instruction", () => {
+  it("points at a project rule", () => {
     expect(
       copyAsPrompt({
         kind: "standing instruction",
         file: ROADMAP,
         instruction: { id: "s1", ref: "progressor://roadmap/s1", text: "Ask me before recalibrating", line: 25, hard: false },
       }),
-    ).toBe('[Progressor] Standing Instruction s1 "Ask me before recalibrating". Look it up with get_item progressor://roadmap/s1 (.progressor/roadmap.md:25).');
+    ).toBe('[Progressor] Project rule s1 "Ask me before recalibrating". Look it up with get_item progressor://roadmap/s1 (.progressor/roadmap.md:25).');
   });
 });

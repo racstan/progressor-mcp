@@ -28,7 +28,7 @@ const task = (t: Task) => `${t.id} ${t.title}`;
 
 const ids = (tasks: Task[]) => tasks.map((t) => t.id).join(", ");
 
-/** The Tasks in a helper's hands or the Developer's, briefly. */
+/** The Tasks in a subagent's hands or the Developer's, briefly. */
 function elsewhere(s: Status): string[] {
   return [
     ...(s.withHelper.length > 0 ? [`with a helper: ${ids(s.withHelper)}`] : []),
@@ -46,7 +46,7 @@ export const CAPS = { decisions: 1500, notes: 1200, goals: 1500, paused: 1000 };
 
 /**
  * The rules and context: hard rules are never shortened (rank 0 inside the rules lines), the other
- * rules are shortened before the Important context, which is shortened last.
+ * rules are shortened before the Project context, which is shortened last.
  */
 function instructions(o: ProjectOverview, global?: GlobalNotes): Part[] {
   const everywhere = global ? hardFirst(global.rules) : [];
@@ -87,7 +87,7 @@ function fullStatus(s: Status): Part[] {
   ];
 }
 
-/** The session-start text, and whether it gave every rule and the whole Important context. */
+/** The session-start text, and whether it gave every rule and the whole Project context. */
 export interface SessionStart {
   text: string;
   rulesInFull: boolean;
@@ -164,7 +164,7 @@ export function promptReminder(o: ProjectOverview, _now = new Date(), overdue?: 
   // A waiting hotfix is said in every Session, even one with no Goal in progress, until one claims it.
   const hotfix = hotfixOf(o);
   const plan = planReminder(o);
-  // Hand tests waiting too long for the AI to try (untried.ts overdueLine), said whether or not a Goal is in progress.
+  // Manual tests waiting too long for the AI to try (untried.ts overdueLine), said whether or not a Goal is in progress.
   const reminder = [...(hotfix ? [`${PREFIX} ${hotfix}`] : []), ...(plan ? [plan] : []), ...(overdue ? [`${PREFIX} ${overdue}`] : [])].join("\n") || undefined;
   // What the Developer wrote on the dashboard for the Goals in progress; get_status marks it seen.
   // Messages to the whole project show even when no Goal is in progress: they can say what to start.
@@ -200,7 +200,7 @@ function planReminder(o: ProjectOverview): string | undefined {
   ].join(" · ");
 }
 
-/** The one open step a branch is for (stepSync.ts linkedBranch), across the goals in progress; undefined when none or several. */
+/** The one open Task a branch is for (stepSync.ts linkedBranch), across the goals in progress; undefined when none or several. */
 export function stepForBranch(project: Project, branch: string): { goal: string; task: string } | undefined {
   const found: { goal: string; task: string }[] = [];
   for (const g of project.roadmap().goals.filter((x) => x.status === "active" || x.status === "paused")) {
@@ -208,15 +208,15 @@ export function stepForBranch(project: Project, branch: string): { goal: string;
       for (const t of project.plan(g.id).tasks)
         if (t.id && !["done", "released", "dropped"].includes(t.status) && linkedBranch({ id: t.id, helper: t.helper }, [branch]) === branch) found.push({ goal: g.id, task: t.id });
     } catch {
-      // a plan file that can't be read names no step
+      // a plan file that can't be read names no Task
     }
   }
   return found.length === 1 ? found[0] : undefined;
 }
 
 /**
- * What a helper chat started in a git worktree of the project is told at session start (and after
- * compaction): that it is a helper, the step its branch is for when one is (stepSync.ts), and the
+ * What a subagent chat started in a git worktree of the project is told at session start (and after
+ * compaction): that it is a subagent, the Task its branch is for when one is (stepSync.ts), and the
  * rules, so nobody has to paste them into its brief.
  */
 export function helperStart(project: Project, folder: string, branch: string | undefined, global: GlobalNotes): string {
@@ -232,7 +232,7 @@ export function helperStart(project: Project, folder: string, branch: string | u
             found.push({ text: `Your Task: ${t.id} ${t.title} (goal ${g.title})${t.summary ? `: ${t.summary}` : ""}`, where: `goal ${g.id}, task ${t.id}` });
         }
       } catch {
-        // a plan file that can't be read names no step
+        // a plan file that can't be read names no Task
       }
     }
     if (found.length === 1) {
@@ -292,7 +292,7 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
     const kind = EVENTS[event ?? String(data.hook_event_name)];
     const folder = env.PROGRESSOR_ROOT ?? env.CLAUDE_PROJECT_DIR ?? (typeof data.cwd === "string" ? data.cwd : undefined);
     if (!kind || !folder) return "";
-    // A helper chat in a git worktree of the project reads the main folder's plan (worktree.ts).
+    // A subagent chat in a git worktree of the project reads the main folder's plan (worktree.ts).
     const placed = env.PROGRESSOR_ROOT ? { root: folder } : planRootFor(folder);
     const root = placed.root;
     if (!existsSync(join(root, PROGRESSOR_DIR))) {
@@ -301,7 +301,7 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
       return none ? `${PREFIX} ${none}` : "";
     }
     if (placed.worktree) {
-      // A helper chat claims nothing: its tokens go to the step its branch is for.
+      // A subagent chat claims nothing: its tokens go to the Task its branch is for.
       if (typeof data.transcript_path === "string" && data.transcript_path) {
         const reader = new Project({ root, session, isAlive, sessionOf, now, clearStaleClaims: false });
         reader.collectCost(data.transcript_path, placed.branch ? stepForBranch(reader, placed.branch) : undefined);
@@ -314,7 +314,7 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
     }
     // The hook only reads: tidying claims of chats that look closed is the server's job, under its lock.
     const project = new Project({ root, session, isAlive, sessionOf, now, clearStaleClaims: false });
-    // Token use since the last message, added to the goal and step the chat was on (cost.ts).
+    // Token use since the last message, added to the goal and Task the chat was on (cost.ts).
     if (typeof data.transcript_path === "string" && data.transcript_path) project.collectCost(data.transcript_path);
     // The end of a reply only counts: Claude Code shows nothing a Stop hook prints.
     if (kind === "stop") return "";
@@ -343,7 +343,7 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
       if (start?.rulesInFull) markStartTold(told, root, rulesFingerprint(overview.standingInstructions, overview.context, global), now());
       else clearStartTold(told, root);
     } else {
-      // The overdue hand tests, while that setting is on (settings.ts "handTests").
+      // The overdue manual tests, while that setting is on (settings.ts "handTests").
       let overdue: string | undefined;
       try {
         const settingsFile = env.PROGRESSOR_REGISTRY ? settingsFileFor(env.PROGRESSOR_REGISTRY) : defaultSettingsFile();
@@ -354,7 +354,7 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
       }
       status = promptReminder(overview, now(), overdue);
     }
-    // More helpers at work than the project allows: said on every message until one comes back.
+    // More subagents at work than the project allows: said on every message until one comes back.
     let overLimit: string | undefined;
     if (kind === "prompt") {
       try {

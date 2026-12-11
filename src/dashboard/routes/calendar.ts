@@ -6,7 +6,7 @@ import type { Project } from "../../project.js";
 import { readSettings } from "../../settings.js";
 import type { FeatureRoute } from "../routes.js";
 
-/** The project's events now; a goal whose plan can't be read shows without its steps. */
+/** The project's events now; a goal whose plan can't be read shows without its tasks. */
 export function projectCalendar(project: Project, settingsFile?: string) {
   const roadmap = project.roadmap();
   const goals = roadmap.goals.map((goal) => {

@@ -1,11 +1,11 @@
-// The plan check-up: looks over a project's plan for things that go wrong over time, repairs the ones
+// The health check: looks over a project's plan for things that go wrong over time, repairs the ones
 // that are safe to repair, and reports the rest. The AI runs it (get_status does once per Session);
 // the dashboard shows the last result. Repairs are one change in the plan's history, so they can be
 // undone like any other.
 //
 // Repaired: a file with mixed line endings (it can't be read until it has one kind), temporary files a
-// crash left behind, and goals held by a chat that has ended. Reported only: finished steps that list
-// files but have no commits or tests, open steps whose files already have commits since the step was added
+// crash left behind, and goals held by a chat that has ended. Reported only: finished Tasks that list
+// files but have no commits or tests, open Tasks whose files already have commits since the Task was added
 // (the work probably landed; the AI is asked to close them), goals waiting on a goal that is gone, pictures whose file is missing, and
 // a plan meant to stay on this computer that git still tracks (each plan change then shows as unsaved work).
 import { type Dirent, existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
@@ -150,7 +150,7 @@ export function checkUp(project: Project, { repair, now = Date.now() }: { repair
         damaged(`goals/${goal.id}.md`, e);
         continue;
       }
-      // Only goals still being worked on: older finished work from before steps were linked to commits is left be.
+      // Only goals still being worked on: older finished work from before Tasks were linked to commits is left be.
       if (goal.status !== "dropped" && goal.status !== "done")
         for (const t of plan.tasks)
           if ((t.status === "done" || t.status === "released") && t.code.length > 0 && !t.commits?.length && !t.tests && !t.evidence)
@@ -170,7 +170,7 @@ export function checkUp(project: Project, { repair, now = Date.now() }: { repair
               file: `goals/${goal.id}.md`,
               text:
                 `${goal.id}/${t.id} ${t.title} is still ${t.status}, but ${landed.length === 1 ? "a commit" : `${landed.length} commits`} (${landed.slice(0, 3).join(", ")}) touching its files ` +
-                "came after it was added: the work may already be done. Check, and close it with update_tasks (complete, or drop with a reason) instead of starting a helper on it.",
+                "came after it was added: the work may already be done. Check, and close it with update_tasks (complete, or drop with a reason) instead of starting a subagent on it.",
               fixed: false,
             });
         }
@@ -190,7 +190,7 @@ export function checkUp(project: Project, { repair, now = Date.now() }: { repair
   return result;
 }
 
-/** The last check-up's result, if one ran. */
+/** The last health check's result, if one ran. */
 export function lastCheckup(project: Project): CheckupResult | undefined {
   try {
     return JSON.parse(readFileSync(project.checkupFile, "utf8")) as CheckupResult;
@@ -199,11 +199,11 @@ export function lastCheckup(project: Project): CheckupResult | undefined {
   }
 }
 
-/** One line for the AI: what the check-up fixed and what is left; undefined when it found nothing. */
+/** One line for the AI: what the health check fixed and what is left; undefined when it found nothing. */
 export function checkupLine(r: CheckupResult): string | undefined {
   if (r.findings.length === 0) return undefined;
   const fixed = r.findings.filter((f) => f.fixed).length;
   const left = r.findings.length - fixed;
   const parts = [fixed > 0 ? `fixed ${fixed} ${fixed === 1 ? "thing" : "things"}` : "", left > 0 ? `${left} to look at (get_status check: true lists them)` : ""];
-  return `Plan check-up: ${parts.filter(Boolean).join("; ")}.`;
+  return `Health check: ${parts.filter(Boolean).join("; ")}.`;
 }

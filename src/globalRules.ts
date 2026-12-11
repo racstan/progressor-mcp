@@ -7,7 +7,7 @@
 // them before a project's own rules, even in a folder with no plan yet.
 //
 // Global rules have IDs g1, g2... (project rules are s1, s2...) and a hard flag like a project's
-// Standing Instructions. The file is read fresh each time; writes are whole-file, temp file then
+// Project rules. The file is read fresh each time; writes are whole-file, temp file then
 // rename, under the same hold on the folder as the settings (lock.ts).
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -23,7 +23,7 @@ export interface GlobalRule {
   text: string;
   /** A hard rule must never be broken; any other is a preference. */
   hard: boolean;
-  /** With it, the rule is the helper limit in every project: at most this many helpers at once. */
+  /** With it, the rule is the subagent limit in every project: at most this many subagents at once. */
   helpersAtOnce?: number;
 }
 

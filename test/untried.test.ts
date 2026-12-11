@@ -21,19 +21,19 @@ describe("words", () => {
     expect(ageWords(daysAgo(4), NOW)).toBe("4 days ago");
   });
   it("says how many, in plain words", () => {
-    expect(thingsWords({ count: 7, goals: 3 })).toBe("7 things to try across 3 goals");
-    expect(thingsWords({ count: 1, goals: 1 })).toBe("1 thing to try");
-    expect(thingsWords({ count: 2, goals: 1 })).toBe("2 things to try in 1 goal");
+    expect(thingsWords({ count: 7, goals: 3 })).toBe("7 manual tests to try across 3 goals");
+    expect(thingsWords({ count: 1, goals: 1 })).toBe("1 manual test to try");
+    expect(thingsWords({ count: 2, goals: 1 })).toBe("2 manual tests to try in 1 goal");
   });
   it("writes the AI line and the dashboard line", () => {
     const s = { count: 7, goals: 3, oldestAt: daysAgo(4) };
     expect(reminderLine(s, NOW)).toBe(
-      "The Developer has 7 things to try across 3 goals, the oldest from 4 days ago; mention them once when you next report, and point to the dashboard's Try them one by one.",
+      "The Developer has 7 manual tests to try across 3 goals, the oldest from 4 days ago; mention them once when you next report, and point to the dashboard's Try them one by one.",
     );
-    expect(dashboardLine(s, NOW)).toBe("7 things to try across 3 goals · the oldest was added 4 days ago");
+    expect(dashboardLine(s, NOW)).toBe("7 manual tests to try across 3 goals · the oldest was added 4 days ago");
   });
   it("leaves the age out when no date is known, and says nothing for none", () => {
-    expect(reminderLine({ count: 2, goals: 1 }, NOW)).toMatch(/^The Developer has 2 things to try in 1 goal; mention/);
+    expect(reminderLine({ count: 2, goals: 1 }, NOW)).toMatch(/^The Developer has 2 manual tests to try in 1 goal; mention/);
     expect(reminderLine({ count: 0, goals: 0 }, NOW)).toBeUndefined();
     expect(dashboardLine({ count: 0, goals: 0 }, NOW)).toBeUndefined();
   });

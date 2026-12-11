@@ -1,4 +1,4 @@
-// Steps follow local git: Project.syncWithGit (with git faked) and the line a tool reply gets.
+// Tasks follow local git: Project.syncWithGit (with git faked) and the line a tool reply gets.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -54,16 +54,16 @@ beforeEach(() => {
 });
 
 describe("syncWithGit", () => {
-  it("marks a step with a helper while another chat works in a worktree on its branch", () => {
+  it("marks a task with a helper while another chat works in a worktree on its branch", () => {
     const p = lead();
     const line = p.syncWithGit([helper("s-1a2b3c", "t2-docs")]);
-    expect(line).toBe("Kept in step with git: t2 is with a helper (chat s-1a2b3c on branch t2-docs).");
+    expect(line).toBe("Kept in step with git: t2 is with a subagent (chat s-1a2b3c on branch t2-docs).");
     const t = p.plan("login").tasks.find((x) => x.id === "t2")!;
     expect(t.status).toBe("with a helper");
     expect(t.helper).toEqual({ branch: "t2-docs", folder: "/w/s-1a2b3c", label: "chat s-1a2b3c" });
   });
 
-  it("marks a step done, with the commits, once its branch is merged", () => {
+  it("marks a task done, with the commits, once its branch is merged", () => {
     const p = lead();
     ahead = { "t1-export": ["a1b2c3", "d4e5f6"] };
     expect(p.syncWithGit([])).toBeUndefined(); // seen ahead, not merged yet
@@ -77,7 +77,7 @@ describe("syncWithGit", () => {
     expect(t.branch).toBe("t1-export");
   });
 
-  it("closes a step from the merge commit when the merge was never seen coming", () => {
+  it("closes a task from the merge commit when the merge was never seen coming", () => {
     const p = lead();
     p.startTask("t1", "login");
     merged.add("t1-export");
@@ -87,7 +87,7 @@ describe("syncWithGit", () => {
     expect(p.plan("login").tasks.find((x) => x.id === "t1")!.commits).toEqual(["aaaa111", "bbbb222"]);
   });
 
-  it("does not close a step from an old branch that only holds its ID in the name", () => {
+  it("does not close a task from an old branch that only holds its ID in the name", () => {
     const p = lead();
     p.startTask("t1", "login");
     merged.add("t1-export");
@@ -96,7 +96,7 @@ describe("syncWithGit", () => {
     expect(p.syncWithGit([])).toBeUndefined();
   });
 
-  it("closes a step whose recorded branch was merged long ago", () => {
+  it("closes a task whose recorded branch was merged long ago", () => {
     const p = lead();
     exists.add("odd");
     merged.add("odd");
@@ -137,7 +137,7 @@ describe("syncWithGit", () => {
     expect(asked).toBe(0);
   });
 
-  it("does not run git when every step is finished", () => {
+  it("does not run git when every task is finished", () => {
     const p = lead();
     for (const id of ["t1", "t2", "t3"]) p.completeTask(id, [], undefined, "login");
     expect(p.syncWithGit([])).toBeUndefined();
@@ -231,17 +231,17 @@ describe("the line on a tool reply", () => {
     ...extra,
   });
 
-  it("ends the reply with what was kept in step, once, and nothing when there is nothing to do", async () => {
+  it("ends the reply with what was kept in task, once, and nothing when there is nothing to do", async () => {
     records = [rec("s-main", process.pid), rec("s-1a2b3c", 4242, { worktree: "/w/h", branch: "t2-docs" })];
     const first = await call("get_status");
     expect(first.isError).toBe(false);
-    expect(first.text).toContain("Kept in step with git: t2 is with a helper (chat s-1a2b3c on branch t2-docs).");
+    expect(first.text).toContain("Kept in step with git: t2 is with a subagent (chat s-1a2b3c on branch t2-docs).");
     const second = await call("get_status");
     expect(second.text).not.toContain("Kept in step with git");
   });
 });
 
-describe("steps follow pull requests", () => {
+describe("tasks follow pull requests", () => {
   const deps: CiDeps = { run: async () => undefined, fetchJson: async () => undefined, now: () => Date.now() };
   let cacheFile: string;
   let on: boolean;
@@ -261,7 +261,7 @@ describe("steps follow pull requests", () => {
     on = true;
   });
 
-  it("closes a step whose pull request is merged, with the head and merge commits", () => {
+  it("closes a task whose pull request is merged, with the head and merge commits", () => {
     const p = follower();
     p.startTask("t1", "login");
     onBranch([pr({ state: "merged", mergeSha: "99887766554433", mergedAt: "2026-11-27T10:30:00.000Z" })]);
@@ -272,7 +272,7 @@ describe("steps follow pull requests", () => {
     expect(t.commits).toEqual(["a1b2c3d", "9988776"]);
   });
 
-  it("marks a step checked, with evidence, once its open pull request's checks pass", () => {
+  it("marks a task checked, with evidence, once its open pull request's checks pass", () => {
     const p = follower();
     p.startTask("t1", "login");
     onBranch([pr({ checks: "passed", createdAt: "2026-11-27T10:30:00.000Z" })]);
@@ -298,7 +298,7 @@ describe("steps follow pull requests", () => {
     expect(p.plan("login").tasks.find((x) => x.id === "t1")!.status).toBe("in progress");
   });
 
-  it("finds a pull request by a ref to the step among the recent ones", () => {
+  it("finds a pull request by a ref to the task among the recent ones", () => {
     const p = follower();
     p.startTask("t2", "login");
     keep({ commits: {}, branches: {}, recent: { at: Date.now(), prs: [pr({ branch: "whatever", state: "merged", refs: ["login/t2"] })] } });
@@ -311,10 +311,10 @@ describe("steps follow pull requests", () => {
     p.startTask("t1", "login");
     onBranch([pr({ checks: "passed", createdAt: "2026-11-27T10:30:00.000Z" })]);
     now = new Date("2026-11-27T11:00:00.000Z");
-    expect(p.syncWithGit([helper("s-h", "t2-docs")])).toBe("Kept in step with git: t2 is with a helper (chat s-h on branch t2-docs); t1 is checked (CI passed on PR #12).");
+    expect(p.syncWithGit([helper("s-h", "t2-docs")])).toBe("Kept in step with git: t2 is with a subagent (chat s-h on branch t2-docs); t1 is checked (CI passed on PR #12).");
   });
 
-  it("leaves a step that is already finished alone", () => {
+  it("leaves a task that is already finished alone", () => {
     const p = follower();
     p.completeTask("t1", [], undefined, "login");
     onBranch([pr({ state: "merged", mergedAt: "2026-11-27T10:30:00.000Z" })]);

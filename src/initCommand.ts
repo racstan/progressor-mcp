@@ -61,7 +61,7 @@ export function claudeConfig(): Record<string, any> | undefined {
   }
 }
 
-/** Runs the step's claude commands; on failure, says what to run by hand. Windows needs a shell to find claude.cmd. */
+/** Runs the Task's claude commands; on failure, says what to run by hand. Windows needs a shell to find claude.cmd. */
 export function runLocal(root: string, step: LocalStep): boolean {
   for (const args of step.commands) {
     const r = spawnSync("claude", args, { cwd: root, stdio: "inherit", shell: process.platform === "win32" });

@@ -37,7 +37,7 @@ function plan(goal = "Login") {
   return p;
 }
 
-describe("helper info and evidence in the plan file", () => {
+describe("subagent info and evidence in the plan file", () => {
   const md = `# Login\n\n## Tasks\n\n- [/] Route ^t1\n  - state: with a helper\n  - helper: Sonnet\n  - helper branch: feat/route\n  - helper folder: /tmp/wt-route\n- [/] Callback ^t2\n  - state: checked\n  - evidence: 715 passed, live send OK\n  - checked since: 2026-10-26T09:00:00.000Z\n`;
 
   it("reads the lines and gives back the same bytes", () => {
@@ -50,7 +50,7 @@ describe("helper info and evidence in the plan file", () => {
     expect(p.toString()).toBe(md);
   });
 
-  it("writes them in a fixed place and keeps helper info after a release, evidence through done", () => {
+  it("writes them in a fixed place and keeps subagent info after a release, evidence through done", () => {
     const p = parsePlanFile(`# Login\n\n## Tasks\n\n- [ ] Route ^t1\n  - estimate: 1h\n`, "login");
     p.now = () => new Date("2026-10-26T10:00:00.000Z");
     p.setTaskStatus("t1", "with a helper", { helper: { branch: "feat/route", folder: "/w", label: "Haiku" } });
@@ -73,7 +73,7 @@ describe("helper info and evidence in the plan file", () => {
 });
 
 describe("through the Project", () => {
-  it("records helper info only with 'with a helper', and evidence only with 'checked'", () => {
+  it("records subagent info only with 'with a helper', and evidence only with 'checked'", () => {
     const p = plan();
     expect(() => p.setTaskState("t1", "checked", undefined, { helper: { branch: "x" } })).toThrow(/with a helper/);
     expect(() => p.setTaskState("t1", "with a helper", undefined, { evidence: "ok" })).toThrow(/checked/);
@@ -126,7 +126,7 @@ describe("the orphan check", () => {
     }
   });
 
-  it("warns about finished Tasks whose helper branch still has unmerged work, and only those", () => {
+  it("warns about finished Tasks whose subagent branch still has unmerged work, and only those", () => {
     repo();
     branchWithWork("feat/route");
     branchWithWork("feat/cb");
@@ -144,9 +144,9 @@ describe("the orphan check", () => {
     p.dropTask("t2", "not needed");
     const w = p.helperWarnings();
     expect(w).toHaveLength(2);
-    expect(w[0]).toContain("Task t1 Route in goal login is released, but its helper branch feat/route still has work that is not merged");
+    expect(w[0]).toContain("Task t1 Route in goal login is released, but its subagent branch feat/route still has work that is not merged");
     expect(w[0]).toContain("folder /w/route");
-    expect(w[1]).toContain("Task t2 Callback in goal login is dropped, but its helper branch feat/cb");
+    expect(w[1]).toContain("Task t2 Callback in goal login is dropped, but its subagent branch feat/cb");
   });
 
   it("warns about a Task checked for more than a day", () => {
@@ -179,7 +179,7 @@ describe("through the tools", () => {
     return { text: r.content.map((c) => c.text).join("\n"), isError: r.isError ?? false };
   }
 
-  it("takes helper info and evidence, and shows them in get_status and get_item", async () => {
+  it("takes subagent info and evidence, and shows them in get_status and get_item", async () => {
     await call("add_goal", { title: "Login", claim: true, tasks: [{ title: "Route" }, { title: "Callback" }] });
     await call("set_task_state", { task: "t1", state: "with a helper", helper_branch: "feat/route", helper_folder: "/w/route", helper_label: "Sonnet" });
     await call("update_tasks", { operations: [{ action: "state", task: "t2", state: "with a helper", helper_branch: "feat/cb" }] });
@@ -194,7 +194,7 @@ describe("through the tools", () => {
     expect(read("goals/login.md")).toContain("  - helper branch: feat/route");
   });
 
-  it("refuses helper info with another state, with a message that says what to do", async () => {
+  it("refuses subagent info with another state, with a message that says what to do", async () => {
     await call("add_goal", { title: "Login", claim: true, tasks: [{ title: "Route" }] });
     const r = await call("set_task_state", { task: "t1", state: "checked", helper_branch: "x" });
     expect(r.isError).toBe(true);
@@ -210,7 +210,7 @@ describe("through the tools", () => {
 });
 
 describe("on the dashboard", () => {
-  it("carries the helper info and evidence on the step", () => {
+  it("carries the subagent info and evidence on the task", () => {
     const p = parsePlanFile(
       `# L\n\n## Tasks\n\n- [/] A ^t1\n  - state: checked\n  - helper branch: feat/a\n  - evidence: 12 passed\n`,
       "l",

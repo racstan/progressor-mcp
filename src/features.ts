@@ -4,7 +4,7 @@
 // hides its pages and menu entries, and its `off` settings read as off (settings.ts readSettings), which
 // stops its background work and reminders; what is stored stays, and switching it on again brings
 // everything back. Every feature is on by default, so nobody has to open Settings. The core (status,
-// goals, steps, notes, hand tests, rules) can't be switched off: CORE_TOOLS, CORE_PAGES, CORE_SETTINGS.
+// goals, Tasks, notes, manual tests, rules) can't be switched off: CORE_TOOLS, CORE_PAGES, CORE_SETTINGS.
 // A new feature adds one entry here; test/featureSwitches.test.ts fails while a tool, page or settings
 // section belongs to no feature and is not core.
 
@@ -26,12 +26,12 @@ export const FEATURES = [
   { id: "handoffs", name: "Handoffs", blurb: "Write-ups of the work done, for whoever picks it up next.", tools: ["handoff"], pages: ["handoffs"], off: { "handoffs.afterRelease": false } },
   { id: "milestones", name: "Milestones", blurb: "Where the project was meant to go beside where it went.", tools: ["save_milestone"], pages: ["milestones"] },
   { id: "risks", name: "Risks", blurb: "What could go wrong, how likely, how bad, and what reduces it.", tools: ["save_risk"], pages: ["risks"] },
-  { id: "readiness", name: "Ready to launch?", blurb: "What still stands before the launch or next release.", tools: ["launch_readiness"], pages: ["readiness"] },
+  { id: "readiness", name: "Release checklist", blurb: "What still stands before the launch or next release.", tools: ["launch_readiness"], pages: ["readiness"] },
   { id: "calendar", name: "Calendar", blurb: "What was done and what comes next, by month, week or day.", tools: [], pages: ["calendar"] },
-  { id: "wishlist", name: "Wishlist", blurb: "What you want from the project as a whole.", tools: [], pages: ["wishlist"] },
+  { id: "wishlist", name: "Ideas", blurb: "What you want from the project as a whole.", tools: [], pages: ["wishlist"] },
   { id: "hotfixes", name: "Hotfixes", blurb: "Urgent bugs fixed before anything else.", tools: ["add_hotfix"], pages: ["hotfix"] },
   { id: "talk", name: "Talking with your AI", blurb: "Messages, questions and answers between you and your AI on the dashboard.", tools: ["ask_developer", "reply_to_developer"], pages: ["talk"] },
-  { id: "pictures", name: "Pictures and reports", blurb: "Screenshots and written reports attached to steps and hand tests.", tools: ["attach_picture", "attach_report"], pages: [] },
+  { id: "pictures", name: "Pictures and reports", blurb: "Screenshots and written reports attached to Tasks and manual tests.", tools: ["attach_picture", "attach_report"], pages: [] },
   { id: "usage", name: "AI usage", blurb: "How much AI you use, by day, project and model, read from your AI app's logs on this computer.", tools: [], pages: ["usage"] },
   { id: "resources", name: "Shared things", blurb: "Locks so two chats don't use a one-at-a-time thing together.", tools: ["resource"], pages: [] },
   { id: "statistics", name: "Statistics", blurb: "Numbers on what was finished, how long the work took and how good the estimates were: the Statistics page and each project's Dashboard.", tools: [], pages: ["statistics", "dashboard"] },
@@ -90,8 +90,8 @@ export function pageShown(switches: Partial<FeatureSwitches> | undefined, page: 
 
 /** One-click presets for the switches. Full is everything on (today's default); Lite keeps only the core tools. */
 export const PRESETS = [
-  { id: "lite", name: "Lite", blurb: "Just the plan itself: goals, steps, notes, hand tests and rules. Every optional feature is off, so your AI reads the least.", off: FEATURES.map((f) => f.id) as FeatureId[] },
-  { id: "standard", name: "Standard", blurb: "Everything for a normal project. Risks, Ready to launch?, Shared things and the dashboard on your network are off; they matter mostly for teams and releases.", off: ["risks", "readiness", "resources", "network"] as FeatureId[] },
+  { id: "lite", name: "Lite", blurb: "Just the plan itself: goals, Tasks, notes, manual tests and rules. Every optional feature is off, so your AI reads the least.", off: FEATURES.map((f) => f.id) as FeatureId[] },
+  { id: "standard", name: "Standard", blurb: "Everything for a normal project. Risks, Release checklist, Shared things and the dashboard on your network are off; they matter mostly for teams and releases.", off: ["risks", "readiness", "resources", "network"] as FeatureId[] },
   { id: "full", name: "Full", blurb: "Every feature on.", off: [] as FeatureId[] },
 ] as const;
 export type PresetId = (typeof PRESETS)[number]["id"];

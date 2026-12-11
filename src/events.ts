@@ -13,7 +13,7 @@ export interface LookGoal {
   hotfix?: boolean;
   /** Open questions (their IDs). */
   questions?: string[];
-  /** Hand tests still to try (their IDs). */
+  /** Manual tests still to try (their IDs). */
   tests?: string[];
   /** Alternatives offered and not yet chosen (their IDs); the alternatives feature fills this in. */
   alternatives?: string[];

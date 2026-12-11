@@ -36,9 +36,9 @@ beforeEach(() => {
   asked = [];
 });
 
-/** A goal with one step finished on Nov 1 and one on Nov 5, a decision, an open note and an open question. */
+/** A goal with one task finished on Nov 1 and one on Nov 5, a decision, an open note and an open question. */
 function someWork(p: Project) {
-  const g = p.addGoal("Handoffs", [{ title: "Old step" }, { title: "New step" }, { title: "Later step" }], { outcome: "Handoffs are written" });
+  const g = p.addGoal("Handoffs", [{ title: "Old task" }, { title: "New task" }, { title: "Later task" }], { outcome: "Handoffs are written" });
   p.claimGoal(g.id);
   p.completeTask("t1", [], undefined, g.id);
   clock = new Date("2026-11-05T10:00:00.000Z");
@@ -51,16 +51,16 @@ function someWork(p: Project) {
 }
 
 describe("the facts a handoff is written from", () => {
-  it("covers the steps finished in the range, with decisions, what is left open, commits and files", () => {
+  it("covers the tasks finished in the range, with decisions, what is left open, commits and files", () => {
     const p = agent();
     someWork(p);
     const f = handoffFacts(p, { since: "2026-11-04" });
     expect(f.range).toBe("2026-11-04 to 2026-11-07");
     expect(f.text).toContain("Handoff facts for 2026-11-04 to 2026-11-07");
-    expect(f.text).toContain("- handoffs: Handoffs (active). Finished when: Handoffs are written.");
-    expect(f.text).toContain("  Steps finished: t2 New step");
-    expect(f.text).not.toContain("Old step");
-    expect(f.text).toContain("  Steps left: t3 Later step");
+    expect(f.text).toContain("- handoffs: Handoffs (active). Done when: Handoffs are written.");
+    expect(f.text).toContain("  Tasks finished: t2 New task");
+    expect(f.text).not.toContain("Old task");
+    expect(f.text).toContain("  Tasks left: t3 Later task");
     expect(f.text).toContain("  Decisions: Handoffs live in the plan folder");
     expect(f.text).toContain("  Open notes: The viewer needs a print style");
     expect(f.text).toContain("  Open questions: Should handoffs be shared through git?");
@@ -91,7 +91,7 @@ describe("the facts a handoff is written from", () => {
 
   it("says when nothing happened", () => {
     const p = new Project({ root, session: { id: "s", pid: process.pid }, git: { ...fakeGit, range: () => ({ total: 0, lines: [], files: [] }) }, now: () => clock });
-    expect(handoffFacts(p, {}).text).toContain("No steps were finished and no commits made in this range.");
+    expect(handoffFacts(p, {}).text).toContain("No Tasks were finished and no commits made in this range.");
   });
 });
 

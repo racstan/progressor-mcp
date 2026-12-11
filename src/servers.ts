@@ -16,7 +16,7 @@ export interface ServerRecord {
   root: string;
   /** The Session ID, for a Session's server. */
   session?: string;
-  /** For a chat started in a git worktree of the project (a helper chat): that folder and its branch. */
+  /** For a chat started in a git worktree of the project (a subagent chat): that folder and its branch. */
   worktree?: string;
   branch?: string;
   /** The name the chat's app gave when it connected (the MCP client name), once it has. */

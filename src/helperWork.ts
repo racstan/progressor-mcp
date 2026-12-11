@@ -1,4 +1,4 @@
-// Finds helper work that was left behind: a Task is done, dropped or released but the helper's branch
+// Finds subagent work that was left behind: a Task is done, dropped or released but the subagent's branch
 // still holds work that is not merged, or a Task has been checked for a long time and not released.
 //
 // It only ever reads. The branch check runs two read-only `git` commands in the project folder, each
@@ -46,7 +46,7 @@ export interface Candidate {
 
 /**
  * The warnings for the Tasks given. `branches` is only asked for when some finished Task has a
- * helper branch recorded, so a project with no helper info never runs git.
+ * subagent branch recorded, so a project with no subagent info never runs git.
  */
 export function orphanWarnings(candidates: Candidate[], branches: () => Branches | undefined, now: Date): string[] {
   const warnings: string[] = [];
@@ -57,7 +57,7 @@ export function orphanWarnings(candidates: Candidate[], branches: () => Branches
     const branch = t.helper?.branch;
     if (known && branch && FINISHED.includes(t.status) && known.exists.has(branch) && !known.merged.has(branch))
       warnings.push(
-        `Warning: ${where} is ${t.status}, but its helper branch ${branch} still has work that is not merged${t.helper?.folder ? ` (folder ${t.helper.folder})` : ""}. Merge it, or delete the branch if it is not needed.`,
+        `Warning: ${where} is ${t.status}, but its subagent branch ${branch} still has work that is not merged${t.helper?.folder ? ` (folder ${t.helper.folder})` : ""}. Merge it, or delete the branch if it is not needed.`,
       );
     if (t.status === "checked" && t.checkedSince) {
       const minutes = minutesSince(t.checkedSince, now);

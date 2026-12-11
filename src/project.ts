@@ -69,10 +69,10 @@ export interface EstimateSettings {
   learn: boolean;
   window: number;
 }
-/** Finished steps with an estimate and a time needed before estimates are adjusted. */
+/** Finished Tasks with an estimate and a time needed before estimates are adjusted. */
 export const MIN_SAMPLES = 5;
 
-/** Where a chat finds pull requests for its steps: the kept answers (ci.ts), how to ask the host, and whether it is on. */
+/** Where a chat finds pull requests for its Tasks: the kept answers (ci.ts), how to ask the host, and whether it is on. */
 export interface PullRequestSource {
   /** Read each time, since the project folder can change once the app says which folder it has open. */
   cacheFile: () => string;
@@ -80,7 +80,7 @@ export interface PullRequestSource {
   on?: () => boolean;
 }
 
-/** The steps are checked against git at most this often by one chat. */
+/** The Tasks are checked against git at most this often by one chat. */
 export const GIT_SYNC_EVERY_MS = 30_000;
 
 export interface SessionIdentity {
@@ -101,7 +101,7 @@ const AUTOMATIC_LABELS = new Set(["get_status", "status", "check-up"]);
 export interface ProjectOptions {
   /** The project folder; progress lives in `<root>/.progressor`. */
   root: string;
-  /** What git says about a finished step's work (gitFacts.ts); tests pass their own. */
+  /** What git says about a finished Task's work (gitFacts.ts); tests pass their own. */
   git?: GitFacts;
   session: SessionIdentity;
   /** Whether a process is still running; used to spot stale Claims. */
@@ -177,7 +177,7 @@ export interface TaskOperation {
   /** The claimed Goal the Task is in; the call's own Goal when absent. */
   goal?: string;
   state?: Exclude<TaskStatus, "dropped">;
-  /** For "state" with a helper: where the helper's work is. */
+  /** For "state" with a helper: where the subagent's work is. */
   helper?: HelperInfo;
   /** For "state" checked: a short note on what was checked. */
   evidence?: string;
@@ -199,13 +199,13 @@ export interface Status {
   currentTask: Task | undefined;
   openDetour: Detour | undefined;
   nextTask: Task | undefined;
-  /** Tasks handed to a helper agent. */
+  /** Tasks handed to a subagent agent. */
   withHelper: Task[];
   /** Tasks the Agent is waiting on the Developer for; while there are any, so is the Goal. */
   waitingOnYou: Task[];
-  /** Steps waiting on someone other than the Developer (people.ts). */
+  /** Tasks waiting on someone other than the Developer (people.ts). */
   waitingOnOthers: Task[];
-  /** Tasks whose helper's work the Agent has checked, not yet released. */
+  /** Tasks whose subagent's work the Agent has checked, not yet released. */
   checked: Task[];
   /** Done and released Tasks. */
   done: number;
@@ -223,7 +223,7 @@ export interface Status {
   /** Answers the Agent has not been shown yet. */
   answers: Question[];
   standingInstructions: StandingInstruction[];
-  /** The project's Important context: lasting background, kept by the Agent. */
+  /** The project's Project context: lasting background, kept by the Agent. */
   context: string;
   /** Every Goal on the Roadmap, so a Session without a Claim can pick one. */
   goals: Goal[];
@@ -231,7 +231,7 @@ export interface Status {
   updatedAt: number | undefined;
   /** A hotfix's bug report, word for word. */
   report?: string;
-  /** How long the Goal's steps waited, by who (waits.ts): one line, when there was any waiting. */
+  /** How long the Goal's Tasks waited, by who (waits.ts): one line, when there was any waiting. */
   waited?: string;
 }
 
@@ -241,7 +241,7 @@ export interface SessionStatus {
   held: Status[];
   standingInstructions: StandingInstruction[];
   context: string;
-  /** The Developer's wishlist, which the Agent may suggest Goals from. */
+  /** The Developer's ideas, which the Agent may suggest Goals from. */
   wishes: Wish[];
   goals: Goal[];
 }
@@ -279,7 +279,7 @@ export interface FromDeveloper {
 }
 const cutText = (text: string, max = MAX_MESSAGE) => text.replace(/\s+/g, " ").trim().slice(0, max);
 
-/** The longest note the Developer can type on a failed hand test. */
+/** The longest note the Developer can type on a failed manual test. */
 export const MAX_HAND_NOTE = 500;
 const handFailureTitle = (test: string): string => {
   const t = test.replace(/[.\s]+$/, "");
@@ -308,9 +308,9 @@ export const PICTURE_TYPES: Record<string, { kind: "image" | "video"; mime: stri
   ".mp4": { kind: "video", mime: "video/mp4" },
 };
 
-/** The folder in .progressor/ that holds the files the Developer attaches to wishes, kept out of git. */
+/** The folder in .progressor/ that holds the files the Developer attaches to ideas, kept out of git. */
 export const ATTACHMENTS_DIR = "attachments";
-/** The biggest file that can be attached to a wish, in bytes. */
+/** The biggest file that can be attached to an idea, in bytes. */
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 /** What the dashboard shows as itself (by file extension); everything else is only offered as a download. */
 const SHOWN_ATTACHMENTS: Record<string, string> = {
@@ -341,9 +341,9 @@ export interface Picture {
   caption: string;
   /** The Task it is about. */
   task?: string;
-  /** The hand test it is about. */
+  /** The manual test it is about. */
   handTest?: string;
-  /** Added by the Developer on the dashboard (a screenshot on a hand test), not shown by the AI. */
+  /** Added by the Developer on the dashboard (a screenshot on a manual test), not shown by the AI. */
   byDeveloper?: boolean;
   kind: "image" | "video";
   addedAt: string;
@@ -353,7 +353,7 @@ export interface Picture {
 export const PROJECT_TALK = "_project";
 /** The standing goal that small one-off fixes are recorded under (addSmallFix). */
 export const SMALL_FIXES_ID = "small-fixes";
-const SMALL_FIXES_OUTCOME = "Quick fixes made outside any planned goal, each recorded as a finished step.";
+const SMALL_FIXES_OUTCOME = "Quick fixes made outside any planned goal, each recorded as a finished Task.";
 export const ROADMAP_FILE = "roadmap.md";
 /** `.progressor/.gitignore` for a new plan: git ignores the whole plan until the Developer chooses to share it. */
 export const PRIVATE_GITIGNORE = `# Progressor keeps this plan on this computer: git ignores everything in .progressor/.
@@ -368,7 +368,7 @@ const SHUTDOWN_LOCK_MS = 1000;
 /** Whether a file has anything but blank lines and a title: a file with only that is new, not damaged. */
 const hasBody = (doc: MarkdownDoc) => doc.blocks.some((b) => (b.type === "text" ? b.text.trim() !== "" : b.type === "item" || b.level > 1));
 export const CONTEXT_FILE = "context.md";
-/** The Important context goes to the Agent in full at every session start, so it stays short. */
+/** The Project context goes to the Agent in full at every session start, so it stays short. */
 export const MAX_CONTEXT_LENGTH = 4000;
 const CONTEXT_HEADING = "# Important context";
 
@@ -483,7 +483,7 @@ export function processIsAlive(pid: number): boolean {
 
 /** What is dated in the Roadmap: the Goals, whose Claim comes and goes without the Goal changing. */
 const ROADMAP_DATES: DateScope = { sections: [GOALS], counts: (b) => b.marker !== undefined && !!b.id, ignore: ["claimed by"] };
-/** What is dated in a Plan File; a hand test the Agent has seen has not changed. */
+/** What is dated in a Plan File; a manual test the Agent has seen has not changed. */
 const PLAN_DATES: DateScope = {
   sections: [TASKS, DECISIONS, NOTES, HAND_TESTS],
   counts: (b) => b.section !== TASKS || b.marker !== undefined,
@@ -637,7 +637,7 @@ export class Project {
 
   private inTransaction<T>(label: string, body: () => T): T {
     if (this.journal) return body();
-    if (label !== "check-up") this.sweepTemps(); // the check-up removes them itself, and says so
+    if (label !== "check-up") this.sweepTemps(); // the health check removes them itself, and says so
     this.journal = { label, files: new Map() };
     try {
       return body();
@@ -651,7 +651,7 @@ export class Project {
   }
 
   /**
-   * Before the plan's first write in this Session: runs the plan format's upgrade steps (planFormat.ts),
+   * Before the plan's first write in this Session: runs the plan format's upgrade Tasks (planFormat.ts),
    * keeping their backups out of git. Every write refuses a plan written by a newer Progressor.
    */
   private upgradeFormat(): void {
@@ -767,16 +767,16 @@ export class Project {
     return ended.map((g) => g.id);
   }
 
-  // --- check-up ------------------------------------------------------------
+  // --- health check ------------------------------------------------------------
 
-  /** The last plan check-up (checkup.ts), kept on this computer for the dashboard. */
+  /** The last health check (checkup.ts), kept on this computer for the dashboard. */
   get checkupFile(): string {
     return this.path("checkup", "last.json");
   }
 
-  /** Keeps the last check-up's result (git-ignored). */
+  /** Keeps the last health check's result (git-ignored). */
   saveCheckup(text: string): void {
-    this.ignoreLocal("checkup", "The last plan check-up stays on this computer");
+    this.ignoreLocal("checkup", "The last health check stays on this computer");
     mkdirSync(this.path("checkup"), { recursive: true });
     this.writeText(this.checkupFile, text);
   }
@@ -794,11 +794,11 @@ export class Project {
     this.writeText(this.path("handoffs", file), text);
   }
 
-  // --- reports on a step ---------------------------------------------------------
+  // --- reports on a Task ---------------------------------------------------------
 
   private worktree: string | undefined;
 
-  /** The folder this chat was started in when it is a git worktree of the project (a helper chat). */
+  /** The folder this chat was started in when it is a git worktree of the project (a subagent chat). */
   get worktreeFolder(): string | undefined {
     return this.worktree;
   }
@@ -843,7 +843,7 @@ export class Project {
     return this.git.timeOf?.(this.root, ref);
   }
 
-  /** Puts a plan file's text back as given (a check-up repair); noted in the history like any write. */
+  /** Puts a plan file's text back as given (a health check repair); noted in the history like any write. */
   rewritePlanFile(rel: string, text: string): void {
     this.writeText(this.path(...rel.split("/")), text);
   }
@@ -906,8 +906,8 @@ export class Project {
   }
 
   /**
-   * A Goal left paused (a chat ended or let it go) with every step done, released or dropped and no
-   * side trip open is not part-way: it is built. It reads as waiting on the Developer's tests while one
+   * A Goal left paused (a chat ended or let it go) with every Task done, released or dropped and no
+   * Detour open is not part-way: it is built. It reads as waiting on the Developer's tests while one
    * is unmarked, and as finished when there is nothing to try. Only how it is read changes.
    */
   private settleBuilt(roadmap: Roadmap): Roadmap {
@@ -971,7 +971,7 @@ export class Project {
 
   // --- cost ---------------------------------------------------------------------
 
-  /** How many tokens each goal and step used (cost.ts); empty until a hook has read a transcript. */
+  /** How many tokens each goal and Task used (cost.ts); empty until a hook has read a transcript. */
   costBook(): CostBook {
     return readBook(this.path(COST_DIR, COST_FILE));
   }
@@ -1030,7 +1030,7 @@ export class Project {
 
   /**
    * Every sign that work was going on in this project, as ms times, sorted: the AI's replies (5-minute
-   * marks the hooks keep), the plan's history, and when goals, steps, decisions, notes and hand tests
+   * marks the hooks keep), the plan's history, and when goals, Tasks, decisions, notes and manual tests
    * were added, started, changed or finished. Time worked counts only time near these (stats.ts).
    */
   activity(): number[] {
@@ -1041,7 +1041,7 @@ export class Project {
       const ms = s ? Date.parse(s) : NaN;
       if (!Number.isNaN(ms)) stamps.push(ms);
     };
-    // What a status call changes by itself (routines, repeating goals, stale claims, helper states) is
+    // What a status call changes by itself (routines, repeating goals, stale claims, subagent states) is
     // no sign that anyone was working: it happens when a chat opens or the dashboard starts.
     const automatic: number[] = [];
     try {
@@ -1176,8 +1176,8 @@ export class Project {
     const { goal, plan } = anyGoal && goalId ? this.goalAndPlan(goalId) : this.requireClaim(goalId);
     const words = cutText(caption, MAX_CAPTION);
     if (!words) throw new Error("A picture needs a caption: say in a few words what it shows.");
-    if (about.task && !plan.task(about.task)) throw new Error(`No step ${about.task} in Goal ${goal.id}.`);
-    if (about.handTest && !plan.handTest(about.handTest)) throw new Error(`No hand test ${about.handTest} in Goal ${goal.id}.`);
+    if (about.task && !plan.task(about.task)) throw new Error(`No Task ${about.task} in Goal ${goal.id}.`);
+    if (about.handTest && !plan.handTest(about.handTest)) throw new Error(`No manual test ${about.handTest} in Goal ${goal.id}.`);
     const from = isAbsolute(source) ? source : resolve(this.root, source);
     const ext = extname(from).toLowerCase();
     const type = PICTURE_TYPES[ext];
@@ -1227,8 +1227,8 @@ export class Project {
   }
 
   /**
-   * A screenshot the Developer adds on the dashboard to a hand test (pasted or picked), whether or not a
-   * chat holds the goal: kept with the goal's pictures under a safe name, tied to the hand test.
+   * A screenshot the Developer adds on the dashboard to a manual test (pasted or picked), whether or not a
+   * chat holds the goal: kept with the goal's pictures under a safe name, tied to the manual test.
    */
   addHandTestPicture(goalId: string, testId: string, name: string, data: Buffer): Picture {
     const goal = this.roadmap().goal(goalId);
@@ -1236,7 +1236,7 @@ export class Project {
     if (goal.status === "dropped") throw new Error(`Goal ${goal.id} is dropped; nothing can be added to it.`);
     const plan = this.plan(goal.id);
     plan.assignMissingIds();
-    if (!plan.handTest(testId)) throw new Error(`No hand test ${testId} in Goal ${goal.id}.`);
+    if (!plan.handTest(testId)) throw new Error(`No manual test ${testId} in Goal ${goal.id}.`);
     const original = name.split(/[\\/]/).pop()?.trim() || "screenshot.png";
     const ext = extname(original).toLowerCase();
     if (!PICTURE_TYPES[ext]) throw new Error(`${ext || "That file"} cannot be added; use ${Object.keys(PICTURE_TYPES).join(", ")}.`);
@@ -1264,7 +1264,7 @@ export class Project {
 
   /**
    * Saves a new Goal's plan file first, then the Roadmap that lists it, so a save that fails part-way
-   * never leaves a listed Goal with no steps. If the Roadmap cannot be saved, the plan file is taken back.
+   * never leaves a listed Goal with no Tasks. If the Roadmap cannot be saved, the plan file is taken back.
    */
   private saveNewGoal(roadmap: Roadmap, plan: PlanFile): void {
     const file = this.path("goals", `${plan.goalId}.md`);
@@ -1339,7 +1339,7 @@ export class Project {
 
   /**
    * Moves the plan files of goals finished more than `afterDays` ago (30 unless given) into the
-   * archive, and returns their IDs. A goal still held, with a step open, a side trip open or a hand
+   * archive, and returns their IDs. A goal still held, with a Task open, a Detour open or a hand
    * test unmarked stays. Safe to run any time; the Roadmap line stays, so nothing else changes.
    */
   archiveFinished(options: { afterDays?: number } = {}): string[] {
@@ -1654,7 +1654,7 @@ export class Project {
 
   /**
    * Marks a claimed Goal done and releases it, once every Task is done, released or dropped and no
-   * Detour is open. While the Developer has hand tests left to mark, it is released as "testing"
+   * Detour is open. While the Developer has manual tests left to mark, it is released as "testing"
    * instead, and markHandTest finishes it when the last one is marked.
    */
   completeGoal(goalId?: string, options: { unmarkedHandTests?: boolean } = {}): Goal {
@@ -1794,7 +1794,7 @@ export class Project {
     return this.roadmap().goal(goalId)!;
   }
 
-  /** Renames a Goal or changes its Outcome or estimate; its ID, refs and Plan File stay the same. Needs no Claim. */
+  /** Renames a Goal or changes its Done when or estimate; its ID, refs and Plan File stay the same. Needs no Claim. */
   updateGoal(goalId: string, changes: { title?: string; outcome?: string; estimate?: number | null }): Goal {
     if (this.from) this.changeable(goalId, { done: true });
     const roadmap = this.roadmap();
@@ -1873,7 +1873,7 @@ export class Project {
 
   /**
    * Makes a Goal come back on a pace (1d, 1w, 2w, 1mo, monday): a routine with the Goal's title,
-   * Outcome and steps, next due one turn from now. The Goal is the routine's first.
+   * Done when and Tasks, next due one turn from now. The Goal is the routine's first.
    */
   repeatGoal(goalId: string, every: string): Routine {
     const pace = parseEvery(every);
@@ -1888,7 +1888,7 @@ export class Project {
         .tasks.filter((t) => t.status !== "dropped")
         .map((t) => (t.estimate !== undefined ? `${t.title} (${formatDuration(t.estimate)})` : t.title));
     } catch {
-      // a Goal whose Plan File cannot be read still repeats, without steps
+      // a Goal whose Plan File cannot be read still repeats, without Tasks
     }
     const routine = roadmap.addRoutine({
       title: goal.title,
@@ -1952,7 +1952,7 @@ export class Project {
 
   /** Appends Tasks to the end of a claimed Goal's Task list. */
   /**
-   * Records a small one-off fix, made outside any planned goal, as a done step of the standing "Small
+   * Records a small one-off fix, made outside any planned goal, as a done Task of the standing "Small
    * fixes" goal, which is made the first time. Nothing is claimed. The goal stays finished, or waits on
    * the Developer while a fix has something to try (it finishes when they mark the last one); a goal a
    * chat has claimed again is left as it is.
@@ -2015,13 +2015,13 @@ export class Project {
     });
   }
 
-  /** The commits last seen ahead of HEAD on each branch, so a step is known to have had work once its branch is merged (syncWithGit). */
+  /** The commits last seen ahead of HEAD on each branch, so a Task is known to have had work once its branch is merged (syncWithGit). */
   private readonly aheadSeen = new Map<string, string[]>();
   private lastGitSync = 0;
 
   /**
-   * Keeps the steps of the goals this chat holds in step with local git: a step whose branch a live
-   * helper chat works on in a worktree becomes "with a helper", and a step whose branch has been merged
+   * Keeps the Tasks of the goals this chat holds in step with local git: a Task whose branch a live
+   * subagent chat works on in a worktree becomes "with a helper", and a Task whose branch has been merged
    * becomes done, with the commits. At most once every 30 seconds; says nothing (and changes nothing)
    * when git or the plan cannot be read. Returns the line to add to a reply, or undefined.
    */
@@ -2075,7 +2075,7 @@ export class Project {
           const ahead = exists && !merged ? ((view ? view.ahead[b] : this.git.ahead?.(this.root, b)) ?? []) : [];
           if (ahead.length > 0) this.aheadSeen.set(b, ahead);
           facts[b] = { exists, merged, ahead };
-          // Merged with nothing seen ahead (nobody called Progressor while the helper worked): find the merge commit.
+          // Merged with nothing seen ahead (nobody called Progressor while the subagent worked): find the merge commit.
           if (merged && !this.aheadSeen.get(b)?.length) {
             const found = view ? view.mergedInto[b] : this.git.mergedInto?.(this.root, b);
             if (found) facts[b]!.mergedInto = found;
@@ -2083,7 +2083,7 @@ export class Project {
         }
         const gitActions = known ? syncSteps({ steps, sessions: [...chats], self: this.session.id, branches, facts, seen: Object.fromEntries(this.aheadSeen), since: goal.claim?.since }) : [];
         const prActions = cache ? syncFromPullRequests({ goal: goal.id, steps, branches, cache, since: goal.claim?.since }) : [];
-        // A pull request's word beats a helper chat's; a merged branch and a merged pull request agree.
+        // A pull request's word beats a subagent chat's; a merged branch and a merged pull request agree.
         const byStep = new Map<string, SyncAction | PrAction>(gitActions.map((a) => [a.task, a]));
         for (const a of prActions) if (byStep.get(a.task)?.kind !== "done") byStep.set(a.task, a);
         for (const a of byStep.values()) {
@@ -2098,10 +2098,10 @@ export class Project {
               said.push(`${a.task} is checked (${a.evidence})`);
             } else {
               this.setTaskState(a.task, "with a helper", goal.id, { helper: { branch: a.branch, folder: a.folder, label: a.label } });
-              said.push(`${a.task} is with a helper (${a.label} on branch ${a.branch})`);
+              said.push(`${a.task} is with a subagent (${a.label} on branch ${a.branch})`);
             }
           } catch {
-            // a step that cannot be changed now is tried again at the next sync
+            // a Task that cannot be changed now is tried again at the next sync
           }
         }
       }
@@ -2128,7 +2128,7 @@ export class Project {
       .finally(() => (this.gitLooking = false));
   }
 
-  /** Where this chat finds pull requests for its steps (syncWithGit); set once by the server. */
+  /** Where this chat finds pull requests for its Tasks (syncWithGit); set once by the server. */
   private pullRequests: PullRequestSource | undefined;
 
   /** Turns on following pull requests: the kept answers file and how to ask the git host (ci.ts). */
@@ -2164,22 +2164,22 @@ export class Project {
       plan.setTaskDetail(id, TASK_COMMITS, found?.length ? found.map((c) => c.slice(0, 12)).join(" ") : undefined);
       plan.setTaskDetail(id, TASK_BRANCH, given.branch ?? this.git.branch(this.root));
       if (given.tests?.trim()) plan.setTaskDetail(id, TASK_TESTS, given.tests);
-      // Only a step that lists its files is checked: the whole folder often has other work in it.
+      // Only a Task that lists its files is checked: the whole folder often has other work in it.
       plan.setTaskDetail(id, TASK_UNCOMMITTED, task.code.length > 0 && this.git.dirty(this.root, task.code) ? "yes" : undefined);
       return plan.task(id)!;
     });
   }
 
   /**
-   * Whether another step of the same goal is already marked as having files not saved in git, so the
-   * warning about it has been given once already. Read before a finished step is recorded.
+   * Whether another Task of the same goal is already marked as having files not saved in git, so the
+   * warning about it has been given once already. Read before a finished Task is recorded.
    */
   uncommittedWarned(id: string, goalId?: string): boolean {
     const { plan } = this.requireClaim(goalId);
     return plan.tasks.some((t) => t.id !== id && t.uncommitted === true);
   }
 
-  /** Whether any file the steps of a claimed goal list still has changes not saved in git; undefined when git cannot say. */
+  /** Whether any file the Tasks of a claimed goal list still has changes not saved in git; undefined when git cannot say. */
   goalUncommitted(goalId?: string): boolean | undefined {
     const { plan } = this.requireClaim(goalId);
     const files = [...new Set(plan.tasks.filter((t) => t.status === "done" || t.status === "released").flatMap((t) => t.code))];
@@ -2255,12 +2255,12 @@ export class Project {
 
   private setState(plan: PlanFile, id: string, state: Exclude<TaskStatus, "dropped">, extras: StateExtras = {}): Task {
     const hasHelper = !!(extras.helper?.branch?.trim() || extras.helper?.folder?.trim() || extras.helper?.label?.trim());
-    if (hasHelper && state !== "with a helper") throw new Error(`Helper info (branch, folder, label) goes with the state "with a helper", not "${state}".`);
+    if (hasHelper && state !== "with a helper") throw new Error(`Subagent info (branch, folder, label) goes with the state "with a helper", not "${state}".`);
     if (extras.evidence?.trim() && state !== "checked") throw new Error(`Evidence goes with the state "checked", not "${state}".`);
     if ((extras.person?.trim() || extras.need?.trim()) && state !== "waiting on someone")
       throw new Error(`A person and need go only with 'waiting on someone', not "${state}".`);
     if (state === "waiting on someone") {
-      if (!extras.person?.trim()) throw new Error("Say who the step waits on (person), such as 'Priya' or 'Stripe support'.");
+      if (!extras.person?.trim()) throw new Error("Say who the Task waits on (person), such as 'Priya' or 'Stripe support'.");
       this.taskIn(plan, id);
       extras = { ...extras, person: this.ensurePerson(extras.person).name };
     }
@@ -2296,7 +2296,7 @@ export class Project {
 
   /**
    * A Goal not started yet whose Tasks were moved on from another project is started (it reads as
-   * paused, since nothing there holds it), so it does not say "not started" with steps done.
+   * paused, since nothing there holds it), so it does not say "not started" with Tasks done.
    */
   private startedFromElsewhere(goalIds: string[]): void {
     if (!this.from) return;
@@ -2410,7 +2410,7 @@ export class Project {
     return result;
   }
 
-  // --- hand tests -------------------------------------------------------------
+  // --- manual tests -------------------------------------------------------------
 
   /** Adds something for the Developer to try by hand to a claimed Goal. */
   addHandTest(text: string, goalId?: string, task?: string): HandTest {
@@ -2421,7 +2421,7 @@ export class Project {
     return plan.handTest(test.id!)!;
   }
 
-  /** Rewords a hand test or changes its Task, or removes it when the text is empty; undefined when removed. */
+  /** Rewords a manual test or changes its Task, or removes it when the text is empty; undefined when removed. */
   updateHandTest(id: string, changes: { text?: string; task?: string }, goalId?: string): HandTest | undefined {
     const { plan } = this.requireClaim(goalId);
     plan.assignMissingIds();
@@ -2437,7 +2437,7 @@ export class Project {
   }
 
   /**
-   * Records a mark on a hand test (the dashboard calls it for the Developer; the AI's `save_hand_test`
+   * Records a mark on a manual test (the dashboard calls it for the Developer; the AI's `save_hand_test`
    * passes by "AI"), needing no Claim and working on any Goal on the Roadmap. The AI's mark records who made it,
    * keeps its note for every result and is already seen; the Developer's mark replaces it. "doesn't work" adds a pending Task to the Goal, titled
    * from the test and summarising the note, and reopens a finished Goal so the next Session sees it.
@@ -2447,18 +2447,18 @@ export class Project {
     const roadmap = this.roadmap();
     const goal = roadmap.goal(goalId);
     if (!goal) throw new Error(`No Goal ${goalId} on the Roadmap.`);
-    if (goal.status === "dropped") throw new Error(`Goal ${goalId} is dropped; its hand tests cannot be marked.`);
+    if (goal.status === "dropped") throw new Error(`Goal ${goalId} is dropped; its manual tests cannot be marked.`);
     const plan = this.plan(goalId);
     plan.assignMissingIds();
     const test = plan.handTest(id);
-    if (!test) throw new Error(`No hand test ${id} in Goal ${goalId}.`);
+    if (!test) throw new Error(`No manual test ${id} in Goal ${goalId}.`);
     const text = note?.trim().slice(0, MAX_HAND_NOTE);
     plan.markHandTest(id, result, text, this.now(), by);
     let reopen = false;
     const added = test.taskAdded ? plan.task(test.taskAdded) : undefined;
     if (result !== "doesn't work") {
       if (added?.id && added.status === "pending")
-        plan.dropTask(added.id, { reason: "The hand test was marked again, so this step is not needed." });
+        plan.dropTask(added.id, { reason: "The manual test was marked again, so this Task is not needed." });
       plan.setHandTestTask(id, undefined);
     } else if (added?.id && added.status !== "dropped") {
       plan.updateTask(added.id, { summary: handFailureSummary(test.text, text) });
@@ -2468,7 +2468,7 @@ export class Project {
       reopen = goal.status === "done" || goal.status === "testing";
     }
     this.savePlan(plan);
-    // A Goal waiting on these tests finishes once none is left unmarked and no failure added a step.
+    // A Goal waiting on these tests finishes once none is left unmarked and no failure added a Task.
     const finished = goal.status === "testing" && !reopen && plan.tasks.every((t) => FINISHED.includes(t.status)) && plan.handTests.every((h) => h.result !== "pending");
     if (reopen || finished) {
       roadmap.setGoalStatus(goalId, finished ? "done" : "started");
@@ -2479,23 +2479,23 @@ export class Project {
   }
 
   /**
-   * Marks a hand test as needing the Developer (their real accounts, another computer, a phone), or
+   * Marks a manual test as needing the Developer (their real accounts, another computer, a phone), or
    * takes that off. Like a mark, it needs no Claim and works on any Goal that is not dropped.
    */
   setHandTestNeedsDeveloper(goalId: string, id: string, on: boolean): HandTest {
     const goal = this.roadmap().goal(goalId);
     if (!goal) throw new Error(`No Goal ${goalId} on the Roadmap.`);
-    if (goal.status === "dropped") throw new Error(`Goal ${goalId} is dropped; its hand tests cannot be changed.`);
+    if (goal.status === "dropped") throw new Error(`Goal ${goalId} is dropped; its manual tests cannot be changed.`);
     const plan = this.plan(goalId);
     plan.assignMissingIds();
-    if (!plan.handTest(id)) throw new Error(`No hand test ${id} in Goal ${goalId}.`);
+    if (!plan.handTest(id)) throw new Error(`No manual test ${id} in Goal ${goalId}.`);
     plan.setHandTestNeedsDeveloper(id, on);
     this.markItems(plan, [id]);
     this.savePlan(plan);
     return plan.handTest(id)!;
   }
 
-  /** Untried hand tests the AI should try itself: waiting more than `afterDays`, not needing the Developer, oldest first. */
+  /** Untried manual tests the AI should try itself: waiting more than `afterDays`, not needing the Developer, oldest first. */
   overdueHandTests(afterDays: number): { goal: string; id: string; text: string; at?: string; needsDeveloper: boolean }[] {
     const flat = this.untriedBacklog().flatMap((g) => g.tests.map((t) => ({ goal: g.id, ...t })));
     return overdueForAI(flat, afterDays, this.now());
@@ -2848,7 +2848,7 @@ export class Project {
     return result;
   }
 
-  // --- Ideas and Standing Instructions --------------------------------------
+  // --- Ideas and Project rules --------------------------------------
 
   recordIdea(title: string, note?: string): Idea {
     const roadmap = this.roadmap();
@@ -2879,7 +2879,7 @@ export class Project {
     return promoted;
   }
 
-  /** Adds a Standing Instruction; with `helpersAtOnce`, it sets the project's helper limit. */
+  /** Adds a Project rule; with `helpersAtOnce`, it sets the project's subagent limit. */
   addStandingInstruction(text: string, hard = false, helpersAtOnce?: number): StandingInstruction {
     const roadmap = this.roadmap();
     const instruction = roadmap.addStandingInstruction(text, hard, helpersAtOnce);
@@ -2888,7 +2888,7 @@ export class Project {
   }
 
   /**
-   * Rewords a Standing Instruction and/or makes it a hard rule (or a preference again), or removes it
+   * Rewords a Project rule and/or makes it a hard rule (or a preference again), or removes it
    * when the text is empty; returns undefined when removed.
    */
   updateStandingInstruction(id: string, changes: { text?: string; hard?: boolean; helpersAtOnce?: number }): StandingInstruction | undefined {
@@ -2902,7 +2902,7 @@ export class Project {
     return result;
   }
 
-  // --- estimates, the helper limit and the schedule ------------------------------
+  // --- estimates, the subagent limit and the schedule ------------------------------
 
   /** Every open Goal with its Tasks, in Roadmap order; a Goal whose Plan File cannot be read has none. */
   private plannedGoals(roadmap: Roadmap): { goal: Goal; tasks: Task[] }[] {
@@ -2918,9 +2918,9 @@ export class Project {
   }
 
   /**
-   * How many helpers are at work, against the helper limit and the rule that sets it (none when there
+   * How many subagents are at work, against the subagent limit and the rule that sets it (none when there
    * is no limit). Given the chats running in the project (liveSessions.ts), every chat but one is a
-   * helper; helpers marked on steps still count when there are more of them, since a helper chat that
+   * subagent; subagents marked on Tasks still count when there are more of them, since a subagent chat that
    * does not run Progressor is not seen. The limit is the lowest of the project's rules and the rules
    * for everything (`global`).
    */
@@ -2944,7 +2944,7 @@ export class Project {
   }
 
   /**
-   * Warnings about helper work left behind, across every Goal: a finished Task whose helper branch
+   * Warnings about subagent work left behind, across every Goal: a finished Task whose subagent branch
    * still has unmerged work, and a Task checked for more than a day. Only reads; never throws.
    */
   helperWarnings(): string[] {
@@ -2962,13 +2962,13 @@ export class Project {
     }
   }
 
-  /** The schedule of the open work, from the estimates, the Roadmap's order and the helper limit (see schedule.ts). */
+  /** The schedule of the open work, from the estimates, the Roadmap's order and the subagent limit (see schedule.ts). */
   schedule(estimates?: EstimateSettings): Schedule {
     const roadmap = this.roadmap();
     return computeSchedule(this.plannedGoals(roadmap), helperLimit(roadmap.standingInstructions)?.limit, this.now(), this.calibration(estimates)?.factor);
   }
 
-  /** How far finished steps ran from their estimates (see calibration in stats.ts); undefined when learning is off. */
+  /** How far finished Tasks ran from their estimates (see calibration in stats.ts); undefined when learning is off. */
   calibration(estimates?: EstimateSettings): Calibration | undefined {
     if (!estimates?.learn) return undefined;
     const goals = this.roadmap().goals.map((g) => {
@@ -2982,20 +2982,20 @@ export class Project {
     return calibration(goals, this.now(), { window: estimates.window, min: MIN_SAMPLES });
   }
 
-  // --- Important context -----------------------------------------------------
+  // --- Project context -----------------------------------------------------
 
-  /** The Important context, without the file's heading; empty when there is none. */
+  /** The Project context, without the file's heading; empty when there is none. */
   context(): string {
     const text = this.readText(this.path(CONTEXT_FILE)) ?? "";
     return text.replace(/^\s*# Important context[^\S\n]*\n/, "").trim();
   }
 
-  /** Replaces the Important context; empty text clears it. */
+  /** Replaces the Project context; empty text clears it. */
   setContext(text: string): string {
     const context = text.trim();
     if (context.length > MAX_CONTEXT_LENGTH)
       throw new Error(
-        `The Important context is too long: ${context.length} characters, and the limit is ${MAX_CONTEXT_LENGTH}. ` +
+        `The Project context is too long: ${context.length} characters, and the limit is ${MAX_CONTEXT_LENGTH}. ` +
           "Keep only what matters in every conversation, and shorten the rest.",
       );
     this.writeText(this.path(CONTEXT_FILE), context ? `${CONTEXT_HEADING}\n\n${context}\n` : `${CONTEXT_HEADING}\n`);
@@ -3004,7 +3004,7 @@ export class Project {
 
   // --- people -----------------------------------------------------------------
 
-  /** The people the project's steps can wait on (see people.ts), in the file's order. */
+  /** The people the project's Tasks can wait on (see people.ts), in the file's order. */
   people(): Person[] {
     return parsePeople(this.readText(this.path(PEOPLE_FILE)) ?? "");
   }
@@ -3208,7 +3208,7 @@ export class Project {
         tasks = plan.tasks;
         sideTrips = plan.detours.length;
       } catch {
-        // a plan that cannot be read adds no dates or side trips
+        // a plan that cannot be read adds no dates or Detours
       }
       const times = tasks.flatMap((t) => (t.finishedAt ? [t.finishedAt] : [])).sort();
       const finishedAt = g.status === "done" || g.status === "testing" ? (times.at(-1) ?? g.updated?.at) : undefined;
@@ -3218,9 +3218,9 @@ export class Project {
     return actualRoadmap(milestones, facts, this.now());
   }
 
-  // --- wishlist ---------------------------------------------------------------
+  // --- ideas ---------------------------------------------------------------
 
-  /** The Developer's wishlist (see wishlist.ts), in its order, each with the files attached to it. */
+  /** The Developer's ideas (see wishlist.ts), in its order, each with the files attached to it. */
   wishes(): Wish[] {
     return parseWishlist(this.readText(this.path(WISHLIST_FILE)) ?? "").map((w) => {
       const attachments = this.attachments(w.id);
@@ -3228,7 +3228,7 @@ export class Project {
     });
   }
 
-  /** The files attached to a wish, in the order they were attached; only those its index lists. */
+  /** The files attached to an idea, in the order they were attached; only those its index lists. */
   private attachments(wishId: string): Attachment[] {
     const index = this.attachmentIndex(wishId);
     return Object.entries(index)
@@ -3243,7 +3243,7 @@ export class Project {
       .sort((a, b) => attachmentNumber(a.file) - attachmentNumber(b.file));
   }
 
-  /** Stored name -> the name the file came with, for one wish. */
+  /** Stored name -> the name the file came with, for one idea. */
   private attachmentIndex(wishId: string): Record<string, string> {
     if (!isWishId(wishId)) return {};
     try {
@@ -3255,11 +3255,11 @@ export class Project {
   }
 
   /**
-   * Keeps a file the Developer attached to a wish in `.progressor/attachments/<wish>/` under a safe
+   * Keeps a file the Developer attached to an idea in `.progressor/attachments/<idea>/` under a safe
    * name (1-logo.png), never the one it came with. The AI is told its path, not what is in it.
    */
   attachToWish(wishId: string, name: string, data: Buffer): Attachment {
-    if (!this.wishes().some((w) => w.id === wishId)) throw new Error(`No wish ${wishId} on the wishlist.`);
+    if (!this.wishes().some((w) => w.id === wishId)) throw new Error(`No idea ${wishId} in the Ideas.`);
     if (data.length === 0) throw new Error("That file is empty.");
     if (data.length > MAX_ATTACHMENT_BYTES)
       throw new Error(`That file is ${Math.ceil(data.length / 1024 / 1024)} MB; the limit is ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB.`);
@@ -3267,7 +3267,7 @@ export class Project {
     const index = this.attachmentIndex(wishId);
     const next = Object.keys(index).reduce((n, f) => Math.max(n, attachmentNumber(f)), 0) + 1;
     const file = `${next}-${safeFileName(original)}`;
-    this.ignoreLocal(ATTACHMENTS_DIR, "Files you attach to wishes stay on this computer");
+    this.ignoreLocal(ATTACHMENTS_DIR, "Files you attach to ideas stay on this computer");
     const dir = this.path(ATTACHMENTS_DIR, wishId);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, file), data);
@@ -3275,9 +3275,9 @@ export class Project {
     return { file, name: original, size: data.length, path: `${PROGRESSOR_DIR}/${ATTACHMENTS_DIR}/${wishId}/${file}` };
   }
 
-  /** The stored file of an attachment the wish lists, found by its stored name; undefined for anything else. */
+  /** The stored file of an attachment the idea lists, found by its stored name; undefined for anything else. */
   attachmentFile(wishId: string, file: string): { path: string; name: string; mime: string; inline: boolean } | undefined {
-    // Only a wish that exists (w1, w2, ...) has a folder; nothing else builds a path, and it must stay inside the attachments folder.
+    // Only an idea that exists (w1, w2, ...) has a folder; nothing else builds a path, and it must stay inside the attachments folder.
     if (!isWishId(wishId) || !this.wishes().some((w) => w.id === wishId)) return undefined;
     const index = this.attachmentIndex(wishId);
     const path = this.path(ATTACHMENTS_DIR, wishId, file);
@@ -3292,7 +3292,7 @@ export class Project {
   /** Takes an attachment away: removes its entry and its stored file. */
   removeAttachment(wishId: string, file: string): Attachment {
     const found = this.attachments(wishId).find((a) => a.file === file);
-    if (!found) throw new Error(`No file ${file} on wish ${wishId}.`);
+    if (!found) throw new Error(`No file ${file} on idea ${wishId}.`);
     const { [file]: _gone, ...rest } = this.attachmentIndex(wishId);
     this.writeText(this.path(ATTACHMENTS_DIR, wishId, "index.json"), `${JSON.stringify(rest, null, 2)}\n`);
     rmSync(this.path(ATTACHMENTS_DIR, wishId, file), { force: true });
@@ -3306,22 +3306,22 @@ export class Project {
     return wish;
   }
 
-  /** Rewords a wish or ticks it off (granted) or back. */
+  /** Rewords an idea or ticks it off (granted) or back. */
   updateWish(id: string, changes: { text?: string; granted?: boolean }): Wish {
     const wishes = this.wishes();
     const wish = wishes.find((w) => w.id === id);
-    if (!wish) throw new Error(`No wish ${id} on the wishlist.`);
+    if (!wish) throw new Error(`No idea ${id} in the Ideas.`);
     if (changes.text !== undefined) wish.text = wishText(changes.text);
     if (changes.granted !== undefined) wish.granted = changes.granted;
     this.writeText(this.path(WISHLIST_FILE), formatWishlist(wishes));
     return wish;
   }
 
-  /** Removes a wish and answers with it. */
+  /** Removes an idea and answers with it. */
   removeWish(id: string): Wish {
     const wishes = this.wishes();
     const wish = wishes.find((w) => w.id === id);
-    if (!wish) throw new Error(`No wish ${id} on the wishlist.`);
+    if (!wish) throw new Error(`No idea ${id} in the Ideas.`);
     this.writeText(this.path(WISHLIST_FILE), formatWishlist(wishes.filter((w) => w !== wish)));
     rmSync(this.path(ATTACHMENTS_DIR, id), { recursive: true, force: true });
     return wish;

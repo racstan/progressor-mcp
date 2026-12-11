@@ -14,7 +14,7 @@ import { UI_DIR } from "./paths.js";
 // spot a Claim left behind by a process that crashed. The running servers' records
 // tell a Claim whose pid was reused by another Progressor Session from a live one.
 const serversDir = defaultServersDir();
-// A helper chat runs in a git worktree of the project: it serves the main folder's plan instead (worktree.ts),
+// A subagent chat runs in a git worktree of the project: it serves the main folder's plan instead (worktree.ts),
 // unless PROGRESSOR_ROOT names the folder. `where` remembers the worktree for the dashboard.
 const placed = (root: string) => (process.env.PROGRESSOR_ROOT ? { root } : planRootFor(root));
 let where = placed(chooseRoot({ env: process.env, roots: undefined, cwd: process.cwd() }));
@@ -67,7 +67,7 @@ if (!process.env.PROGRESSOR_ROOT) {
 project.setWorktree(where.worktree);
 console.error(`progressor: serving ${project.root} as Session ${project.session.id}`);
 
-// The same process serves the dashboard (ADR 0001; the Developer can also mark hand tests, ADR 0004). A dashboard that cannot start never
+// The same process serves the dashboard (ADR 0001; the Developer can also mark manual tests, ADR 0004). A dashboard that cannot start never
 // stops the MCP server.
 if (process.env.PROGRESSOR_DASHBOARD !== "off") {
   try {

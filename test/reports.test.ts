@@ -1,4 +1,4 @@
-// Reports on a step: a helper's write-up kept with the step instead of in a notes folder nobody finds.
+// Reports on a step: a subagent's write-up kept with the task instead of in a notes folder nobody finds.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -45,7 +45,7 @@ describe("attaching a report", () => {
   });
 
   it("works from a chat that holds no goal, when the goal is named", () => {
-    const r = attachReport(helper, { task: "t1", title: "From a helper", text: "done" }, "login");
+    const r = attachReport(helper, { task: "t1", title: "From a subagent", text: "done" }, "login");
     expect(r.session).toBe("s-help");
     expect(() => attachReport(helper, { task: "t1", title: "x", text: "y" })).toThrow(/holds no goal.*goal/i);
   });
@@ -85,16 +85,16 @@ describe("attaching a report", () => {
     expect(() => attachReport(lead, { task: "t1", title: "x", text: "  " }, "login")).toThrow(/empty/i);
   });
 
-  it("refuses an unknown or dropped goal or step", () => {
+  it("refuses an unknown or dropped goal or task", () => {
     expect(() => attachReport(lead, { task: "t1", title: "x", text: "y" }, "nope")).toThrow(/No Goal nope/);
-    expect(() => attachReport(lead, { task: "t9", title: "x", text: "y" }, "login")).toThrow(/No step t9/);
+    expect(() => attachReport(lead, { task: "t9", title: "x", text: "y" }, "login")).toThrow(/No Task t9/);
     lead.dropTask("t2", "not needed", "login");
     expect(() => attachReport(lead, { task: "t2", title: "x", text: "y" }, "login")).toThrow(/dropped/);
     lead.dropGoal("billing", "not needed");
     expect(() => attachReport(lead, { task: "t1", title: "x", text: "y" }, "billing")).toThrow(/dropped/);
   });
 
-  it("keeps a finished step's reports", () => {
+  it("keeps a finished task's reports", () => {
     attachReport(lead, { task: "t1", title: "Run", text: "ok" }, "login");
     lead.completeTask("t1", [], undefined, "login");
     attachReport(lead, { task: "t1", title: "After", text: "ok" }, "login");
@@ -103,7 +103,7 @@ describe("attaching a report", () => {
 });
 
 describe("listing, reading and removing", () => {
-  it("lists a step's reports with size, and a goal's all", () => {
+  it("lists a task's reports with size, and a goal's all", () => {
     attachReport(lead, { task: "t1", title: "One", text: "12345" }, "login");
     now = new Date("2026-11-27T11:00:00.000Z");
     attachReport(lead, { task: "t2", title: "Two", text: "x" }, "login");

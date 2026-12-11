@@ -17,7 +17,7 @@ beforeEach(() => {
   p.addGoal("Login", [{ title: "Route", code: ["src/route.ts"] }, { title: "Callback" }]);
 });
 
-describe("the plan check-up", () => {
+describe("the health check", () => {
   it("finds nothing wrong in a healthy plan", () => {
     expect(checkUp(agent(), { repair: true }).findings).toEqual([]);
   });
@@ -52,7 +52,7 @@ describe("the plan check-up", () => {
     expect(agent().roadmap().goal("login")!.claim).toBeUndefined();
   });
 
-  it("reports, without changing anything, a finished step with files but no commits or tests", () => {
+  it("reports, without changing anything, a finished task with files but no commits or tests", () => {
     const p = agent();
     p.claimGoal("login");
     p.completeTask("t1");
@@ -85,7 +85,7 @@ describe("the plan check-up", () => {
   });
 });
 
-describe("steps whose work already landed", () => {
+describe("tasks whose work already landed", () => {
   const withGit = (commits: string[] | undefined) =>
     new Project({
       root,
@@ -94,7 +94,7 @@ describe("steps whose work already landed", () => {
       git: { commitsSince: () => commits, dirty: () => false, branch: () => "main", commitLink: () => undefined },
     });
 
-  it("asks to close an open step whose files already have commits since it was added", () => {
+  it("asks to close an open task whose files already have commits since it was added", () => {
     const r = checkUp(withGit(["abc1234", "def5678"]), { repair: true });
     expect(kinds(r)).toEqual(["already landed"]);
     expect(r.findings[0]!.text).toContain("login/t1");
@@ -102,12 +102,12 @@ describe("steps whose work already landed", () => {
     expect(r.findings[0]!.fixed).toBe(false);
   });
 
-  it("says nothing when no commit touched the files, when git cannot say, or when the step lists no files", () => {
+  it("says nothing when no commit touched the files, when git cannot say, or when the task lists no files", () => {
     expect(checkUp(withGit([]), { repair: true }).findings).toEqual([]);
     expect(checkUp(withGit(undefined), { repair: true }).findings).toEqual([]);
   });
 
-  it("leaves finished steps and finished goals alone", () => {
+  it("leaves finished tasks and finished goals alone", () => {
     const p = withGit(["abc1234"]);
     p.claimGoal("login");
     p.completeTask("t1");
@@ -116,7 +116,7 @@ describe("steps whose work already landed", () => {
   });
 });
 
-describe("the check-up through get_status", () => {
+describe("the health check through get_status", () => {
   async function connect(settingsFile?: string) {
     const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
     const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
@@ -134,9 +134,9 @@ describe("the check-up through get_status", () => {
     const file = join(dir(), "roadmap.md");
     writeFileSync(file, readFileSync(file, "utf8").replace("\n", "\r\n"));
     const status = await connect();
-    expect(await status()).toContain("Plan check-up: fixed 1 thing.");
+    expect(await status()).toContain("Health check: fixed 1 thing.");
     writeFileSync(file, readFileSync(file, "utf8").replace("\n", "\r\n"));
-    expect(await status()).not.toContain("Plan check-up");
+    expect(await status()).not.toContain("Health check");
     expect(await status({ check: true })).toContain("- Fixed: roadmap.md mixed Windows and plain line endings");
   });
 
@@ -147,14 +147,14 @@ describe("the check-up through get_status", () => {
     const file = join(dir(), "roadmap.md");
     writeFileSync(file, readFileSync(file, "utf8").replace("\n", "\r\n"));
     const status = await connect(settings);
-    expect(await status()).not.toContain("Plan check-up");
+    expect(await status()).not.toContain("Health check");
     const listed = await status({ check: true });
     expect(listed).toContain("- roadmap.md mixed Windows and plain line endings");
     expect(listed).not.toContain("Fixed:");
   });
 });
 
-describe("the check-up on the dashboard", () => {
+describe("the health check on the dashboard", () => {
   it("shows the last result, and runs it only from the dashboard's own page", async () => {
     const { startDashboard } = await import("../src/dashboard/http.js");
     const registry = join(tempDir("progressor-reg-"), "projects.json");

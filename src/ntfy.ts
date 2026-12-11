@@ -111,7 +111,7 @@ export async function sendNew(settingsFile: string, settings: NtfySettings, even
   return sent;
 }
 
-/** One project as seen now: its goals and the IDs of open questions, alternatives and hand tests. A plan that cannot be read shows without them. */
+/** One project as seen now: its goals and the IDs of open questions, alternatives and manual tests. A plan that cannot be read shows without them. */
 export function lookAtProject(project: Project, id: string, name: string): LookProject {
   const goals = project.roadmap().goals.map((g) => {
     let questions: string[] = [];

@@ -49,7 +49,7 @@ export const summaryLine = (t: Task | undefined) => (t?.summary ? [`  Summary: $
 export const noteText = (n: Note) => `${n.id} ${n.text}${n.from ? ` (from ${n.from})` : ""}`;
 export const decisionText = (d: Decision) => `${d.id} ${d.text}`;
 
-/** A Task's helper info, as "Sonnet, branch feat/x, folder /w/x"; empty when there is none. */
+/** A Task's subagent info, as "Sonnet, branch feat/x, folder /w/x"; empty when there is none. */
 export function helperText(t: Task): string {
   const h = t.helper;
   return h ? [h.label, h.branch && `branch ${h.branch}`, h.folder && `folder ${h.folder}`].filter(Boolean).join(", ") : "";
@@ -61,7 +61,7 @@ export function carryingLine(t: Task): string {
   return extra ? `${taskLine(t)} (${extra})` : taskLine(t);
 }
 
-/** The Tasks in other hands than the Agent's: a helper's, or the Developer's. */
+/** The Tasks in other hands than the Agent's: a subagent's, or the Developer's. */
 export function elsewhereLines(s: Status): string[] {
   const line = (label: string, tasks: Task[]) => (tasks.length > 0 ? [`${label}: ${tasks.map(carryingLine).join("; ")}`] : []);
   return [
@@ -99,7 +99,7 @@ export function plainNowLine(session: SessionStatus): string {
   const s = held[0]!;
   const next = s.currentTask ?? s.nextTask;
   if (s.openDetour) return `Now: Detour "${s.openDetour.title}" (end it with end_detour) · then ${next ? taskLine(next) : "complete_goal"}`;
-  // Steps in other hands (a helper, the Developer, someone else) are named, never taken for done.
+  // Tasks in other hands (a subagent, the Developer, someone else) are named, never taken for done.
   const waiting = [...elsewhere(s), ...s.waitingOnOthers.map((t) => [t, `waiting on ${t.waitingFor ?? "someone"}`] as const)];
   const waitingWords = `Waiting: ${waiting.map(([t, state]) => `${taskLine(t)} (${state})`).join(", ")}`;
   if (s.currentTask) return `Now: ${taskLine(s.currentTask)} · ${s.nextTask ? `Next: ${taskLine(s.nextTask)}` : waiting.length > 0 ? waitingWords : "Next: complete_goal"}`;
@@ -146,7 +146,7 @@ export function finishText(g: GoalSchedule, name: string): string {
 }
 
 /**
- * The helper limit and the schedule in two short lines for get_status, about the Goals this Session
+ * The subagent limit and the schedule in two short lines for get_status, about the Goals this Session
  * holds; nothing when the project has no limit and no estimates.
  */
 export function scheduleLines(schedule: Schedule, held: string[]): string[] {
@@ -196,7 +196,7 @@ export function goalListLines(goals: Goal[], waits?: Map<string, string>): strin
   ];
 }
 
-/** The Developer's wishlist: the open wishes, with the granted ones only counted. */
+/** The Developer's ideas: the open ideas, with the granted ones only counted. */
 export function wishlistLines(wishes: Wish[]): string[] {
   if (wishes.length === 0) return [];
   const open = wishes.filter((w) => !w.granted);
@@ -214,14 +214,14 @@ export function wishlistLines(wishes: Wish[]): string[] {
 /** One short line when estimates have run more than 20% off, for the AI to allow for; undefined otherwise. */
 export function estimateLine(c: { factor: number | undefined; samples: number } | undefined): string | undefined {
   if (!c || c.factor === undefined || Math.abs(c.factor - 1) <= 0.2) return undefined;
-  // The factor is time spent over estimate: below 1, steps take less time than estimated.
+  // The factor is time spent over estimate: below 1, Tasks take less time than estimated.
   const f = c.factor;
   if (f > 1) return `Tasks here have taken about ${Number(f.toFixed(1))}× as long as estimated (last ${c.samples} Tasks); estimate longer.`;
   const how = f <= 0.55 ? "half" : `${f.toFixed(1)}×`;
   return `Tasks here have taken about ${how} as long as estimated (last ${c.samples} Tasks); estimate shorter.`;
 }
 
-/** The rules, Important context and wishlist a status ends with: those for everything first, then this project's own. */
+/** The rules, Project context and ideas a status ends with: those for everything first, then this project's own. */
 export function instructionLines(session: SessionStatus, global?: GlobalNotes): string[] {
   const rules = notEverywhere(hardFirst(session.standingInstructions), global);
   const instructions = [
@@ -242,7 +242,7 @@ export const INSTRUCTIONS_AT_START =
 /** How long before this server started the session-start hook may have run for the same chat. */
 export const HOOK_SLACK_MS = 2 * 60_000;
 
-/** Said instead of the rules, context and wishlist when this chat was already sent them unchanged. */
+/** Said instead of the rules, context and ideas when this chat was already sent them unchanged. */
 export const INSTRUCTIONS_UNCHANGED =
   "Project rules, Project context and Ideas: unchanged since this chat last saw them (get_status shows them in full).";
 
@@ -322,7 +322,7 @@ export function goalTime(g: Goal, s: GoalSchedule | undefined): string[] {
 export const limitText = (s: StandingInstruction) => (s.helpersAtOnce ? ` (the subagent limit: at most ${s.helpersAtOnce} Tasks with a subagent at once)` : "");
 
 /**
- * The warning after a Task was handed to a helper while the project's helper limit is passed. The
+ * The warning after a Task was handed to a subagent while the project's subagent limit is passed. The
  * change is made all the same: the Agent may have a reason.
  */
 export function helperWarning(p: Pick<Project, "helperLoad">, options: Parameters<Project["helperLoad"]>[0] = {}): string[] {
@@ -449,7 +449,7 @@ export function goalTaskLines(tasks: Task[]): string[] {
   ];
 }
 
-/** The helper info a state change was given, or nothing when none was. */
+/** The subagent info a state change was given, or nothing when none was. */
 export function helperOf(branch?: string, folder?: string, label?: string): HelperInfo | undefined {
   const h: HelperInfo = { ...(branch?.trim() ? { branch } : {}), ...(folder?.trim() ? { folder } : {}), ...(label?.trim() ? { label } : {}) };
   return Object.keys(h).length > 0 ? h : undefined;

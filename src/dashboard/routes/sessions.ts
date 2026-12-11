@@ -1,5 +1,5 @@
-// The AI chats working on a project right now (liveSessions.ts) and its helpers against the limit.
-//   GET /api/projects/:id/sessions   { sessions, apps, helpers: { busy, limit } }
+// The AI chats working on a project right now (liveSessions.ts) and its subagents against the limit.
+//   GET /api/projects/:id/sessions   { sessions, apps, subagents: { busy, limit } }
 // `apps` has one card per app without hooks (apps.ts). Reads only, from the heartbeat records beside the project list.
 import { appCard } from "../../apps.js";
 import { globalFileFor, readGlobal } from "../../globalRules.js";

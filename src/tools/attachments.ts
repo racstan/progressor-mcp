@@ -14,13 +14,13 @@ export function registerAttachmentsTools(server: McpServer, ctx: ToolContext): v
     {
       title: "Attach picture",
       description:
-        "Show the Developer a screenshot or short screen recording on the dashboard instead of naming a file in chat; it is copied next to the plan (local, out of git) onto the Goal, Task or hand test you name. .png .jpg .jpeg .webp .gif .webm .mp4, up to 10 MB, with a short caption. remove takes one back by ID. Text goes in attach_report.",
+        "Show the Developer a screenshot or short screen recording on the dashboard instead of naming a file in chat; it is copied next to the plan (local, out of git) onto the Goal, Task or manual test you name. .png .jpg .jpeg .webp .gif .webm .mp4, up to 10 MB, with a short caption. remove takes one back by ID. Text goes in attach_report.",
       inputSchema: {
         goal: heldGoal,
         path: z.string().optional().describe("Absolute, or from the project's folder."),
         caption: z.string().optional().describe("What it shows, in a few words (up to 200 characters)."),
         task: z.string().optional().describe("The Task it is about ('t3')."),
-        hand_test: z.string().optional().describe("The hand test it is about ('h2')."),
+        hand_test: z.string().optional().describe("The manual test it is about ('h2')."),
         remove: z.string().optional().describe("A picture's ID ('p2') to remove instead."),
       },
     },
@@ -29,7 +29,7 @@ export function registerAttachmentsTools(server: McpServer, ctx: ToolContext): v
         if (remove) return withNow(`Removed picture ${project.removePicture(remove, goal).id}.`);
         if (!path) throw new Error("Give the file's path and a caption, or remove with a picture ID.");
         const p = project.attachPicture(path, caption ?? "", { task, handTest: hand_test }, goal);
-        const where = p.task ? `step ${p.task}` : p.handTest ? `hand test ${p.handTest}` : "the Goal";
+        const where = p.task ? `Task ${p.task}` : p.handTest ? `manual test ${p.handTest}` : "the Goal";
         return withNow(`Attached ${p.id} to ${where}: ${p.caption}. The Developer sees it on the dashboard.`);
       }),
   );
@@ -42,7 +42,7 @@ export function registerAttachmentsTools(server: McpServer, ctx: ToolContext): v
         "Keep a write-up (a test run, a review, what you did) on a Task where the Developer and every chat can read it, instead of a file nobody finds. From any chat in the project; give goal if it holds none. text (markdown) or a .md or .txt path, up to 200 KB, with a short title. Read it with get_item progressor://<goal>/<id>. remove takes one back by ID. Pictures go in attach_picture.",
       inputSchema: {
         goal: z.string().optional().describe("The Goal; needed unless this chat holds exactly one."),
-        task: z.string().optional().describe("The step it is about ('t3')."),
+        task: z.string().optional().describe("The Task it is about ('t3')."),
         title: z.string().optional().describe("A short title for the report."),
         text: z.string().optional().describe("The report, in markdown."),
         path: z.string().optional().describe("Instead of text: a .md or .txt file, absolute or from the project's (or this worktree's) folder."),
@@ -56,9 +56,9 @@ export function registerAttachmentsTools(server: McpServer, ctx: ToolContext): v
           if (!id) throw new Error("Say which goal the report is in (goal).");
           return withNow(`Removed report ${removeReport(project, id, remove).id}.`);
         }
-        if (!task) throw new Error("Say which step the report is about (task), with a title and its text or path.");
+        if (!task) throw new Error("Say which Task the report is about (task), with a title and its text or path.");
         const r = attachReport(project, { task, title: title ?? "", text, path }, goal);
-        return withNow(`Attached report ${r.id} to step ${r.task}: ${r.title}. Read it with get_item progressor://${r.goal}/${r.id}; the Developer sees it on the step.`);
+        return withNow(`Attached report ${r.id} to Task ${r.task}: ${r.title}. Read it with get_item progressor://${r.goal}/${r.id}; the Developer sees it on the Task.`);
       }),
   );
 }

@@ -1,4 +1,4 @@
-// The things to try by hand, across a project's goals, to clear in bulk (backlog.ts).
+// The manual tests to try by hand, across a project's goals, to clear in bulk (backlog.ts).
 //   GET  /api/projects/:id/backlog        each goal with untried things, how old, and a nudge when it has grown
 //   POST /api/projects/:id/backlog/close  {goals?: string[], olderThanDays?: number}  marks them "won't test"
 // The POST is only for the dashboard's own page (header `mark`) and goes through the Project API under
@@ -68,7 +68,7 @@ export const backlogRoutes: FeatureRoute[] = [
       if (goals === undefined && olderThanDays === undefined) throw new Error("Say which goals to close, or how old.");
       const project = ctx.project(ctx.match[1]!);
       if (!project) throw new Error("No such project on the dashboard.");
-      const result = await project.transactionAsync("Closed things to try in bulk", () =>
+      const result = await project.transactionAsync("Closed manual tests in bulk", () =>
         project.closeUntried({ ...(goals ? { goals: goals as string[] } : {}), ...(olderThanDays !== undefined ? { olderThanDays } : {}) }),
       );
       ctx.json(200, { closed: result.closed, closedGoals: result.goals, ...backlogView(project) });

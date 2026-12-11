@@ -1,4 +1,4 @@
-// detours: side trips (Detours). One register function so the area can be switched on or off (feature-toggles).
+// detours: Detours (Detours). One register function so the area can be switched on or off (feature-toggles).
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import { type Detour, type Task } from "../planFile.js";

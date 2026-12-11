@@ -41,7 +41,7 @@ afterEach(async () => {
 });
 
 describe("the backlog endpoints", () => {
-  it("lists goals with things to try, the oldest first, and how many Close old would close", async () => {
+  it("lists goals with manual tests to try, the oldest first, and how many Close old would close", async () => {
     const view = (await (await fetch(new URL(`/api/projects/${id}/backlog`, d.url))).json()) as any;
     expect(view.total).toBe(2);
     expect(view.goals.map((g: any) => g.id)).toEqual(["old-work", "fresh-work"]);

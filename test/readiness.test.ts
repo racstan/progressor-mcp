@@ -1,4 +1,4 @@
-// Ready to launch?: what still stands between the project and a launch or release, grouped by who it
+// Release checklist: what still stands between the project and a launch or release, grouped by who it
 // waits on. Pure (readiness.ts), so the page and the AI's answer are the same.
 import { describe, expect, it } from "vitest";
 import { type ReadinessInput, readiness, readinessText } from "../src/readiness.js";
@@ -65,10 +65,10 @@ describe("what is left, by who it waits on", () => {
     const r = readiness(base({ goals: [{ id: "a", title: "A", status: "done" }] }));
     expect(r.ready).toBe(true);
     expect(r.left).toBe(0);
-    expect(r.verdict).toBe("Ready to launch: nothing is left.");
+    expect(r.verdict).toBe("Ready to release: nothing is left.");
   });
 
-  it("puts open steps on the AI, waiting-on-you steps, things to try and questions on you, and waiting-on-someone steps on that person", () => {
+  it("puts open tasks on the AI, waiting-on-you tasks, manual tests to try and questions on you, and waiting-on-someone tasks on that person", () => {
     const r = readiness(
       base({
         goals: [...goals.slice(0, 2), { ...goals[2]!, status: "dropped" }],
@@ -102,7 +102,7 @@ describe("what is left, by who it waits on", () => {
     expect(r.left).toBe(8);
   });
 
-  it("counts an open goal with no open steps as work for the AI, and a goal waiting on tests with nothing untried as nothing", () => {
+  it("counts an open goal with no open tasks as work for the AI, and a goal waiting on tests with nothing untried as nothing", () => {
     const r = readiness(
       base({
         goals: [
@@ -139,7 +139,7 @@ describe("what is left, by who it waits on", () => {
         ],
       }),
     );
-    expect(r.verdict).toBe("Not ready yet: 2 steps for the AI, 1 thing for you, 1 thing waiting on others, 2 serious risks.");
+    expect(r.verdict).toBe("Not ready yet: 2 tasks for the AI, 1 thing for you, 1 thing waiting on others, 2 serious risks.");
   });
 });
 
@@ -163,7 +163,7 @@ describe("the AI's answer", () => {
     );
     expect(text).toBe(
       [
-        "Not ready yet: 1 step for the AI, 1 thing for you, 1 thing waiting on others, 1 serious risk.",
+        "Not ready yet: 1 task for the AI, 1 thing for you, 1 thing waiting on others, 1 serious risk.",
         "Counting: the goals marked for launch (Login).",
         "For the AI:",
         "- Login: t1 Route",
@@ -178,7 +178,7 @@ describe("the AI's answer", () => {
   });
 
   it("says plainly when it is ready", () => {
-    expect(readinessText(readiness(base()))).toBe("Ready to launch: nothing is left.\nCounting: every open goal (none).");
+    expect(readinessText(readiness(base()))).toBe("Ready to release: nothing is left.\nCounting: every open goal (none).");
   });
 });
 
@@ -224,7 +224,7 @@ describe("the tools", () => {
     await call("update_goal", { goal: "login", for_launch: true });
     expect(p.roadmap().goal("login")!.forLaunch).toBe(true);
     expect(await call("launch_readiness")).toBe(readinessText(p.readiness()));
-    expect(await call("launch_readiness")).toMatch(/^Not ready yet: 1 step for the AI\.\nCounting: the goals marked for launch \(Login\)\./);
+    expect(await call("launch_readiness")).toMatch(/^Not ready yet: 1 task for the AI\.\nCounting: the goals marked for launch \(Login\)\./);
   });
 });
 
@@ -241,7 +241,7 @@ describe("on the dashboard", () => {
       const entry = (await (await fetch(new URL("/api/projects", dash.url!))).json())[0] as { id: string };
       const body = (await (await fetch(new URL(`/api/projects/${entry.id}/readiness`, dash.url!))).json()) as { readiness: ReturnType<typeof readiness> };
       expect(body.readiness).toEqual(p.readiness());
-      expect(body.readiness.verdict).toBe("Not ready yet: 1 step for the AI.");
+      expect(body.readiness.verdict).toBe("Not ready yet: 1 task for the AI.");
     } finally {
       await dash.close();
     }

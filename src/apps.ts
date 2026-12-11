@@ -34,7 +34,7 @@ export function appFor(clientName: string | undefined): AppInfo {
 export const WORKS_WITHOUT_HOOKS = [
   "Every Progressor tool, and the dashboard.",
   "The AI is told how to use Progressor when it connects.",
-  "Steps follow your git commits by themselves.",
+  "Tasks follow your git commits by themselves.",
 ];
 export const MISSING_WITHOUT_HOOKS = [
   "The plan is not handed to the AI when a chat starts: it has to ask for it.",

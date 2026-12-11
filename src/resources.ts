@@ -1,4 +1,4 @@
-// Locks on shared resources. Sessions (and the helpers an Agent starts) that work on one project at
+// Locks on shared resources. Sessions (and the subagents an Agent starts) that work on one project at
 // the same time can trip over one thing only one of them may use: a dev window that allows a single
 // instance, the desktop shell, a port. A lock names the resource, who holds it and why, so the
 // next one asks first and is told who has it instead of silently breaking the other's run.
@@ -29,7 +29,7 @@ export interface ResourceLock {
   /** The Session that claimed it, and its process. */
   session: string;
   pid: number;
-  /** Who it is held for inside that Session, such as "helper: media run"; the Session itself when absent. */
+  /** Who it is held for inside that Session, such as "subagent: media run"; the Session itself when absent. */
   label: string | undefined;
   reason: string;
   /** The Goal ID and Task ID it is for, when given, as "goal/task" parts of free text. */
@@ -68,7 +68,7 @@ const clampMinutes = (m: number | undefined) => Math.min(MAX_MINUTES, Math.max(1
 const left = (lock: ResourceLock, now: Date) => Math.max(0, lock.minutes - minutesSince(lock.refreshed, now));
 const ago = (iso: string, now: Date) => sayDuration(Math.max(1, Math.round(minutesSince(iso, now))));
 
-/** Who holds it, for a sentence: "helper: media run (Session s-a)", or "Session s-a". */
+/** Who holds it, for a sentence: "subagent: media run (Session s-a)", or "Session s-a". */
 export const holderText = (l: Pick<ResourceLock, "label" | "session">) => (l.label ? `${l.label} (Session ${l.session})` : `Session ${l.session}`);
 
 /** One lock in get_status and the resource tool's list. */

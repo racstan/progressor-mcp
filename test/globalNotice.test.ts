@@ -121,7 +121,7 @@ describe("the prompt hook carries it", () => {
       });
     // A chat that is just starting reads the rules in full; the notice waits for the running chat's next message.
     expect(run("session-start")).not.toContain("added g4");
-    expect(run("prompt")).toContain('[Progressor] The rules for everything changed: added g4 "Use pnpm"');
+    expect(run("prompt")).toContain('[Progressor] The global rules changed: added g4 "Use pnpm"');
     expect(run("prompt")).not.toContain("added g4");
   });
 });

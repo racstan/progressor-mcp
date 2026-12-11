@@ -4,7 +4,7 @@
 // reading that project's .progressor/
 // markdown straight from disk, and pushes server-sent events when those files change. It binds to
 // the loopback interface only. The Developer can change two things there, and nothing else: stop a
-// running Progressor server, and mark a hand test on a Goal (ADR 0004).
+// running Progressor server, and mark a manual test on a Goal (ADR 0004).
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
@@ -185,9 +185,9 @@ export function dashboardApi(
     let openQuestions = 0;
     let untriedTests = 0;
     let oldestUntried: string | undefined;
-    // When the oldest step waiting on the Developer began to wait, for the Stuck page.
+    // When the oldest Task waiting on the Developer began to wait, for the Stuck page.
     let oldestWaiting: string | undefined;
-    // The step the AI is on, for "Now: ..." on Home.
+    // The Task the AI is on, for "Now: ..." on Home.
     let currentStep: string | undefined;
     try {
       const plan = project.plan(goalId);
@@ -256,11 +256,11 @@ export function dashboardApi(
         ideas: roadmap.ideas,
         standingInstructions: roadmap.standingInstructions,
         context: project.context(),
-        // The Developer's wishlist (wishlist.ts), which they edit on the Wishlist page.
+        // The Developer's ideas (wishlist.ts), which they edit on the Ideas page.
         wishes: project.wishes(),
-        // Serious risks nothing is reducing, for Needs you (risks.ts); the Risks page has the whole list.
+        // Serious risks nothing is reducing, for Inbox (risks.ts); the Risks page has the whole list.
         seriousRisks: seriousRiskLines(project),
-        // Steps waiting on someone other than the Developer, and the people file (people.ts).
+        // Tasks waiting on someone other than the Developer, and the people file (people.ts).
         waitingOnOthers: waitingOnOthersLines(project),
         people: peopleList(project),
         // What runs now, what comes next and when each open Goal should be done (schedule.ts).
@@ -287,12 +287,12 @@ export function dashboardApi(
       const pictures = project.pictures(goalId).map((p) => ({ ...p, url: `/api/projects/${encodeURIComponent(projectId)}/goals/${encodeURIComponent(goalId)}/pictures/${encodeURIComponent(p.file)}?v=${encodeURIComponent(p.addedAt)}` }));
       // A hotfix's bug report, word for word (planFile.ts).
       const report = goal.hotfix ? plan.report : undefined;
-      // Where a step's commits can be seen online; git is only asked when some step has commits.
+      // Where a Task's commits can be seen online; git is only asked when some Task has commits.
       const commitLink = plan.tasks.some((t) => t.commits?.length) ? project.commitLink() : undefined;
       return { goal, graph: buildGoalGraph(plan), decisions, notes, handTests, messages, questions, pictures, ...(report ? { report } : {}), ...(commitLink ? { commitLink } : {}) };
     },
     item: (ref: string) => project.getItem(ref),
-    /** Statistics over every goal's steps and side trips (stats.ts); a goal whose plan cannot be read counts as empty. */
+    /** Statistics over every goal's Tasks and Detours (stats.ts); a goal whose plan cannot be read counts as empty. */
     stats: (range: StatsRange = 30) => {
       const goals = project.roadmap().goals.map((g) => {
         try {
@@ -344,24 +344,24 @@ const MAX_TALK_BODY = 16_384;
 const MAX_HOOK_BODY = 4 * 1_048_576;
 /** The hooks Claude Code may post (init.ts), by the name in the address, with the event name its answer gives. */
 const HOOK_EVENTS: Record<string, string> = { "session-start": "SessionStart", prompt: "UserPromptSubmit", stop: "Stop" };
-/** A wish has no length limit, so what is sent for one may be large (this is only a guard against runaway requests). */
+/** An idea has no length limit, so what is sent for one may be large (this is only a guard against runaway requests). */
 const MAX_WISH_BODY = 8 * 1024 * 1024;
-/** How much of a long wish is quoted to the AI in the message that tells it of the wish. */
+/** How much of a long idea is quoted to the AI in the message that tells it of the idea. */
 const WISH_QUOTE = 200;
 /** How many files may be on their way in at once; more are told to wait. */
 const MAX_UPLOADS_AT_ONCE = 3;
 
 /** What a change to the project notes is called in the plan's history. */
 function notesLabel(action: string): string {
-  if (action === "context") return "Changed the Important context";
+  if (action === "context") return "Changed the Project context";
   if (action === "rules") return "Added a rule";
   if (action === "hotfixes") return "Reported a bug";
-  if (action === "wishes") return "Added a wish";
+  if (action === "wishes") return "Added an idea";
   if (/^rules\/[^/]+\/delete$/.test(action)) return "Removed a rule";
   if (action.startsWith("rules/")) return "Changed a rule";
-  if (/^wishes\/[^/]+\/attachments\//.test(action)) return "Took a file off a wish";
-  if (/^wishes\/[^/]+\/delete$/.test(action)) return "Removed a wish";
-  return "Changed a wish";
+  if (/^wishes\/[^/]+\/attachments\//.test(action)) return "Took a file off an idea";
+  if (/^wishes\/[^/]+\/delete$/.test(action)) return "Removed an idea";
+  return "Changed an idea";
 }
 
 /** Only answer requests addressed to the loopback host, so other web pages cannot read the record through DNS rebinding. */
@@ -832,7 +832,7 @@ class Hub {
     });
   }
 
-  /** One project's part of the overview: its Goals' progress and what Needs you shows for it. */
+  /** One project's part of the overview: its Goals' progress and what Inbox shows for it. */
   private projectOverview(entry: ProjectEntry) {
     const api = this.projects.get(entry.id)?.api;
     let goals: {
@@ -846,10 +846,10 @@ class Hub {
       untriedTests: number;
       /** When the oldest untried thing to try was added. */
       oldestUntried?: string;
-      /** The step the AI is on, if one is in progress. */
+      /** The Task the AI is on, if one is in progress. */
       currentStep?: string;
       waitingSteps: number;
-      /** For the Stuck page: when the oldest step waiting on you began, what it is blocked on, a closed chat's claim. */
+      /** For the Stuck page: when the oldest Task waiting on you began, what it is blocked on, a closed chat's claim. */
       oldestWaiting?: string;
       blocked: boolean;
       blockedOn: string[];
@@ -960,12 +960,12 @@ class Hub {
   }
 
   /**
-   * The Developer's mark on a hand test: works, doesn't work (with a note), won't test, or clear to
+   * The Developer's mark on a manual test: works, doesn't work (with a note), won't test, or clear to
    * undo. It is written through the same code the Agent's tools use, holding the plan's lock, and
    * only for this page: the custom header and the page's own Origin keep other web pages out.
    */
   /**
-   * The Developer adding a screenshot to a thing to try (pasted or picked): the bytes are the body, the
+   * The Developer adding a screenshot to a manual test (pasted or picked): the bytes are the body, the
    * name is in the x-file-name header. Kept with the goal's pictures; the AI is told only its path.
    */
   private async handTestPicture(req: IncomingMessage, res: ServerResponse, projectId: string, goalId: string, testId: string): Promise<void> {
@@ -993,13 +993,13 @@ class Hub {
       // keep the plain name
     }
     try {
-      const picture = await project.transactionAsync("Added a screenshot to something to try", () => {
+      const picture = await project.transactionAsync("Added a screenshot to a manual test", () => {
         const p = project.addHandTestPicture(goalId, testId, name, data);
         const goal = project.roadmap().goal(goalId)!;
         const test = project.plan(goal.id).handTest(testId)!;
         project.sendMessage(
           goal.id,
-          `On the dashboard I added a screenshot to the thing to try ${testId} ("${test.text}"). It is at ${PROGRESSOR_DIR}/pictures/${goal.id}/${p.file}: open it by that path if you need it.`,
+          `On the dashboard I added a screenshot to the manual test ${testId} ("${test.text}"). It is at ${PROGRESSOR_DIR}/pictures/${goal.id}/${p.file}: open it by that path if you need it.`,
         );
         return p;
       });
@@ -1011,7 +1011,7 @@ class Hub {
   }
 
   private async markHandTest(req: IncomingMessage, res: ServerResponse, projectId: string, goalId: string, itemId: string): Promise<void> {
-    if (!isFromDashboardPage(req, "mark")) return json(res, 403, { error: "Hand tests can only be marked from the dashboard's own page." });
+    if (!isFromDashboardPage(req, "mark")) return json(res, 403, { error: "Manual tests can only be marked from the dashboard's own page." });
     if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Send the mark as JSON." });
     if (!this.projects.has(projectId)) this.sync();
     const project = this.projects.get(projectId)?.project;
@@ -1028,11 +1028,11 @@ class Hub {
     if (!result) return json(res, 400, { error: `The mark must be one of: ${Object.keys(MARKS).join(", ")}.` });
     if (body.note !== undefined && typeof body.note !== "string") return json(res, 400, { error: "The note must be text." });
     try {
-      const test = await project.transactionAsync("Marked something to try", () => project.markHandTest(goalId, itemId, result, body.note as string | undefined));
+      const test = await project.transactionAsync("Marked a manual test", () => project.markHandTest(goalId, itemId, result, body.note as string | undefined));
       return json(res, 200, test);
     } catch (e) {
       const message = (e as Error).message;
-      return json(res, /^No (Goal|hand test)/.test(message) ? 404 : 400, { error: message });
+      return json(res, /^No (Goal|manual test)/.test(message) ? 404 : 400, { error: message });
     }
   }
 
@@ -1105,8 +1105,8 @@ class Hub {
   }
 
   /**
-   * The Developer editing the project notes: add, reword or remove a rule (a Standing Instruction),
-   * replace the Important context, or change the wishlist. Written under the plan's lock through the same code the tools
+   * The Developer editing the project notes: add, reword or remove a rule (a Project rule),
+   * replace the Project context, or change the ideas. Written under the plan's lock through the same code the tools
    * use; each change also leaves a message to the whole project, so the AI hears of it at its next call.
    */
   private async notes(req: IncomingMessage, res: ServerResponse, projectId: string, action: string): Promise<void> {
@@ -1126,8 +1126,8 @@ class Hub {
           project.sendMessage(
             PROJECT_TALK,
             context
-              ? "On the dashboard I changed the Important context. Read it again with get_status before your next step."
-              : "On the dashboard I removed the Important context. Fill it in again with update_context only if I ask.",
+              ? "On the dashboard I changed the Project context. Read it again with get_status before your next Task."
+              : "On the dashboard I removed the Project context. Fill it in again with update_context only if I ask.",
           );
           return { status: 200, body: { context } };
         }
@@ -1179,32 +1179,32 @@ class Hub {
   }
 
   /**
-   * The Developer adding, rewording, ticking off or removing a wish (wishlist.ts), under the plan's
-   * lock. The AI is told of each change; it may suggest Goals from the wishlist but never edits it.
+   * The Developer adding, rewording, ticking off or removing an idea (wishlist.ts), under the plan's
+   * lock. The AI is told of each change; it may suggest Goals from the ideas but never edits it.
    */
   private wish(project: Project, action: string, body: Record<string, unknown>): { status: number; body: unknown } {
     const { text, granted } = body;
     if (text !== undefined && typeof text !== "string") throw new Error("The text must be text.");
     if (granted !== undefined && typeof granted !== "boolean") throw new Error("Say yes or no to whether you have it.");
     const tell = (text: string) => project.sendMessage(PROJECT_TALK, `On the dashboard I ${text}`);
-    // A long wish is only started in the message (the AI reads all of it from its status), so a message never swells.
+    // A long idea is only started in the message (the AI reads all of it from its status), so a message never swells.
     const quote = (full: string) => quoted(full.replace(/\s+/g, " "));
-    const quoted = (wish: string) => (wish.length > WISH_QUOTE ? `"${wish.slice(0, WISH_QUOTE).trimEnd()}…" (it is long: read all of it in the wishlist)` : `"${wish}"`);
+    const quoted = (wish: string) => (wish.length > WISH_QUOTE ? `"${wish.slice(0, WISH_QUOTE).trimEnd()}…" (it is long: read all of it in the ideas)` : `"${wish}"`);
     if (action === "wishes") {
       const added = project.addWish(text ?? "");
-      tell(`added wish ${added.id} to the wishlist: ${quote(added.text)}.`);
+      tell(`added idea ${added.id} to the ideas: ${quote(added.text)}.`);
       return { status: 201, body: added };
     }
     const del = /^wishes\/([^/]+)\/delete$/.exec(action);
     if (del) {
       const removed = project.removeWish(del[1]!);
-      tell(`removed wish ${removed.id} from the wishlist: ${quote(removed.text)}. I don't want it any more.`);
+      tell(`removed idea ${removed.id} from the ideas: ${quote(removed.text)}. I don't want it any more.`);
       return { status: 200, body: { deleted: removed.id } };
     }
     const unattach = /^wishes\/([^/]+)\/attachments\/([^/]+)\/delete$/.exec(action);
     if (unattach) {
       const removed = project.removeAttachment(unattach[1]!, decodeURIComponent(unattach[2]!));
-      tell(`took the file "${removed.name}" off wish ${unattach[1]}. Ignore it.`);
+      tell(`took the file "${removed.name}" off idea ${unattach[1]}. Ignore it.`);
       return { status: 200, body: { deleted: removed.file } };
     }
     const edit = /^wishes\/([^/]+)$/.exec(action);
@@ -1212,18 +1212,18 @@ class Hub {
     if (text === undefined && granted === undefined) throw new Error("Give the new wording or say whether you have it.");
     const old = project.wishes().find((w) => w.id === edit[1]);
     const changed = project.updateWish(edit[1]!, { text, granted });
-    if (old && changed.text !== old.text) tell(`changed wish ${changed.id} to: ${quote(changed.text)}.`);
+    if (old && changed.text !== old.text) tell(`changed idea ${changed.id} to: ${quote(changed.text)}.`);
     if (old && changed.granted !== old.granted)
       tell(
         changed.granted
-          ? `ticked off wish ${changed.id}, ${quote(changed.text)}: I have what I wished for.`
-          : `put wish ${changed.id}, ${quote(changed.text)}, back on the wishlist: I still want it.`,
+          ? `ticked off idea ${changed.id}, ${quote(changed.text)}: I have what I wished for.`
+          : `put idea ${changed.id}, ${quote(changed.text)}, back on the ideas: I still want it.`,
       );
     return { status: 200, body: changed };
   }
 
   /**
-   * The Developer attaching a file to a wish: the file's bytes are the body, its name is in the
+   * The Developer attaching a file to an idea: the file's bytes are the body, its name is in the
    * x-file-name header. Kept under .progressor/attachments/; the AI is told only its path.
    */
   private uploading = 0;
@@ -1253,11 +1253,11 @@ class Hub {
       // keep the plain name
     }
     try {
-      const attached = await project.transactionAsync("Attached a file to a wish", () => {
+      const attached = await project.transactionAsync("Attached a file to an idea", () => {
         const a = project.attachToWish(wishId, name, data);
         project.sendMessage(
           PROJECT_TALK,
-          `On the dashboard I attached the file "${a.name}" to wish ${wishId}. It is at ${a.path}: open it by that path only if you need to.`,
+          `On the dashboard I attached the file "${a.name}" to idea ${wishId}. It is at ${a.path}: open it by that path only if you need to.`,
         );
         return a;
       });

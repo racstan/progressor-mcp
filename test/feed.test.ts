@@ -27,7 +27,7 @@ describe("buildFeed", () => {
       }),
     ]);
     expect(feed.map((i) => i.kind)).toEqual(["question", "handTest", "decision", "step"]);
-    expect(feed[3]).toMatchObject({ by: "AI", goalId: "login", text: "finished step t3 Fix callback" });
+    expect(feed[3]).toMatchObject({ by: "AI", goalId: "login", text: "finished task t3 Fix callback" });
     expect(feed[0]!.text).toBe("asked you a question");
   });
 
@@ -79,7 +79,7 @@ describe("markNew and digestLines", () => {
 
   it("sums what is new in plain words", () => {
     expect(digestLines(markNew(feed, since), since, now)).toBe(
-      "Since you last looked (7 days ago): 2 steps finished, goal Login finished, 1 question waiting for you, 1 thing to try",
+      "Since you last looked (7 days ago): 2 tasks finished, goal Login finished, 1 question waiting for you, 1 manual test to try",
     );
   });
 

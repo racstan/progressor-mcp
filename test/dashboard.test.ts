@@ -139,7 +139,7 @@ describe("one dashboard for every project", () => {
     expect((await get(d, "/api/projects/nope-123456/roadmap")).status).toBe(404);
   });
 
-  it("serves the Roadmap with each Goal's progress, the Sessions, Ideas and Standing Instructions", async () => {
+  it("serves the Roadmap with each Goal's progress, the Sessions, Ideas and Project rules", async () => {
     const d = await start(agent);
     const { status, body } = await get(d, `/api/projects/${entry(agent).id}/roadmap`);
     expect(status).toBe(200);
@@ -160,8 +160,8 @@ describe("one dashboard for every project", () => {
     expect(body.context).toBe("");
   });
 
-  it("serves the schedule, the helper limit and each step's estimate and time", async () => {
-    agent.addStandingInstruction("At most 2 helpers in parallel", true, 2);
+  it("serves the schedule, the subagent limit and each task's estimate and time", async () => {
+    agent.addStandingInstruction("At most 2 subagents in parallel", true, 2);
     agent.addTasks([{ title: "Add logout", estimate: 90 }]);
     agent.updateGoal("billing", { estimate: 240 });
     const d = await start(agent);
@@ -449,7 +449,7 @@ describe("who serves the dashboard", () => {
     expect(body.map((p: ProjectEntry) => p.id)).toContain(entry(agent).id);
   });
 
-  it("steps down when a newer Progressor asks, then shares that newer hub", async () => {
+  it("tasks down when a newer Progressor asks, then shares that newer hub", async () => {
     const port = freePort();
     const d = await start(agent, { port });
     expect((await get(d, "/api/info")).body.stepDown).toBe(true);
@@ -528,7 +528,7 @@ describe("the background dashboard takes the serving over", () => {
     expect((await get(bg, "/api/projects")).body.map((p: ProjectEntry) => p.id)).toContain(entry(billing).id);
   });
 
-  it("never steps down for another background dashboard of its version, or for a web page", async () => {
+  it("never tasks down for another background dashboard of its version, or for a web page", async () => {
     const port = freePort();
     const bg = await background(port);
     const ask = (headers: Record<string, string>) => fetch(`http://127.0.0.1:${port}/api/hub/step-down`, { method: "POST", headers });
@@ -686,7 +686,7 @@ describe("searching", () => {
     expect((await get(d, "/api/search")).body).toEqual([]);
   });
 
-  it("finds a step added after an earlier search, once the plan file is saved", async () => {
+  it("finds a task added after an earlier search, once the plan file is saved", async () => {
     const d = await start(agent);
     expect((await get(d, "/api/search?q=refresh")).body).toEqual([]);
     agent.addTasks([{ title: "Refresh the token early" }]);
@@ -790,8 +790,8 @@ describe("plan history on the dashboard", () => {
     const list = (await get(d, `/api/projects/${id}/history`)).body;
     expect(list.enabled).toBe(true);
     expect(list.entries.map((e: any) => [e.actor, e.label])).toEqual([
-      ["Developer", "Changed the Important context"],
-      ["Developer", "Marked something to try"],
+      ["Developer", "Changed the Project context"],
+      ["Developer", "Marked a manual test"],
       ["AI", "add_hand_test"],
     ]);
     const marked = list.entries[1].id;
@@ -808,9 +808,9 @@ describe("plan history on the dashboard", () => {
     expect(agent.plan("ship-oauth-login").handTest(handTest.id!)?.result).toBe("pending");
     expect(existsSync(join(agent.root, ".progressor/context.md"))).toBe(false);
     // the AI hears of it at its next call
-    expect(agent.projectMessages().at(-1)?.text).toMatch(/^On the dashboard I went back to before change .* \(Marked something to try\), undoing 2 changes/);
+    expect(agent.projectMessages().at(-1)?.text).toMatch(/^On the dashboard I went back to before change .* \(Marked a manual test\), undoing 2 changes/);
     const after = (await get(d, `/api/projects/${id}/history`)).body.entries[0];
-    expect(after).toMatchObject({ actor: "Developer", label: "Went back to before: Marked something to try", restores: marked });
+    expect(after).toMatchObject({ actor: "Developer", label: "Went back to before: Marked a manual test", restores: marked });
     expect((await post(d, `/api/projects/${id}/history/nope/restore`, "history")).status).toBe(404);
   });
 });

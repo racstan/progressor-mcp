@@ -27,7 +27,7 @@ const quote = (s: string) => `"${s}"`;
 const lookUp = (ref: string | undefined, where: string) => (ref ? `Look it up with get_item ${ref} (${where}).` : `Read ${where}.`);
 const doneOf = (graph: GoalGraph) => {
   const live = graph.nodes.filter((n): n is TaskNode => n.kind === "task" && n.status !== "dropped");
-  return `${live.filter((t) => t.status === "done" || t.status === "released").length} of ${live.length} steps done`;
+  return `${live.filter((t) => t.status === "done" || t.status === "released").length} of ${live.length} Tasks done`;
 };
 /** A Goal's status in the Developer's words. */
 const GOAL_STATE: Record<GoalStatus, string> = { planned: "not started", active: "active", paused: "paused", testing: "built, waiting on your tests", done: "finished", dropped: "cancelled" };
@@ -36,7 +36,7 @@ export function copyAsPrompt(subject: PromptSubject): string {
   switch (subject.kind) {
     case "node": {
       const { node, goal } = subject;
-      const what = node.kind === "task" ? "Step" : "Side trip";
+      const what = node.kind === "task" ? "Task" : "Detour";
       const state = node.status === "dropped" ? "cancelled, not part of the plan" : node.status;
       return `[Progressor] ${what} ${node.id} ${quote(node.title)} (${state}) in goal ${quote(goal.title)}. ${lookUp(node.ref, `${goal.planFile}:${node.line}`)}`;
     }
@@ -52,7 +52,7 @@ export function copyAsPrompt(subject: PromptSubject): string {
     }
     case "standing instruction": {
       const { instruction, file } = subject;
-      return `[Progressor] Standing Instruction ${instruction.id ?? ""} ${quote(instruction.text)}. ${lookUp(instruction.ref, `${file}:${instruction.line}`)}`.replace("Instruction  ", "Instruction ");
+      return `[Progressor] Project rule ${instruction.id ?? ""} ${quote(instruction.text)}. ${lookUp(instruction.ref, `${file}:${instruction.line}`)}`.replace("rule  ", "rule ");
     }
   }
 }

@@ -1,6 +1,6 @@
-// The plan check-up on the dashboard (checkup.ts).
-//   GET  /api/projects/:id/checkup   the last check-up's result (null when none ran yet)
-//   POST /api/projects/:id/checkup   run it now; repairs follow the check-up settings
+// The health check on the dashboard (checkup.ts).
+//   GET  /api/projects/:id/checkup   the last health check's result (null when none ran yet)
+//   POST /api/projects/:id/checkup   run it now; repairs follow the health check settings
 import { checkUp, lastCheckup } from "../../checkup.js";
 import type { Project } from "../../project.js";
 import { readSettings } from "../../settings.js";

@@ -107,7 +107,7 @@ describe("clearing the project's background", () => {
     const res = await post("context", { text: "" });
     expect(res.status).toBe(200);
     expect(agent.context()).toBe("");
-    expect(told(PROJECT_TALK)).toEqual(["On the dashboard I removed the Important context. Fill it in again with update_context only if I ask."]);
+    expect(told(PROJECT_TALK)).toEqual(["On the dashboard I removed the Project context. Fill it in again with update_context only if I ask."]);
   });
 });
 

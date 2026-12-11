@@ -71,8 +71,8 @@ describe("estimates in the plan files", () => {
     expect(p.toString()).not.toContain("estimate");
   });
 
-  it("reads a Goal's estimate and the helper limit from the Roadmap, and leaves them as written", () => {
-    const text = `# Roadmap\n\n## Goals\n\n- [ ] [Login](goals/login.md) ^login\n  - estimate: 6h\n\n## Standing Instructions\n\n- At most 2 helpers in parallel ^s1\n  - hard: yes\n  - helpers at once: 2\n- Be brief ^s2\n  - helpers at once: many\n`;
+  it("reads a Goal's estimate and the subagent limit from the Roadmap, and leaves them as written", () => {
+    const text = `# Roadmap\n\n## Goals\n\n- [ ] [Login](goals/login.md) ^login\n  - estimate: 6h\n\n## Standing Instructions\n\n- At most 2 subagents in parallel ^s1\n  - hard: yes\n  - helpers at once: 2\n- Be brief ^s2\n  - helpers at once: many\n`;
     const roadmap = parseRoadmap(text);
     expect(roadmap.goal("login")!.estimate).toBe(360);
     expect(roadmap.standingInstructions.map((s) => s.helpersAtOnce)).toEqual([2, undefined]);
@@ -98,7 +98,7 @@ describe("estimates in the plan files", () => {
 });
 
 describe("time spent on a Task", () => {
-  it("runs while the AI or a helper works on it, and stops while it is paused or checked", () => {
+  it("runs while the AI or a subagent works on it, and stops while it is paused or checked", () => {
     const p = agent();
     p.addGoal("Login", [{ title: "Route", estimate: 45 }]);
     p.claimGoal("login");
@@ -177,32 +177,32 @@ describe("estimates through the tools", () => {
     expect(r.text).toMatch(/"45m", "2h" or "1h 30m"/);
   });
 
-  it("warns, but still hands out the Task, when one more helper would pass the limit", async () => {
-    await call("save_standing_instruction", { text: "At most 2 helpers in parallel", hard: true, helpers_at_once: 2 });
-    expect(read("roadmap.md")).toContain("- At most 2 helpers in parallel ^s1\n  - hard: yes\n  - helpers at once: 2");
+  it("warns, but still hands out the Task, when one more subagent would pass the limit", async () => {
+    await call("save_standing_instruction", { text: "At most 2 subagents in parallel", hard: true, helpers_at_once: 2 });
+    expect(read("roadmap.md")).toContain("- At most 2 subagents in parallel ^s1\n  - hard: yes\n  - helpers at once: 2");
     await call("add_goal", { title: "Login", claim: true, tasks: [{ title: "A" }, { title: "B" }, { title: "C" }] });
     const two = await call("update_tasks", { operations: [{ action: "state", task: "t1", state: "with a helper" }, { action: "state", task: "t2", state: "with a helper" }] });
     expect(two.text).not.toMatch(/Warning/);
     const three = await call("set_task_state", { task: "t3", state: "with a helper" });
     expect(three.isError).toBe(false);
-    expect(three.text).toContain('Warning: 3 subagents are at work, over the subagent limit of 2 at once (s1: "At most 2 helpers in parallel")');
+    expect(three.text).toContain('Warning: 3 subagents are at work, over the subagent limit of 2 at once (s1: "At most 2 subagents in parallel")');
     expect(read("goals/login.md")).toContain("- [/] C ^t3\n  - state: with a helper");
   });
 
   it("shows the limit in get_status and get_rules", async () => {
-    await call("save_standing_instruction", { text: "At most 2 helpers in parallel", helpers_at_once: 2 });
+    await call("save_standing_instruction", { text: "At most 2 subagents in parallel", helpers_at_once: 2 });
     await call("add_goal", { title: "Login", claim: true, tasks: [{ title: "A", estimate: "1h" }, { title: "B" }] });
     await call("set_task_state", { task: "t1", state: "with a helper" });
     const status = (await call("get_status", { full: true })).text;
     expect(status).toContain("Subagent limit: at most 2 Tasks with a subagent at once; 1 now.");
     expect(status).toContain("Schedule: next login/t2 B · login done in about 1 h (1 Task not estimated).");
-    expect(status).toContain("- s1 At most 2 helpers in parallel (limit: at most 2 Tasks with a subagent at once)");
+    expect(status).toContain("- s1 At most 2 subagents in parallel (limit: at most 2 Tasks with a subagent at once)");
     const rules = (await call("get_status", { for_helper: true })).text;
-    expect(rules).toContain("Parallel limit: at most 2 helper agents work on this project at once");
+    expect(rules).toContain("Parallel limit: at most 2 subagent agents work on this project at once");
     // Moving the limit to another rule takes it off the first.
-    await call("save_standing_instruction", { text: "One helper at a time for now", helpers_at_once: 1 });
+    await call("save_standing_instruction", { text: "One subagent at a time for now", helpers_at_once: 1 });
     expect(read("roadmap.md")).not.toContain("helpers at once: 2");
-    expect((await call("save_standing_instruction", { id: "s2", helpers_at_once: 0 })).text).toBe("Changed Standing Instruction s2: One helper at a time for now");
+    expect((await call("save_standing_instruction", { id: "s2", helpers_at_once: 0 })).text).toBe("Changed Project rule s2: One subagent at a time for now");
     // With the number taken off, the rule's own words still say the limit.
     expect((await call("get_status")).text).toContain("Subagent limit: at most 1 Tasks with a subagent at once");
   });
@@ -235,7 +235,7 @@ describe("the status line", () => {
 });
 
 // Each test here takes about a second alone; under a full parallel run that can pass the 5s default.
-describe("learning from how long steps took", { timeout: 30_000 }, () => {
+describe("learning from how long tasks took", { timeout: 30_000 }, () => {
   let client: Client;
   let settings: string;
   beforeEach(async () => {
@@ -250,9 +250,9 @@ describe("learning from how long steps took", { timeout: 30_000 }, () => {
     return { text: r.content.map((c) => c.text).join("\n"), isError: r.isError ?? false };
   }
   const LONG = "Tasks here have taken about 2× as long as estimated (last 5 Tasks); estimate longer.";
-  /** Finishes five steps, each estimated 30 minutes, that take `minutes` each. */
+  /** Finishes five tasks, each estimated 30 minutes, that take `minutes` each. */
   async function finishFive(minutes: number) {
-    await call("add_goal", { title: "Past", claim: true, tasks: [1, 2, 3, 4, 5].map((n) => ({ title: `Step ${n}`, estimate: "30m" })) });
+    await call("add_goal", { title: "Past", claim: true, tasks: [1, 2, 3, 4, 5].map((n) => ({ title: `Task ${n}`, estimate: "30m" })) });
     for (let n = 1; n <= 5; n++) {
       await call("update_tasks", { operations: [{ action: "start", task: `t${n}` }] });
       at(new Date(clock.getTime() + minutes * 60_000).toISOString());
@@ -260,7 +260,7 @@ describe("learning from how long steps took", { timeout: 30_000 }, () => {
     }
   }
 
-  it("says nothing with too few finished steps", async () => {
+  it("says nothing with too few finished tasks", async () => {
     await call("add_goal", { title: "Past", claim: true, tasks: [{ title: "One", estimate: "30m" }] });
     await call("update_tasks", { operations: [{ action: "start", task: "t1" }] });
     at("2026-10-26T12:00:00.000Z");
@@ -282,14 +282,14 @@ describe("learning from how long steps took", { timeout: 30_000 }, () => {
     expect((await call("get_status")).text).toContain("Tasks here have taken about half as long as estimated (last 5 Tasks); estimate shorter.");
   });
 
-  it("words the advice by what the steps took, not by the estimates", () => {
+  it("words the advice by what the tasks took, not by the estimates", () => {
     expect(estimateLine({ factor: 0.5, samples: 7 })).toBe("Tasks here have taken about half as long as estimated (last 7 Tasks); estimate shorter.");
     expect(estimateLine({ factor: 0.7, samples: 7 })).toBe("Tasks here have taken about 0.7× as long as estimated (last 7 Tasks); estimate shorter.");
     expect(estimateLine({ factor: 1.5, samples: 7 })).toBe("Tasks here have taken about 1.5× as long as estimated (last 7 Tasks); estimate longer.");
     expect(estimateLine({ factor: 1.1, samples: 7 })).toBeUndefined();
   });
 
-  it("learns nothing from steps finished within 2 minutes of starting", async () => {
+  it("learns nothing from tasks finished within 2 minutes of starting", async () => {
     await finishFive(1);
     expect((await call("get_status")).text).not.toContain("as long as estimated");
   });

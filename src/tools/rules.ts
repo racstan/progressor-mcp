@@ -1,4 +1,4 @@
-// rules: standing instructions and the Important context. One register function so the area can be switched on or off (feature-toggles).
+// rules: project rules and the Project context. One register function so the area can be switched on or off (feature-toggles).
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import { MAX_CONTEXT_LENGTH } from "../project.js";
@@ -13,9 +13,9 @@ export function registerRulesTools(server: McpServer, ctx: ToolContext): void {
   server.registerTool(
     "save_standing_instruction",
     {
-      title: "Save Standing Instruction",
+      title: "Save Project rule",
       description:
-        "Save a lasting rule from the Developer about how you work in this project, such as 'ask me before changing the plan'; get_status lists it. Not for a one-off request (just do it) or background facts (update_context). For all their projects ('in all my projects...'), global: true. With id (s1..., or g1... for global): reword it, set hard, set its helper limit, or remove it with an empty text; what you leave out stays.",
+        "Save a lasting rule from the Developer about how you work in this project, such as 'ask me before changing the plan'; get_status lists it. Not for a one-off request (just do it) or background facts (update_context). For all their projects ('in all my projects...'), global: true. With id (s1..., or g1... for global): reword it, set hard, set its subagent limit, or remove it with an empty text; what you leave out stays.",
       inputSchema: {
         id: z.string().optional().describe("A rule's ID ('s2', or 'g1' for everything) to change; leave out to add one."),
         text: z.string().optional().describe("The rule, in the Developer's words; with id, empty removes it, left out keeps it."),
@@ -32,7 +32,7 @@ export function registerRulesTools(server: McpServer, ctx: ToolContext): void {
             return g ? `Changed ${g.hard ? "HARD RULE" : "rule"} ${g.id} for everything: ${g.text}` : `Removed rule ${id} for everything.`;
           }
           const s = project.updateStandingInstruction(id, { text, hard, helpersAtOnce: helpers_at_once });
-          return s ? `Changed ${s.hard ? "HARD RULE" : "Standing Instruction"} ${s.id}: ${s.text}${limitText(s)}` : `Removed Standing Instruction ${id}.`;
+          return s ? `Changed ${s.hard ? "HARD RULE" : "Project rule"} ${s.id}: ${s.text}${limitText(s)}` : `Removed Project rule ${id}.`;
         }
         if (!text?.trim()) throw new Error("Write the rule first.");
         if (global) {
@@ -40,20 +40,20 @@ export function registerRulesTools(server: McpServer, ctx: ToolContext): void {
           return withNow(`Saved ${g.hard ? "HARD RULE" : "rule"} ${g.id} for everything: ${g.text}`);
         }
         const s = project.addStandingInstruction(text, hard, helpers_at_once || undefined);
-        return withNow(`Saved ${s.hard ? "HARD RULE" : "Standing Instruction"} ${s.id}: ${s.text}${limitText(s)}`);
+        return withNow(`Saved ${s.hard ? "HARD RULE" : "Project rule"} ${s.id}: ${s.text}${limitText(s)}`);
       }),
   );
 
   server.registerTool(
     "update_context",
     {
-      title: "Update Important context",
+      title: "Update Project context",
       description:
-        "Replace the project's Important context: lasting background needed in every conversation, such as what the project is, key facts, where things live and project-wide choices. " +
+        "Replace the project's Project context: lasting background needed in every conversation, such as what the project is, key facts, where things live and project-wide choices. " +
         "Not for rules (save_standing_instruction) or one Goal's details. Send the whole new text (get_status shows the current one), or an empty text to clear it. " +
         `At most ${MAX_CONTEXT_LENGTH} characters.`,
       inputSchema: {
-        text: z.string().describe("The whole Important context, in plain words."),
+        text: z.string().describe("The whole Project context, in plain words."),
         global: z
           .boolean()
           .optional()
@@ -75,8 +75,8 @@ export function registerRulesTools(server: McpServer, ctx: ToolContext): void {
         }
         const context = project.setContext(text);
         return context
-          ? `Saved the Important context (${context.length} of ${MAX_CONTEXT_LENGTH} characters).`
-          : "Cleared the Important context.";
+          ? `Saved the Project context (${context.length} of ${MAX_CONTEXT_LENGTH} characters).`
+          : "Cleared the Project context.";
       }),
   );
 }

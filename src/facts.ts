@@ -1,5 +1,5 @@
 // The facts a release goal hands the AI, so it can write the changelog entry and bump the version
-// itself: which finished goals the release bundles (what each was for, its steps and decisions), the
+// itself: which finished goals the release bundles (what each was for, its Tasks and decisions), the
 // commits since the last version's tag, the version now and the one to write, and the latest
 // changelog entry as a sample of the style. Progressor only gathers facts; the AI writes the words.
 import { existsSync, readFileSync } from "node:fs";
@@ -80,11 +80,11 @@ export function releaseFacts(project: Project, options: ReleaseOptions & { goalI
   if (chosen.length === 0) out.push("No finished goals to bundle: every finished goal is in an earlier release.");
   else out.push(`Finished goals it bundles (${chosen.length}):`);
   for (const g of chosen.slice(0, MAX_GOALS)) {
-    out.push(`- ${g.id}: ${oneLine(g.title)}.${g.hotfix ? " (a bug fix)" : ""}${g.outcome ? ` Finished when: ${oneLine(g.outcome).replace(/([^.!?])$/, "$1.")}` : ""}`);
+    out.push(`- ${g.id}: ${oneLine(g.title)}.${g.hotfix ? " (a bug fix)" : ""}${g.outcome ? ` Done when: ${oneLine(g.outcome).replace(/([^.!?])$/, "$1.")}` : ""}`);
     try {
       const plan = project.plan(g.id);
       const steps = plan.tasks.filter((t) => t.status === "done").map((t) => oneLine(t.title));
-      if (steps.length) out.push(`  Steps: ${steps.slice(0, 8).join("; ")}${steps.length > 8 ? `; and ${steps.length - 8} more` : ""}`);
+      if (steps.length) out.push(`  Tasks: ${steps.slice(0, 8).join("; ")}${steps.length > 8 ? `; and ${steps.length - 8} more` : ""}`);
       const decisions = plan.decisions.map((d) => oneLine(d.text));
       if (decisions.length) out.push(`  Decisions: ${decisions.slice(0, 4).join("; ")}`);
     } catch {

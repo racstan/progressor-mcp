@@ -1,5 +1,5 @@
 // Screenshots on a hand-test result: the Developer pastes or picks a picture on the dashboard; it is kept
-// with the goal's other pictures, tied to that hand test, and the AI is told its path.
+// with the goal's other pictures, tied to that manual test, and the AI is told its path.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -21,8 +21,8 @@ beforeEach(() => {
   agent.addHandTest("Sign in on a phone", "login", "t1");
 });
 
-describe("a screenshot on a hand test", () => {
-  it("is stored as the goal's next picture, tied to the hand test and marked as the Developer's", () => {
+describe("a screenshot on a manual test", () => {
+  it("is stored as the goal's next picture, tied to the manual test and marked as the Developer's", () => {
     const pic = agent.addHandTestPicture("login", "h1", "my shot.PNG", PNG);
     expect(pic).toMatchObject({ id: "p1", file: "p1.png", handTest: "h1", kind: "image", byDeveloper: true, caption: "my shot" });
     expect(readFileSync(join(root, ".progressor", "pictures", "login", "p1.png"))).toEqual(PNG);
@@ -35,9 +35,9 @@ describe("a screenshot on a hand test", () => {
     expect(agent.addHandTestPicture("login", "h1", "a.jpg", PNG).file).toBe("p1.jpg");
   });
 
-  it("refuses an unknown goal or hand test, a type that is not a picture, an empty or too big file", () => {
+  it("refuses an unknown goal or manual test, a type that is not a picture, an empty or too big file", () => {
     expect(() => agent.addHandTestPicture("nope", "h1", "a.png", PNG)).toThrow(/No Goal nope/);
-    expect(() => agent.addHandTestPicture("login", "h9", "a.png", PNG)).toThrow(/No hand test h9/);
+    expect(() => agent.addHandTestPicture("login", "h9", "a.png", PNG)).toThrow(/No manual test h9/);
     expect(() => agent.addHandTestPicture("login", "h1", "notes.txt", PNG)).toThrow(/cannot be added/);
     expect(() => agent.addHandTestPicture("login", "h1", "a.png", Buffer.alloc(0))).toThrow(/empty/);
     expect(() => agent.addHandTestPicture("login", "h1", "a.png", Buffer.alloc(MAX_PICTURE_BYTES + 1))).toThrow(/limit/);
@@ -68,7 +68,7 @@ describe("adding one from the dashboard", () => {
     expect(res.status).toBe(201);
     expect(await res.json()).toMatchObject({ id: "p1", handTest: "h1", byDeveloper: true });
     expect(told()).toEqual([
-      'On the dashboard I added a screenshot to the thing to try h1 ("Sign in on a phone"). It is at .progressor/pictures/login/p1.png: open it by that path if you need it.',
+      'On the dashboard I added a screenshot to the manual test h1 ("Sign in on a phone"). It is at .progressor/pictures/login/p1.png: open it by that path if you need it.',
     ]);
     const view = (await (await fetch(new URL(`/api/projects/${id}/goals/login`, d.url))).json()) as { pictures: { id: string; handTest?: string }[] };
     expect(view.pictures.map((p) => [p.id, p.handTest])).toEqual([["p1", "h1"]]);
@@ -77,7 +77,7 @@ describe("adding one from the dashboard", () => {
   it("answers in plain words when the file can't be added", async () => {
     const res = await upload("h9", "phone.png", PNG);
     expect(res.status).toBe(404);
-    expect(((await res.json()) as { error: string }).error).toMatch(/No hand test h9/);
+    expect(((await res.json()) as { error: string }).error).toMatch(/No manual test h9/);
     expect((await upload("h1", "notes.txt", PNG)).status).toBe(400);
   });
 

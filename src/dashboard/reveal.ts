@@ -21,7 +21,7 @@ export function revealCommand(platform: NodeJS.Platform, path: string, isDir: bo
 }
 
 /**
- * A path from the dashboard (relative to the project, maybe with ":line" after it, as steps list
+ * A path from the dashboard (relative to the project, maybe with ":line" after it, as Tasks list
  * their files) as a real file or folder inside the project; undefined for anything else.
  */
 export function insideProject(root: string, wanted: string): { path: string; isDir: boolean } | undefined {

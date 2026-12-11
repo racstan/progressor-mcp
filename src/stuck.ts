@@ -1,4 +1,4 @@
-// What is stuck across all projects: steps waiting on the Developer or on someone else, goals waiting on
+// What is stuck across all projects: Tasks waiting on the Developer or on someone else, goals waiting on
 // other goals, failed checks, claims held by chats that have closed, open questions and untried things to
 // try. Pure, so it is tested; it reads only the small summaries the overview already keeps for each project
 // (one at a time, cached), so no project's whole plan is held in memory for it.
@@ -17,7 +17,7 @@ export interface StuckGoal {
   /** When the oldest untried thing to try was added. */
   oldestUntried?: string | undefined;
   waitingSteps?: number | undefined;
-  /** When the oldest step waiting on the Developer began to wait. */
+  /** When the oldest Task waiting on the Developer began to wait. */
   oldestWaiting?: string | undefined;
   blocked?: boolean | undefined;
   /** The titles of the goals it waits for. */
@@ -76,9 +76,9 @@ export function stuckAcross(projects: readonly StuckProject[], options: { questi
     const byId = new Map(p.goals.map((g) => [g.id, g]));
     for (const g of p.goals) {
       if (!open(g.status)) continue;
-      if ((g.waitingSteps ?? 0) > 0) add("your-step", g, `${count(g.waitingSteps!, "step", "steps")} waiting on you`, g.oldestWaiting);
+      if ((g.waitingSteps ?? 0) > 0) add("your-step", g, `${count(g.waitingSteps!, "task", "tasks")} waiting on you`, g.oldestWaiting);
       if (options.questions !== false && (g.openQuestions ?? 0) > 0) add("question", g, g.openQuestions === 1 ? "A question for you" : `${g.openQuestions} questions for you`, iso(g.updatedAt));
-      if ((g.untriedTests ?? 0) > 0) add("untried", g, count(g.untriedTests!, "thing to try", "things to try"), g.oldestUntried);
+      if ((g.untriedTests ?? 0) > 0) add("untried", g, count(g.untriedTests!, "manual test to try", "manual tests to try"), g.oldestUntried);
       if (g.blocked && g.blockedOn?.length) add("blocked", g, `Waits for ${andList(g.blockedOn)}`, iso(g.updatedAt));
       if (g.staleClaim) add("claim", g, "Held by a chat that has closed", iso(g.updatedAt));
     }

@@ -26,7 +26,7 @@ beforeEach(() => {
 const planText = () => withoutDates(readFileSync(join(root, ".progressor/goals/attachments.md"), "utf8"));
 const plan = () => parsePlanFile(planText(), "attachments");
 
-describe("hand tests in the plan file", () => {
+describe("manual tests in the plan file", () => {
   it("stores an item as a checklist line in its own section, after the Tasks", () => {
     agent.addHandTest("OpenCode may ask to read the file: allow it and check the reply", undefined, "t1");
     agent.addHandTest("Dictation works");
@@ -140,7 +140,7 @@ describe("marking", () => {
 
   it("refuses unknown Goals, unknown items and dropped Goals", () => {
     expect(() => agent.markHandTest("nope", "h1", "works")).toThrow(/No Goal nope/);
-    expect(() => agent.markHandTest("attachments", "h9", "works")).toThrow(/No hand test h9/);
+    expect(() => agent.markHandTest("attachments", "h9", "works")).toThrow(/No manual test h9/);
     agent.dropGoal("attachments", "not needed");
     expect(() => agent.markHandTest("attachments", "h1", "works")).toThrow(/dropped/);
   });
@@ -157,7 +157,7 @@ describe("completing a Goal", () => {
     agent.addHandTest("Look at the reply");
   });
 
-  it("waits on the Developer's tests while a hand test is unmarked, instead of looking paused", () => {
+  it("waits on the Developer's tests while a manual test is unmarked, instead of looking paused", () => {
     const g = agent.completeGoal();
     expect(g.status).toBe("testing");
     expect(g.claim).toBeUndefined();
@@ -165,7 +165,7 @@ describe("completing a Goal", () => {
     expect(agent.overview().paused.map((s) => s.goal!.id)).not.toContain("attachments");
   });
 
-  it("still refuses while a step is open, before looking at the tests", () => {
+  it("still refuses while a task is open, before looking at the tests", () => {
     agent.addTasks([{ title: "More" }]);
     expect(() => agent.completeGoal()).toThrow(/t3 More/);
   });
@@ -179,7 +179,7 @@ describe("completing a Goal", () => {
     expect(agent.roadmap().goal("attachments")!.status).toBe("done");
   });
 
-  it("reopens with a new step when a test fails while it waits", () => {
+  it("reopens with a new task when a test fails while it waits", () => {
     agent.completeGoal();
     agent.markHandTest("attachments", "h1", "doesn't work", "blank reply");
     expect(agent.roadmap().goal("attachments")!.status).toBe("paused");
@@ -219,9 +219,9 @@ describe("the Agent's tools", () => {
   };
 
   it("adds, rewords and removes items", async () => {
-    expect((await call("save_hand_test", { text: "Try the mic", task: "t2" })).text).toContain("Saved hand test h1: Try the mic");
-    expect((await call("save_hand_test", { id: "h1", text: "Try the mic twice" })).text).toContain("Changed hand test h1: Try the mic twice");
-    expect((await call("save_hand_test", { id: "h1", text: "" })).text).toContain("Removed hand test h1.");
+    expect((await call("save_hand_test", { text: "Try the mic", task: "t2" })).text).toContain("Saved manual test h1: Try the mic");
+    expect((await call("save_hand_test", { id: "h1", text: "Try the mic twice" })).text).toContain("Changed manual test h1: Try the mic twice");
+    expect((await call("save_hand_test", { id: "h1", text: "" })).text).toContain("Removed manual test h1.");
     expect((await call("save_hand_test", { id: "h1", text: "x" })).isError).toBe(true);
   });
 
@@ -230,7 +230,7 @@ describe("the Agent's tools", () => {
     await call("save_hand_test", { text: "Allow the file prompt" });
     await call("save_hand_test", { text: "Skim the settings page" });
     let { text } = await call("get_status");
-    expect(text).toContain("Hand tests (for the Developer to try; they mark them on the dashboard): 3 not tried yet.");
+    expect(text).toContain("Manual tests (for the Developer to try; they mark them on the dashboard): 3 not tried yet.");
     expect(text).toContain("- h2 Allow the file prompt");
     expect(text).not.toContain("New marks");
 
@@ -239,7 +239,7 @@ describe("the Agent's tools", () => {
     ({ text } = await call("get_status"));
     expect(text).toContain("1 not tried yet, 1 works, 1 doesn't work");
     expect(text).toContain("New marks from the Developer since the last status:");
-    expect(text).toContain("- h2 DOESN'T WORK: Allow the file prompt. Their note: it never asked (step t3 was added to fix it)");
+    expect(text).toContain("- h2 DOESN'T WORK: Allow the file prompt. Their note: it never asked (Task t3 was added to fix it)");
     expect(text).toContain("- h1 works: Try the mic");
 
     ({ text } = await call("get_status"));
@@ -283,7 +283,7 @@ describe("the Agent's tools", () => {
     expect(readFileSync(new URL("../src/hooks.ts", import.meta.url), "utf8")).not.toMatch(/from "\.\/server\.js"/);
   });
 
-  it("looks a hand test up by its ref", async () => {
+  it("looks a manual test up by its ref", async () => {
     await call("save_hand_test", { text: "Look at the reply", task: "t1" });
     agent.markHandTest("attachments", "h1", "doesn't work", "blank");
     const { text } = await call("get_item", { ref: "progressor://attachments/h1" });

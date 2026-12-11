@@ -15,7 +15,7 @@ export interface RiskView extends Omit<Risk, "goals"> {
   /** Likelihood times impact, 1 to 9. */
   score: number;
   goals: RiskGoal[];
-  /** Serious and nothing is reducing it: shown in Needs you. */
+  /** Serious and nothing is reducing it: shown in Inbox. */
   serious: boolean;
 }
 

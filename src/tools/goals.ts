@@ -21,7 +21,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Add Goal",
       description:
-        "Add a Goal at the end of the Roadmap, with an Outcome and Tasks (each a short title, files, a one-line summary and an estimate); tell the Developer the plan in a few plain lines first. claim: true claims it. A title another Goal has is refused unless allow_duplicate. For finished work, set done on the Goal and every Task. A bug to fix before anything else is add_hotfix.",
+        "Add a Goal at the end of the Roadmap, with a Done when and Tasks (each a short title, files, a one-line summary and an estimate); tell the Developer the plan in a few plain lines first. claim: true claims it. A title another Goal has is refused unless allow_duplicate. For finished work, set done on the Goal and every Task. A bug to fix before anything else is add_hotfix.",
       inputSchema: {
         title: z.string().trim().min(1).describe("A few words, such as 'Ship OAuth login'."),
         id: z
@@ -81,7 +81,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
           return `Added Goal ${goal.id} (${goal.ref}) with ${n} Tasks, claimed by this Session.${facts}${learned ? `\n${learned}` : ""}\n\n${status(true)}`;
         }
         const total = goal.estimate ?? (tasks ?? []).reduce((sum, t) => sum + (readEstimate(t.estimate) || 0), 0);
-        return `Added Goal ${goal.id} "${goal.title}" (${goal.ref}): ${n} ${n === 1 ? "step" : "steps"}${total ? `, estimate ${sayDuration(total)}` : ""}. Claim it with claim_goal to work on it.${learned ? `\n${learned}` : ""}${facts}`;
+        return `Added Goal ${goal.id} "${goal.title}" (${goal.ref}): ${n} ${n === 1 ? "Task" : "Tasks"}${total ? `, estimate ${sayDuration(total)}` : ""}. Claim it with claim_goal to work on it.${learned ? `\n${learned}` : ""}${facts}`;
       }),
   );
 
@@ -119,11 +119,11 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Update Goal",
       description:
-        "Rename a Goal or set its Outcome, estimate, waits_on or for_launch; needs no claim, and its ID, refs and Plan File stay. Does not change its Tasks (claim it, then add_tasks, update_task or update_tasks) or its place (move_goal).",
+        "Rename a Goal or set its Done when, estimate, waits_on or for_launch; needs no claim, and its ID, refs and Plan File stay. Does not change its Tasks (claim it, then add_tasks, update_task or update_tasks) or its place (move_goal).",
       inputSchema: {
         goal: goalId,
         title: z.string().trim().min(1).optional().describe("The new title."),
-        outcome: outcome.optional().describe("The new Outcome; empty removes it."),
+        outcome: outcome.optional().describe("The new Done when; empty removes it."),
         estimate: estimateText
           .optional()
           .describe("The whole Goal's estimate, such as '6h', covering open Tasks without one; empty removes it."),
@@ -131,7 +131,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
         for_launch: z
           .boolean()
           .optional()
-          .describe("true: needed for the launch (Ready to launch? and launch_readiness count it); false: no longer. Mark them as soon as you know, unasked."),
+          .describe("true: needed for the launch (Release checklist and launch_readiness count it); false: no longer. Mark them as soon as you know, unasked."),
         project: otherProject,
       },
     },
@@ -281,15 +281,15 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Complete Goal",
       description:
-        "Mark the claimed Goal done and release it, once its Outcome is true and its Tasks are done, released or dropped. While hand tests are unmarked it is released as built and finishes when the last is marked (a failure reopens it with a new Task); unmarked_hand_tests_ok finishes it now, only when the Developer says to. claim_goal reopens it later.",
+        "Mark the claimed Goal done and release it, once its Done when is true and its Tasks are done, released or dropped. While manual tests are unmarked it is released as built and finishes when the last is marked (a failure reopens it with a new Task); unmarked_hand_tests_ok finishes it now, only when the Developer says to. claim_goal reopens it later.",
       inputSchema: {
         goal: heldGoal,
-        hand_tests: z.array(z.string()).optional().describe("Things only the Developer can try by hand, saved as hand tests first."),
+        hand_tests: z.array(z.string()).optional().describe("Things only the Developer can try by hand, saved as manual tests first."),
         next: z.string().optional().describe("The Goal to claim right after; the completion stands even if that fails."),
         unmarked_hand_tests_ok: z
           .boolean()
           .optional()
-          .describe("Finish despite unmarked hand tests; only when the Developer says to."),
+          .describe("Finish despite unmarked manual tests; only when the Developer says to."),
         project: otherProject,
       },
     },
@@ -316,7 +316,7 @@ Could not claim ${next}: ${(e as Error).message}`;
           }
         };
         const unsavedLine =
-          (unsaved ? ` Warning: some files this goal's steps touched still have changes not saved in git.` : "") + finishedGoalRisks(p, goal.id) + finishedGoalMilestone(p, goal.id) + finishedGoalUpkeep(p);
+          (unsaved ? ` Warning: some files this goal's Tasks touched still have changes not saved in git.` : "") + finishedGoalRisks(p, goal.id) + finishedGoalMilestone(p, goal.id) + finishedGoalUpkeep(p);
         if (goal.status === "testing") {
           const left = p.plan(goal.id).handTests.filter((h) => h.result === "pending").length;
           const said =

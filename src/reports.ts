@@ -1,6 +1,6 @@
-// Reports on a step: a helper's (or any chat's) write-up, such as a test run, kept with the step in
+// Reports on a step: a subagent's (or any chat's) write-up, such as a test run, kept with the Task in
 // `.progressor/reports/<goal>/<id>.md` instead of in some folder nobody finds. Any chat in the project
-// may add one to any goal's step, held or not, because a helper chat in a worktree serves the same plan.
+// may add one to any goal's Task, held or not, because a subagent chat in a worktree serves the same plan.
 // Like the handoffs they follow the plan's own git rule.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, isAbsolute, join, resolve } from "node:path";
@@ -30,7 +30,7 @@ function heldGoal(project: Project, goalId: string | undefined): string {
   if (goalId) return goalId;
   const held = project.claimedGoals();
   if (held.length === 1) return held[0]!.id;
-  if (held.length === 0) throw new Error("This chat holds no goal, so say which goal the step is in (goal).");
+  if (held.length === 0) throw new Error("This chat holds no goal, so say which goal the Task is in (goal).");
   throw new Error(`This chat holds several goals (${held.map((g) => g.id).join(", ")}); say which with goal.`);
 }
 
@@ -60,15 +60,15 @@ function textOf(project: Project, input: { text?: string | undefined; path?: str
   return readFileSync(from, "utf8");
 }
 
-/** Keeps a report on a step; the next ID is r1, r2, ... for the goal. */
+/** Keeps a report on a Task; the next ID is r1, r2, ... for the goal. */
 export function attachReport(project: Project, input: { task: string; title: string; text?: string | undefined; path?: string | undefined }, goalId?: string): Report {
   const id = heldGoal(project, goalId);
   const goal = project.roadmap().goal(id);
   if (!goal) throw new Error(`No Goal ${id} on the Roadmap.`);
   if (goal.status === "dropped") throw new Error(`Goal ${goal.id} is dropped; nothing can be added to it.`);
   const task = project.plan(goal.id).task(input.task);
-  if (!task) throw new Error(`No step ${input.task} in Goal ${goal.id}.`);
-  if (task.status === "dropped") throw new Error(`Step ${input.task} in Goal ${goal.id} is dropped; nothing can be added to it.`);
+  if (!task) throw new Error(`No Task ${input.task} in Goal ${goal.id}.`);
+  if (task.status === "dropped") throw new Error(`Task ${input.task} in Goal ${goal.id} is dropped; nothing can be added to it.`);
   const title = oneLine(input.title ?? "").slice(0, MAX_TITLE);
   if (!title) throw new Error("Give the report a short title.");
   const body = textOf(project, input).replace(/\r\n?/g, "\n").trim();
@@ -94,7 +94,7 @@ function summaryOf(goal: string, file: string, text: string): Report {
   };
 }
 
-/** A goal's reports in the order they were written, or one step's. Never throws: no folder means none. */
+/** A goal's reports in the order they were written, or one Task's. Never throws: no folder means none. */
 export function listReports(project: Project, goal: string, task?: string): Report[] {
   const dir = project.reportsDir(goal, false);
   if (!existsSync(dir)) return [];

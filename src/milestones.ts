@@ -169,9 +169,9 @@ export interface MilestoneGoalFacts {
   id: string;
   title: string;
   status: string;
-  /** When its last step finished, for a finished goal. */
+  /** When its last Task finished, for a finished goal. */
   finishedAt?: string;
-  /** Side trips taken while working on it. */
+  /** Detours taken while working on it. */
   sideTrips: number;
   /** Minutes from now until it should be done (schedule.ts), for an open goal with estimates. */
   finishIn?: number;
@@ -209,7 +209,7 @@ export interface ActualMilestone {
   changes: MilestoneChange[];
 }
 
-/** A goal whose work is built: finished, or waiting only on hand tests. */
+/** A goal whose work is built: finished, or waiting only on manual tests. */
 const BUILT = ["done", "testing"];
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -217,7 +217,7 @@ const utcDay = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
 
 /**
  * Each milestone as planned beside what happened: goals added, taken out and cancelled, how many are
- * built, side trips, when it was reached or should be, and how far that is from the planned target.
+ * built, Detours, when it was reached or should be, and how far that is from the planned target.
  */
 export function actualRoadmap(milestones: Milestone[], goals: MilestoneGoalFacts[], now: Date): ActualMilestone[] {
   const byId = new Map(goals.map((g) => [g.id, g]));

@@ -1,4 +1,4 @@
-// Ready to launch?: what still stands between the project and a launch or release, grouped by who it
+// Release checklist: what still stands between the project and a launch or release, grouped by who it
 // waits on (the AI, the Developer, other people), with serious risks nothing is reducing. Pure, so the
 // dashboard page and the AI's answer (the launch_readiness tool) say the same thing.
 //
@@ -33,7 +33,7 @@ export interface ReadinessInput {
   /** In roadmap order. */
   goals: ReadinessGoal[];
   steps: ReadinessStep[];
-  /** Things to try by hand that are still untried. */
+  /** Manual tests by hand that are still untried. */
   untried: { goal: string; test: string; text: string }[];
   /** Open questions to the Developer. */
   questions: { goal: string; id: string; text: string }[];
@@ -41,12 +41,12 @@ export interface ReadinessInput {
   risks: { id: string; title: string; score: number }[];
 }
 
-/** One thing left: an open step, a goal with no open steps, a thing to try or a question. */
+/** One thing left: an open task, a goal with no open tasks, a thing to try or a question. */
 export interface Blocker {
   kind: "step" | "goal" | "hand test" | "question";
   goal: string;
   goalTitle: string;
-  /** The step, test or question ID; missing for a goal. */
+  /** The task, test or question ID; missing for a goal. */
   id?: string;
   title: string;
   need?: string;
@@ -103,14 +103,14 @@ export function readiness(input: ReadinessInput): Readiness {
         byPerson.set(who, [...(byPerson.get(who) ?? []), b]);
       }
     }
-    // A goal still being planned or worked on with no open step is work for the AI all the same.
+    // A goal still being planned or worked on with no open task is work for the AI all the same.
     if (g.status !== "testing" && !steps.some((s) => !FINISHED.includes(s.status))) ai.push({ kind: "goal", goal: g.id, goalTitle: g.title, title: "Finish the goal" });
   }
   for (const q of input.questions) {
     const g = counted.get(q.goal);
     if (g && isOpen(g)) you.push({ kind: "question", goal: g.id, goalTitle: g.title, id: q.id, title: q.text });
   }
-  // Things to try count even on a finished goal of a release: they are what makes it safe to ship.
+  // Manual tests count even on a finished goal of a release: they are what makes it safe to ship.
   for (const u of input.untried) {
     const g = counted.get(u.goal);
     if (g && g.status !== "dropped") you.push({ kind: "hand test", goal: g.id, goalTitle: g.title, id: u.test, title: u.text });
@@ -119,7 +119,7 @@ export function readiness(input: ReadinessInput): Readiness {
   const waiting = others.reduce((n, o) => n + o.items.length, 0);
   const left = ai.length + you.length + waiting + input.risks.length;
   const parts = [
-    ai.length ? `${plural(ai.length, "step", "steps")} for the AI` : "",
+    ai.length ? `${plural(ai.length, "task", "tasks")} for the AI` : "",
     you.length ? `${plural(you.length, "thing", "things")} for you` : "",
     waiting ? `${plural(waiting, "thing", "things")} waiting on others` : "",
     input.risks.length ? plural(input.risks.length, "serious risk", "serious risks") : "",
@@ -128,7 +128,7 @@ export function readiness(input: ReadinessInput): Readiness {
     scope: { kind: scope.kind, ...(scope.release ? { release: scope.release } : {}), goals: scope.goals.map(({ id, title, status }) => ({ id, title, status })) },
     ready: left === 0,
     left,
-    verdict: left === 0 ? "Ready to launch: nothing is left." : `Not ready yet: ${parts.join(", ")}.`,
+    verdict: left === 0 ? "Ready to release: nothing is left." : `Not ready yet: ${parts.join(", ")}.`,
     ai,
     you,
     others,

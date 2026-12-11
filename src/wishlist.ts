@@ -106,7 +106,7 @@ export function wishText(text: string): string {
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  if (!kept) throw new Error("Write the wish first.");
-  if (kept.length > MAX_WISH_CHARS) throw new Error(`That wish is too long: keep it under ${MAX_WISH_CHARS.toLocaleString("en-US")} characters.`);
+  if (!kept) throw new Error("Write the idea first.");
+  if (kept.length > MAX_WISH_CHARS) throw new Error(`That idea is too long: keep it under ${MAX_WISH_CHARS.toLocaleString("en-US")} characters.`);
   return kept;
 }

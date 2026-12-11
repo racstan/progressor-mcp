@@ -35,7 +35,7 @@ describe("the nudge when the backlog grows", () => {
   });
 
   it("speaks up when it is big", () => {
-    expect(backlogNudge(many(BACKLOG_BIG, 2), NOW)).toMatch(/things to try/);
+    expect(backlogNudge(many(BACKLOG_BIG, 2), NOW)).toMatch(/manual tests to try/);
   });
 
   it("speaks up when something has waited a long time", () => {

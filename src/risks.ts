@@ -138,7 +138,7 @@ const goalIsOpen = (status: string | undefined): boolean => status !== undefined
 /**
  * The serious risks nothing is reducing: open, scoring 6 or more, and with no linked goal still open
  * (none linked, every one finished or cancelled, or the goal no longer exists). `goalStatus` maps a
- * goal ID to its status. These are shown in Needs you.
+ * goal ID to its status. These are shown in Inbox.
  */
 export function unreducedSeriousRisks(risks: Risk[], goalStatus: (goalId: string) => string | undefined): Risk[] {
   return sortedRisks(risks).filter((r) => r.status === "open" && riskScore(r) >= SERIOUS_SCORE && !r.goals.some((g) => goalIsOpen(goalStatus(g))));

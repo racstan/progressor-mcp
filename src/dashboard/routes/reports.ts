@@ -1,4 +1,4 @@
-// A step's reports on the dashboard (reports.ts). Reads only.
+// A task's reports on the dashboard (reports.ts). Reads only.
 //   GET /api/projects/:id/goals/:goal/reports        the goal's reports, in the order written
 //   GET /api/projects/:id/goals/:goal/reports/:rid   one report: {report, text}
 import { listReports, readReport } from "../../reports.js";

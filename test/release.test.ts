@@ -17,7 +17,7 @@ const agent = () => new Project({ root, session: { id: "s", pid: process.pid } }
 const git = (...args: string[]) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: root, stdio: "pipe" }).toString().trim();
 
-/** A finished goal with one finished step and a decision. */
+/** A finished goal with one finished task and a decision. */
 function finished(p: Project, title: string, opts: { hotfix?: boolean } = {}) {
   const goal = opts.hotfix ? p.addHotfix(title) : p.addGoal(title, [{ title: `Build ${title}` }], { outcome: `${title} works` });
   p.claimGoal(goal.id);
@@ -57,7 +57,7 @@ describe("the facts a release goal gives the AI", () => {
     expect(facts.current).toBe("1.3.0");
     expect(facts.version).toBe("1.4.0");
     expect(facts.text).toContain("Release facts for 1.4.0 (now 1.3.0)");
-    expect(facts.text).toContain("- plan-history: Plan history. Finished when: Plan history works.");
+    expect(facts.text).toContain("- plan-history: Plan history. Done when: Plan history works.");
     expect(facts.text).toContain("Decisions: Chose the simple way for Plan history");
     expect(facts.text).toContain("## 1.3.0 · A new license");
     expect(facts.text).toContain("Write the CHANGELOG.md entry for 1.4.0");

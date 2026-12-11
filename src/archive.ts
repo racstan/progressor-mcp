@@ -1,7 +1,7 @@
 // Finished goals kept out of the way: a goal that has been finished for a while has its plan file moved
 // from `.progressor/goals/<id>.md` into one file per year, `.progressor/archive/<year>.md`. The Roadmap
 // keeps its line for the goal, so history, stats and "waits on" still work; only the long plan file
-// (steps, hand tests, side trips) moves. Reading a goal finds it in the archive (Project.plan), and any
+// (Tasks, manual tests, Detours) moves. Reading a goal finds it in the archive (Project.plan), and any
 // change to an archived goal brings it back into goals/ by itself.
 //
 // An archive file is plain text: a heading, then for each goal a marker line followed by the plan

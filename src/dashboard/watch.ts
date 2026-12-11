@@ -7,7 +7,7 @@ import { pathKey } from "./registry.js";
 
 /**
  * What changes in .progressor/ without changing what the dashboard shows: the plan's history (each
- * change adds an entry, and the change itself is reported anyway) and the last check-up's result.
+ * change adds an entry, and the change itself is reported anyway) and the last health check's result.
  */
 export const unwatched = (rel: string) => rel === HISTORY_DIR || rel.startsWith(`${HISTORY_DIR}/`) || rel === "checkup.json";
 
@@ -73,7 +73,7 @@ export function watchProgress(
       const file = name ? String(name) : "";
       const rel = sub && file ? `${sub}/${file}` : sub || file;
       // A folder made inside, such as goals/ in a new project, is watched too. It can be gone again
-      // before it is watched (a wish's attachments folder made and removed); an error thrown here
+      // before it is watched (an idea's attachments folder made and removed); an error thrown here
       // would end the whole process, so start over instead.
       try {
         if (file && !file.endsWith(".tmp") && isDir(join(path, file))) add(rel);

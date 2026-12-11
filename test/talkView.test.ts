@@ -26,18 +26,18 @@ describe("latestReply", () => {
 
 describe("notices", () => {
   it("tells the dashboard's own notices from what the person wrote", () => {
-    expect(isNotice('On the dashboard I added wish w1 to the wishlist: "Stable".')).toBe(true);
+    expect(isNotice('On the dashboard I added idea w1 to the wishlist: "Stable".')).toBe(true);
     expect(isNotice("Stop everything")).toBe(false);
     expect(isNotice("on the dashboard I saw a bug")).toBe(false);
   });
   it("says a notice from the person's side", () => {
-    expect(noticeWords('On the dashboard I added wish w1 to the wishlist: "Stable".')).toBe('You added idea w1 to the ideas: "Stable".');
+    expect(noticeWords('On the dashboard I added idea w1 to the wishlist: "Stable".')).toBe('You added idea w1 to the ideas: "Stable".');
     expect(noticeWords("On the dashboard I changed the Important context. Read it again with get_status before your next step.")).toBe(
       "You changed the Project context.",
     );
     expect(noticeWords("On the dashboard I removed the Important context. Fill it in again with update_context only if I ask.")).toBe("You removed the Project context.");
     expect(noticeWords('On the dashboard I changed decision c2 on goal login to: "Close at 5pm". Follow it from now on.')).toBe('You changed decision c2 on goal login to: "Close at 5pm".');
-    expect(noticeWords(`On the dashboard I added wish w1 to the wishlist: "Stable". You may suggest a goal for it; don't change the wishlist yourself.`)).toBe(
+    expect(noticeWords(`On the dashboard I added idea w1 to the wishlist: "Stable". You may suggest a goal for it; don't change the wishlist yourself.`)).toBe(
       'You added idea w1 to the ideas: "Stable".',
     );
   });

@@ -25,7 +25,7 @@ export interface SearchHit {
   /** The Goal's or Task's ID. */
   id?: string;
   title: string;
-  /** A second line: a project's folder, a Goal's Outcome, or a Task's summary. */
+  /** A second line: a project's folder, a Goal's Done when, or a Task's summary. */
   detail?: string;
   status?: string;
 }

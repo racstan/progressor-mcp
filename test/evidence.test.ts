@@ -45,8 +45,8 @@ async function connect() {
   return { p, call };
 }
 
-describe("a finished step records its commits, branch and tests", () => {
-  it("finds the commits since the step started, for its files", async () => {
+describe("a finished task records its commits, branch and tests", () => {
+  it("finds the commits since the task started, for its files", async () => {
     const { call } = await connect();
     await call("update_tasks", { operations: [{ action: "start", task: "t1" }] });
     const r = await call("update_tasks", { operations: [{ action: "complete", task: "t1", tests: "715 passed" }] });
@@ -63,7 +63,7 @@ describe("a finished step records its commits, branch and tests", () => {
     expect(plan()).toContain("  - commits: ffff111\n  - branch: main\n  - tests: 12 passed\n");
   });
 
-  it("warns in one line when the step's files have changes not saved in git", async () => {
+  it("warns in one line when the task's files have changes not saved in git", async () => {
     facts.dirty = true;
     const { call } = await connect();
     const r = await call("update_tasks", { operations: [{ action: "complete", task: "t1" }] });
@@ -71,7 +71,7 @@ describe("a finished step records its commits, branch and tests", () => {
     expect(plan()).toContain("  - uncommitted: yes\n");
   });
 
-  it("warns only for the first unsaved step of a goal, and again when the goal is finished", async () => {
+  it("warns only for the first unsaved task of a goal, and again when the goal is finished", async () => {
     facts.dirty = true;
     const { call } = await connect();
     const first = await call("update_tasks", { operations: [{ action: "complete", task: "t1" }] });
@@ -80,7 +80,7 @@ describe("a finished step records its commits, branch and tests", () => {
     expect(second.text).not.toContain("Warning");
     expect(plan()).toContain("  - uncommitted: yes\n");
     const end = await call("complete_goal", {});
-    expect(end.text).toContain("Warning: some files this goal's steps touched still have changes not saved in git.");
+    expect(end.text).toContain("Warning: some files this goal's Tasks touched still have changes not saved in git.");
   });
 
   it("does not warn at the end of a goal whose files are saved", async () => {
@@ -99,13 +99,13 @@ describe("a finished step records its commits, branch and tests", () => {
     expect((await call("complete_goal", {})).text).not.toContain("Warning");
   });
 
-  it("records them when a step is set done or released by state too", async () => {
+  it("records them when a task is set done or released by state too", async () => {
     const { call } = await connect();
     await call("set_task_state", { task: "t1", state: "released" });
     expect(plan()).toContain("  - branch: main\n");
   });
 
-  it("takes them away again when the step is reopened", async () => {
+  it("takes them away again when the task is reopened", async () => {
     facts.dirty = true;
     const { call } = await connect();
     await call("update_tasks", { operations: [{ action: "complete", task: "t1", tests: "1 passed" }] });
@@ -133,7 +133,7 @@ describe("a finished step records its commits, branch and tests", () => {
     expect(plan()).not.toMatch(/commits:|branch:|uncommitted:/);
   });
 
-  it("gives the page the step's evidence and the commit link", async () => {
+  it("gives the page the task's evidence and the commit link", async () => {
     const { p, call } = await connect();
     await call("update_tasks", { operations: [{ action: "complete", task: "t1", tests: "715 passed" }] });
     const t = p.plan("login").task("t1")!;

@@ -1,10 +1,10 @@
-// Who holds what: the project's steps waiting on someone other than the Developer (people.ts). Read only;
+// Who holds what: the project's tasks waiting on someone other than the Developer (people.ts). Read only;
 // the lines ride in the roadmap and overview payloads, so there is no route of its own.
 import type { Person } from "../../people.js";
 import type { Project } from "../../project.js";
 import type { WaitLine } from "../../ui/others.js";
 
-/** Every step waiting on someone, in each open goal's plan order, with its goal; goals that are over are left out. */
+/** Every task waiting on someone, in each open goal's plan order, with its goal; goals that are over are left out. */
 export function waitingOnOthersLines(project: Project): WaitLine[] {
   const lines: WaitLine[] = [];
   for (const goal of project.roadmap().goals) {

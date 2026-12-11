@@ -1,11 +1,11 @@
-// Waiting time per step: each stretch a step waited on the Developer or on someone (CI, a provider, a
-// person), kept on the step as one `waited` line and shown as totals by who. Spent time (planFile.ts)
+// Waiting time per step: each stretch a task waited on the Developer or on someone (CI, a provider, a
+// person), kept on the task as one `waited` line and shown as totals by who. Spent time (planFile.ts)
 // is not touched; this is only a record of where the waiting went.
 import { formatDuration, minutesSince, parseDuration, sayDuration } from "./estimate.js";
 
-/** Who a step waits on when it waits on the Developer. */
+/** Who a task waits on when it waits on the Developer. */
 export const DEVELOPER = "the Developer";
-/** The newest this many stretches are kept on a step. */
+/** The newest this many stretches are kept on a task. */
 export const MAX_WAITS = 20;
 /** A stretch shorter than this many minutes is not worth keeping. */
 export const MIN_WAIT = 0.5;
@@ -19,7 +19,7 @@ export interface Wait {
   open?: boolean;
 }
 
-/** What a step carries: the stretches that ended (newest first) and the one still running. */
+/** What a task carries: the stretches that ended (newest first) and the one still running. */
 export interface WaitingTask {
   waits?: Wait[] | undefined;
   waitingSince?: { who: string; at: string } | undefined;
@@ -46,13 +46,13 @@ export function parseWaited(text: string): Wait[] {
   return out.slice(0, MAX_WAITS);
 }
 
-/** The running stretch of a step, counted up to `now`. */
+/** The running stretch of a task, counted up to `now`. */
 export function openWait(task: WaitingTask, now: Date): Wait | undefined {
   const o = task.waitingSince;
   return o ? { who: o.who, at: o.at, minutes: Math.max(0, minutesSince(o.at, now)), open: true } : undefined;
 }
 
-/** A step's stretches: the running one first, then the ended ones, newest first. */
+/** A task's stretches: the running one first, then the ended ones, newest first. */
 export function stepWaits(task: WaitingTask, now: Date): Wait[] {
   const open = openWait(task, now);
   return [...(open ? [open] : []), ...(task.waits ?? [])];
@@ -65,7 +65,7 @@ export interface WaitTotal {
   today: number;
 }
 
-/** Waiting by who across steps, the biggest first; a running stretch counts up to `now`. */
+/** Waiting by who across tasks, the biggest first; a running stretch counts up to `now`. */
 export function waitTotals(tasks: readonly WaitingTask[], now: Date): WaitTotal[] {
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const by = new Map<string, WaitTotal & { key: string }>();

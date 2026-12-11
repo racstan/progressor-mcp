@@ -16,7 +16,7 @@ const base = { schedule: undefined, routines: [] as Routine[], handoffs: [], now
 const kinds = (es: CalendarEvent[]) => es.map((e) => `${e.kind}:${e.title}`);
 
 describe("calendar events", () => {
-  it("a finished step is a block from its start to its finish; one without a start is a moment", () => {
+  it("a finished task is a block from its start to its finish; one without a start is a moment", () => {
     const es = calendarEvents({
       ...base,
       goals: [{ goal: goal({}), handTests: [], tasks: [
@@ -33,7 +33,7 @@ describe("calendar events", () => {
     expect(es[0]).toMatchObject({ kind: "step", goal: "g", goalTitle: "Goal" });
   });
 
-  it("a step started days before it finished shows only at its finish", () => {
+  it("a task started days before it finished shows only at its finish", () => {
     const [e] = calendarEvents({ ...base, goals: [{ goal: goal({}), handTests: [], tasks: [task({ startedAt: at(1, 9), finishedAt: at(5, 9) })] }] });
     expect(e).toMatchObject({ start: at(5, 9) });
     expect(e!.end).toBeUndefined();
@@ -60,7 +60,7 @@ describe("calendar events", () => {
     expect(es[0]!.detail).toBe("Added by you");
   });
 
-  it("hand tests the Developer marked, not the ones still waiting", () => {
+  it("manual tests the Developer marked, not the ones still waiting", () => {
     const es = calendarEvents({ ...base, goals: [{ goal: goal({}), tasks: [], handTests: [
       test({ id: "h1", result: "works", markedAt: at(5, 9) }),
       test({ id: "h2", result: "doesn't work", markedAt: at(5, 10) }),
@@ -69,7 +69,7 @@ describe("calendar events", () => {
     expect(es.map((e) => e.detail)).toEqual(["You tried it: it works", "You tried it: it doesn't work"]);
   });
 
-  it("the schedule's next steps and expected finishes are in the future, from now", () => {
+  it("the schedule's next tasks and expected finishes are in the future, from now", () => {
     const schedule = {
       estimated: true, limit: undefined, capacity: 1, helpers: 0, finish: 180, unknown: 1, factor: undefined,
       running: [{ goal: "g", id: "t1", title: "Now", status: "in progress", left: 60, start: 0, end: 60, over: false }],
@@ -84,7 +84,7 @@ describe("calendar events", () => {
       ["due", "Should be done: Goal", at(7, 15), undefined],
     ]);
     expect(es[0]!.goalTitle).toBe("Goal");
-    expect(es[2]!.detail).toContain("1 step without an estimate");
+    expect(es[2]!.detail).toContain("1 task without an estimate");
   });
 
   it("no schedule events when nothing is estimated", () => {
@@ -129,7 +129,7 @@ describe("calendar views", () => {
     expect(viewDays("list", now)).toHaveLength(30);
   });
 
-  it("steps back and forward by a day, a week or a month, from the 1st so months never skip", () => {
+  it("tasks back and forward by a day, a week or a month, from the 1st so months never skip", () => {
     expect(step("day", now, 1)).toEqual(new Date(2026, 10, 8));
     expect(step("week", now, -1)).toEqual(new Date(2026, 9, 31));
     expect(step("month", new Date(2027, 0, 31), 1)).toEqual(new Date(2027, 1, 1));

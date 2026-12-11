@@ -1,6 +1,6 @@
 // Handoffs: a markdown write-up of a stretch of work, for whoever picks it up next (another AI chat,
 // a teammate, the Developer after a break). Progressor gathers the facts for a range of time or
-// commits — the steps finished, decisions, what is left open, commits and files — and the AI writes
+// commits — the Tasks finished, decisions, what is left open, commits and files — and the AI writes
 // the handoff from them and saves it here. Saved in `.progressor/handoffs/`, which follows the plan's
 // own git rule, so a shared plan shares its handoffs too.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -101,11 +101,11 @@ export function handoffFacts(project: Project, r: HandoffRange): { range: string
     } catch {
       // no talk file: nothing asked
     }
-    out.push(`- ${g.id}: ${oneLine(g.title)} (${g.status}).${g.outcome ? ` Finished when: ${sentence(g.outcome)}` : ""}`);
+    out.push(`- ${g.id}: ${oneLine(g.title)} (${g.status}).${g.outcome ? ` Done when: ${sentence(g.outcome)}` : ""}`);
     const list = (ts: typeof finished) => ts.slice(0, MAX_STEPS).map((t) => `${t.id} ${oneLine(t.title)}`).join("; ") + (ts.length > MAX_STEPS ? `; and ${ts.length - MAX_STEPS} more` : "");
-    if (finished.length) out.push(`  Steps finished: ${list(finished)}`);
+    if (finished.length) out.push(`  Tasks finished: ${list(finished)}`);
     if (tests.length) out.push(`  Test runs: ${tests.join("; ")}`);
-    if (left.length) out.push(`  Steps left: ${list(left)}`);
+    if (left.length) out.push(`  Tasks left: ${list(left)}`);
     if (decisions.length) out.push(`  Decisions: ${decisions.map((d) => oneLine(d.text)).join("; ")}`);
     if (notes.length) out.push(`  Open notes: ${notes.map((n) => oneLine(n.text)).join("; ")}`);
     if (questions.length) out.push(`  Open questions: ${questions.join("; ")}`);
@@ -116,9 +116,9 @@ export function handoffFacts(project: Project, r: HandoffRange): { range: string
     if (commits.total > commits.lines.length) out.push(`- and ${commits.total - commits.lines.length} older`);
     if (commits.files.length) out.push(`Files changed: ${commits.files.join(", ")}`);
   }
-  if (stepsFound === 0 && !commits?.total) out.push("No steps were finished and no commits made in this range.");
+  if (stepsFound === 0 && !commits?.total) out.push("No Tasks were finished and no commits made in this range.");
   out.push(
-    "Write the handoff in markdown for someone picking this work up cold, from these facts only: # <title>, then ## Summary, ## What changed, ## Decisions, ## Open questions and risks, ## Next steps. " +
+    "Write the handoff in markdown for someone picking this work up cold, from these facts only: # <title>, then ## Summary, ## What changed, ## Decisions, ## Open questions and risks, ## Next Tasks. " +
       "Then call handoff again with text (the markdown), title and the same range, to save it for the Developer's dashboard.",
   );
   // Without git there is no commit count to give.

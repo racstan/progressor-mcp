@@ -13,7 +13,7 @@ export const isNotice = (text: string) => text.startsWith(NOTICE);
 export function noticeWords(text: string): string {
   return `You ${text.slice(NOTICE.length)}`
     .replace(/\s+Read it again with get_(?:rules|status)[^.]*\./, "")
-    .replace(/\s+You may suggest a goal for it; don't change the wishlist yourself\./, "")
+    .replace(/\s+You may suggest a goal for it; don't change the (?:wishlist|ideas) yourself\./, "")
     .replace(/\s+Offer new ones with ask_developer\./, "")
     .replace(/\s+Fill it in again with update_context only if I ask\./, "")
     .replace(/[:.]\s+(?:I have what I wished for|I still want it|I don't want it any more|Follow it from now on|Stop following it)\.$/, ".")

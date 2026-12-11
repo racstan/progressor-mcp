@@ -22,9 +22,9 @@ describe("stuckAcross", () => {
       },
     ]);
     const why = groups[0]!.items.map((i) => `${i.kind}:${i.goal}:${i.why}`);
-    expect(why).toContain("your-step:a:2 steps waiting on you");
+    expect(why).toContain("your-step:a:2 tasks waiting on you");
     expect(why).toContain("question:a:A question for you");
-    expect(why).toContain("untried:a:3 things to try");
+    expect(why).toContain("untried:a:3 manual tests to try");
     expect(why).toContain("blocked:b:Waits for Goal a and Goal c");
     expect(why).toContain("claim:c:Held by a chat that has closed");
     expect(why).toContain("checks:a:Checks failed on its latest work");

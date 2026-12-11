@@ -14,7 +14,7 @@ export function registerResourcesTools(server: McpServer, ctx: ToolContext): voi
     {
       title: "Shared resource",
       description:
-        "A shared thing only one session or helper can use at a time (a single-instance dev window, a port). claim it before you or a helper start what needs it; if someone else holds it you are told who, since when and why: don't start it, do other work and try later. Claiming again refreshes it. It frees itself `minutes` after the last claim (default 30, at most 240), when its Session ends, or on release. For a helper, claim with label ('helper: media run'); release with the same label as soon as the work ends; another's only with force, when the Developer says the holder is gone. list shows who holds what.",
+        "A shared thing only one session or subagent can use at a time (a single-instance dev window, a port). claim it before you or a subagent start what needs it; if someone else holds it you are told who, since when and why: don't start it, do other work and try later. Claiming again refreshes it. It frees itself `minutes` after the last claim (default 30, at most 240), when its Session ends, or on release. For a subagent, claim with label ('helper: media run'); release with the same label as soon as the work ends; another's only with force, when the Developer says the holder is gone. list shows who holds what.",
       inputSchema: {
         action: z.enum(["claim", "release", "list"]).describe("claim, release or list."),
         resource: resourceName.optional(),

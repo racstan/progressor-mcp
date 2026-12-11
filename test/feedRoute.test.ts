@@ -5,7 +5,7 @@ import { Project } from "../src/project.js";
 import { tempDir } from "./tmp.js";
 
 describe("the feed of a real project", () => {
-  it("lists a finished step, a decision and a question in plain words", () => {
+  it("lists a finished task, a decision and a question in plain words", () => {
     const root = tempDir("progressor-feed-");
     const p = new Project({ root, session: { id: "s", pid: process.pid }, isAlive: (pid) => pid === process.pid });
     p.addGoal("Login", [{ title: "Route" }]);
@@ -16,7 +16,7 @@ describe("the feed of a real project", () => {
     p.askDeveloper("Which provider?", ["A", "B"]);
     const feed = buildFeed(feedGoals(p));
     const texts = feed.map((i) => i.text);
-    expect(texts).toContain("finished step t1 Route");
+    expect(texts).toContain("finished task t1 Route");
     expect(texts).toContain("added a decision");
     expect(texts).toContain("asked you a question");
     expect(feed.every((i) => i.goalTitle === "Login")).toBe(true);

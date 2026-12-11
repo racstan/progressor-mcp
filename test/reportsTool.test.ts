@@ -1,4 +1,4 @@
-// attach_report and get_item on a step's reports, through the MCP server.
+// attach_report and get_item on a task's reports, through the MCP server.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -28,11 +28,11 @@ beforeEach(() => {
 });
 
 describe("attach_report", () => {
-  it("keeps a report on a step and says where to read it", async () => {
+  it("keeps a report on a task and says where to read it", async () => {
     const call = await connect(lead);
     const r = await call("attach_report", { task: "t1", title: "Test run", text: "715 passed" });
     expect(r.isError).toBe(false);
-    expect(r.text).toContain("Attached report r1 to step t1: Test run.");
+    expect(r.text).toContain("Attached report r1 to Task t1: Test run.");
     expect(r.text).toContain("progressor://login/r1");
   });
 
@@ -46,9 +46,9 @@ describe("attach_report", () => {
     expect(ok.isError).toBe(false);
   });
 
-  it("refuses an unknown step and an over-long report in words", async () => {
+  it("refuses an unknown task and an over-long report in words", async () => {
     const call = await connect(lead);
-    expect((await call("attach_report", { task: "t9", title: "x", text: "y" })).text).toMatch(/No step t9/);
+    expect((await call("attach_report", { task: "t9", title: "x", text: "y" })).text).toMatch(/No Task t9/);
     expect((await call("attach_report", { task: "t1", title: "x", text: "a".repeat(201 * 1024) })).text).toMatch(/200 KB/);
   });
 
@@ -61,7 +61,7 @@ describe("attach_report", () => {
 });
 
 describe("get_item and reports", () => {
-  it("lists a step's reports, and gives one's full text by its ref", async () => {
+  it("lists a task's reports, and gives one's full text by its ref", async () => {
     const call = await connect(lead);
     await call("attach_report", { task: "t1", title: "Test run", text: "## Results\n\n715 passed" });
     await call("attach_report", { task: "t1", title: "Second", text: "more" });
@@ -76,7 +76,7 @@ describe("get_item and reports", () => {
     expect((await call("get_item", { ref: "progressor://login/r9" })).isError).toBe(true);
   });
 
-  it("shows no Reports line for a step without any, and keeps them once the step is done", async () => {
+  it("shows no Reports line for a task without any, and keeps them once the task is done", async () => {
     const call = await connect(lead);
     expect((await call("get_item", { ref: "progressor://login/t2" })).text).not.toContain("Reports:");
     await call("attach_report", { task: "t1", title: "Run", text: "ok" });

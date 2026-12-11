@@ -20,7 +20,7 @@ export interface Routine {
   /** When the next goal is due (ISO). */
   next: string | undefined;
   outcome: string | undefined;
-  /** The steps each goal gets, as written: "Run npm audit (30m)". */
+  /** The Tasks each goal gets, as written: "Run npm audit (30m)". */
   steps: string[];
   /** The goal it made last, by ID. */
   lastGoal: string | undefined;
@@ -110,7 +110,7 @@ export function dueRoutines(roadmap: { routines: Routine[]; goals: Goal[] }, now
 }
 
 const STEP = /^(.*?)\s*\((\d[^()]*)\)\s*$/;
-/** A routine's step line split into its title and estimate text: "Run npm audit (30m)". */
+/** A routine's Task line split into its title and estimate text: "Run npm audit (30m)". */
 export function splitStep(step: string): { title: string; estimate?: string } {
   const m = STEP.exec(step);
   return m ? { title: m[1]!, estimate: m[2]! } : { title: step.trim() };

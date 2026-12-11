@@ -1,4 +1,4 @@
-// Fewer calls for the AI: update_tasks and complete_goal carry hand tests, decisions and the next goal;
+// Fewer calls for the AI: update_tasks and complete_goal carry manual tests, decisions and the next goal;
 // get_item takes several refs; get_status and add_goal answer shorter.
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -35,8 +35,8 @@ async function connect(app = "t") {
   };
 }
 
-describe("update_tasks with hand tests and decisions", () => {
-  it("saves them with the completed step and says how many", async () => {
+describe("update_tasks with manual tests and decisions", () => {
+  it("saves them with the completed task and says how many", async () => {
     const call = await connect();
     await call("claim_goal", { goal: "login" });
     await call("update_tasks", { operations: [{ action: "start", task: "t1" }] });
@@ -46,7 +46,7 @@ describe("update_tasks with hand tests and decisions", () => {
         { action: "start", task: "t2" },
       ],
     });
-    expect(r).toContain("2 hand tests");
+    expect(r).toContain("2 manual tests");
     expect(r).toContain("1 decision");
     const plan = project.plan("login");
     expect(plan.handTests.map((h) => [h.text, h.task])).toEqual([
@@ -73,7 +73,7 @@ describe("update_tasks with hand tests and decisions", () => {
     expect(plan.tasks.find((t) => t.id === "t1")!.status).toBe("in progress");
   });
 
-  it("refuses an empty hand test without changing anything", async () => {
+  it("refuses an empty manual test without changing anything", async () => {
     const call = await connect();
     await call("claim_goal", { goal: "login" });
     await call("update_tasks", { operations: [{ action: "start", task: "t1" }] });
@@ -85,14 +85,14 @@ describe("update_tasks with hand tests and decisions", () => {
     const call = await connect();
     await call("claim_goal", { goal: "login" });
     const r = await call("add_tasks", { tasks: [{ title: "Fix typo", done: true, hand_tests: ["Read the page"] }], decisions: ["Keep wording"] });
-    expect(r).toContain("Saved hand test");
+    expect(r).toContain("Saved manual test");
     expect(project.plan("login").handTests).toHaveLength(1);
     expect(project.plan("login").decisions).toHaveLength(1);
   });
 });
 
-describe("complete_goal with hand tests and next", () => {
-  it("adds hand tests first so the goal waits on them, then claims the next goal", async () => {
+describe("complete_goal with manual tests and next", () => {
+  it("adds manual tests first so the goal waits on them, then claims the next goal", async () => {
     const call = await connect();
     await call("claim_goal", { goal: "billing" });
     await call("update_tasks", { operations: [{ action: "start", task: "t1" }, { action: "complete", task: "t1" }] }).catch(() => undefined);
@@ -155,14 +155,14 @@ describe("shorter replies", () => {
     });
   }
 
-  it("add_goal without claim answers with the goal's id, title, steps and estimate only", async () => {
+  it("add_goal without claim answers with the goal's id, title, tasks and estimate only", async () => {
     const call = await connect();
     const r = await call("add_goal", { title: "Search", tasks: [{ title: "Index", estimate: "1h" }, { title: "Query", estimate: "30m" }] });
     expect(r).toContain("search");
     expect(r).toContain("Search");
-    expect(r).toContain("2 steps");
+    expect(r).toContain("2 Tasks");
     expect(r).toContain("1 h 30 m");
-    expect(r).not.toContain("Standing Instructions");
+    expect(r).not.toContain("Project rules");
     expect(r).not.toContain("Progress:");
   });
 

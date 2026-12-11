@@ -1,8 +1,8 @@
-// What git can say about a step's work: the commits made since it started (for its files), whether its
+// What git can say about a Task's work: the commits made since it started (for its files), whether its
 // files still have changes not saved in git, the branch, and where a commit can be seen online.
 //
 // It only ever reads, each command with a short timeout. If git is missing, slow, or the folder is not
-// a repository, every question answers undefined instead of failing, so finishing a step never breaks.
+// a repository, every question answers undefined instead of failing, so finishing a Task never breaks.
 import { execFile, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -147,7 +147,7 @@ export function trackedPlanFiles(root: string): number | undefined {
   return out === undefined ? undefined : out.split(/\r?\n/).filter(Boolean).length;
 }
 
-/** A step's files as git pathspecs: `src/a.ts:12` → `src/a.ts`; the plan folder itself never counts. */
+/** A Task's files as git pathspecs: `src/a.ts:12` → `src/a.ts`; the plan folder itself never counts. */
 function pathspecs(files: string[]): string[] {
   return files
     .map((f) => f.replace(/:\d+(?:-\d+)?$/, "").trim())

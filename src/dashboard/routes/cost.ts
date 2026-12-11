@@ -1,6 +1,6 @@
-// Cost per goal on the dashboard (cost.ts): each goal's and step's tokens, and what they cost when a
+// Cost per goal on the dashboard (cost.ts): each goal's and task's tokens, and what they cost when a
 // price is set in Settings. Reads only: the hooks count the tokens.
-//   GET /api/projects/:id/cost   { priced, goals: { <id>: { tokens, money?, steps: { <step>: { tokens, money? } } } }, other }
+//   GET /api/projects/:id/cost   { priced, goals: { <id>: { tokens, money?, tasks: { <task>: { tokens, money? } } } }, other }
 import { type CostBook, type Prices, type Usage, goalCost, money, totalTokens } from "../../cost.js";
 import type { Project } from "../../project.js";
 import { readSettings } from "../../settings.js";
