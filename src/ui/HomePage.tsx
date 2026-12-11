@@ -35,8 +35,8 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
   layout: ProjectLayout;
   onPutOff: (key: string, untried: number) => void;
   onOpen: (projectId: string, goalId?: string) => void;
-  /** Opens a project's Dashboard page. */
-  onOpenStats: (projectId: string) => void;
+  /** Opens a project's Dashboard page; none while Statistics is switched off under Features. */
+  onOpenStats?: (projectId: string) => void;
   /** Opens a project's Risks page. */
   onOpenRisks: (projectId: string) => void;
   /** Opens a project's Milestones page. */
@@ -204,7 +204,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
         )}
       </section>}
 
-      {overview.length > 0 && !searching && !hidden.has("stats") && <AllStats version={overview} onOpen={onOpen} onOpenStats={onOpenStats} />}
+      {overview.length > 0 && !searching && !hidden.has("stats") && onOpenStats && <AllStats version={overview} onOpen={onOpen} onOpenStats={onOpenStats} />}
     </div>
   );
 }

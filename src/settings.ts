@@ -21,7 +21,7 @@ import * as z from "zod";
 import { defaultRegistryFile, pathKey } from "./dashboard/registry.js";
 import { keepBrokenCopy } from "./brokenCopy.js";
 import { withLock } from "./lock.js";
-import { FEATURE_IDS, type FeatureId } from "./features.js";
+import { FEATURES, FEATURE_IDS, type FeatureId } from "./features.js";
 
 const flag = z.boolean();
 const count = z.number().int().min(1);
@@ -210,8 +210,31 @@ function merged(data: Json, projectRoot?: string): Settings {
   return out as Settings;
 }
 
-/** The settings in effect: the defaults, then the settings for every project, then this project's own. */
+/**
+ * What a feature switched off under Features (features.ts) means for the rest: each setting it names
+ * reads as its off value, so the background work and reminders that follow it stop. Nothing is stored.
+ */
+function withFeatures(settings: Settings): Settings {
+  for (const f of FEATURES as readonly { id: FeatureId; off?: Record<string, unknown> }[]) {
+    if (settings.features[f.id] !== false || !f.off) continue;
+    for (const [path, value] of Object.entries(f.off)) {
+      const [section, key] = path.split(".") as [SettingsSection, string];
+      (settings[section] as Json)[key] = value;
+    }
+  }
+  return settings;
+}
+
+/**
+ * The settings in effect: the defaults, then the settings for every project, then this project's own,
+ * with whatever a switched-off feature turns off read as off.
+ */
 export function readSettings(file: string, projectRoot?: string): Settings {
+  return withFeatures(merged(readRaw(file), projectRoot));
+}
+
+/** The settings as kept, before switched-off features are applied: what Settings shows and edits. */
+export function readStoredSettings(file: string, projectRoot?: string): Settings {
   return merged(readRaw(file), projectRoot);
 }
 

@@ -44,7 +44,7 @@ import { settingsPages } from "./settings/groups.js";
 import { FreeNotice } from "./FreeNotice.js";
 import { SettingsNotice } from "./SettingsNotice.js";
 import { UpdateNotice } from "./UpdateNotice.js";
-import { pageShown } from "../features.js";
+import { featureOn, pageShown } from "../features.js";
 import { StuckPage } from "./StuckPage.js";
 import { UsagePage } from "./UsagePage.js";
 import { canPopUp, editorName } from "./settings/Look.js";
@@ -551,6 +551,12 @@ export function App() {
   const heading = page === "goal" ? "" : pageHeading(page, project?.name);
   const main = page === "settings" ? (
     <Settings ctx={settingsContext} page={route.settingsPage} onPage={openSettings} />
+  ) : page !== "goal" && !shown(page) ? (
+    <div className="placeholder">
+      <h2>This feature is switched off</h2>
+      You can switch it back on under Settings, Features. Nothing was deleted.
+      <div><button className="btn ghost" onClick={() => openSettings("features")}>Open Settings</button></div>
+    </div>
   ) : page === "statistics" ? (
     <AllStatsPage onOpenProject={(id) => { pickProject(id); openPage("dashboard"); }} onOpenGoal={(id, goal) => pickProject(id, goal)} version={overview} />
   ) : page === "stuck" ? (
@@ -576,7 +582,7 @@ export function App() {
     </div>
   ) : onHome ? (
     <Home overview={overview} layout={layout} workspaces={workspaces ?? []} only={pickedWorkspace} query={query} hits={hits}
-      putOff={putOff} onPutOff={onPutOff} onOpen={pickProject} onOpenStats={(id) => { pickProject(id); openPage("dashboard"); }} onOpenRisks={(id) => { pickProject(id); openPage("risks"); }} onOpenMilestones={(id) => { pickProject(id); openPage("milestones"); }} onShowAll={goHome} />
+      putOff={putOff} onPutOff={onPutOff} onOpen={pickProject} onOpenStats={shown("statistics") ? (id) => { pickProject(id); openPage("dashboard"); } : undefined} onOpenRisks={(id) => { pickProject(id); openPage("risks"); }} onOpenMilestones={(id) => { pickProject(id); openPage("milestones"); }} onShowAll={goHome} />
   ) : roadmap === null || (roadmap === undefined && !project) ? (
     <div className="placeholder">
       <h2>Nothing planned here yet</h2>
@@ -586,13 +592,7 @@ export function App() {
   ) : !roadmap ? (
     <Loading size="page" />
   ) : page === "dashboard" && projectId ? (
-    <StatsPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} />
-  ) : !shown(page) ? (
-    <div className="placeholder">
-      <h2>This feature is switched off</h2>
-      You can switch it back on under Settings, Features. Nothing was deleted.
-      <div><button className="btn ghost" onClick={() => openSettings("features")}>Open Settings</button></div>
-    </div>
+    <StatsPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} checkup={featureOn(computer?.settings.features, "checkup")} />
   ) : page === "history" && projectId ? (
     <HistoryPage heading={heading} projectId={projectId} roadmap={roadmap} toast={toast} />
   ) : page === "handoffs" && projectId ? (
@@ -810,9 +810,11 @@ export function App() {
                     <Icon name="chart" /> {PAGE_TITLE.usage}
                   </button>
                 )}
-                <button className="side-link" aria-current={page === "statistics"} onClick={() => openPage("statistics")} title="Time worked, steps per day, estimates and side trips across all your projects">
-                  <Icon name="chart" /> {PAGE_TITLE.statistics}
-                </button>
+                {shown("statistics") && (
+                  <button className="side-link" aria-current={page === "statistics"} onClick={() => openPage("statistics")} title="Time worked, steps per day, estimates and side trips across all your projects">
+                    <Icon name="chart" /> {PAGE_TITLE.statistics}
+                  </button>
+                )}
                 <button className="side-link" aria-current={page === "computer"} onClick={() => openPage("computer")} title="Facts about your setup your AI should know everywhere">
                   <Icon name="computer" /> {PAGE_TITLE.computer}
                 </button>
@@ -832,9 +834,11 @@ export function App() {
             <>
               <div className="side-group project-links" data-tour="project">
                 <h3 title={project?.root}>{project?.name ?? "This project"}</h3>
-                <button className="side-link" data-tour="dashboard" aria-current={page === "dashboard"} onClick={() => openPage("dashboard")} title={`${project?.name ?? "This project"}: how long steps take, how often work drifts, and what was finished each day`}>
-                  <Icon name="chart" /> Dashboard
-                </button>
+                {shown("dashboard") && (
+                  <button className="side-link" data-tour="dashboard" aria-current={page === "dashboard"} onClick={() => openPage("dashboard")} title={`${project?.name ?? "This project"}: how long steps take, how often work drifts, and what was finished each day`}>
+                    <Icon name="chart" /> Dashboard
+                  </button>
+                )}
                 {shown("hotfix") && (
                   <button className="side-link" aria-current={page === "hotfix"} onClick={() => openPage("hotfix")} title="Urgent bugs in this project, fixed before anything else: your AI finishes the step it is on, then fixes it, test first">
                     <Icon name="flag" /> Hotfixes

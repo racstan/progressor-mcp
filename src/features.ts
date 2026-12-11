@@ -1,9 +1,12 @@
 // The features that can be switched off in Settings ("Features"). Each has an id, a name and one plain
-// sentence, the AI tools it owns and the dashboard pages it owns. A feature that is off leaves its tools
-// out of the tool list (so the AI reads less) and hides its pages and menu entries; its data stays, and
-// switching it on again brings everything back. Every feature is on by default, so nobody has to open
-// Settings. The core (status, goals, steps, notes, hand tests, rules) can't be switched off: CORE_TOOLS.
-// A new feature adds one entry here, one line in settings.ts and, where it has tools, nothing else.
+// sentence, the AI tools it owns, the dashboard pages it owns and the settings its background work and
+// reminders follow. A feature that is off leaves its tools out of the tool list (so the AI reads less),
+// hides its pages and menu entries, and its `off` settings read as off (settings.ts readSettings), which
+// stops its background work and reminders; what is stored stays, and switching it on again brings
+// everything back. Every feature is on by default, so nobody has to open Settings. The core (status,
+// goals, steps, notes, hand tests, rules) can't be switched off: CORE_TOOLS, CORE_PAGES, CORE_SETTINGS.
+// A new feature adds one entry here; test/featureSwitches.test.ts fails while a tool, page or settings
+// section belongs to no feature and is not core.
 
 export interface Feature {
   id: string;
@@ -14,11 +17,13 @@ export interface Feature {
   tools: string[];
   /** The dashboard pages it owns (the page names in route.ts). */
   pages: string[];
+  /** Settings ("section.key") and the value each reads as while the feature is off: what its background work and reminders follow. */
+  off?: Record<string, boolean | number | string>;
 }
 
 export const FEATURES = [
-  { id: "history", name: "History", blurb: "Every change to the plan is kept, so you can look back and undo.", tools: ["plan_history"], pages: ["history"] },
-  { id: "handoffs", name: "Handoffs", blurb: "Write-ups of the work done, for whoever picks it up next.", tools: ["handoff"], pages: ["handoffs"] },
+  { id: "history", name: "History", blurb: "Every change to the plan is kept, so you can look back and undo.", tools: ["plan_history"], pages: ["history"], off: { "history.enabled": false } },
+  { id: "handoffs", name: "Handoffs", blurb: "Write-ups of the work done, for whoever picks it up next.", tools: ["handoff"], pages: ["handoffs"], off: { "handoffs.afterRelease": false } },
   { id: "milestones", name: "Milestones", blurb: "Where the project was meant to go beside where it went.", tools: ["save_milestone"], pages: ["milestones"] },
   { id: "risks", name: "Risks", blurb: "What could go wrong, how likely, how bad, and what reduces it.", tools: ["save_risk"], pages: ["risks"] },
   { id: "readiness", name: "Ready to launch?", blurb: "What still stands before the launch or next release.", tools: ["launch_readiness"], pages: ["readiness"] },
@@ -29,6 +34,19 @@ export const FEATURES = [
   { id: "pictures", name: "Pictures and reports", blurb: "Screenshots and written reports attached to steps and hand tests.", tools: ["attach_picture", "attach_report"], pages: [] },
   { id: "usage", name: "AI usage", blurb: "How much AI you use, by day, project and model, read from your AI app's logs on this computer.", tools: [], pages: ["usage"] },
   { id: "resources", name: "Shared things", blurb: "Locks so two chats don't use a one-at-a-time thing together.", tools: ["resource"], pages: [] },
+  { id: "statistics", name: "Statistics", blurb: "Numbers on what was finished, how long the work took and how good the estimates were: the Statistics page and each project's Dashboard.", tools: [], pages: ["statistics", "dashboard"] },
+  { id: "checkup", name: "Health check", blurb: "Your AI checks the plan for problems once per chat and fixes what it safely can.", tools: [], pages: [], off: { "checkup.onStatus": false, "checkup.autoRepair": false } },
+  { id: "alternatives", name: "Alternatives", blurb: "For a big choice your AI offers you a few ways to go, then goes ahead with its pick.", tools: [], pages: [], off: { "alternatives.offer": "off" } },
+  { id: "autoTry", name: "Your AI tries Manual tests", blurb: "Manual tests nobody has tried for a few days are handed to your AI to try itself.", tools: [], pages: [], off: { "handTests.autoTry": false } },
+  { id: "dependencies", name: "Dependencies", blurb: "A warning when a Goal is started before the Goals it waits on are finished.", tools: [], pages: [], off: { "dependencies.warnOnClaim": false } },
+  { id: "routines", name: "Recurring goals", blurb: "Goals that come back by themselves, every week or month.", tools: [], pages: [], off: { "routines.enabled": false } },
+  { id: "archive", name: "Archive", blurb: "Finished Goals move out of the way into the archive after a while.", tools: [], pages: [], off: { "archive.enabled": false } },
+  { id: "ci", name: "Pull requests and CI checks", blurb: "Goals show their pull requests and whether the checks passed, looked up with git and gh.", tools: [], pages: [], off: { "ci.enabled": false } },
+  { id: "cost", name: "Cost", blurb: "What Goals and your AI usage cost in money, and a monthly limit, from the prices you set.", tools: [], pages: [], off: { "cost.inputPrice": 0, "cost.outputPrice": 0, "cost.monthlyLimit": 0 } },
+  { id: "updates", name: "Update check", blurb: "Progressor asks npm once a day whether a newer version is out, and tells you.", tools: [], pages: [], off: { "updates.check": false } },
+  { id: "notifications", name: "Phone notifications", blurb: "Notifications on your phone through ntfy when your AI asks something or a Goal is finished, once set up.", tools: [], pages: [], off: { "ntfy.enabled": false } },
+  { id: "sync", name: "Plan sync", blurb: "Every project's plan kept in one private git repo, shared by your computers, once set up.", tools: [], pages: [], off: { "sync.enabled": false } },
+  { id: "network", name: "Dashboard on your network", blurb: "Open this dashboard on a phone, tablet or other computer at home, once switched on.", tools: [], pages: [], off: { "network.enabled": false } },
 ] as const satisfies readonly Feature[];
 
 export type FeatureId = (typeof FEATURES)[number]["id"];
@@ -42,7 +60,16 @@ export const CORE_TOOLS = [
   "start_detour", "end_detour", "save_decision", "save_note", "save_hand_test", "save_standing_instruction", "update_context",
 ] as const;
 
+/** Dashboard pages that always stay: the plan itself, Settings and help. A feature may never claim one. */
+export const CORE_PAGES = ["goal", "context", "backlog", "settings", "rules", "computer", "me", "stuck", "glossary"] as const;
+
+/** Settings sections no feature switches off: they shape how the plan itself works. */
+export const CORE_SETTINGS = ["evidence", "estimates", "release", "claims", "anyFolder", "features"] as const;
+
 const isOn = (switches: Partial<FeatureSwitches>, id: string) => switches[id as FeatureId] !== false;
+
+/** Whether a feature is switched on; unknown switches (an older dashboard server) count as on. */
+export const featureOn = (switches: Partial<FeatureSwitches> | undefined, id: FeatureId): boolean => !switches || isOn(switches, id);
 
 /** The tools to leave out of the tool list. */
 export function offTools(switches: Partial<FeatureSwitches>): Set<string> {
@@ -62,7 +89,7 @@ export function pageShown(switches: Partial<FeatureSwitches> | undefined, page: 
 /** One-click presets for the switches. Full is everything on (today's default); Lite keeps only the core tools. */
 export const PRESETS = [
   { id: "lite", name: "Lite", blurb: "Just the plan itself: goals, steps, notes, hand tests and rules. Every optional feature is off, so your AI reads the least.", off: FEATURES.map((f) => f.id) as FeatureId[] },
-  { id: "standard", name: "Standard", blurb: "Everything for a normal project. Risks, Ready to launch? and Shared things are off; they matter mostly for teams and releases.", off: ["risks", "readiness", "resources"] as FeatureId[] },
+  { id: "standard", name: "Standard", blurb: "Everything for a normal project. Risks, Ready to launch?, Shared things and the dashboard on your network are off; they matter mostly for teams and releases.", off: ["risks", "readiness", "resources", "network"] as FeatureId[] },
   { id: "full", name: "Full", blurb: "Every feature on.", off: [] as FeatureId[] },
 ] as const;
 export type PresetId = (typeof PRESETS)[number]["id"];

@@ -588,7 +588,8 @@ class Hub {
           const live = this.projects.get(entry.id)?.project;
           if (live) refreshProjectCi(live, entry.id, this.hubContext());
           this.cachedFor("overview", entry.id, () => this.projectOverview(entry));
-          this.statsOf(entry);
+          // Switched off under Features (features.ts): no statistics worked out in the background.
+          if (readSettings(this.settingsFile, entry.root).features.statistics !== false) this.statsOf(entry);
           this.milestonesOf(entry);
         }
       } catch {

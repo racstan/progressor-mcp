@@ -3,7 +3,7 @@
 //   POST /api/settings        {section, values, project?}   change one section
 //   POST /api/settings/reset  {section?, project?}          back to the defaults
 //   GET  /api/settings/problem                    {problem}: the settings file can't be read (or null)
-import { SETTINGS_SECTIONS, maskSecrets, readOwnSettings, readSettings, resetSettings, settingsProblem, writeSettings } from "../../settings.js";
+import { SETTINGS_SECTIONS, maskSecrets, readOwnSettings, readStoredSettings, resetSettings, settingsProblem, writeSettings } from "../../settings.js";
 import type { FeatureRoute, RouteContext } from "../routes.js";
 import { isFromNetwork } from "../respond.js";
 
@@ -24,7 +24,7 @@ function projectRoot(ctx: RouteContext, id: unknown): string | undefined {
 }
 
 export function view(ctx: RouteContext, root: string | undefined) {
-  const { settings, secretsSet } = maskSecrets(readSettings(ctx.settingsFile, root));
+  const { settings, secretsSet } = maskSecrets(readStoredSettings(ctx.settingsFile, root));
   return {
     sections: SETTINGS_SECTIONS,
     settings,

@@ -82,6 +82,8 @@ The AI calls these; the server's instructions tell it when. For a short list by 
 
 ### New in this version
 
+**Feature switches.** `src/features.ts` lists every optional feature with the AI tools and dashboard pages it owns and, in `off`, the settings (`"section.key"`) its background work and reminders follow. `readSettings` reads those as their off value while the feature's switch (`features.<id>`) is false, so every job and reminder that follows its own setting stops without its own check; `readStoredSettings` gives the values as kept, for the Settings page. `test/featureSwitches.test.ts` fails when a tool, page or settings section belongs to no feature and is not in `CORE_TOOLS`, `CORE_PAGES` or `CORE_SETTINGS`.
+
 **Settings.** Every feature has a section in `~/.progressor/settings.json` (or the file `PROGRESSOR_SETTINGS` names), beside the project list; a project can override a section. The dashboard's Settings page (`#/settings`) shows them all, grouped by `group` in `src/ui/settings/groups.ts`, each with **Reset this section**, and **Reset all settings to defaults**. `GET /api/settings?project=<id>`, `POST /api/settings` (`{section, values, project?}`) and `POST /api/settings/reset` (`{section?, project?}`), with the `settings` header.
 
 | Section | Values (defaults) |

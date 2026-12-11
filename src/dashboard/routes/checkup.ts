@@ -26,7 +26,9 @@ export const checkupRoutes: FeatureRoute[] = [
     header: "checkup",
     handle(ctx) {
       const project = projectOf(ctx);
-      const { autoRepair } = readSettings(ctx.settingsFile, project.root).checkup;
+      const settings = readSettings(ctx.settingsFile, project.root);
+      if (settings.features.checkup === false) throw new Error("The Health check is switched off under Settings, Features.");
+      const { autoRepair } = settings.checkup;
       ctx.json(200, { last: checkUp(project, { repair: autoRepair }) });
     },
   },

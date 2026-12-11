@@ -29,7 +29,7 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
  * day, how the time taken compares with the estimates, how often work drifted, the longest steps and
  * a line per goal. Read-only; it follows the plan as it changes.
  */
-export function StatsPage({ projectId, roadmap, onOpenGoal, heading }: { projectId: string; heading: string; roadmap: RoadmapView; onOpenGoal: (id: string) => void }) {
+export function StatsPage({ projectId, roadmap, onOpenGoal, heading, checkup = true }: { projectId: string; heading: string; roadmap: RoadmapView; onOpenGoal: (id: string) => void; /** The Health check card, unless switched off under Features. */ checkup?: boolean }) {
   const [range, setRange] = useState(storedRange);
   const stats = useStats(projectId, roadmap, range);
   return (
@@ -49,7 +49,7 @@ export function StatsPage({ projectId, roadmap, onOpenGoal, heading }: { project
           <GoalCosts projectId={projectId} roadmap={roadmap} onOpenGoal={onOpenGoal} />
         </>
       )}
-      <CheckupCard projectId={projectId} />
+      {checkup && <CheckupCard projectId={projectId} />}
     </div>
   );
 }
