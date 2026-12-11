@@ -17,7 +17,7 @@ export function GlossaryPage() {
     <div className="page glossary">
       <h1 className="page-title">{PAGE_TITLE.glossary}</h1>
       <p className="page-sub">What every button, page, setting, command and word in Progressor means, in plain English.</p>
-      <input className="glossary-search" type="search" value={query} placeholder="Search, for example: side trip, init, dot" aria-label="Search the glossary"
+      <input className="glossary-search" type="search" value={query} placeholder="Search, for example: detour, init, dot" aria-label="Search the glossary"
         onChange={(e) => setQuery(e.target.value)} />
       <p className="hint" role="status">{query.trim() ? `${hits.length} ${hits.length === 1 ? "match" : "matches"}` : `${GLOSSARY.length} entries`}</p>
       {groups.length === 0 && <p className="empty">Nothing matches that. Try one word, such as "goal" or "settings".</p>}
