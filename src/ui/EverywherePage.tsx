@@ -42,7 +42,7 @@ export function EverywherePage({ page }: { page: "rules" | "computer" | "me" }) 
             <RuleForm submit="Add rule" told={TOLD_EVERYWHERE} onCancel={() => setAdding(false)}
               save={(text, hard) => addGlobalRule(text, hard)} onSaved={() => { setAdding(false); reload(); }} />
           ) : (
-            <button className="btn ghost small add-rule" onClick={() => setAdding(true)}>+ Add a rule for everything</button>
+            <button className="btn ghost small add-rule" onClick={() => setAdding(true)}>+ Add a Global rule</button>
           )}
         </section>
       ) : page === "computer" ? (

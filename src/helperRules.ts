@@ -21,7 +21,7 @@ export function formatRules(instructions: StandingInstruction[], global?: Global
   const globalBlock = [
     ...(everywhere.length > 0
       ? [
-          "Rules from the Developer for everything (they apply in every project and anywhere Progressor is used on this computer):",
+          "Global rules from the Developer (they apply in every project and anywhere Progressor is used on this computer):",
           ...everywhere.map((r) => `- ${r.hard ? "HARD RULE, never break it: " : ""}${r.text}`),
         ]
       : []),

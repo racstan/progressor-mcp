@@ -50,7 +50,7 @@ describe("the rules and context for everything", () => {
 
   it("refuses an empty rule and an unknown ID", () => {
     expect(() => addGlobalRule(file, "   ")).toThrow(/Write the rule/);
-    expect(() => updateGlobalRule(file, "g9", { text: "x" })).toThrow(/^No rule g9/);
+    expect(() => updateGlobalRule(file, "g9", { text: "x" })).toThrow(/^No Global rule g9/);
     expect(existsSync(file)).toBe(false);
   });
 
@@ -175,7 +175,7 @@ describe("what the AI is given", () => {
     setGlobalContext(file, "me", "I use Windows.");
     expect((await call("get_status", { for_helper: true })).text).toBe(
       [
-        "Rules from the Developer for everything (they apply in every project and anywhere Progressor is used on this computer):",
+        "Global rules from the Developer (they apply in every project and anywhere Progressor is used on this computer):",
         "- HARD RULE, never break it: Never push without asking",
         "- Prefer small commits",
         "About me and how I work (for everything):",
@@ -198,7 +198,7 @@ describe("what the AI is given", () => {
   it("add_standing_instruction with global: true saves a rule for everything, not in this one", async () => {
     const res = await call("save_standing_instruction", { text: "Answer in plain English", hard: true, global: true });
     expect(res.isError).toBe(false);
-    expect(res.text).toMatch(/^Saved HARD RULE g1 for everything: Answer in plain English/);
+    expect(res.text).toMatch(/^Saved global HARD RULE g1: Answer in plain English/);
     expect(readGlobal(file).rules).toEqual([{ id: "g1", text: "Answer in plain English", hard: true }]);
     expect(project.roadmap().standingInstructions).toEqual([]);
     // A rule for everything can hold the subagent limit, for every project.
@@ -209,10 +209,10 @@ describe("what the AI is given", () => {
   it("update_standing_instruction with global: true rewords and removes one", async () => {
     addGlobalRule(file, "Answer in English");
     expect((await call("save_standing_instruction", { id: "g1", text: "Answer in plain English", global: true })).text).toBe(
-      "Changed rule g1 for everything: Answer in plain English",
+      "Changed Global rule g1: Answer in plain English",
     );
-    expect((await call("save_standing_instruction", { id: "g1", hard: true })).text).toBe("Changed HARD RULE g1 for everything: Answer in plain English");
-    expect((await call("save_standing_instruction", { id: "g1", text: "", global: true })).text).toBe("Removed rule g1 for everything.");
+    expect((await call("save_standing_instruction", { id: "g1", hard: true })).text).toBe("Changed global HARD RULE g1: Answer in plain English");
+    expect((await call("save_standing_instruction", { id: "g1", text: "", global: true })).text).toBe("Removed Global rule g1.");
     expect(readGlobal(file).rules).toEqual([]);
     expect((await call("save_standing_instruction", { id: "g4", text: "x", global: true })).isError).toBe(true);
   });

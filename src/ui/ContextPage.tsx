@@ -190,13 +190,13 @@ function CopyFromEverything({ api, rules, context, onChanged }: { api: NotesApi;
       {!open ? (
         <>
           {(toCopy.length > 0 || parts.length > 0) && (
-            <button className="btn ghost small" onClick={() => { setOpen(true); setDone(undefined); }}>Copy from Rules and context for everything…</button>
+            <button className="btn ghost small" onClick={() => { setOpen(true); setDone(undefined); }}>Copy from Global rules and context…</button>
           )}
           {done && <p className="hint" role="status">{done}</p>}
         </>
       ) : (
         <div className="copy-panel">
-          <h2>Copy from Rules and context for everything</h2>
+          <h2>Copy from Global rules and context</h2>
           <p className="hint">These already apply in every project. Copy one here to keep it with this project's plan, or to change it for this project only.</p>
           {toCopy.map((r) => (
             <label key={r.id} className="option">

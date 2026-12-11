@@ -29,7 +29,7 @@ export function registerRulesTools(server: McpServer, ctx: ToolContext): void {
         if (id) {
           if (global || /^g\d+$/i.test(id.trim())) {
             const g = updateGlobalRule(globalFile, id, { text, hard, helpersAtOnce: helpers_at_once });
-            return g ? `Changed ${g.hard ? "HARD RULE" : "rule"} ${g.id} for everything: ${g.text}` : `Removed rule ${id} for everything.`;
+            return g ? `Changed ${g.hard ? "global HARD RULE" : "Global rule"} ${g.id}: ${g.text}` : `Removed Global rule ${id}.`;
           }
           const s = project.updateStandingInstruction(id, { text, hard, helpersAtOnce: helpers_at_once });
           return s ? `Changed ${s.hard ? "HARD RULE" : "Project rule"} ${s.id}: ${s.text}${limitText(s)}` : `Removed Project rule ${id}.`;
@@ -37,7 +37,7 @@ export function registerRulesTools(server: McpServer, ctx: ToolContext): void {
         if (!text?.trim()) throw new Error("Write the rule first.");
         if (global) {
           const g = addGlobalRule(globalFile, text, hard ?? false, helpers_at_once || undefined);
-          return withNow(`Saved ${g.hard ? "HARD RULE" : "rule"} ${g.id} for everything: ${g.text}`);
+          return withNow(`Saved ${g.hard ? "global HARD RULE" : "Global rule"} ${g.id}: ${g.text}`);
         }
         const s = project.addStandingInstruction(text, hard, helpers_at_once || undefined);
         return withNow(`Saved ${s.hard ? "HARD RULE" : "Project rule"} ${s.id}: ${s.text}${limitText(s)}`);

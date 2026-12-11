@@ -127,7 +127,7 @@ export function updateGlobalRule(file: string, id: string, changes: { text?: str
   let before: GlobalRule | undefined;
   return change(file, (notes) => {
     const at = notes.rules.findIndex((r) => r.id === key);
-    if (at < 0) throw new Error(`No rule ${id} for everything. The IDs (g1, g2...) are in get_status.`);
+    if (at < 0) throw new Error(`No Global rule ${id}. The IDs (g1, g2...) are in get_status.`);
     if (changes.text !== undefined && !oneLine(changes.text)) {
       notes.rules.splice(at, 1);
       return undefined;

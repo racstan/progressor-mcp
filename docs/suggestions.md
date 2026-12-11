@@ -18,6 +18,6 @@ Measured on 2026-11-11 (1.3.1), at about 4 characters per token:
 
 Already lean: tool descriptions were trimmed by about a third (12,770 to ~9,200 tokens, with a test keeping a budget), every status hides finished goals, the rules for everything are capped in the instructions (every hard rule, 10 others, 600 characters per context part), and the per-message reminder is tiny.
 
-## Tell running AIs when a rule for everything changes
+## Tell running AIs when a Global rule changes
 
 Changing a project's rule on the dashboard messages the AI working there, so it hears at its next task. Changing a Global rule doesn't yet: a conversation already running only sees the change at its next status check (after compression, or in the next conversation). Send a one-line notice to every project with a conversation running when a Global rule or context changes.
