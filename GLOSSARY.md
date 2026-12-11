@@ -84,6 +84,10 @@ _Avoid_: Todo, item, ticket
 Something only the Developer can try by hand, added to a Goal by the Agent (the Manual tests page lists them all; formerly Things to try). The Developer marks each one on the dashboard as works, doesn't work (with a note) or won't test, and can undo it. A failure adds a pending Task to the Goal, linked back to the manual test; `get_status` shows open manual tests and new marks, and a Goal can't be completed while one is not tried yet, unless the Agent overrides it.
 _Avoid_: Checklist item, QA item
 
+**What to check**:
+Two or three plain things the Agent suggests the Developer look at or click to see what a finished Goal changed, such as "Open Settings › Sync and press Sync now", written by the Agent when it completes the Goal (`check` on `complete_goal`). It is a reading guide for the person, never required and never marked. Not a Manual test: a Manual test is something to try that the Agent tries itself and records as works or doesn't work.
+_Avoid_: Review checklist, acceptance test
+
 **Message**:
 Something the Developer wrote to the Agent about a Goal on the dashboard (the box says *Write to your AI about this goal*). It is shown to the Agent once, at its next Progressor call, and the Agent answers it with a reply. Kept in the Goal's Plan File.
 _Avoid_: Chat, comment, ticket
@@ -105,7 +109,7 @@ A rough plan in time worked out from the Estimates, the Roadmap's order and the 
 _Avoid_: Timeline, forecast, Gantt
 
 **Decision**:
-A choice made along the way for one Goal that is not a lasting project rule, such as "old models get thinking on/off only", kept in the Goal's Plan File so it survives context compression.
+A choice made along the way for one Goal that is not a lasting project rule, such as "old models get thinking on/off only", kept in the Goal's Plan File so it survives context compression. A decision made during a Task is linked to it (a `task:` line) and shown on that Task.
 _Avoid_: Rule, choice, ADR
 
 **Note**:

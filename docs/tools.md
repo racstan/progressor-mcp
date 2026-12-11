@@ -26,7 +26,7 @@ Words: the tools use the same words as the dashboard (Goal, Task, Detour, Projec
 | `claim_goal` | Takes a goal to work on (reopens a finished one); `project` for another's. |
 | `release_goal` | Lets go of a goal (paused), or hands it to another chat (`to`). |
 | `start_project` | Starts a plan in a named folder that has none, from another folder. |
-| `complete_goal` | Marks a goal finished; can add `hand_tests` and claim the `next` goal in the same call. |
+| `complete_goal` | Marks a goal finished; can add `hand_tests`, `check` (what to check) and claim `next`. |
 | `drop_goal` | Cancels a goal, with a reason. |
 
 ## Tasks

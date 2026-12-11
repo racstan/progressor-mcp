@@ -124,6 +124,8 @@ export interface Decision {
   ref: string | undefined;
   text: string;
   line: number;
+  /** The Task it shaped, when it was made during one (a `task: t2` line, which older versions keep as it is). */
+  task?: string;
   /** Set when the decision was last added or changed from another project. */
   updatedFrom?: Origin;
   /** When it was added and last changed, and by whom; unknown in plans from before dates. */
@@ -792,7 +794,10 @@ export class PlanFile {
   // --- decisions and notes ------------------------------------------------------
 
   get decisions(): Decision[] {
-    return itemsIn(this.doc, DECISIONS).map((b) => ({ id: b.id, ref: this.ref(b.id), text: b.text, line: b.line, ...withOrigin(b), ...withDates(b) }));
+    return itemsIn(this.doc, DECISIONS).map((b) => {
+      const task = getDetail(b, "task");
+      return { id: b.id, ref: this.ref(b.id), text: b.text, line: b.line, ...(task ? { task } : {}), ...withOrigin(b), ...withDates(b) };
+    });
   }
 
   get notes(): Note[] {
@@ -836,10 +841,13 @@ export class PlanFile {
     this.doc.blocks.splice(this.doc.blocks.indexOf(b), 1);
   }
 
-  addDecision(text: string): Decision {
+  /** Adds a decision; `task` is the Task it shaped, when there is one. */
+  addDecision(text: string, task?: string): Decision {
     this.assignMissingIds();
     const id = nextId(this.allIds(), "c");
-    this.addToSection(DECISIONS, newItem({ marker: undefined, text: oneLine(text), id }));
+    const b = newItem({ marker: undefined, text: oneLine(text), id });
+    if (task) addDetail(b, "task", task);
+    this.addToSection(DECISIONS, b);
     return this.decision(id)!;
   }
 

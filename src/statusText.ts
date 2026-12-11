@@ -83,7 +83,12 @@ export const nextLine = (s: Status) =>
     ? `Next Task: ${taskLine(s.nextTask)}`
     : elsewhere(s).length > 0
       ? "Next Task: none pending"
-      : "Next Task: none; every Task is done or dropped";
+      : s.currentTask
+        ? "Next Task: none; every Task is done or dropped"
+        : `Next Task: none; every Task is done or dropped. Next: ${COMPLETE_WITH_CHECK}`;
+
+/** The next step once every Task is finished: what to check is asked for, never required (s8). */
+export const COMPLETE_WITH_CHECK = "complete_goal with check (2 or 3 plain things for the Developer to look at or click)";
 
 /** One line on where the work stands, for the end of results that don't show the whole status. */
 export function nowLine(session: SessionStatus): string {
@@ -105,7 +110,7 @@ export function plainNowLine(session: SessionStatus): string {
   if (s.currentTask) return `Now: ${taskLine(s.currentTask)} · ${s.nextTask ? `Next: ${taskLine(s.nextTask)}` : waiting.length > 0 ? waitingWords : "Next: complete_goal"}`;
   if (s.nextTask)
     return `Now: no Task in progress · Next: ${taskLine(s.nextTask)} (start it with update_tasks, or complete it there if it is already built)`;
-  return waiting.length > 0 ? `Now: no Task in progress · ${waitingWords}` : "Now: every Task is done or dropped · Next: complete_goal";
+  return waiting.length > 0 ? `Now: no Task in progress · ${waitingWords}` : `Now: every Task is done or dropped · Next: ${COMPLETE_WITH_CHECK}`;
 }
 
 /** A few words on where one of several Goals stands. */

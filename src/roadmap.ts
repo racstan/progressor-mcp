@@ -41,6 +41,8 @@ export const GOAL_FROM_ROUTINE = "from routine";
 export const GOAL_FOR_LAUNCH = "for launch";
 /** The git commit the code was at when the goal was finished (restorePoints.ts). */
 export const GOAL_RESTORE_POINT = "restore point";
+/** What to check: the AI's short reading guide for the person, one line each (complete_goal check). */
+export const GOAL_CHECK = "check";
 /** Known Goal details, in this order, when one is written with setGoalDetail; unknown ones follow as they were. */
 /** A routine's details (routines.ts). */
 const ROUTINE_EVERY = "every";
@@ -48,7 +50,7 @@ const ROUTINE_NEXT = "next";
 const ROUTINE_STEP = "step";
 const ROUTINE_LAST = "last goal";
 const ROUTINE_PAUSED = "paused";
-const GOAL_DETAIL_ORDER = ["outcome", "estimate", HOTFIX, GOAL_FOR_LAUNCH, GOAL_WAITS_ON, GOAL_RELEASE, GOAL_BUNDLES, GOAL_FROM_ROUTINE, GOAL_RESTORE_POINT, WAITING_ON, "claimed by", "reason", "note", ORIGIN_KEY, ADDED, UPDATED];
+const GOAL_DETAIL_ORDER = ["outcome", "estimate", HOTFIX, GOAL_FOR_LAUNCH, GOAL_WAITS_ON, GOAL_RELEASE, GOAL_BUNDLES, GOAL_FROM_ROUTINE, GOAL_RESTORE_POINT, GOAL_CHECK, WAITING_ON, "claimed by", "reason", "note", ORIGIN_KEY, ADDED, UPDATED];
 
 export interface Claim {
   session: string;
@@ -88,6 +90,11 @@ export interface Goal {
   fromRoutine?: string;
   /** The git commit the project's code was at when it was finished: a point to go back to (restorePoints.ts). */
   restorePoint?: string;
+  /**
+   * What to check: 2 or 3 plain things the person could look at or click to see the change, written by
+   * the AI when it finished the goal. A reading guide for the person, unlike manual tests, which the AI tries.
+   */
+  check?: string[];
   /** Set when the Goal was last added or changed from another project. */
   updatedFrom?: Origin;
   /** When it was added and last changed, and by whom; unknown in plans from before dates. */
@@ -287,6 +294,7 @@ export class Roadmap {
         ...(getDetails(b, GOAL_BUNDLES).length > 0 ? { bundles: getDetails(b, GOAL_BUNDLES) } : {}),
         ...(getDetail(b, GOAL_FROM_ROUTINE) ? { fromRoutine: getDetail(b, GOAL_FROM_ROUTINE)!.replace(/^\^/, "") } : {}),
         ...(getDetail(b, GOAL_RESTORE_POINT) ? { restorePoint: getDetail(b, GOAL_RESTORE_POINT)! } : {}),
+        ...(getDetails(b, GOAL_CHECK).length > 0 ? { check: getDetails(b, GOAL_CHECK) } : {}),
         ...(origin ? { updatedFrom: origin } : {}),
         ...withDates(b),
       };

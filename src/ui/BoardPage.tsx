@@ -3,6 +3,7 @@
 // opens the goal. Done shows the latest few, with Show all. On a phone the columns sit side by side
 // and scroll sideways one column at a time, with a row of column names to jump between them.
 import { type ReactNode, useRef, useState } from "react";
+import { checkCountWords } from "./whatToCheck.js";
 import { BOARD_COLUMNS, type BoardColumn, type BoardGoal, type BoardOptions, COLUMN_HINT, COLUMN_TITLE, DONE_SHOWN, boardColumns, cardWaits, doneList } from "./board.js";
 import { progressWords } from "./home.js";
 
@@ -50,6 +51,9 @@ export function BoardPage<G extends Card>({ heading, goals, options, working, on
             </span>
           )}
           {waits && <span className={`board-waits ${column === "needs" ? "you" : ""}`}>{waits}</span>}
+          {(column === "done" || g.status === "testing") && checkCountWords(g.check) && (
+            <span className="board-check" title={g.check!.map((c) => `• ${c}`).join("\n")}>{checkCountWords(g.check)}</span>
+          )}
         </button>
       </li>
     );

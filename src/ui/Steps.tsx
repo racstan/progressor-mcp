@@ -16,6 +16,7 @@ import { RichText } from "./RichText.js";
 import { waitingLine } from "./others.js";
 import { plainText } from "./text.js";
 import { checklistRows } from "./views.js";
+import { decisionsByTask } from "./whatToCheck.js";
 import { WAITED_HINT, exactDate, NOT_SAVED, NOT_SAVED_HINT, SIDE_TRIP_HINT, STEP_HINT, STEP_WORD, commitsLabel, elsewhereTag, evidenceLine, finishedAt, helperLine, statusClass, stepTime, stepTimes, stepWhen, testsLabel } from "./words.js";
 
 export type FileLink = (path: string, line?: number) => { href: string | undefined; onClick: () => void };
@@ -40,6 +41,7 @@ export function Steps({ view, cost, ci = {}, reports = [], readReport, fileLink,
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [cancelled, setCancelled] = useState(false);
   const rows = checklistRows(view.graph);
+  const decisions = decisionsByTask(view.decisions);
   const dropped = rows.filter((r) => r.task?.status === "dropped").length;
   const toggle = (id: string) => setOpen((s) => {
     const next = new Set(s);
@@ -55,7 +57,7 @@ export function Steps({ view, cost, ci = {}, reports = [], readReport, fileLink,
   const items = (list: typeof rows) =>
     list.flatMap((row) => [
       ...(row.task && (cancelled || row.task.status !== "dropped")
-        ? [<Step key={row.task.id} task={row.task} open={open.has(row.task.id)} onToggle={() => toggle(row.task!.id)} pictures={view.pictures.filter((p) => p.task === row.task!.id)} cost={cost?.[row.task.id]} fileLink={fileLink} onCopy={() => copy(row.task!)} onReveal={onReveal} commitLink={view.commitLink} ci={ci[row.task.id]} reports={reports.filter((r) => r.task === row.task!.id)} readReport={readReport} />]
+        ? [<Step key={row.task.id} task={row.task} open={open.has(row.task.id)} onToggle={() => toggle(row.task!.id)} pictures={view.pictures.filter((p) => p.task === row.task!.id)} cost={cost?.[row.task.id]} fileLink={fileLink} onCopy={() => copy(row.task!)} onReveal={onReveal} commitLink={view.commitLink} ci={ci[row.task.id]} reports={reports.filter((r) => r.task === row.task!.id)} readReport={readReport} decisions={decisions.get(row.task.id) ?? []} />]
         : []),
       ...row.detours.map((d) => <SideTrip key={d.id} detour={d} open={open.has(d.id)} onToggle={() => toggle(d.id)} onCopy={() => copy(d)} />),
     ]);
@@ -123,7 +125,7 @@ function Waits({ task: t }: { task: TaskNode }) {
   );
 }
 
-function Step({ task: t, open, onToggle, pictures, cost, fileLink, onCopy, onReveal, commitLink, ci, reports = [], readReport }: { task: TaskNode; open: boolean; onToggle: () => void; pictures: PictureItem[]; cost?: CostLine; fileLink: FileLink; onCopy: () => void; onReveal: () => void; commitLink?: string; ci?: StepCiView | undefined; reports?: ReportItem[]; readReport?: ((id: string) => Promise<string | undefined>) | undefined }) {
+function Step({ task: t, open, onToggle, pictures, cost, fileLink, onCopy, onReveal, commitLink, ci, reports = [], readReport, decisions = [] }: { task: TaskNode; open: boolean; onToggle: () => void; pictures: PictureItem[]; decisions?: GoalView["decisions"]; cost?: CostLine; fileLink: FileLink; onCopy: () => void; onReveal: () => void; commitLink?: string; ci?: StepCiView | undefined; reports?: ReportItem[]; readReport?: ((id: string) => Promise<string | undefined>) | undefined }) {
   const elsewhere = elsewhereTag(t.updatedFrom);
   const meta = [stepTime(t), helperLine(t.helper), t.fromDetour && "Added after a detour", elsewhere?.label].filter(Boolean).join(" · ");
   const cls = t.status === "in progress" ? "now" : t.status === "waiting on you" ? "you" : statusClass(t.status);
@@ -137,12 +139,19 @@ function Step({ task: t, open, onToggle, pictures, cost, fileLink, onCopy, onRev
           {/* Checks that failed or still run show on the row itself; passed ones wait in the details. */}
           {ci?.checks && ci.checks !== "passed" && <ChecksBadge checks={ci.checks} />}
         </span>
+        {decisions.length > 0 && <span className="step-decided" title="Decisions your AI made on this task; open it to read them">{decisions.length} {decisions.length === 1 ? "decision" : "decisions"}</span>}
         <span className="end" title={times.title || undefined}>{stepWhen(t)}</span>
         {t.status === "waiting on someone" && <span className="holder">{waitingLine(t.waitingFor, t.need)}</span>}
       </button>
       {open && (
         <div className="step-detail">
           {t.summary ? <RichText className="summary" text={t.summary} /> : <p className="summary">No details yet.</p>}
+          {decisions.length > 0 && (
+            <div className="step-decisions">
+              <h4>Decisions</h4>
+              <ul>{decisions.map((d, i) => <li key={d.id ?? i}><RichText className="text" text={d.text} /></li>)}</ul>
+            </div>
+          )}
           {evidenceLine(t.evidence) && <div className="meta">{evidenceLine(t.evidence)}</div>}
           <GitFacts task={t} commitLink={commitLink} ci={ci} />
           <Waits task={t} />

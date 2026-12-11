@@ -87,6 +87,7 @@ function Decision({ decision: d, projectId, goalId, onChanged }: { decision: Goa
   return (
     <li>
       <RichText className="text" text={d.text} />
+      {d.task && <div className="origin">On task {d.task}</div>}
       <Dates item={d} className="origin" />
       <Elsewhere item={d} />
       {d.id && (

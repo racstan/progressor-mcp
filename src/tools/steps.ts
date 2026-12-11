@@ -27,7 +27,8 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         const said = filled(decisions, "decision");
         const added = p.addTasks(newTasks(tasks.map(({ hand_test, hand_tests, ...t }) => t)), goal);
         const tests = tasks.flatMap((t, i) => [t.hand_test, ...(t.hand_tests ?? [])].flatMap((text) => (text?.trim() ? [p.addHandTest(text, goal, added[i]!.id)] : [])));
-        for (const text of said) p.addDecision(text, goal);
+        // Decisions given with one Task belong to it; with several, to the Task in progress.
+        for (const text of said) p.addDecision(text, goal, added.length === 1 ? added[0]!.id : undefined);
         const warnings = recordEvidence(p, added.map((task) => ({ task, goal })));
         const text = doneIn(p, [`Added: ${added.map(taskLine).join("; ")}`, ...[calibrationLine(p)].filter((l): l is string => !!l), ...tests.map((h) => `Saved manual test ${h.id} about ${h.task}: ${h.text}`), ...warnings].join("\n"));
         return { text, data: { tasks: added.map(taskData) } };
@@ -162,7 +163,7 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
             handTests++;
           }
           for (const text of op.decisions ?? []) {
-            p.addDecision(text, c.goal);
+            p.addDecision(text, c.goal, c.task.id);
             decisions++;
           }
         });

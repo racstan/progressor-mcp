@@ -118,5 +118,14 @@ export const outcome = z
   .describe("What done looks like, in one sentence.");
 
 export const waitsOnInput = z.array(z.string()).optional().describe("Goals it waits on: IDs here, or <project>/<goal-id>.");
+/** What to check: a short reading guide for the person on a finished goal (roadmap.ts GOAL_CHECK); never required. */
+export const checkInput = z.array(z.string()).optional();
+/** The lines actually given, blank ones left out; checked here rather than in the schema, which every AI app reads. */
+export function checkLines(check: string[] | undefined): string[] {
+  const lines = (check ?? []).map((c) => c.trim()).filter((c) => c.length > 0);
+  if (lines.length > 5) throw new Error("What to check takes 2 or 3 things, 5 at most.");
+  if (lines.some((c) => c.length > 300)) throw new Error("Keep each What to check line short: 300 characters at most.");
+  return lines;
+}
 export const commitsInput = z.array(z.string()).optional().describe("Its commits' short hashes; found from git when left out.");
 export const testsInput = z.string().optional().describe("The test run behind it, in a few words ('715 passed').");

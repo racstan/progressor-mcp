@@ -15,6 +15,7 @@ import { Choice } from "./Menus.js";
 import { MetroMap } from "./MetroMap.js";
 import { Popover } from "./Popover.js";
 import { RestorePoint } from "./RestorePoint.js";
+import { WHAT_TO_CHECK_HINT } from "./whatToCheck.js";
 import { RichText } from "./RichText.js";
 import { RoutineChip } from "./RoutineChip.js";
 import { StepKey } from "./StepKey.js";
@@ -153,6 +154,13 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
           </p>
         )}
       </header>
+
+      {(finished || goal.status === "testing") && goal.check && goal.check.length > 0 && (
+        <section className="what-to-check" aria-label="What to check" title={WHAT_TO_CHECK_HINT}>
+          <h2>What to check</h2>
+          <ul>{goal.check.map((c, i) => <li key={i}><RichText className="text" text={c} /></li>)}</ul>
+        </section>
+      )}
 
       {(finished || goal.status === "testing") && <RestorePoint projectId={projectId} goal={goal} onChanged={onChanged} />}
 

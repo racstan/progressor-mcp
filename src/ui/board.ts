@@ -33,6 +33,8 @@ export interface BoardGoal {
   untriedTests?: number;
   waitingSteps?: number;
   currentStep?: string;
+  /** What to check, which the AI wrote when it finished the goal (roadmap.ts GOAL_CHECK). */
+  check?: string[];
   blocked?: boolean;
   waiting?: { raw: string; state: string; title?: string }[];
   updated?: { at: string };

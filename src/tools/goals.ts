@@ -12,7 +12,7 @@ import { readSettings } from "../settings.js";
 import { featureOn } from "../features.js";
 import { headCommit, inGit } from "../restorePoints.js";
 import { everyWords, parseEvery } from "../routines.js";
-import { estimateText, readEstimate, newTasks, newTaskInput, filled, goalId, otherProject, heldGoal, outcome, waitsOnInput, flag } from "./inputs.js";
+import { estimateText, readEstimate, newTasks, newTaskInput, filled, goalId, otherProject, heldGoal, outcome, waitsOnInput, flag, checkInput, checkLines } from "./inputs.js";
 import { goalLine, taskLine, elsewhere, formatItem } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 
@@ -134,14 +134,17 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
           .boolean()
           .optional()
           .describe("true: needed for the launch (Release checklist and launch_readiness count it); false: no longer. Mark them as soon as you know, unasked."),
+        check: checkInput.describe("Replaces its What to check (empty: none)."),
         project: otherProject,
       },
     },
-    ({ goal, title, outcome, estimate, waits_on, for_launch, project: wanted }) =>
+    ({ goal, title, outcome, estimate, waits_on, for_launch, check, project: wanted }) =>
       respondIn(wanted, (p) => {
+        const checks = check && checkLines(check);
         const g = p.updateGoal(goal, { title, outcome, estimate: readEstimate(estimate) });
         if (waits_on) p.setWaitsOn(goal, waits_on);
         if (for_launch !== undefined) p.setForLaunch([goal], for_launch);
+        if (checks) p.setCheck(goal, checks);
         const item = [formatItem(p.getItem(g.ref), p.schedule(estimatesOf(p))), ...(waits_on?.length ? unknownWaits(p, goal) : [])].join("\n");
         return p === project ? item : doneIn(p, item);
       }),
@@ -288,6 +291,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
         goal: heldGoal,
         hand_tests: z.array(z.string()).optional().describe("Things only the Developer can try by hand, saved as manual tests first."),
         next: z.string().optional().describe("The Goal to claim right after; the completion stands even if that fails."),
+        check: checkInput.describe("2 or 3 things the Developer could look at or click to see the change."),
         unmarked_hand_tests_ok: z
           .boolean()
           .optional()
@@ -295,12 +299,13 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
         project: otherProject,
       },
     },
-    ({ goal: id, hand_tests, next, unmarked_hand_tests_ok, project: wanted }) =>
+    ({ goal: id, hand_tests, next, check, unmarked_hand_tests_ok, project: wanted }) =>
       respondIn(wanted, (p) => {
         const tests = filled(hand_tests, "hand test");
+        const checks = checkLines(check);
         if (next && p !== project) throw new Error("A Goal on another project's plan cannot be claimed from here; leave out next.");
         for (const text of tests) p.addHandTest(text, id);
-        const options = { unmarkedHandTests: unmarked_hand_tests_ok };
+        const options = { unmarkedHandTests: unmarked_hand_tests_ok, check: checks };
         const settings = readSettings(settingsFile, p.root);
         const ev = settings.evidence;
         const unsaved = ev.record && ev.warnUncommitted && p.goalUncommitted(id) === true;
@@ -326,8 +331,10 @@ ${status(true)}`;
 Could not claim ${next}: ${(e as Error).message}`;
           }
         };
+        // What to check is never required (s8); when it is missing, ask for it once, gently.
+        const noCheck = options.check.length > 0 ? "" : ` No What to check was given: if there is something the Developer could look at or click to see this change, add 2 or 3 plain lines with update_goal with check.`;
         const unsavedLine =
-          (unsaved ? ` Warning: some files this goal's Tasks touched still have changes not saved in git.` : "") + noRestorePoint + finishedGoalRisks(p, goal.id) + finishedGoalMilestone(p, goal.id) + finishedGoalUpkeep(p);
+          noCheck + (unsaved ? ` Warning: some files this goal's Tasks touched still have changes not saved in git.` : "") + noRestorePoint + finishedGoalRisks(p, goal.id) + finishedGoalMilestone(p, goal.id) + finishedGoalUpkeep(p);
         if (goal.status === "testing") {
           const left = p.plan(goal.id).handTests.filter((h) => h.result === "pending").length;
           const said =

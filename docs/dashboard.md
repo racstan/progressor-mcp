@@ -46,6 +46,10 @@ When your project is on GitHub or Gitea, a finished task also shows the pull req
 
 **Copy for your AI** copies a description of the goal that you can paste into any AI chat, to ask about it or change it.
 
+### What to check
+
+At the top of a finished goal, a **What to check** box lists 2 or 3 plain things your AI suggests you look at or click to see what changed, such as *Open Settings › Sync and press Sync now* or *Check the new Board on your phone*. Your AI writes them when it finishes the goal. On the Board, the goal's card says *3 things to check*; point at it to read them. It's a reading guide, not a test: nothing to mark, and you can skip it. Manual tests are different: they're things to try, which your AI tries itself. Goals finished before this existed show no box.
+
 ## The map
 
 Each task is a stop on a line, left to right. A filled stop with a tick is done; the pulsing one is being worked on now; empty ones are still to do. Long plans wrap onto several rows.
@@ -126,7 +130,7 @@ A goal whose tasks are all done, left by a chat that ended, reads as built and w
 
 Under the map, or under the list, a goal shows what your AI decided and what it noticed while working. Your AI writes them as it goes. You can change them too: **Edit** rewords one, **Remove** deletes it after you confirm, and **Dealt with** (or **Open again**) settles a note. Your AI is told at its next update, and each change is in History, so it can be undone.
 
-- **Decisions**: choices made along the way that are worth remembering, such as *"Use email links, not codes, for password resets."*
+- **Decisions**: choices made along the way that are worth remembering, such as *"Use email links, not codes, for password resets."* A decision made during a task also shows on that task: its row says *2 decisions*, and opening it lists them.
 - **Notes**: things spotted that need dealing with, such as a bug found nearby. A note found while working on a different goal says so: *"Found while working on Let people sign in."* When a note has been dealt with it's crossed out and folded into *notes dealt with*.
 
 A goal with neither shows nothing there. Under the map you can fold the section away by clicking its heading.

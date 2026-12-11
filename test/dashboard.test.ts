@@ -206,7 +206,7 @@ describe("one dashboard for every project", () => {
     const base = `/api/projects/${entry(agent).id}`;
     const { body } = await get(d, `${base}/goals/ship-oauth-login`);
     expect(body.decisions).toEqual([
-      { id: "c1", ref: "progressor://ship-oauth-login/c1", text: "Keep the old cookie name", line: expect.any(Number), added: expect.any(Object) },
+      { id: "c1", ref: "progressor://ship-oauth-login/c1", text: "Keep the old cookie name", task: "t2", line: expect.any(Number), added: expect.any(Object) },
     ]);
     expect(body.notes).toEqual([
       { id: "n1", ref: "progressor://ship-oauth-login/n1", text: "Logout overlaps on mobile", resolved: true, line: expect.any(Number), added: expect.any(Object), updated: expect.any(Object) },
