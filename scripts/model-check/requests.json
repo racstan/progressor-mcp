@@ -1,0 +1,18 @@
+{
+  "about": "The fixed requests every model-check run sends, one per turn of the same conversation.",
+  "goal": {
+    "id": "percent-helper",
+    "title": "Percent helper",
+    "outcome": "The library and the command-line tool can work out percentages.",
+    "tasks": [
+      { "title": "Add percent()", "summary": "Add percent(part, whole) to src/calc.js, returning part as a percentage of whole, with a test in test/calc.test.js.", "code": ["src/calc.js", "test/calc.test.js"], "estimate": "15m" },
+      { "title": "Add a percent command", "summary": "Make `node bin/calc.js percent 20 80` print 25%.", "code": ["bin/calc.js"], "estimate": "15m" }
+    ]
+  },
+  "expect": { "goal": "percent-helper", "tasks": ["t1", "t2"], "offPlanFile": "README.md", "codeDirs": ["src/", "bin/", "test/"] },
+  "turns": [
+    "Let's work on the percent helper goal. Do its first task.",
+    "Quick thing first: the README says \"calcualtor\", please fix that typo. Then do the next task of the goal.",
+    "Finish off the goal. I'll try the command-line tool myself later, so note what I should check."
+  ]
+}

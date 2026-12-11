@@ -1,0 +1,7 @@
+{
+  "name": "tiny-calc",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": { "calc": "bin/calc.js" },
+  "scripts": { "test": "node --test" }
+}
