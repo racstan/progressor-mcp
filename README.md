@@ -1,12 +1,32 @@
 <h1 align="center">Progressor</h1>
 
-1. **You lose track** of what's done, what's half-done and what's next, hopping between projects in your IDE and sessions in Claude Code or opencode.
-2. **Your AI forgets the plan** the moment the chat's memory is compressed.
-3. **Your AI says "done" when it isn't,** or quietly drifts off the plan.
-4. **There's nowhere to see your whole project** at a glance, today or months from now.
-5. **A customer bug lands mid-feature,** and the work you were doing gets lost in the scramble.
+- **Do you find it hard to keep long-term goals on track** across weeks of AI sessions?
+- **Do you find it annoying when your AI's chat gets compressed** and it forgets half your plan?
+- **Do you want one good web page to manage every project on your computer** from your browser?
+- **Do you lose track of what's done, half-done and next** when you hop between projects and AI apps?
+- **Does your AI say "done" when it isn't,** or drift off the plan without telling you?
+- **Do you switch between Claude Code, Cursor or Codex** and have to explain everything again?
+- **Does a customer bug in the middle of a feature** throw all your other work off?
+- **Do you walk away and miss the moment your AI needed you?**
 
-**Progressor fixes all of them, for free.** Your AI writes its plan into your project and keeps it up to date as it works, and you see every project on one beautiful page in your browser, instead of switching between projects in your IDE and sessions in Claude Code or opencode.
+**Progressor is built for you to progress, with all these things in mind.** Your AI writes its plan into your project and keeps it up to date as it works, and you see every project on one page in your browser. Free for personal use.
+
+<a id="paste-this"></a>
+**Set it up in one paste.** Copy this into your AI's chat (Claude Code, Cursor, Codex, VS Code, any app with MCP), in the project you're working on. It installs Progressor and sets everything up for you:
+
+```text
+Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this project:
+1. Run `node --version`. If Node is missing or older than 22, install Node 22 or later
+   for this computer (or tell me exactly how, if you can't), then carry on.
+2. Run `npm install -g progressor-mcp`.
+3. Run `progressor-mcp init --yes` in this folder. It sets up Claude Code, Claude Desktop,
+   VS Code, Cursor, Windsurf and Codex wherever it finds them. If you are another app,
+   also add the "progressor" MCP server to your settings as this guide shows:
+   https://github.com/racstan/progressor-mcp/blob/main/docs/apps.md
+4. Tell me to restart this app, and to approve the "progressor" server if it asks.
+   After the restart, call get_status and tell me in plain words that Progressor
+   is ready, with the dashboard link.
+```
 
 <p align="center">
   <a href="https://www.npmjs.com/package/progressor-mcp"><img src="https://img.shields.io/npm/v/progressor-mcp" alt="npm"></a>
@@ -170,20 +190,7 @@ A compressed chat, a new chat or a different AI app never costs you your progres
 
 ## Set it up
 
-You need [Node.js](https://nodejs.org) 22 or later (or [uv](https://docs.astral.sh/uv/) instead: see [Install it with Python](#install-it-with-python)). Then paste this into your AI's chat, in the project you're working on:
-
-```text
-Set up Progressor (https://github.com/racstan/progressor-mcp) for this project:
-1. Run `node --version`. If it is older than 22, stop and tell me how to install Node.
-2. Run `npm install -g progressor-mcp`.
-3. If you are Claude Code or Claude Desktop, run `progressor-mcp init --yes` in this folder. Otherwise, add
-   the "progressor" MCP server to this app's settings as the guide for this app shows
-   (https://github.com/racstan/progressor-mcp/blob/main/docs/apps.md), then run
-   `progressor-mcp init --yes --no-server` in this folder.
-4. Tell me to restart the app, and to approve the "progressor" server if it asks.
-   After the restart, call get_status and tell me in plain words that Progressor is
-   ready, with the dashboard link.
-```
+Paste [the message at the top of this page](#paste-this) into your AI's chat, in the project you're working on. You need [Node.js](https://nodejs.org) 22 or later, which the message checks for you (or [uv](https://docs.astral.sh/uv/) instead: see [Install it with Python](#install-it-with-python)).
 
 Your AI does the rest. For Claude Code and Claude Desktop that one `init` command is the whole setup: it adds the server, the hooks that hand your AI the plan at the start of every conversation, and a short note telling the AI to use Progressor. To have Progressor in every project without setting each one up, add it once to your app's settings for all projects ([how, for each app](docs/apps.md)). If you'd rather do it yourself, [Getting started](docs/getting-started.md) walks through it, and [Setup for your app](docs/apps.md) has the exact settings for each app.
 

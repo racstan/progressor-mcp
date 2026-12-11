@@ -19,16 +19,17 @@ If it prints `v22` or a higher number, you're set. If it prints an older version
 Open your project in your AI app, and paste this into the chat:
 
 ```text
-Set up Progressor (https://github.com/racstan/progressor-mcp) for this project:
-1. Run `node --version`. If it is older than 22, stop and tell me how to install Node.
+Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this project:
+1. Run `node --version`. If Node is missing or older than 22, install Node 22 or later
+   for this computer (or tell me exactly how, if you can't), then carry on.
 2. Run `npm install -g progressor-mcp`.
-3. If you are Claude Code or Claude Desktop, run `progressor-mcp init --yes` in this folder. Otherwise, add
-   the "progressor" MCP server to this app's settings as the guide for this app shows
-   (https://github.com/racstan/progressor-mcp/blob/main/docs/apps.md), then run
-   `progressor-mcp init --yes --no-server` in this folder.
-4. Tell me to restart the app, and to approve the "progressor" server if it asks.
-   After the restart, call get_status and tell me in plain words that Progressor is
-   ready, with the dashboard link.
+3. Run `progressor-mcp init --yes` in this folder. It sets up Claude Code, Claude Desktop,
+   VS Code, Cursor, Windsurf and Codex wherever it finds them. If you are another app,
+   also add the "progressor" MCP server to your settings as this guide shows:
+   https://github.com/racstan/progressor-mcp/blob/main/docs/apps.md
+4. Tell me to restart this app, and to approve the "progressor" server if it asks.
+   After the restart, call get_status and tell me in plain words that Progressor
+   is ready, with the dashboard link.
 ```
 
 Your AI may ask your permission to run each command: say yes. If your AI can't run commands or change settings, follow [Setup for your app](apps.md) yourself instead; it takes a minute.
