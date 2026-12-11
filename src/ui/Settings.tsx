@@ -1,7 +1,7 @@
 // The Settings pages: one page per group (settings/groups.ts), each at #/settings/<group>, with a list of the
 // pages on the left on a wide window and each section with "Reset this section"; the About page holds Support,
 // "Reset all settings to defaults", where settings are kept, and the free notice.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FreeNotice } from "./FreeNotice.js";
 import { COMMERCIAL_URL, SPONSORS_URL, SUPPORT_URL } from "./feedback.js";
 import { Icon } from "./Icon.js";
@@ -90,6 +90,11 @@ export function Settings({ ctx, page, onPage }: { ctx: SettingsContext; page: st
       setResetting(false);
     }
   };
+  // The list of pages scrolls on its own: bring the open page into view when it changes.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    navRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [current.id, folded]);
   return (
     <div className="page wide settings-page">
       <h1 className="page-title">Settings · {current.title}</h1>
@@ -103,7 +108,7 @@ export function Settings({ ctx, page, onPage }: { ctx: SettingsContext; page: st
             <span className="fold-words">{folded ? "Sections" : "Hide"}</span>
           </button>
           {!folded && (
-            <nav className="settings-nav" id="settings-nav" aria-label="Settings sections">
+            <nav className="settings-nav" id="settings-nav" aria-label="Settings sections" ref={navRef}>
               {pages.map((g) => (
                 <button key={g.id} aria-current={current.id === g.id} onClick={() => onPage(g.id)}>{g.title}</button>
               ))}
