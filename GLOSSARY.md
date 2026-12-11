@@ -150,6 +150,12 @@ _Avoid_: Mutex, semaphore (and not a Claim, which is on a Goal)
 
 ### On the dashboard
 
+**Board**:
+A Project's first page (`#/board`): its Goals in four columns, Planned, Under way, Needs you and Done, each card with its Tasks done out of all, the Task under way and what waits. Done shows the latest few, with Show all.
+
+**Statistics** (a Project's; formerly its Dashboard):
+A Project's numbers and its activity feed, which hides routine lines until *Show everything*. It keeps its old address, `#/dashboard`. The Statistics page for every Project is `#/statistics`.
+
 **Inbox** (formerly Needs you):
 The part of Home listing the Goals and Risks waiting for the Developer: a question, a manual test, an approval, a failed check.
 

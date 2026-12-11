@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIRST_LOOK, type FeedGoal, buildFeed, digestLines, markNew } from "../src/feed.js";
+import { FIRST_LOOK, type FeedGoal, type FeedItem, buildFeed, digestLines, markNew, quietFeed, routine } from "../src/feed.js";
 
 const goal = (over: Partial<FeedGoal> = {}): FeedGoal => ({
   id: "login",
@@ -87,5 +87,19 @@ describe("markNew and digestLines", () => {
     expect(digestLines(markNew(feed, now), now, now + 1000)).toBe("Nothing new since you last looked.");
     expect(digestLines(markNew(feed, undefined), undefined, now)).toBe(FIRST_LOOK);
     expect(digestLines([], undefined, now)).toBe("Nothing has happened in this project yet.");
+  });
+});
+
+describe("the quiet feed", () => {
+  const item = (kind: FeedItem["kind"], by: FeedItem["by"] = "AI"): FeedItem => ({ key: `${kind}/${by}`, at: "2026-11-10T00:00:00Z", kind, by, text: kind, goalId: "g", goalTitle: "G" });
+  const all = [item("goal"), item("step"), item("question"), item("answered", "Developer"), item("tried", "Developer"), item("handTest"), item("decision")];
+
+  it("counts trying something, adding a manual test and adding a decision as routine", () => {
+    expect(all.filter(routine).map((i) => i.kind)).toEqual(["tried", "handTest", "decision"]);
+  });
+
+  it("hides routine lines unless Show everything is on, and says how many it hid", () => {
+    expect(quietFeed(all, false)).toEqual({ items: all.slice(0, 4), hidden: 3 });
+    expect(quietFeed(all, true)).toEqual({ items: all, hidden: 0 });
   });
 });

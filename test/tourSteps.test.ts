@@ -22,7 +22,7 @@ describe("the tour's tasks", () => {
     for (const s of rest) expect(s.targets.length).toBeGreaterThan(0);
   });
 
-  it("covers Home, a goal, Inbox, Message your AI, Release checklist, the Dashboard and Calendar, and Settings, in that order", () => {
+  it("covers Home, a goal, Inbox, Message your AI, Release checklist, the Board, Statistics and Calendar, and Settings, in that order", () => {
     expect(TOUR_STEPS.map((s) => s.title)).toEqual([
       "Welcome to Progressor",
       "Home and your projects",
@@ -30,11 +30,11 @@ describe("the tour's tasks", () => {
       "Inbox",
       "Message your AI",
       "Release checklist",
-      "Dashboard and Calendar",
+      "Board, Statistics and Calendar",
       "Settings, if you want them",
     ]);
     const words = TOUR_STEPS.map((s) => `${s.title} ${s.body}`).join(" ");
-    for (const w of ["Home", "goal", "Inbox", "Message your AI", "Dashboard", "Calendar", "Settings"]) expect(words).toContain(w);
+    for (const w of ["Home", "goal", "Inbox", "Message your AI", "Board", "Statistics", "Calendar", "Settings"]) expect(words).toContain(w);
     // the features added since: each is named where it lives
     for (const w of ["Active sessions", "pull request", "tokens", "Try them one by one", "Release checklist", "Risks", "waiting on someone else", "Since you last looked", "What goals cost"])
       expect(words).toContain(w);

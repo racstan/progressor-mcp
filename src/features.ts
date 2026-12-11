@@ -22,6 +22,7 @@ export interface Feature {
 }
 
 export const FEATURES = [
+  { id: "board", name: "Board", blurb: "Each project opens on a board of its goals: Planned, Under way, Needs you and Done.", tools: [], pages: ["board"] },
   { id: "history", name: "History", blurb: "Every change to the plan is kept, so you can look back and undo.", tools: ["plan_history"], pages: ["history"], off: { "history.enabled": false } },
   { id: "handoffs", name: "Handoffs", blurb: "Write-ups of the work done, for whoever picks it up next.", tools: ["handoff"], pages: ["handoffs"], off: { "handoffs.afterRelease": false } },
   { id: "milestones", name: "Milestones", blurb: "Where the project was meant to go beside where it went.", tools: ["save_milestone"], pages: ["milestones"] },
@@ -34,7 +35,7 @@ export const FEATURES = [
   { id: "pictures", name: "Pictures and reports", blurb: "Screenshots and written reports attached to Tasks and manual tests.", tools: ["attach_picture", "attach_report"], pages: [] },
   { id: "usage", name: "AI usage", blurb: "How much AI you use, by day, project and model, read from your AI app's logs on this computer.", tools: [], pages: ["usage"] },
   { id: "resources", name: "Shared things", blurb: "Locks so two chats don't use a one-at-a-time thing together.", tools: ["resource"], pages: [] },
-  { id: "statistics", name: "Statistics", blurb: "Numbers on what was finished, how long the work took and how good the estimates were: the Statistics page and each project's Dashboard.", tools: [], pages: ["statistics", "dashboard"] },
+  { id: "statistics", name: "Statistics", blurb: "Numbers on what was finished, how long the work took and how good the estimates were: the Statistics page for every project and each project's own.", tools: [], pages: ["statistics", "dashboard"] },
   { id: "checkup", name: "Health check", blurb: "Your AI checks the plan for problems once per chat and fixes what it safely can.", tools: [], pages: [], off: { "checkup.onStatus": false, "checkup.autoRepair": false } },
   { id: "alternatives", name: "Alternatives", blurb: "For a big choice your AI offers you a few ways to go, then goes ahead with its pick.", tools: [], pages: [], off: { "alternatives.offer": "off" } },
   { id: "autoTry", name: "Your AI tries Manual tests", blurb: "Manual tests nobody has tried for a few days are handed to your AI to try itself.", tools: [], pages: [], off: { "handTests.autoTry": false } },

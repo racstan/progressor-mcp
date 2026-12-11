@@ -26,6 +26,7 @@ const PATHS = {
   flag: "M5 21V4M5 4h11l-2 4 2 4H5",
   warning: "M12 4l9 16H3zM12 10v4.5M12 17.3v.4",
   refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
+  board: "M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v6h-4z",
   chart: "M4 20h16M7 16v-5M12 16V6M17 16v-8",
   history: "M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 3.5V8H8M12 7.5V12l3 2",
   star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",

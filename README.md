@@ -97,7 +97,7 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
 - **Handing the project to someone else, or to yourself next week?**<br>
   Your AI writes a **handoff**, a plain write-up of what was done and what's next, after each release or whenever you ask.
 - **Want a beautiful place to look up anything about your project?**<br>
-  Every task as a list or a map, a Dashboard of the numbers, a Calendar, search across all your projects, and four themes, from calm black and white to colourful.
+  Every project opens on a board of its goals; every task as a list or a map, Statistics with the numbers, a Calendar, search across all your projects, and four themes, from calm black and white to colourful.
 
 <p align="center">
   <a href="https://youtu.be/NwP0ZsM-MVI"><img src="https://img.shields.io/badge/video-watch_on_YouTube-111111?style=for-the-badge" alt="Watch the video"></a>
@@ -134,8 +134,8 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/dashboard.png" alt="The Dashboard page: tasks done, time worked, goals finished, detours, and a bar chart of tasks finished each day">
-      <h3>A Dashboard of the numbers</h3>
+      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/dashboard.png" alt="A project's Statistics page: tasks done, time worked, goals finished, detours, and a bar chart of tasks finished each day">
+      <h3>Statistics with the numbers</h3>
       How long tasks take against their estimates (and how the estimates are getting better), how often the work drifts, and what got done each day, for each project and for all of them on Home.
     </td>
     <td width="50%" valign="top">

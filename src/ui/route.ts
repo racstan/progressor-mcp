@@ -2,10 +2,11 @@
 // the address's ?project= part, so each page works on Home and in any project alike.
 
 import { settingsPageFor } from "./settings/groups.js";
-export type Page = "goal" | "context" | "talk" | "dashboard" | "wishlist" | "risks" | "milestones" | "readiness" | "backlog" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me" | "statistics" | "stuck" | "usage" | "glossary";
+export type Page = "goal" | "board" | "context" | "talk" | "dashboard" | "wishlist" | "risks" | "milestones" | "readiness" | "backlog" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me" | "statistics" | "stuck" | "usage" | "glossary";
 
 /** The hash of every page other than a goal's. */
 export const PAGE_HASH: Record<Exclude<Page, "goal">, string> = {
+  board: "#/board",
   context: "#/context",
   talk: "#/talk",
   dashboard: "#/dashboard",
@@ -30,9 +31,11 @@ export const PAGE_HASH: Record<Exclude<Page, "goal">, string> = {
 
 /** What each page is called, in the page's title and the sidebar. */
 export const PAGE_TITLE: Record<Exclude<Page, "goal">, string> = {
+  board: "Board",
   context: "Project context",
   talk: "Message your AI",
-  dashboard: "Dashboard",
+  // a project's numbers; its address stays #/dashboard so links from when it was called Dashboard still work
+  dashboard: "Statistics",
   wishlist: "Ideas",
   risks: "Risks",
   milestones: "Milestones",
@@ -60,7 +63,7 @@ export interface Route {
   goal?: string;
 }
 
-/** Addresses pages had before, and where they are now: Statistics became Dashboard in 1.3.0, and the Wishlist, Ready to launch?, Things to try and Rules for everything pages were renamed Ideas, Release checklist, Manual tests and Global rules. */
+/** Addresses pages had before, and where they are now: Statistics became Dashboard in 1.3.0 (and is Statistics again, still at #/dashboard), and the Wishlist, Ready to launch?, Things to try and Rules for everything pages were renamed Ideas, Release checklist, Manual tests and Global rules. */
 const MOVED: Record<string, string> = {
   "#/stats": PAGE_HASH.dashboard,
   "#/wishlist": PAGE_HASH.wishlist,
@@ -90,12 +93,12 @@ export function routeFromHash(hash: string): Route {
 
 /**
  * The page a fresh address opens: the one its hash names, and for a link to a project with no hash
- * (the `?project=` link the AI gives) the project's Dashboard, not a goal the page picks by itself.
+ * (the `?project=` link the AI gives) the project's Board, not a goal the page picks by itself.
  */
 export function initialRoute(hash: string, project: string | undefined): Route {
   const route = routeFromHash(hash);
   const named = hash !== "" && (route.page === "settings" || newHash(hash) !== undefined || /^#\/goal\//.test(hash) || Object.values(PAGE_HASH).includes(hash));
-  return project && !named && route.page === "goal" ? { page: "dashboard" } : route;
+  return project && !named && route.page === "goal" ? { page: "board" } : route;
 }
 
 /** Pages for every project at once (Settings, and the global rules and notes for everything): shown with or without a project picked. */

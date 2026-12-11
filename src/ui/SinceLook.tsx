@@ -1,9 +1,11 @@
 // "Since you last looked": at the top of the project's Dashboard page, a line saying what changed
 // since the Developer last looked, and below it the feed of what happened, newest first, by day.
-// The time of the last look is kept in this browser and updated when they leave the page.
+// The time of the last look is kept in this browser and updated when they leave the page. Routine
+// lines (trying something, adding a manual test or a decision) stay hidden until Show everything,
+// which this browser remembers.
 import { useEffect, useMemo, useState } from "react";
-import { digestLines, markNew } from "../feed.js";
-import { useFeed } from "./data.js";
+import { digestLines, markNew, quietFeed } from "../feed.js";
+import { useFeed, useStored } from "./data.js";
 import { dayGroups } from "./goalList.js";
 import { Loading } from "./Loading.js";
 import { exactDate } from "./words.js";
@@ -27,14 +29,23 @@ export function SinceLook({ projectId, version, onOpenGoal }: { projectId: strin
   const feed = useFeed(projectId, version);
   const items = useMemo(() => (feed ? markNew(feed, since) : []), [feed, since]);
   const [all, setAll] = useState(false);
+  const [everything, setEverything] = useStored<"on">("progressor.feed-everything", undefined);
   if (feed === undefined) return <Loading />;
   if (feed === null) return null;
-  const shown = all ? items : items.slice(0, SHOWN);
+  const quiet = quietFeed(items, everything === "on");
+  const lines = quiet.items;
+  const shown = all ? lines : lines.slice(0, SHOWN);
   const groups = dayGroups(shown, (i) => i.at, "newest");
   return (
     <section className="section since-look">
       <h2>Since you last looked</h2>
       <p className="stat-lead" role="status">{digestLines(items, since)}</p>
+      {items.length > 0 && (
+        <label className="feed-everything" title="Also show the routine lines: something tried, a manual test or a decision added">
+          <input type="checkbox" checked={everything === "on"} onChange={(e) => setEverything(e.target.checked ? "on" : undefined)} />
+          Show everything{quiet.hidden > 0 ? ` (${quiet.hidden} routine ${quiet.hidden === 1 ? "line" : "lines"} hidden)` : ""}
+        </label>
+      )}
       {items.length === 0 ? (
         <p className="quiet">Nothing has happened in this project yet.</p>
       ) : (
@@ -55,7 +66,8 @@ export function SinceLook({ projectId, version, onOpenGoal }: { projectId: strin
               </ul>
             </div>
           ))}
-          {!all && items.length > SHOWN && <button className="btn ghost" onClick={() => setAll(true)}>Show the other {items.length - SHOWN}</button>}
+          {lines.length === 0 && <p className="quiet">Only routine lines so far. Tick Show everything to see them.</p>}
+          {!all && lines.length > SHOWN && <button className="btn ghost" onClick={() => setAll(true)}>Show the other {lines.length - SHOWN}</button>}
         </div>
       )}
     </section>

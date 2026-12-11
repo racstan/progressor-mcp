@@ -15,7 +15,7 @@ export interface TourStep {
   show: TourShow;
 }
 
-export type TourShow = "home" | "goal" | "needs" | "talk" | "readiness" | "dashboard";
+export type TourShow = "home" | "goal" | "needs" | "talk" | "readiness" | "dashboard" | "board";
 
 export const TOUR_STEPS: TourStep[] = [
   {
@@ -57,16 +57,16 @@ export const TOUR_STEPS: TourStep[] = [
     show: "readiness",
   },
   {
-    title: "Dashboard and Calendar",
-    body: "Each project's Dashboard starts with Since you last looked, then the numbers: time spent, estimates, detours and What goals cost. Its Calendar shows what was done and what comes next.",
-    targets: ['[data-tour="dashboard"]', '[data-tour="project"]', ".sidebar"],
-    show: "dashboard",
+    title: "Board, Statistics and Calendar",
+    body: "Each project opens on its Board: its goals in Planned, Under way, Needs you and Done, with the task your AI is on highlighted. Its Statistics page starts with Since you last looked, then the numbers: time spent, estimates, detours and What goals cost. Its Calendar shows what was done and what comes next.",
+    targets: [".board", '[data-tour="board"]', '[data-tour="project"]', ".sidebar"],
+    show: "board",
   },
   {
     title: "Settings, if you want them",
     body: "Settings has the theme, phone notifications and how your AI works. Everything there is optional. You can take this walkthrough again from Help.",
     targets: ['[data-tour="settings"]'],
-    show: "dashboard",
+    show: "board",
   },
 ];
 

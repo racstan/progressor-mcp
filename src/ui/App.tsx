@@ -13,6 +13,7 @@ import { WhatsNew, changelog } from "./WhatsNew.js";
 import { ContextPage } from "./ContextPage.js";
 import { WishlistPage } from "./WishlistPage.js";
 import { StatsPage } from "./StatsPage.js";
+import { BoardPage } from "./BoardPage.js";
 import { HistoryPage } from "./HistoryPage.js";
 import { HandoffsPage } from "./HandoffsPage.js";
 import { CalendarPage } from "./CalendarPage.js";
@@ -333,6 +334,12 @@ export function App() {
   const [computer, setComputer] = useSettings(projectId);
   /** Whether a page may be shown: not when its feature is switched off in Settings (features.ts). */
   const shown = (name: string) => pageShown(computer?.settings.features, name);
+  // With the Board switched off, a project opens on its Statistics (or its goals, with those off too).
+  const boardOff = page === "board" && !!computer && !shown("board");
+  useEffect(() => {
+    if (boardOff) show({ page: shown("dashboard") ? "dashboard" : "goal" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boardOff]);
   const settingsContext: SettingsContext = {
     theme, setTheme, popUps, switchPopUps, setPopUps, finished, setFinished,
     editor, info, setEditorChoice, putOff, setPutOff,
@@ -591,6 +598,9 @@ export function App() {
     </div>
   ) : !roadmap ? (
     <Loading size="page" />
+  ) : page === "board" && projectId ? (
+    <BoardPage heading={heading} goals={goals} working={(g) => goalState(stateOf(g)).state === "working"} onOpenGoal={pickGoal}
+      options={{ finished: finished ?? "auto", seen: visited ? seen : seenOnFirstVisit(goals), hidden, putOff: putOffHere, sort: finishedSort }} />
   ) : page === "dashboard" && projectId ? (
     <StatsPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} checkup={featureOn(computer?.settings.features, "checkup")} />
   ) : page === "history" && projectId ? (
@@ -834,9 +844,14 @@ export function App() {
             <>
               <div className="side-group project-links" data-tour="project">
                 <h3 title={project?.root}>{project?.name ?? "This project"}</h3>
+                {shown("board") && (
+                  <button className="side-link" data-tour="board" aria-current={page === "board"} onClick={() => openPage("board")} title={`${project?.name ?? "This project"}'s goals by where they stand: Planned, Under way, Needs you and Done`}>
+                    <Icon name="board" /> Board
+                  </button>
+                )}
                 {shown("dashboard") && (
-                  <button className="side-link" data-tour="dashboard" aria-current={page === "dashboard"} onClick={() => openPage("dashboard")} title={`${project?.name ?? "This project"}: how long tasks take, how often work drifts, and what was finished each day`}>
-                    <Icon name="chart" /> Dashboard
+                  <button className="side-link" data-tour="dashboard" aria-current={page === "dashboard"} onClick={() => openPage("dashboard")} title={`${project?.name ?? "This project"}: what happened lately, how long tasks take, how often work drifts, and what was finished each day`}>
+                    <Icon name="chart" /> Statistics
                   </button>
                 )}
                 {shown("hotfix") && (

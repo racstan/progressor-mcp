@@ -84,9 +84,10 @@ export const BUTTONS: GlossaryEntry[] = [
 
 /** What each page is for. A Record over every page, so a new page does not compile without a line. */
 export const PAGE_TEXT: Record<Exclude<Page, "goal"> | "glossary", string> = {
+  board: "A project's first page: its goals in four columns, Planned, Under way, Needs you and Done. Each card shows the tasks done, the task under way and what waits; click one to open the goal.",
   context: "The Project context: what your AI knows about this project, and the Project rules it follows here. You can edit both; your AI reads your changes at its next check.",
   talk: "Write to your AI, answer its questions and see its replies, without going back to the chat.",
-  dashboard: "One project at a glance: how far along it is, what is being worked on, charts and when it should finish.",
+  dashboard: "One project's Statistics: what happened lately, how long tasks took, how good the estimates were, and what was finished each day. Formerly the project's Dashboard.",
   wishlist: "The Ideas page: what you want from the project as a whole. Your AI turns ideas into goals. Formerly the Wishlist.",
   risks: "What could go wrong in this project, how likely and how bad, and what would reduce it.",
   milestones: "Where the project was meant to be by which date, beside where it really is.",
@@ -107,7 +108,7 @@ export const PAGE_TEXT: Record<Exclude<Page, "goal"> | "glossary", string> = {
 };
 
 const PAGE_ICON: Partial<Record<keyof typeof PAGE_TEXT, IconName>> = {
-  context: "note", talk: "send", dashboard: "chart", wishlist: "star", risks: "warning", milestones: "flag", readiness: "check", backlog: "check", hotfix: "flag", history: "history",
+  board: "board", context: "note", talk: "send", dashboard: "chart", wishlist: "star", risks: "warning", milestones: "flag", readiness: "check", backlog: "check", hotfix: "flag", history: "history",
   handoffs: "note", calendar: "calendar", settings: "settings", rules: "list", computer: "computer", me: "person", statistics: "chart", stuck: "warning", usage: "chart", glossary: "help",
 };
 

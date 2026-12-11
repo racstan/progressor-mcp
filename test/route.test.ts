@@ -47,11 +47,11 @@ describe("the breadcrumb trail", () => {
   });
 });
 
-describe("the Dashboard page (once called Statistics)", () => {
-  it("lives at #/dashboard and is called Dashboard", () => {
+describe("a project's Statistics page (once called Dashboard, and Statistics before that)", () => {
+  it("is called Statistics and keeps its #/dashboard address, so old links still work", () => {
     expect(routeFromHash("#/dashboard")).toEqual({ page: "dashboard" });
-    expect(PAGE_TITLE.dashboard).toBe("Dashboard");
-    expect(breadcrumbs({ page: "dashboard", project: "Bindery" }).map((c) => c.label)).toEqual(["Home", "Bindery", "Dashboard"]);
+    expect(PAGE_TITLE.dashboard).toBe("Statistics");
+    expect(breadcrumbs({ page: "dashboard", project: "Bindery" }).map((c) => c.label)).toEqual(["Home", "Bindery", "Statistics"]);
   });
 
   it("still opens from the old #/stats address, which moves to the new one", () => {
@@ -62,10 +62,19 @@ describe("the Dashboard page (once called Statistics)", () => {
   });
 });
 
+describe("a project's Board", () => {
+  it("lives at #/board, belongs to one project and is called Board", () => {
+    expect(routeFromHash("#/board")).toEqual({ page: "board" });
+    expect(PAGE_TITLE.board).toBe("Board");
+    expect(everyProjectPage("board")).toBe(false);
+    expect(pageHeading("board", "Bindery")).toBe("Bindery Board");
+  });
+});
+
 describe("a page's heading", () => {
   it("names the project on every page that belongs to one", () => {
     const p = "Bindery";
-    expect(pageHeading("dashboard", p)).toBe("Bindery Dashboard");
+    expect(pageHeading("dashboard", p)).toBe("Bindery Statistics");
     expect(pageHeading("wishlist", p)).toBe("Bindery Ideas");
     expect(pageHeading("hotfix", p)).toBe("Bindery Hotfixes");
     expect(pageHeading("risks", p)).toBe("Bindery Risks");
@@ -82,14 +91,14 @@ describe("a page's heading", () => {
   });
 
   it("is the page's plain name when there is no project", () => {
-    expect(pageHeading("dashboard")).toBe("Dashboard");
+    expect(pageHeading("dashboard")).toBe("Statistics");
     expect(pageHeading("talk")).toBe("Message your AI");
   });
 });
 
 describe("the browser tab's title", () => {
   it("leads with the page named after its project", () => {
-    expect(tabTitle({ page: "dashboard", project: "Bindery" })).toBe("Bindery Dashboard · Progressor");
+    expect(tabTitle({ page: "board", project: "Bindery" })).toBe("Bindery Board · Progressor");
     expect(tabTitle({ page: "goal", project: "Bindery", goal: "Ship it" })).toBe("Ship it · Bindery · Progressor");
     expect(tabTitle({ page: "settings", project: "Bindery" })).toBe("Settings · Progressor");
     expect(tabTitle({ page: "goal", home: "Home" })).toBe("Home · Progressor");
@@ -136,15 +145,16 @@ describe("the Statistics page for every project", () => {
 });
 
 describe("the page a link opens", () => {
-  it("is the project's Dashboard for a link to a project with no hash, not a goal picked by itself", () => {
-    expect(initialRoute("", "progressor-8a0c1b")).toEqual({ page: "dashboard" });
-    expect(initialRoute("#/nowhere", "progressor-8a0c1b")).toEqual({ page: "dashboard" });
+  it("is the project's Board for a link to a project with no hash, not a goal picked by itself", () => {
+    expect(initialRoute("", "progressor-8a0c1b")).toEqual({ page: "board" });
+    expect(initialRoute("#/nowhere", "progressor-8a0c1b")).toEqual({ page: "board" });
   });
 
   it("keeps the page or goal a hash names", () => {
     expect(initialRoute("#/goal/ship", "p")).toEqual({ page: "goal", goal: "ship" });
     expect(initialRoute("#/risks", "p")).toEqual({ page: "risks" });
     expect(initialRoute("#/stats", "p")).toEqual({ page: "dashboard" });
+    expect(initialRoute("#/dashboard", "p")).toEqual({ page: "dashboard" });
   });
 
   it("is Home's usual page when no project is named", () => {

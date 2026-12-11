@@ -70,6 +70,17 @@ export function buildFeed(goals: FeedGoal[], limit = 200): FeedItem[] {
   return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || a.key.localeCompare(b.key)).slice(0, limit);
 }
 
+/** Lines the feed hides until Show everything: trying something, adding a manual test or a decision. They come in piles and say little on their own. */
+const ROUTINE: ReadonlySet<FeedKind> = new Set<FeedKind>(["tried", "handTest", "decision"]);
+export const routine = (i: FeedItem): boolean => ROUTINE.has(i.kind);
+
+/** The feed without its routine lines, unless `everything`, and how many it hid. */
+export function quietFeed(items: FeedItem[], everything: boolean): { items: FeedItem[]; hidden: number } {
+  if (everything) return { items, hidden: 0 };
+  const kept = items.filter((i) => !routine(i));
+  return { items: kept, hidden: items.length - kept.length };
+}
+
 /** Marks what the AI did after `since` (ms) as new. Your own changes are never new to you; with no `since` (a first look) nothing is. */
 export function markNew(items: FeedItem[], since: number | undefined): FeedItem[] {
   return items.map((i) => ({ ...i, isNew: since !== undefined && i.by === "AI" && Date.parse(i.at) > since }));
