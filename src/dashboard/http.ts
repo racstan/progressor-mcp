@@ -43,7 +43,7 @@ import { readSettings, settingsFileFor, writeSettings } from "../settings.js";
 import { summarizeUntried } from "../untried.js";
 import { globalFileFor, readGlobal } from "../globalRules.js";
 import type { GoalLookup } from "../dependencies.js";
-import { POLL_MS, type ProjectWatch, watchLive, watchProject } from "./watch.js";
+import { POLL_MS, type ProjectWatch, opensProject, watchLive, watchProject } from "./watch.js";
 import { defaultPlansDir } from "../sync/connect.js";
 import { defaultLinksFile } from "../sync/identity.js";
 import { syncView } from "./routes/sync.js";
@@ -1367,8 +1367,8 @@ class Hub {
       if (fromNetwork || req.headers.origin !== undefined) return json(res, 403, { error: "Only Claude Code on this computer sends hooks." });
       return void this.hook(req, res, hooked[1]!);
     }
-    const opened = /^\/api\/projects\/([^/]+)\//.exec(path);
-    if (opened && req.method === "GET" && !isCrossSite(req)) this.viewed(decodeURIComponent(opened[1]!));
+    const opened = req.method === "GET" && !isCrossSite(req) ? opensProject(path) : undefined;
+    if (opened) this.viewed(opened);
     if (runFeatureRoute(featureRoutes, req, res, url, this.hubContext())) return;
     const stop = /^\/api\/servers\/(\d+)\/stop$/.exec(path);
     if (req.method === "POST" && stop) return this.stopServer(req, res, Number(stop[1]));

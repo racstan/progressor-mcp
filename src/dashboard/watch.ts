@@ -299,6 +299,21 @@ export function watchProject(root: string, onChange: (files: string[]) => void, 
   };
 }
 
+/**
+ * The project a dashboard request shows is open, or undefined. Only the project page's own requests count
+ * (its plan, its AI chats, its goals): Home and other pages ask every project for summaries such as its
+ * launch readiness, and counting those would watch every folder live and keep them all locked on Windows.
+ */
+export function opensProject(path: string): string | undefined {
+  const m = /^\/api\/projects\/([^/]+)\/(roadmap|sessions|goals)(?:\/|$)/.exec(path);
+  if (!m) return undefined;
+  try {
+    return decodeURIComponent(m[1]!);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether a project is in use, so worth watching live: an AI chat runs in it, or its page on the dashboard asked for something lately. */
 export function watchLive(root: string, at: { records: readonly ServerRecord[]; viewedAt: number | undefined; now: number }): boolean {
   if (at.viewedAt !== undefined && at.now - at.viewedAt < VIEW_MS) return true;

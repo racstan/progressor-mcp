@@ -4,7 +4,7 @@
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { VIEW_MS, pollProgress, watchLive, watchProgress, watchProject } from "../src/dashboard/watch.js";
+import { VIEW_MS, opensProject, pollProgress, watchLive, watchProgress, watchProject } from "../src/dashboard/watch.js";
 import { type Dashboard, startDashboard } from "../src/dashboard/http.js";
 import { addWorkspace, listProjects, projectEntry, registerProject, removeProject } from "../src/dashboard/registry.js";
 import { allProjects } from "../src/dashboard/workspace.js";
@@ -294,6 +294,19 @@ describe("which projects are in use", () => {
 });
 
 
+describe("which requests mean a project's page is open", () => {
+  it("is the project page's own: its plan, its chats and its goals, not summaries other pages ask every project for", () => {
+    expect(opensProject("/api/projects/p-1/roadmap")).toBe("p-1");
+    expect(opensProject("/api/projects/p-1/sessions")).toBe("p-1");
+    expect(opensProject("/api/projects/p-1/goals/login")).toBe("p-1");
+    expect(opensProject("/api/projects/p%2D1/goals/login/ci")).toBe("p-1");
+    expect(opensProject("/api/projects/p-1/readiness")).toBeUndefined();
+    expect(opensProject("/api/projects/p-1/stats")).toBeUndefined();
+    expect(opensProject("/api/projects")).toBeUndefined();
+    expect(opensProject("/api/info")).toBeUndefined();
+  });
+});
+
 describe("the dashboard and a listed project's folder", () => {
   let d: Dashboard | undefined;
   afterEach(async () => {
@@ -330,6 +343,15 @@ describe("the dashboard and a listed project's folder", () => {
     expect(removed.status).toBe(200);
     await wait(200);
     expect(canRename(parent, root)).toBe(true);
+  });
+
+  it.runIf(onWindows)("leaves a project free while Home only asks for its launch summary", async () => {
+    const { parent, root, id, url } = await served();
+    await wait(200);
+    const readiness = await fetch(new URL(`/api/projects/${id}/readiness`, url));
+    expect(readiness.status).toBe(200);
+    await wait(200);
+    expect(canRename(parent, root)).toBe(true); // Home asks every project this: not a sign its page is open
   });
 
   it("drops a project whose folder was renamed away, without stopping", async () => {

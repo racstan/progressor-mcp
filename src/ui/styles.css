@@ -89,6 +89,8 @@ code { font: .92em ui-monospace, "Cascadia Code", Consolas, monospace; backgroun
 [data-theme="vibrant"] .sync-badge.problem { border-color: #b45309; color: #b45309; }
 .sync-projects { list-style: none; margin: 0 0 var(--s3); padding: 0 0 0 var(--s4); }
 @media (max-width: 640px) { .sync-badge { max-width: 110px; overflow: hidden; text-overflow: ellipsis; } }
+/* On a phone the top bar has no room for it: shown only when sync needs a look (a problem or new clashes); Settings › Sync has the rest. */
+@media (max-width: 480px) { .sync-badge.ok, .sync-badge.busy { display: none; } .sync-badge { max-width: 76px; } .sync-badge.problem ~ .coffee-wrap, .sync-badge.clash ~ .coffee-wrap { display: none; } }
 .coffee-btn { border: 2px solid var(--ink); border-radius: 999px; color: var(--ink); background: var(--panel); }
 .coffee-btn:hover, .coffee-btn:focus-visible, .coffee-btn.on { background: var(--ink); color: var(--bg); }
 [data-theme="vibrant"] .coffee-btn { border-color: var(--accent); color: var(--accent); }
