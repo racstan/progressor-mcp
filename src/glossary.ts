@@ -180,7 +180,7 @@ export const TOOL_TEXT: Record<string, string> = {
 
 /** The slash commands your AI app lists (typed as /progressor:<name> in Claude Code). */
 export const SLASH_TEXT: Record<string, string> = {
-  status: "Asks your AI where the work stands: goals, current steps, any side trip and what comes next.",
+  status: "Asks your AI where the work stands: goals, current steps, any side trip, what comes next, what waits for you, and the link to this project's dashboard.",
   plan: "Asks your AI to turn a piece of work into a goal with steps, agreed with you before anything is added.",
   review: "Asks your AI to go through a goal's steps against its outcome and add steps for anything missing.",
   setup: "Asks your AI to set this folder up for Progressor: hooks, notes in CLAUDE.md and AGENTS.md, and a roadmap.",

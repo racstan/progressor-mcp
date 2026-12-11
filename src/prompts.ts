@@ -33,12 +33,15 @@ export function setupPrompt(root: string, launch: Launch): string {
 }
 
 /** Where things stand, for the Agent to sum up in a few lines. */
-export function statusPrompt(statusText: string): string {
+export function statusPrompt(statusText: string, facts: string[] = []): string {
   return [
     "Summarise where we are with Progressor in a few lines: the Goal and its Outcome, the current Task, any open Detour, and what comes next.",
     "If no Goal is claimed, list the Goals with their status and ask me which one to work on. Do not start any work yet.",
+    "Then say in a line or two what waits for me (things to try, questions, messages), the milestone if there is one, and any update or sync notice.",
+    "End with the dashboard link, as a link I can click, and the project folder.",
     "",
     statusText,
+    ...(facts.length > 0 ? ["", ...facts] : []),
   ].join("\n");
 }
 

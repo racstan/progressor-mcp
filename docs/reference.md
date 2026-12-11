@@ -33,7 +33,7 @@ Progressor offers these as MCP prompts. Claude Code lists them in the `/` menu a
 
 | Command | What it does |
 | --- | --- |
-| `status` | A short summary of where things stand; with no Goal claimed, the Goals to pick from. |
+| `status` | A short summary of where things stand (with no Goal claimed, the Goals to pick from), then what waits for the Developer (things to try, questions, messages), the milestone, any update or sync notice, and last the dashboard link and project folder. |
 | `next` | Picks up where the plan left off: finishes an open Detour, carries on with the Task in progress or starts the next one, claiming a Goal first if needed; completes the Goal when every Task is done. |
 | `plan [goal]` | The AI proposes a title, short ID, Outcome and Tasks for the Goal described, and waits for an OK before adding it. |
 | `review [goal ID]` | The AI checks a Goal's finished Tasks against the code and its Outcome, says what is missing, and completes the Goal if nothing is. Without an ID, the claimed Goal. |

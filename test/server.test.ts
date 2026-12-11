@@ -386,6 +386,23 @@ describe("the dashboard command", () => {
   });
 });
 
+describe("the status command", () => {
+  it("passes on the dashboard link, the project folder and what waits for the Developer, and asks for them in the summary", async () => {
+    const project = new Project({ root: tempDir("progressor-"), session: { id: "s-st", pid: process.pid } });
+    const url = "http://localhost:4747/?project=shop-1a2b3c";
+    const server = createServer(project, { dashboard: { url, refresh: async () => {} } });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const c = new Client({ name: "test", version: "0" });
+    await Promise.all([server.connect(serverSide), c.connect(clientSide)]);
+    await c.callTool({ name: "add_goal", arguments: { title: "Login", tasks: [{ title: "Callback" }] } });
+    const t = (await c.getPrompt({ name: "status" })).messages.map((m) => (m.content as { text: string }).text).join("\n");
+    expect(t).toContain(`Dashboard: ${url}`);
+    expect(t).toContain(`Project folder: ${project.root}`);
+    expect(t).toMatch(/end with the dashboard link/i);
+    expect(t).toMatch(/waits for me/i);
+  });
+});
+
 describe("the folder the app has open", () => {
   const connect = async (withRoots: boolean) => {
     const project = new Project({ root: tempDir("progressor-"), session: { id: "s-r", pid: process.pid } });

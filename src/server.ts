@@ -609,7 +609,22 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   server.registerPrompt(
     "status",
     { title: "Progressor status", description: "Where the work stands: the Goals, their Outcomes, the current Tasks, any open Detour and what comes next." },
-    () => message(statusPrompt(project.transaction("status", status))),
+    () => {
+      const text = project.transaction("status", status);
+      // What get_status ends with and this text leaves out: where the dashboard is, and what waits for the Developer.
+      const others = chatsHere().filter((c) => c.session !== project.session.id);
+      const facts = [
+        untriedReminder(),
+        milestoneReminder(),
+        updateLine(),
+        syncLine(),
+        others.length > 0 ? `Other chats in this project: ${others.length}` : undefined,
+        `Project folder: ${project.root}`,
+        dashboard?.url ? `Dashboard: ${dashboard.url}` : undefined,
+        dashboard?.url && dashboard.notice ? `Dashboard note: ${dashboard.notice}` : undefined,
+      ].filter((l): l is string => !!l);
+      return message(statusPrompt(text, facts));
+    },
   );
 
   server.registerPrompt(
