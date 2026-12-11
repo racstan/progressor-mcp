@@ -23,6 +23,7 @@ export interface Feature {
 
 export const FEATURES = [
   { id: "board", name: "Board", blurb: "Each project opens on a board of its goals: Planned, Under way, Needs you and Done.", tools: [], pages: ["board"] },
+  { id: "restorePoints", name: "Restore points", blurb: "Each finished goal keeps the commit your code was at, so you or your AI can go back to it, and forward again, without losing anything.", tools: ["restore_code"], pages: [] },
   { id: "history", name: "History", blurb: "Every change to the plan is kept, so you can look back and undo.", tools: ["plan_history"], pages: ["history"], off: { "history.enabled": false } },
   { id: "handoffs", name: "Handoffs", blurb: "Write-ups of the work done, for whoever picks it up next.", tools: ["handoff"], pages: ["handoffs"], off: { "handoffs.afterRelease": false } },
   { id: "milestones", name: "Milestones", blurb: "Where the project was meant to go beside where it went.", tools: ["save_milestone"], pages: ["milestones"] },

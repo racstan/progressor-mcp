@@ -12,6 +12,7 @@ Words: the tools use the same words as the dashboard (Goal, Task, Detour, Projec
 | `get_item` | Looks up a goal, task, note or decision by its `progressor://` link (`refs`: several). |
 | `launch_readiness` | Keeps the Release checklist: what is left before a launch, for whom. |
 | `plan_history` | The plan's last changes, or going back to before one. |
+| `restore_code` | Takes the code back to a finished goal's restore point, or forward again; saves first. |
 
 ## Goals
 

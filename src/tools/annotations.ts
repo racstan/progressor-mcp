@@ -43,6 +43,7 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   update_tasks: remove,
   end_detour: remove,
   plan_history: remove,
+  restore_code: remove,
   save_decision: remove,
   save_note: remove,
   save_risk: remove,

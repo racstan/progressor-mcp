@@ -55,7 +55,7 @@ import { type Routine, dueRoutines, formatEvery, nextAfter, nextDue, parseEvery,
 import { formatDuration, parseDuration } from "./estimate.js";
 import { type Readiness, readiness } from "./readiness.js";
 import { COST_DIR, COST_FILE, type CostBook, type CostFallback, chatHasNews, collectChat, pastActivity, pastDaily, pruneBook, readBook, writeBook } from "./cost.js";
-import { type Claim, type Goal, GOAL_BUNDLES, GOAL_FOR_LAUNCH, GOAL_FROM_ROUTINE, GOAL_RELEASE, GOAL_WAITS_ON, GOALS, IDEAS, type Idea, ROADMAP_REF, STANDING_INSTRUCTIONS, Roadmap, type StandingInstruction, helperLimit, ruleLimit } from "./roadmap.js";
+import { type Claim, type Goal, GOAL_BUNDLES, GOAL_FOR_LAUNCH, GOAL_FROM_ROUTINE, GOAL_RESTORE_POINT, GOAL_RELEASE, GOAL_WAITS_ON, GOALS, IDEAS, type Idea, ROADMAP_REF, STANDING_INSTRUCTIONS, Roadmap, type StandingInstruction, helperLimit, ruleLimit } from "./roadmap.js";
 import { type Actor, type DateScope, stampDates } from "./dates.js";
 import { type Schedule, computeSchedule, helperCount } from "./schedule.js";
 import { type Calibration, calibration } from "./stats.js";
@@ -1657,7 +1657,7 @@ export class Project {
    * Detour is open. While the Developer has manual tests left to mark, it is released as "testing"
    * instead, and markHandTest finishes it when the last one is marked.
    */
-  completeGoal(goalId?: string, options: { unmarkedHandTests?: boolean } = {}): Goal {
+  completeGoal(goalId?: string, options: { unmarkedHandTests?: boolean; restorePoint?: string } = {}): Goal {
     const { goal, plan } = this.requireClaim(goalId);
     const open = plan.tasks.filter((t) => !FINISHED.includes(t.status));
     if (open.length > 0)
@@ -1671,6 +1671,7 @@ export class Project {
     roadmap.setClaim(goal.id, undefined);
     roadmap.setGoalStatus(goal.id, untested ? "started" : "done");
     roadmap.setWaitingOnTests(goal.id, untested);
+    if (options.restorePoint) roadmap.setGoalDetail(goal.id, GOAL_RESTORE_POINT, options.restorePoint);
     this.markGoal(roadmap, goal.id);
     this.saveRoadmap(roadmap);
     return roadmap.goal(goal.id)!;

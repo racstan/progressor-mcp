@@ -1924,3 +1924,14 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
   .board-col { flex: 0 0 86%; scroll-snap-align: start; }
 }
 @media (prefers-reduced-motion: reduce) { .board-card, .board-card.working, .board-pulse { animation: none; } }
+
+/* A finished goal's restore point (RestorePoint.tsx): white, told apart by its border, not a fill. */
+.restore-point { margin-top: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--panel); font-size: var(--t-s); display: grid; gap: var(--s2); }
+.restore-point p { margin: 0; }
+.restore-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); justify-content: space-between; }
+.restore-point .confirm, .restore-done { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding-top: var(--s2); border-top: 1px dashed var(--line); animation: rise .18s ease-out backwards; }
+.restore-point .confirm > span, .restore-done > span { flex: 1; min-width: 220px; }
+.restore-point .confirm > span { font-weight: 600; }
+.restore-saved ul { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s1); }
+.restore-saved li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.restore-saved summary { cursor: pointer; }

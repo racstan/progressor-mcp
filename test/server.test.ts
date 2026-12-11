@@ -62,6 +62,7 @@ describe("the MCP server", () => {
         "release_goal",
         "reply_to_developer",
         "resource",
+        "restore_code",
         "save_decision",
         "save_hand_test",
         "save_note",

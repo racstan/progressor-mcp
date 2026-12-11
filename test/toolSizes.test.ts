@@ -52,4 +52,4 @@ describe("Progressor's own tools", () => {
 });
 
 /** Set after the trim (lighter-tools), lowered after p-mcp-hygiene: raise it only for a new tool, not for longer wording. */
-const BUDGET = 9380;
+const BUDGET = 9510; // + restore_code (restore points)

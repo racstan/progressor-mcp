@@ -14,6 +14,7 @@ import { Icon } from "./Icon.js";
 import { Choice } from "./Menus.js";
 import { MetroMap } from "./MetroMap.js";
 import { Popover } from "./Popover.js";
+import { RestorePoint } from "./RestorePoint.js";
 import { RichText } from "./RichText.js";
 import { RoutineChip } from "./RoutineChip.js";
 import { StepKey } from "./StepKey.js";
@@ -152,6 +153,8 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
           </p>
         )}
       </header>
+
+      {(finished || goal.status === "testing") && <RestorePoint projectId={projectId} goal={goal} onChanged={onChanged} />}
 
       {detour && (
         <div className="callout" title={SIDE_TRIP_HINT.open}>

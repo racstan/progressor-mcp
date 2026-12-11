@@ -6,6 +6,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Project } from "../project.js";
 import { registerHistoryTools } from "./history.js";
+import { registerRestoreTools } from "./restore.js";
 import { registerHandoffTools } from "./handoff.js";
 import { registerStatusTools } from "./status.js";
 import { registerGoalsTools } from "./goals.js";
@@ -100,6 +101,7 @@ export function registerCoreTools(server: McpServer, ctx: ToolContext): void {
 /** Registers every feature's tools. A feature adds one line: `registerMyFeatureTools(server, ctx);`. */
 export function registerFeatureTools(server: McpServer, ctx: FeatureToolContext): void {
   registerHistoryTools(server, ctx);
+  registerRestoreTools(server, ctx);
   registerHandoffTools(server, ctx);
   registerSharingTools(server, ctx);
 }

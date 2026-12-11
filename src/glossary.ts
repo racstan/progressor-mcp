@@ -182,6 +182,7 @@ export const TOOL_TEXT: Record<string, string> = {
   save_standing_instruction: "Your AI saves a lasting Project rule, or a Global rule for all projects.",
   update_context: "Your AI updates the Project context it reads at the start of each chat.",
   plan_history: "Your AI looks back at earlier versions of the plan, and can undo a change.",
+  restore_code: "Your AI takes your code back to how it was when a goal was finished, or forward again, keeping what you have on a side branch first.",
   handoff: "Your AI writes up what was done and what is left for whoever picks the work up.",
 };
 

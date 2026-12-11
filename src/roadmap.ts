@@ -39,6 +39,8 @@ export const GOAL_BUNDLES = "bundles";
 export const GOAL_FROM_ROUTINE = "from routine";
 /** A goal needed for the launch (readiness.ts). */
 export const GOAL_FOR_LAUNCH = "for launch";
+/** The git commit the code was at when the goal was finished (restorePoints.ts). */
+export const GOAL_RESTORE_POINT = "restore point";
 /** Known Goal details, in this order, when one is written with setGoalDetail; unknown ones follow as they were. */
 /** A routine's details (routines.ts). */
 const ROUTINE_EVERY = "every";
@@ -46,7 +48,7 @@ const ROUTINE_NEXT = "next";
 const ROUTINE_STEP = "step";
 const ROUTINE_LAST = "last goal";
 const ROUTINE_PAUSED = "paused";
-const GOAL_DETAIL_ORDER = ["outcome", "estimate", HOTFIX, GOAL_FOR_LAUNCH, GOAL_WAITS_ON, GOAL_RELEASE, GOAL_BUNDLES, GOAL_FROM_ROUTINE, WAITING_ON, "claimed by", "reason", "note", ORIGIN_KEY, ADDED, UPDATED];
+const GOAL_DETAIL_ORDER = ["outcome", "estimate", HOTFIX, GOAL_FOR_LAUNCH, GOAL_WAITS_ON, GOAL_RELEASE, GOAL_BUNDLES, GOAL_FROM_ROUTINE, GOAL_RESTORE_POINT, WAITING_ON, "claimed by", "reason", "note", ORIGIN_KEY, ADDED, UPDATED];
 
 export interface Claim {
   session: string;
@@ -84,6 +86,8 @@ export interface Goal {
   bundles?: string[];
   /** The routine that made it, by ID (routines.ts). */
   fromRoutine?: string;
+  /** The git commit the project's code was at when it was finished: a point to go back to (restorePoints.ts). */
+  restorePoint?: string;
   /** Set when the Goal was last added or changed from another project. */
   updatedFrom?: Origin;
   /** When it was added and last changed, and by whom; unknown in plans from before dates. */
@@ -282,6 +286,7 @@ export class Roadmap {
         ...(getDetail(b, GOAL_RELEASE) ? { release: getDetail(b, GOAL_RELEASE)! } : {}),
         ...(getDetails(b, GOAL_BUNDLES).length > 0 ? { bundles: getDetails(b, GOAL_BUNDLES) } : {}),
         ...(getDetail(b, GOAL_FROM_ROUTINE) ? { fromRoutine: getDetail(b, GOAL_FROM_ROUTINE)!.replace(/^\^/, "") } : {}),
+        ...(getDetail(b, GOAL_RESTORE_POINT) ? { restorePoint: getDetail(b, GOAL_RESTORE_POINT)! } : {}),
         ...(origin ? { updatedFrom: origin } : {}),
         ...withDates(b),
       };

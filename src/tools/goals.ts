@@ -9,6 +9,8 @@ import { HANDED_TO_NEXT } from "../project.js";
 import { type Goal } from "../roadmap.js";
 import { readinessText } from "../readiness.js";
 import { readSettings } from "../settings.js";
+import { featureOn } from "../features.js";
+import { headCommit, inGit } from "../restorePoints.js";
 import { everyWords, parseEvery } from "../routines.js";
 import { estimateText, readEstimate, newTasks, newTaskInput, filled, goalId, otherProject, heldGoal, outcome, waitsOnInput, flag } from "./inputs.js";
 import { goalLine, taskLine, elsewhere, formatItem } from "../statusText.js";
@@ -299,9 +301,18 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
         if (next && p !== project) throw new Error("A Goal on another project's plan cannot be claimed from here; leave out next.");
         for (const text of tests) p.addHandTest(text, id);
         const options = { unmarkedHandTests: unmarked_hand_tests_ok };
-        const ev = readSettings(settingsFile, p.root).evidence;
+        const settings = readSettings(settingsFile, p.root);
+        const ev = settings.evidence;
         const unsaved = ev.record && ev.warnUncommitted && p.goalUncommitted(id) === true;
-        const goal = p.completeGoal(id, options);
+        // The commit the code is at now: a restore point to go back to later (restorePoints.ts).
+        const restoreOn = featureOn(settings.features, "restorePoints");
+        const restorePoint = restoreOn ? headCommit(p.root) : undefined;
+        const goal = p.completeGoal(id, { ...options, restorePoint });
+        const noRestorePoint = !restoreOn || restorePoint
+          ? ""
+          : inGit(p.root)
+            ? " No restore point was kept: this project has no commits yet."
+            : " No restore point was kept: this project is not in git. Tell the Developer in plain words that they can click Start keeping history on the dashboard, so each finished goal can be gone back to.";
         // The next Goal is claimed after the completion; if that fails, the completion stands.
         const claimNext = (): string => {
           if (!next) return "";
@@ -316,7 +327,7 @@ Could not claim ${next}: ${(e as Error).message}`;
           }
         };
         const unsavedLine =
-          (unsaved ? ` Warning: some files this goal's Tasks touched still have changes not saved in git.` : "") + finishedGoalRisks(p, goal.id) + finishedGoalMilestone(p, goal.id) + finishedGoalUpkeep(p);
+          (unsaved ? ` Warning: some files this goal's Tasks touched still have changes not saved in git.` : "") + noRestorePoint + finishedGoalRisks(p, goal.id) + finishedGoalMilestone(p, goal.id) + finishedGoalUpkeep(p);
         if (goal.status === "testing") {
           const left = p.plan(goal.id).handTests.filter((h) => h.result === "pending").length;
           const said =
