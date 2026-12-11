@@ -100,7 +100,7 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
 <p align="center">
   <a href="https://youtu.be/NwP0ZsM-MVI"><img src="https://img.shields.io/badge/video-watch_on_YouTube-111111?style=for-the-badge" alt="Watch the video"></a>
   &nbsp;
-  <a href="#set-it-up"><img src="https://img.shields.io/badge/set_it_up-2_minutes-111111?style=for-the-badge" alt="Set it up"></a>
+  <a href="#paste-this"><img src="https://img.shields.io/badge/set_it_up-2_minutes-111111?style=for-the-badge" alt="Set it up"></a>
 </p>
 
 ## What you get

@@ -1,6 +1,6 @@
 # Setup for your app
 
-Progressor is an MCP server: a small program your AI app starts in the background to give your AI extra tools. Every app that supports MCP can run it. The quickest way is to paste the setup message from the [README](../README.md#set-it-up) into your AI's chat and let it follow this page for you. If you'd rather do it by hand, find your app below.
+Progressor is an MCP server: a small program your AI app starts in the background to give your AI extra tools. Every app that supports MCP can run it. The quickest way is to paste the setup message from the [README](../README.md#paste-this) into your AI's chat and let it follow this page for you. If you'd rather do it by hand, find your app below.
 
 Everywhere on this page you need [Node.js](https://nodejs.org) 22 or later, and Progressor installed once on your computer:
 
