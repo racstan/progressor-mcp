@@ -1,6 +1,6 @@
 # Keeping your plans the same on every computer
 
-If you work on the same projects from more than one computer (say a Windows desktop and a Linux laptop), Progressor can keep every project's plan in one **private GitHub repository** of yours, so each computer shows the same goals and steps.
+If you work on the same projects from more than one computer (say a Windows desktop and a Linux laptop), Progressor can keep every project's plan in one **private GitHub repository** of yours, so each computer shows the same goals and tasks.
 
 It is **off until you turn it on**, and nothing else changes when it is off.
 
@@ -34,7 +34,7 @@ If a project's address differs between your computers, link it by hand from its 
 
 | Syncs | Stays on this computer |
 | --- | --- |
-| Goals, steps, decisions, notes, hand tests, your rules for each project, its Important context and the wishlist | The plan's history (for going back), cost and token counts, the last check-up |
+| Goals, tasks, decisions, notes, manual tests, your Project rules, its Project context and the Ideas | The plan's history (for going back), cost and token counts, the last Health check |
 | Your rules for every project | Settings, including your phone-notification token |
 | | Messages with your AI and screenshots, **unless** you turn on *Sync messages and screenshots* in Settings › Sync |
 
@@ -44,7 +44,7 @@ While Progressor or the background dashboard is running, it fetches other comput
 
 ## When two computers change the same thing
 
-Changes to different goals, or different steps of one goal, are both kept. If the same step was changed on both computers before they synced, the newer change is kept, and the other one is saved under Settings › Sync so nothing is lost.
+Changes to different goals, or different tasks of one goal, are both kept. If the same task was changed on both computers before they synced, the newer change is kept, and the other one is saved under Settings › Sync so nothing is lost.
 
 ## Choose which projects sync
 

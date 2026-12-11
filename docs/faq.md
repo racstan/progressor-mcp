@@ -28,19 +28,19 @@ The dashboard on your network (Settings › Other devices) sends nothing anywher
 
 ## Does it slow my AI down?
 
-Barely. Your AI makes a quick call to Progressor when it starts or finishes a step. In Claude Code, a one-line reminder of the current step is added to a message only when something changed since the last one.
+Barely. Your AI makes a quick call to Progressor when it starts or finishes a task. In Claude Code, a one-line reminder of the current task is added to a message only when something changed since the last one.
 
-## What's the difference between a goal and a step?
+## What's the difference between a goal and a task?
 
-A **goal** is something you want, such as *"Contact form"*, with a sentence saying what finished looks like. **Steps** are the pieces of work your AI does to get there, in order. See [Using Progressor](using.md).
+A **goal** is something you want, such as *"Contact form"*, with a sentence saying what finished looks like (its **Done when** line). **Tasks** are the pieces of work your AI does to get there, in order. See [Using Progressor](using.md).
 
-## What's a side trip?
+## What's a Detour?
 
-When your AI has to do something that isn't the current step, such as fixing a broken test first, it says so and gives a reason, instead of drifting off quietly. That's a side trip. See [Side trips](using.md#side-trips).
+When your AI has to do something that isn't the current task, such as fixing a broken test first, it says so and gives a reason, instead of drifting off quietly. That's a Detour. See [Detours](using.md#detours).
 
 ## Can I edit the plan myself?
 
-Ask your AI to change it: *"Add a step to send a copy to the customer."* The plan files are plain text, so you can read them, but leave the editing to your AI: it keeps them in the right shape, and the dashboard reads them.
+Ask your AI to change it: *"Add a task to send a copy to the customer."* The plan files are plain text, so you can read them, but leave the editing to your AI: it keeps them in the right shape, and the dashboard reads them.
 
 ## Is my plan private? Should I commit the `.progressor` folder?
 
@@ -64,7 +64,7 @@ When an AI's conversation gets long, the app summarises it, and the AI forgets d
 
 ## I closed the chat halfway. Is the work lost?
 
-No. The goal is paused, with every finished step still ticked. Open a chat in the same project and say *"carry on"*.
+No. The goal is paused, with every finished task still ticked. Open a chat in the same project and say *"carry on"*.
 
 ## Can I see all my projects at once?
 

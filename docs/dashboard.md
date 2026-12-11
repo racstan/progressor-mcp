@@ -2,35 +2,35 @@
 
 The dashboard is a page in your browser that shows what your AI is doing, live. Open **http://localhost:4747** while your AI's app is open: your AI gives you the exact link when it starts, or ask it *"Where's the dashboard?"*. Keep it beside your AI's window, or in a tab. It updates by itself; you never need to refresh.
 
-The dashboard shows the plan. The one thing you do on it yourself is mark the things your AI asks you to try by hand (see [Things to try by hand](#things-to-try-by-hand)); to change anything else in the plan, tell your AI.
+The dashboard shows the plan. The one thing you do on it yourself is mark the things your AI asks you to try by hand (see [Manual tests](#manual-tests)); to change anything else in the plan, tell your AI.
 
 ## Finding your way
 
-**The walkthrough.** The first time you open the dashboard in a browser, a short walkthrough opens with a welcome that says, in bold, that Progressor is free (there is no paid version or subscription, so anyone selling one is not us), then six steps point at the main parts of the page: Home and your projects, a goal and its steps, Needs you, Message your AI, the project's Dashboard and Calendar, and Settings. It shows them on a sample project, **Sample: Recipe box** (marked **Sample** in the top bar), so it looks the same for everyone and works before your first project; when it ends, the page goes back to exactly where you were, with your own projects. The sample lives only in the page: it's never saved, added to your projects, found by search, or seen by your AI. **Next** and **Back** move through it. **Skip the walkthrough**, the **×** in its corner or Escape close it for now, and it comes back once the next time you open the dashboard; finishing it, or closing it with **Don't show again** ticked, puts it away for good. It never stops you using the page; **Take the walkthrough again** in ❓ Help always brings it back, and so does **Take the walkthrough** in Settings › Look, where **Show the walkthrough when the page opens** makes it open each time until you finish it or turn that off. A browser that used an earlier Progressor doesn't get the walkthrough by itself, just What's new.
+**The walkthrough.** The first time you open the dashboard in a browser, a short walkthrough opens with a welcome that says, in bold, that Progressor is free (there is no paid version or subscription, so anyone selling one is not us), then six tasks point at the main parts of the page: Home and your projects, a goal and its tasks, Inbox, Message your AI, the project's Dashboard and Calendar, and Settings. It shows them on a sample project, **Sample: Recipe box** (marked **Sample** in the top bar), so it looks the same for everyone and works before your first project; when it ends, the page goes back to exactly where you were, with your own projects. The sample lives only in the page: it's never saved, added to your projects, found by search, or seen by your AI. **Next** and **Back** move through it. **Skip the walkthrough**, the **×** in its corner or Escape close it for now, and it comes back once the next time you open the dashboard; finishing it, or closing it with **Don't show again** ticked, puts it away for good. It never stops you using the page; **Take the walkthrough again** in ❓ Help always brings it back, and so does **Take the walkthrough** in Settings › Look, where **Show the walkthrough when the page opens** makes it open each time until you finish it or turn that off. A browser that used an earlier Progressor doesn't get the walkthrough by itself, just What's new.
 
 **Breadcrumbs** at the top of every page say where you are: *Home* on Home, *Home › Settings*, *Home › Bindery › Calendar*, or *Home › Bindery › Ship OAuth login* on a goal. Click **Home** to see every project, or the project's name to go back to its goals. On a phone the middle of the trail shortens, with *…*, instead of running off the screen.
 
-In a project, the sidebar has **Home** at the top, then the project's own pages under its name: **Dashboard** first, then Hotfixes, Message your AI, Project notes, Wishlist, Milestones, Risks, Ready to launch?, Calendar, History and Handoffs. **Settings** comes after them, then the project's goals. On Home, the sidebar has Home, Settings and your projects. Point at a project there (or move to it with the keyboard) and a small **×** appears: it removes the project from the dashboard, after you confirm. While it is being removed the sidebar says so, and if the dashboard is too busy to answer within 20 seconds it says that and offers **Try again**. Only the dashboard forgets it: its folder and its plan are not touched, and it comes back by itself if your AI uses Progressor in that project again.
+In a project, the sidebar has **Home** at the top, then the project's own pages under its name: **Dashboard** first, then Hotfixes, Message your AI, Project context, Ideas, Milestones, Risks, Release checklist, Calendar, History and Handoffs. **Settings** comes after them, then the project's goals. On Home, the sidebar has Home, Settings and your projects. Point at a project there (or move to it with the keyboard) and a small **×** appears: it removes the project from the dashboard, after you confirm. While it is being removed the sidebar says so, and if the dashboard is too busy to answer within 20 seconds it says that and offers **Try again**. Only the dashboard forgets it: its folder and its plan are not touched, and it comes back by itself if your AI uses Progressor in that project again.
 
-Each project page's heading and browser tab say which project it is about, such as *Bindery Dashboard*, *Bindery project notes* or *Message your AI about Bindery*, so you always know which project you're looking at. Settings is for every project, so it is just *Settings*.
+Each project page's heading and browser tab say which project it is about, such as *Bindery Dashboard*, *Bindery project context* or *Message your AI about Bindery*, so you always know which project you're looking at. Settings is for every project, so it is just *Settings*.
 
 ## At the top of a goal
 
 A banner says, in one glance:
 
-- **What the AI is working on**: *Contact form: working on "Send the email"*. If a step is waiting on you, that comes first (see below).
-- **Finished when**: what done looks like for this goal.
-- **⏱ How long**: *Estimated 4 h 30 m · done in about 1 h (3 steps not estimated)*: what your AI expects the goal's open steps to take, and when, by the schedule, it should be done. It shows once your AI has estimated some steps.
+- **What the AI is working on**: *Contact form: working on "Send the email"*. If a task is waiting on you, that comes first (see below).
+- **Done when**: what done looks like for this goal.
+- **⏱ How long**: *Estimated 4 h 30 m · done in about 1 h (3 tasks not estimated)*: what your AI expects the goal's open tasks to take, and when, by the schedule, it should be done. It shows once your AI has estimated some tasks.
 - **The status line**, with a coloured dot:
-  - 🟡 **Waiting on you**: a step needs you, for example to try something out by hand. It comes before every other status. See *Waiting on you* below.
-  - 🟢 **AI working** · step 3 of 7 · last update 2 min ago: your AI is on it.
-  - 🟢 **Helpers working** · 3 of 5 steps with helpers · last update 19 min ago: your AI handed steps to helper agents, which can take most of an hour. It stays this way, however long the plan stays unchanged, until each step comes back.
-  - 🟠 **AI waiting**: your AI's chat is open, but nothing has changed for 15 minutes and no step is with a helper. It's most likely waiting for you: check the chat.
+  - 🟡 **Waiting on you**: a task needs you, for example to try something out by hand. It comes before every other status. See *Waiting on you* below.
+  - 🟢 **AI working** · task 3 of 7 · last update 2 min ago: your AI is on it.
+  - 🟢 **Subagents working** · 3 of 5 tasks with subagents · last update 19 min ago: your AI handed tasks to subagents, which can take most of an hour. It stays this way, however long the plan stays unchanged, until each task comes back.
+  - 🟠 **AI waiting**: your AI's chat is open, but nothing has changed for 15 minutes and no task is with a subagent. It's most likely waiting for you: check the chat.
   - 🟠 **AI stopped**: the chat that was working on this has closed. Open a chat and say *"carry on"*.
   - **Paused**: no AI is working on this goal right now.
   - **Not started**, **Finished** or **Cancelled**.
 
-When the AI is on a side trip, the banner turns orange and says what it's doing and why.
+When the AI is on a detour, the banner turns orange and says what it's doing and why.
 
 If the latest change to the goal came from an AI chat working in another project, the status line ends with *updated from* and that project's name. See *Updated from another project* below.
 
@@ -40,91 +40,91 @@ Next to the status, a few small labels may show:
 - **Release 1.4.0**: a release goal. Under the title, **Bundles** lists the finished goals that go into it; your AI writes the changelog entry and the new version from them.
 - **Comes back every week**: a goal that comes back by itself (see [Goals that come back](#goals-that-come-back)).
 
-On a finished step, a line such as *2 commits on main · 715 passed* shows the work that went into it, with each commit linked when your project is on GitHub, GitLab or Gitea. *Not saved in git yet* means some of its files still had changes nobody had committed when it was finished.
+On a finished task, a line such as *2 commits on main · 715 passed* shows the work that went into it, with each commit linked when your project is on GitHub, GitLab or Gitea. *Not saved in git yet* means some of its files still had changes nobody had committed when it was finished.
 
-When your project is on GitHub or Gitea, a finished step also shows the pull requests its work is in, such as **Pull request #12** (or *Pull request #12, merged*), each a link to the pull request, and how the automatic checks (the tests and builds your git host runs) went: **Checks passed**, **Checks failed** or **Checks running**. A step whose checks failed or are still running says so on its row too, without opening it. Under the goal's title, the goal shows all its pull requests and the checks of its most recently finished step. In Light, Dark and System, a failed badge is filled in and a running one has a dashed border and a gently pulsing dot; Vibrant colours them green and amber. An open goal whose latest checks failed shows in **Needs you** on Home as *Checks failed on its latest work*. GitHub is asked through the `gh` command, so it needs `gh` installed and logged in; Gitea uses the token in `GITEA_TOKEN`. The page shows what it last found at once and looks again every few minutes in the background; without a remote, `gh` or a network connection there are simply no badges.
+When your project is on GitHub or Gitea, a finished task also shows the pull requests its work is in, such as **Pull request #12** (or *Pull request #12, merged*), each a link to the pull request, and how the automatic checks (the tests and builds your git host runs) went: **Checks passed**, **Checks failed** or **Checks running**. A task whose checks failed or are still running says so on its row too, without opening it. Under the goal's title, the goal shows all its pull requests and the checks of its most recently finished task. In Light, Dark and System, a failed badge is filled in and a running one has a dashed border and a gently pulsing dot; Vibrant colours them green and amber. An open goal whose latest checks failed shows in **Inbox** on Home as *Checks failed on its latest work*. GitHub is asked through the `gh` command, so it needs `gh` installed and logged in; Gitea uses the token in `GITEA_TOKEN`. The page shows what it last found at once and looks again every few minutes in the background; without a remote, `gh` or a network connection there are simply no badges.
 
 **Copy for your AI** copies a description of the goal that you can paste into any AI chat, to ask about it or change it.
 
 ## The map
 
-Each step is a stop on a line, left to right. A filled stop with a tick is done; the pulsing one is being worked on now; empty ones are still to do. Long plans wrap onto several rows.
+Each task is a stop on a line, left to right. A filled stop with a tick is done; the pulsing one is being worked on now; empty ones are still to do. Long plans wrap onto several rows.
 
-Besides *to do*, *working on it*, *done* and *cancelled*, a step can be in one of four more states. Each has its own colour and mark, in the map, the list and the legend under the map (the ❓ Help panel lists them all):
+Besides *to do*, *working on it*, *done* and *cancelled*, a task can be in one of four more states. Each has its own colour and mark, in the map, the list and the legend under the map (the ❓ Help panel lists them all):
 
 | Looks like | Means |
 | --- | --- |
-| 🔵 A half-filled blue ring, **With a helper** | The AI handed this step to a helper, another AI that works on it on the side. Several steps can be with helpers at once. |
-| 🟡 A filled amber **!**, **Waiting on you** | The AI needs you for this step, for example to try something out by hand. |
-| 🟢 A teal ring with a tick, **Checked** | The AI looked over the helper's work and it holds up. It isn't merged or released yet. |
+| 🔵 A half-filled blue ring, **With a subagent** | The AI handed this task to a subagent, another AI that works on it on the side. Several tasks can be with subagents at once. |
+| 🟡 A filled amber **!**, **Waiting on you** | The AI needs you for this task, for example to try something out by hand. |
+| 🟢 A teal ring with a tick, **Checked** | The AI looked over the subagent's work and it holds up. It isn't merged or released yet. |
 | ✅ A filled tick with an outer ring, **Released** | Done and out: merged, shipped, installed or published. It counts as done in a goal's progress. |
 
 Click a stop and its details say in a sentence what its state means.
 
-**Click any stop** to see what the step does, and to copy it for your AI. Scroll to zoom, drag the background to move around, and use **⤢** to fit the whole map on screen.
+**Click any stop** to see what the task does, and to copy it for your AI. Scroll to zoom, drag the background to move around, and use **⤢** to fit the whole map on screen.
 
 Three buttons at the top switch how you see it:
 
 - **⇢ Across**: the map, left to right (the default).
 - **⇣ Down**: the map, top to bottom, for long plans.
-- **☰ List**: the steps as a plain list, with what each one does.
+- **☰ List**: the tasks as a plain list, with what each one does.
 
 ## Waiting on you
 
-When any step of a goal is waiting on you, the whole goal says so, so you can see at a glance that something needs you:
+When any task of a goal is waiting on you, the whole goal says so, so you can see at a glance that something needs you:
 
-- In the sidebar, the goal turns amber with a pulsing dot and says **Waiting on you** instead of *AI working*. Hover it to see how many steps are waiting.
-- At the top of the goal, the banner turns amber and lists the step or steps waiting on you. Click one to see its details.
-- On the map the step has an amber **!** and **WAITING ON YOU** above it; in the list its row is highlighted.
+- In the sidebar, the goal turns amber with a pulsing dot and says **Waiting on you** instead of *AI working*. Hover it to see how many tasks are waiting.
+- At the top of the goal, the banner turns amber and lists the task or tasks waiting on you. Click one to see its details.
+- On the map the task has an amber **!** and **WAITING ON YOU** above it; in the list its row is highlighted.
 - In **All projects**, the goal says **Waiting on you** and its project shows the same note and comes first in the list.
 
 A question from your AI makes the goal wait on you in the same way; answer it in the [talk box](#talk-with-your-ai).
 
 **Ways to go.** For a big choice your AI may offer 2 to 4 options as cards side by side, each with a picture and a line about it, and **Recommended** on its own pick. **Pick this** chooses one; **Show me other options** asks for new ones. You don't have to do anything: after the wait set in Settings it goes ahead with its pick and the card says *Your AI went ahead with …*. You can still pick another one, and it changes course.
 
-Once you've done what the step needed, tell your AI in the chat: it moves the step along, and the goal goes back to normal by itself.
+Once you've done what the task needed, tell your AI in the chat: it moves the task along, and the goal goes back to normal by itself.
 
 ## Talk with your AI
 
-Under the goal's banner there is a box to write to your AI: type what you want ("use the blue logo", "skip the export step for now") and press **Send**. Your message is kept with the goal's plan. Your AI reads it the next time it updates the plan, which while it works is every few minutes, and does what you asked. It can't read it any sooner: nothing on this page can interrupt or wake up an AI chat. If the chat is closed, your message waits for the next one. Under your message you see where it stands: *sent; your AI reads it at its next update*, *read by your AI*, then your AI's reply. Changed your mind before your AI read it? Press **Take back**. Once it has read or answered it, point at the message and press **Remove** to take it, and its answer, off the page; **Clear all finished messages** does that for every message your AI has read or answered and every question you answered. Your AI is not told, and a question still waiting for your answer can only be answered.
+Under the goal's banner there is a box to write to your AI: type what you want ("use the blue logo", "skip the export task for now") and press **Send**. Your message is kept with the goal's plan. Your AI reads it the next time it updates the plan, which while it works is every few minutes, and does what you asked. It can't read it any sooner: nothing on this page can interrupt or wake up an AI chat. If the chat is closed, your message waits for the next one. Under your message you see where it stands: *sent; your AI reads it at its next update*, *read by your AI*, then your AI's reply. Changed your mind before your AI read it? Press **Take back**. Once it has read or answered it, point at the message and press **Remove** to take it, and its answer, off the page; **Clear all finished messages** does that for every message your AI has read or answered and every question you answered. Your AI is not told, and a question still waiting for your answer can only be answered.
 
-When your AI needs you to choose something, it asks here instead of stopping in the chat. The question shows at the top of the box under **Your AI asks**, with a button for each answer, plus **Something else…** to answer in your own words. Click one and your AI gets your answer at its next update. Your AI keeps working on other steps meanwhile, and your answer is also kept in the goal's decisions. While a question waits, the goal says **Waiting on you**, like a step waiting on you.
+When your AI needs you to choose something, it asks here instead of stopping in the chat. The question shows at the top of the box under **Your AI asks**, with a button for each answer, plus **Something else…** to answer in your own words. Click one and your AI gets your answer at its next update. Your AI keeps working on other tasks meanwhile, and your answer is also kept in the goal's decisions. While a question waits, the goal says **Waiting on you**, like a task waiting on you.
 
 What you've said before stays below, newest first: your messages with your AI's replies, and the answers you gave.
 
-**Message your AI** in the sidebar is the same for the whole project. Its number counts your AI's replies you haven't read yet, and opening the page clears it. When you change the rules, the project notes or the wishlist, the dashboard tells your AI there too; those notices show as small grey lines, such as *You added wish w1 to the wishlist*, so your own messages stand out.
+**Message your AI** in the sidebar is the same for the whole project. Its number counts your AI's replies you haven't read yet, and opening the page clears it. When you change the rules, the project context or the ideas, the dashboard tells your AI there too; those notices show as small grey lines, such as *You added idea w1 to the ideas*, so your own messages stand out.
 
 Goals that need you are listed in the order your AI chooses: it puts the one you should check first at the top, in the sidebar and on Home.
 
 What you write here is **kept on this computer only**. It is saved in your project's `.progressor/talk/` folder, which Progressor keeps out of git, so it doesn't end up in your project's history or on GitHub. Your answers to your AI's questions are the exception: each one is also saved as a decision in the goal's plan, which goes into git if you share the plan ([how](faq.md#is-my-plan-private-should-i-commit-the-progressor-folder)).
 
-## Things to try by hand
+## Manual tests
 
-Some things only you can test: a permission prompt to allow, a screen to look at. Instead of burying them in its chat summary, your AI adds them to the goal, and they show in a **Things to try by hand** box under the goal's banner, with *2 to try · 1 works · 1 doesn't work* beside the title. The box is open while something is still to try, and folds away once you've marked everything. Each one says what to try, and the step it is about when your AI gave one.
+Some things only you can test: a permission prompt to allow, a screen to look at. Instead of burying them in its chat summary, your AI adds them to the goal, and they show in a **Manual tests** box under the goal's banner, with *2 to try · 1 works · 1 doesn't work* beside the title. The box is open while something is still to try, and folds away once you've marked everything. Each one says what to try, and the task it is about when your AI gave one.
 
 You cross each one off yourself, with its buttons:
 
 - **✓ Works**: it does what it should.
-- **✗ Doesn't work**: asks *What went wrong?*. Type a few words (your AI reads them) and press **Doesn't work, add a step**. The goal gets a new step to do, titled *Fix: …* with your words in its details, and the item says *Added a step for your AI*. If the goal was finished, it's open again.
+- **✗ Doesn't work**: asks *What went wrong?*. Type a few words (your AI reads them) and press **Doesn't work, add a task**. The goal gets a new task to do, titled *Fix: …* with your words in its details, and the item says *Added a task for your AI*. If the goal was finished, it's open again.
 - **Won't test**: you'd rather skip it.
 
-Press **Undo** on a marked item to take the mark back. If it had added a step that your AI hasn't started, that step is cancelled. Your AI sees your marks the next time it looks at the plan, with the new ones that failed first, and it can't finish the goal while something is still to try, unless you tell it to finish anyway.
+Press **Undo** on a marked item to take the mark back. If it had added a task that your AI hasn't started, that task is cancelled. Your AI sees your marks the next time it looks at the plan, with the new ones that failed first, and it can't finish the goal while something is still to try, unless you tell it to finish anyway.
 
-**Add a screenshot**, next to the buttons, adds a picture or short recording to a thing to try; in the *What went wrong?* box you can also just paste a screenshot. It shows under that thing to try, and your AI is told where it is.
+**Add a screenshot**, next to the buttons, adds a picture or short recording to a manual test; in the *What went wrong?* box you can also just paste a screenshot. It shows under that manual test, and your AI is told where it is.
 
 ### Try them one by one
 
-When things to try pile up, **Needs you** on Home says how many there are and how old the oldest is (*6 things to try across 5 goals · the oldest was added 16 days ago*). **Try them one by one**, there, in the sidebar's Needs you and on a goal, shows them one at a time, oldest first across goals: what to try, the goal and step it belongs to, and the same buttons, plus **Skip for now**, which moves it to the end. It says how far you are (*3 of 7*) and sums up what you marked at the end; **Esc** closes it. Your AI is also reminded about untried things once a day, so it can mention them when it next reports, without bringing them up in every reply.
+When manual tests pile up, **Inbox** on Home says how many there are and how old the oldest is (*6 manual tests across 5 goals · the oldest was added 16 days ago*). **Try them one by one**, there, in the sidebar's Inbox and on a goal, shows them one at a time, oldest first across goals: what to try, the goal and task it belongs to, and the same buttons, plus **Skip for now**, which moves it to the end. It says how far you are (*3 of 7*) and sums up what you marked at the end; **Esc** closes it. Your AI is also reminded about untried things once a day, so it can mention them when it next reports, without bringing them up in every reply.
 
-### Things to try (clearing a pile)
+### Manual tests (clearing a pile)
 
-In a project, the sidebar's **Things to try** lists every untried thing across its goals, the goal that has waited longest first, with how old each is. When there are many, the link turns bold and the page says so. Two buttons clear a pile, each asking first: **Won't test it / all** on a goal marks everything untried in that goal as won't test, and **Close old** does the same for everything untried for more than 30 days, in every goal. A goal that was only waiting on those finishes. Nothing here is required: your AI can try the things itself, and it is told when the pile has grown.
+In a project, the sidebar's **Manual tests** lists every untried thing across its goals, the goal that has waited longest first, with how old each is. When there are many, the link turns bold and the page says so. Two buttons clear a pile, each asking first: **Won't test it / all** on a goal marks everything untried in that goal as won't test, and **Close old** does the same for everything untried for more than 30 days, in every goal. A goal that was only waiting on those finishes. Nothing here is required: your AI can try the things itself, and it is told when the pile has grown.
 
-A goal whose steps are all done, left by a chat that ended, reads as built and waiting on your tests rather than paused. A link such as `http://localhost:4747/?project=<id>` opens that project's Dashboard page.
+A goal whose tasks are all done, left by a chat that ended, reads as built and waiting on your tests rather than paused. A link such as `http://localhost:4747/?project=<id>` opens that project's Dashboard page.
 
 ## Decisions and notes
 
-Under the map, or under the list, a goal shows what your AI decided and what it noticed while working. Your AI writes them as it goes. You can change them too: **Edit** rewords one, **Remove** deletes it after you confirm, and **Dealt with** (or **Open again**) settles a note. Your AI is told at its next step, and each change is in History, so it can be undone.
+Under the map, or under the list, a goal shows what your AI decided and what it noticed while working. Your AI writes them as it goes. You can change them too: **Edit** rewords one, **Remove** deletes it after you confirm, and **Dealt with** (or **Open again**) settles a note. Your AI is told at its next update, and each change is in History, so it can be undone.
 
 - **Decisions**: choices made along the way that are worth remembering, such as *"Use email links, not codes, for password resets."*
 - **Notes**: things spotted that need dealing with, such as a bug found nearby. A note found while working on a different goal says so: *"Found while working on Let people sign in."* When a note has been dealt with it's crossed out and folded into *notes dealt with*.
@@ -133,17 +133,17 @@ A goal with neither shows nothing there. Under the map you can fold the section 
 
 ## Updated from another project
 
-An AI chat working in one project can record work in another project's plan, for example when it released that other project. Everything it adds or changes there carries a pink **Updated from** tag with the project it came from, such as **Updated from kdeaichat**: on the goal (at the top, and in the sidebar's hover), on each step in the list and its details, and under decisions and notes. Hover the tag: *This was changed by an AI chat working in another project*, and when.
+An AI chat working in one project can record work in another project's plan, for example when it released that other project. Everything it adds or changes there carries a pink **Updated from** tag with the project it came from, such as **Updated from kdeaichat**: on the goal (at the top, and in the sidebar's hover), on each task in the list and its details, and under decisions and notes. Hover the tag: *This was changed by an AI chat working in another project*, and when.
 
 The AI working in this project is told about such changes the next time it looks at the plan. A goal that an AI chat in this project is working on can't be changed from outside, except for adding a note.
 
 ## The Show menu
 
-**Show ▾** at the top chooses what you see besides the plan's steps:
+**Show ▾** at the top chooses what you see besides the plan's tasks:
 
-- **Side trips** (on): times the AI stepped off the plan, as orange branches with how each ended.
-- **Cancelled steps** (off): steps the AI decided not to do, crossed out. Click one to see why.
-- **File names** (off): the files each step changes, with buttons to open them in your code editor.
+- **Detours** (on): times the AI stepped off the plan, as orange branches with how each ended.
+- **Cancelled tasks** (off): tasks the AI decided not to do, crossed out. Click one to see why.
+- **File names** (off): the files each task changes, with buttons to open them in your code editor.
 
 Your choices are remembered in your browser.
 
@@ -151,10 +151,10 @@ Your choices are remembered in your browser.
 
 Home is the page the dashboard opens on, across every project. On a wide window it has two columns:
 
-- On the left, **Needs you** (questions from your AI, steps to check, things to try, failed checks and serious risks, by project) and **Things to try**: every goal with something to try by hand, the longest waiting first, with **Try them one by one**.
-- On the right, **Working now** (what your AI is on, with its current step), **This week** (the steps finished on each of the last seven days, beside the week before, and the busiest projects) and **Coming up** (the next milestones across your projects, soonest first, with *Due in 6 days*, *Due today* or *3 days late*; click one to open that project's Milestones). Coming up is left out while no project has milestones.
+- On the left, **Inbox** (questions from your AI, tasks to check, manual tests, failed checks and serious risks, by project) and **Manual tests**: every goal with a manual test to do, the longest waiting first, with **Try them one by one**.
+- On the right, **Active sessions** (what your AI is on, with its current task), **This week** (the tasks finished on each of the last seven days, beside the week before, and the busiest projects) and **Coming up** (the next milestones across your projects, soonest first, with *Due in 6 days*, *Due today* or *3 days late*; click one to open that project's Milestones). Coming up is left out while no project has milestones.
 
-Below them come Waiting on others, a card for each project, and the Dashboard numbers for all of them. On a narrow window everything is in one column. Settings › Home page can hide any part except Needs you.
+Below them come Waiting on others, a card for each project, and the Dashboard numbers for all of them. On a narrow window everything is in one column. Settings › Home page can hide any part except Inbox.
 
 Home shows its frame at once and each part fills in as its answer comes. The dashboard works Home's answers out in the background as soon as it starts, so the first visit finds them ready, and again only for a project whose plan changed.
 
@@ -162,9 +162,9 @@ Home shows its frame at once and each part fills in as its answer comes. The das
 
 The sidebar lists **Your goals** for the project, in the order they'll be done, each with a progress bar and its status. Click one to see its map. Your AI can have several goals in progress at once, and each shows its own status.
 
-Above the list, once your AI has estimated some steps or you've set a helper limit, a **⏱ schedule** line says what's going on and how long it should take: *Now: 2 helpers busy, at most 2 at once · Next: Memory export, then Translations · Phase 8 done in about 1 h (3 steps not estimated) · all goals done in about 4 h*. It's a rough guide, worked out from the AI's estimates, the order of your goals and how many steps may run at once (your helper limit, or else as many as run now). Steps without an estimate are left out of the times and counted instead. A step's details show its estimate next to how long it took.
+Above the list, once your AI has estimated some tasks or you've set a subagent limit, a **⏱ schedule** line says what's going on and how long it should take: *Now: 2 subagents busy, at most 2 at once · Next: Memory export, then Translations · Phase 8 done in about 1 h (3 tasks not estimated) · all goals done in about 4 h*. It's a rough guide, worked out from the AI's estimates, the order of your goals and how many tasks may run at once (your subagent limit, or else as many as run now). Tasks without an estimate are left out of the times and counted instead. A task's details show its estimate next to how long it took.
 
-A step your AI handed to a helper can also show *Helper: Sonnet · branch feat/export · folder …*, and a step marked Checked can show *Checked: 715 passed, live send OK*: what your AI looked at before calling it checked. Both appear under the step's summary in the list and in its details.
+A task your AI handed to a subagent can also show *Subagent: Sonnet · branch feat/export · folder …*, and a task marked Checked can show *Checked: 715 passed, live send OK*: what your AI looked at before calling it checked. Both appear under the task's summary in the list and in its details.
 
 A goal that finishes turns green and gets a green dot until you've looked at it; then it moves to **Finished** at the bottom. Right-click a goal to hide it from the list (the plan keeps it), or to move a finished one along without opening it.
 
@@ -172,7 +172,7 @@ If you use Progressor in several projects, click the project name at the top of 
 
 ## Statistics for every project
 
-**Statistics**, in the sidebar under **For every project** (`#/statistics`), shows what a project's own Dashboard shows, added up across every project on the dashboard: steps done, time worked, goals finished, side trips, steps finished each day for two weeks, how the estimates held up (each project weighed by the steps it looked at), how the side trips ended, and the five longest steps (each with its project; a click opens that goal). Below is **Each project**, a table with a line per project: steps done, steps to go, time worked, steps finished in the last two weeks and side trips. A click on a column heading sorts by it (a second click flips the order; your choice is kept in this browser), and a project's name opens its own Dashboard. The numbers are worked out once per project and range and kept until its plan changes, so the page opens at once however many projects there are. The table also has **AI tokens** (what the hooks counted; hover for the money when prices are set) and **Last 12 weeks**, a small line of steps finished each week.
+**Statistics**, in the sidebar under **For every project** (`#/statistics`), shows what a project's own Dashboard shows, added up across every project on the dashboard: tasks done, time worked, goals finished, detours, tasks finished each day for two weeks, how the estimates held up (each project weighed by the tasks it looked at), how the detours ended, and the five longest tasks (each with its project; a click opens that goal). Below is **Each project**, a table with a line per project: tasks done, tasks to go, time worked, tasks finished in the last two weeks and detours. A click on a column heading sorts by it (a second click flips the order; your choice is kept in this browser), and a project's name opens its own Dashboard. The numbers are worked out once per project and range and kept until its plan changes, so the page opens at once however many projects there are. The table also has **AI tokens** (what the hooks counted; hover for the money when prices are set) and **Last 12 weeks**, a small line of tasks finished each week.
 
 Both Statistics pages share the richer numbers below (see "Time range, charts and pace").
 
@@ -180,15 +180,15 @@ Both Statistics pages share the richer numbers below (see "Time range, charts an
 
 Three pages in the sidebar under **For every project** (below Home and Settings) hold what your AI should remember in every project and anywhere it uses Progressor on this computer, even in a folder with no plan yet:
 
-- **Rules for everything**, such as *Never push to GitHub without asking me*. **+ Add a rule for everything**, **Edit**, **Remove** and **Must never be broken** work as on Project notes.
+- **Global rules**, such as *Never push to GitHub without asking me*. **+ Add a Global rule**, **Edit**, **Remove** and **Must never be broken** work as on Project context.
 - **About this computer**: facts about your setup, such as the operating system, the tools installed, where tests and CI run, and the hardware.
 - **About me** (*About me and how I work*): your preferences, such as how to explain things and what to ask you first.
 
-Your AI gets them when it connects to Progressor (every rule that must never be broken, up to ten others, then *and N more*), again with every status check, before a project's own rules, and puts them in each helper's brief. Your AI keeps them too: tell it a rule holds *"in all my projects"* and it saves it here; it changes the two About texts only when you ask it to. They are kept once for your user, in `global.json` beside the list of projects, not in any project's `.progressor/` folder.
+Your AI gets them when it connects to Progressor (every rule that must never be broken, up to ten others, then *and N more*), again with every status check, before a project's own rules, and puts them in each subagent's brief. Your AI keeps them too: tell it a rule holds *"in all my projects"* and it saves it here; it changes the two About texts only when you ask it to. They are kept once for your user, in `global.json` beside the list of projects, not in any project's `.progressor/` folder.
 
-## Important context
+## Project context
 
-**📌 Important context**, above Your goals, opens the project's one page of rules and background: the rules you've given your AI, then what the project is, key facts and choices that hold for the whole project. Your AI writes it and reads all of it at the start of every conversation. Rules you've said must never be broken come first, each marked with a **Must** label. The rule that holds your helper limit says so: *At most 2 helpers at once*. You can change it yourself: **+ Add a rule**, **Edit** and **Remove** on each rule, and **Edit** on About this project. Your AI is told about each change at its next step.
+**📌 Project context**, above Your goals, opens the project's one page of rules and background: the rules you've given your AI, then what the project is, key facts and choices that hold for the whole project. Your AI writes it and reads all of it at the start of every conversation. Rules you've said must never be broken come first, each marked with a **Must** label. The rule that holds your subagent limit says so: *At most 2 subagents at once*. You can change it yourself: **+ Add a rule**, **Edit** and **Remove** on each rule, and **Edit** on About this project. Your AI is told about each change at its next update.
 
 ## Pop-ups when a goal is finished
 
@@ -196,43 +196,43 @@ Turn on **Pop up when a goal is finished** in Settings and the dashboard shows a
 
 ## Highlights
 
-Wherever the dashboard shows your AI's words, such as things to try by hand, steps, notes and messages, it picks out what to look at: things to click or type in "quotes" (a chip, like a button), menu paths such as Settings › Notifications (underlined), file names such as start.ps1 (in a typewriter font) and code in `backticks`. It finds them by itself, so nothing changes in how your AI writes. In the Vibrant theme (the one the dashboard starts in) each kind has its own colour; Light, Dark and System keep to black and grey. Hover one to see what kind it is.
+Wherever the dashboard shows your AI's words, such as manual tests, tasks, notes and messages, it picks out what to look at: things to click or type in "quotes" (a chip, like a button), menu paths such as Settings › Notifications (underlined), file names such as start.ps1 (in a typewriter font) and code in `backticks`. It finds them by itself, so nothing changes in how your AI writes. In the Vibrant theme (the one the dashboard starts in) each kind has its own colour; Light, Dark and System keep to black and grey. Hover one to see what kind it is.
 
 ## Hotfixes
 
 **Hotfixes** in the sidebar lists this project's urgent bugs, open ones first, and adds a new one: a bug in your project to fix before anything else, such as one your own customers ran into. Paste the report as it was written, give it a short name if you like (the report's first line otherwise), and press **Add hotfix**. It goes to the top of your goals with a **Hotfix** tag, and its page shows the report. Your AI is told at once; see [Hotfixes](using.md#hotfixes).
 
-## Wishlist
+## Ideas
 
-**Wishlist** in the sidebar is for what you want from the project as a whole, in your own words: not goals or steps, just wishes, such as *People can use it on their phone*. Type one in the box at the top and press **Add wish**. Each wish has **Edit** and **Remove**, and a tick box for when you have what you wished for; ticked-off wishes move down to **You have these**, and unticking puts one back. Only you change the wishlist. Your AI reads it at every status check, is told about each change, and may suggest goals from it, but it never edits it.
+**Ideas** in the sidebar is for what you want from the project as a whole, in your own words: not goals or tasks, just ideas, such as *People can use it on their phone*. Type one in the box at the top and press **Add idea**. Each idea has **Edit** and **Remove**, and a tick box for when you have what you wished for; ticked-off ideas move down to **You have these**, and unticking puts one back. Only you change the ideas. Your AI reads it at every status check, is told about each change, and may suggest goals from it, but it never edits it.
 
-## Working now
+## Active sessions
 
-Under a project's links in the sidebar, **Working now** lists the AI chats working on that project at this moment: since when, the goals each holds (click one to open it) and the step it is on, which is gently highlighted. It also says how many helpers are at work, against the project's helper limit when it has one (*1 helper at work of at most 1*). Steps a helper works on together count as one helper. When more helpers work than the limit allows, the box gets a heavy border and your AI is reminded on every message until one comes back. A chat drops off the list about a minute after it closes. The box is hidden while nothing is working.
+Under a project's links in the sidebar, **Active sessions** lists the AI chats working on that project at this moment: since when, the goals each holds (click one to open it) and the task it is on, which is gently highlighted. It also says how many subagents are at work, against the project's subagent limit when it has one (*1 subagent at work of at most 1*). Tasks a subagent works on together count as one subagent. When more subagents work than the limit allows, the box gets a heavy border and your AI is reminded on every message until one comes back. A chat drops off the list about a minute after it closes. The box is hidden while nothing is working.
 
 ## Waiting on others
 
-Some steps wait on someone other than you: a team member, a lawyer, a payments provider. Your AI marks such a step as waiting on that person, with what they need to do, and keeps the people in `.progressor/people.md` (you never have to set them up). On a goal's steps, that step reads *Waiting on Priya: Sign and send back the contract*, and its mark is a dotted grey ring with three dots, unlike the filled mark of a step waiting on you.
+Some tasks wait on someone other than you: a team member, a lawyer, a payments provider. Your AI marks such a task as waiting on that person, with what they need to do, and keeps the people in `.progressor/people.md` (you never have to set them up). On a goal's tasks, that task reads *Waiting on Priya: Sign and send back the contract*, and its mark is a dotted grey ring with three dots, unlike the filled mark of a task waiting on you.
 
-A **Waiting on others** section lists these steps grouped by person, with the person's role, each step's goal (click it to open the goal) and what they need to do. It shows on Home, for every project, and on a project's **Dashboard** page, for that project, apart from Needs you. These steps do not make a goal show under Needs you, because nothing is waiting on you. The section is hidden when nobody holds anything.
+A **Waiting on others** section lists these tasks grouped by person, with the person's role, each task's goal (click it to open the goal) and what they need to do. It shows on Home, for every project, and on a project's **Dashboard** page, for that project, apart from Inbox. These tasks do not make a goal show under Inbox, because nothing is waiting on you. The section is hidden when nobody holds anything.
 
-**How long steps waited.** Your AI never has to record this: it comes from marking a step as waiting on you or waiting on someone (try naming *CI* when a step waits on a CI run). Each time the step stops waiting, or starts waiting on someone else, the stretch is kept on the step. Open a step to see them (*Waited on CI for 45 m*; a stretch still going reads *Waiting on CI for 45 m so far*). Under a goal's title, one grey line adds them up by who, for example *Waited: 3 h 50 m on CI (1 h 10 m today), 20 m on the Developer*, so "how long did we wait on CI today" is one look. The line is hidden when nothing has waited. This is only a record: a step's time spent is counted as before.
+**How long tasks waited.** Your AI never has to record this: it comes from marking a task as waiting on you or waiting on someone (try naming *CI* when a task waits on a CI run). Each time the task stops waiting, or starts waiting on someone else, the stretch is kept on the task. Open a task to see them (*Waited on CI for 45 m*; a stretch still going reads *Waiting on CI for 45 m so far*). Under a goal's title, one grey line adds them up by who, for example *Waited: 3 h 50 m on CI (1 h 10 m today), 20 m on the Developer*, so "how long did we wait on CI today" is one look. The line is hidden when nothing has waited. This is only a record: a task's time spent is counted as before.
 
 ## What goals cost
 
-Each goal's page shows how many tokens your AI used on it, such as *Used 2.4M tokens*, and each step shows its own share when you open it. Your AI's hooks count them by themselves as it works: they read the chat's own record of each reply and add it to the goal and step the chat was working on. The project's **Dashboard** page has a **What goals cost** section with the goals that used most, and what a finished step cost on average. To see money too, put your AI's prices in **Settings**, under **What goals cost** (dollars per million tokens it reads and writes); reading what it read before is cheaper, so it counts at a tenth. The counts stay on this computer, in `.progressor/cost/`, which git ignores. The hook that counts the end of each reply comes with `progressor-mcp init`; without it, a reply is counted at your next message.
+Each goal's page shows how many tokens your AI used on it, such as *Used 2.4M tokens*, and each task shows its own share when you open it. Your AI's hooks count them by themselves as it works: they read the chat's own record of each reply and add it to the goal and task the chat was working on. The project's **Dashboard** page has a **What goals cost** section with the goals that used most, and what a finished task cost on average. To see money too, put your AI's prices in **Settings**, under **What goals cost** (dollars per million tokens it reads and writes); reading what it read before is cheaper, so it counts at a tenth. The counts stay on this computer, in `.progressor/cost/`, which git ignores. The hook that counts the end of each reply comes with `progressor-mcp init`; without it, a reply is counted at your next message.
 
-## Ready to launch?
+## Release checklist
 
-**Ready to launch?** in the sidebar answers *can this project ship?* It starts with one line, such as *Not ready yet: 3 steps for the AI, 2 things for you, 1 serious risk*, or *Ready to launch: nothing is left* in a filled box. Under it, it says which goals it counts, then lists what is left by who it waits on: **For you** (things to try, questions and steps waiting on you), **For your AI** (steps still to build or finish), **Waiting on others** (grouped by person) and **Serious risks** that nothing is reducing. Click a goal's name to open it.
+**Release checklist** in the sidebar answers *can this project ship?* It starts with one line, such as *Not ready yet: 3 tasks for the AI, 2 things for you, 1 serious risk*, or *Ready to release: nothing is left* in a filled box. Under it, it says which goals it counts, then lists what is left by who it waits on: **For you** (manual tests, questions and tasks waiting on you), **For your AI** (tasks still to build or finish), **Waiting on others** (grouped by person) and **Serious risks** that nothing is reducing. Click a goal's name to open it.
 
 You never have to set it up. Your AI marks the goals a launch needs as it learns them. While none is marked, every open goal counts; once a release is planned, the release and the goals it ships count, with any goal marked for launch. Open hotfixes always count. Ask your AI *are we ready?* and it answers from the same summary.
 
 ## Milestones
 
-**Milestones** in the sidebar shows where the project was meant to go beside where it really went. A milestone is a bigger step above your goals, such as *First public release*: it has a reason, a target date and the goals under it. Your AI plans the milestones itself once the project's direction is clear and keeps them up to date; you only read the page.
+**Milestones** in the sidebar shows where the project was meant to go beside where it really went. A milestone is a bigger piece of work above your goals, such as *First public release*: it has a reason, a target date and the goals under it. Your AI plans the milestones itself once the project's direction is clear and keeps them up to date; you only read the page.
 
-Each milestone is a card with two columns. **Planned** is the milestone as first made: the day it was planned, its target date and its goals. **Actual** is what happened: the day it was reached (or when it is expected, from the estimates), its goals now with their states, goals *Added later*, goals taken out or *Cancelled*, and how many side trips were taken on the way. The card's top line says how far it drifted from the plan, such as *9 days late* or *Running 2 days early*; a late milestone has a heavier border. The milestone being worked towards now is ringed and gently pulses, and a milestone added after the first plan is marked *Added after the first plan*.
+Each milestone is a card with two columns. **Planned** is the milestone as first made: the day it was planned, its target date and its goals. **Actual** is what happened: the day it was reached (or when it is expected, from the estimates), its goals now with their states, goals *Added later*, goals taken out or *Cancelled*, and how many detours were taken on the way. The card's top line says how far it drifted from the plan, such as *9 days late* or *Running 2 days early*; a late milestone has a heavier border. The milestone being worked towards now is ringed and gently pulses, and a milestone added after the first plan is marked *Added after the first plan*.
 
 On the day a milestone is added it is still being planned, so your AI can change it freely. After that the first plan is kept: when your AI moves the target date or changes the goals, the change is recorded with the reason, and you can read them under **What changed and why**.
 
@@ -240,39 +240,39 @@ On the day a milestone is added it is still being planned, so your AI can change
 
 **Risks** in the sidebar lists what could go wrong in this project, such as *Plan files swept into commits*. Your AI adds risks as it notices them while it works and keeps each one up to date; you only read the page, you never have to fill it in. Each risk shows how likely it is (Unlikely, Possible or Likely) and how bad it would be (Minor, Serious or Severe), in words and as a small three-by-three grid with one square filled in: further right is likelier, higher up is worse. It also shows what would reduce it, who looks after it, and the goals that reduce it, each one a link to that goal with its state (such as *Finished*). Open risks come first, the worst at the top; risks your AI has reduced or closed are folded away under **Reduced and closed**.
 
-When a risk is serious (likely and severe enough to score 6 or more out of 9) and no goal that reduces it is still going (none linked, or every linked goal is finished or cancelled), it also shows in **Needs you**, on Home and in the sidebar, as *A serious risk has nothing reducing it*. Open it to see the Risks page; it leaves Needs you once your AI links a goal that is still open, or marks the risk reduced or closed.
+When a risk is serious (likely and severe enough to score 6 or more out of 9) and no goal that reduces it is still going (none linked, or every linked goal is finished or cancelled), it also shows in **Inbox**, on Home and in the sidebar, as *A serious risk has nothing reducing it*. Open it to see the Risks page; it leaves Inbox once your AI links a goal that is still open, or marks the risk reduced or closed.
 
 ## Dashboard
 
 **Dashboard** in the sidebar (called Statistics before 1.3.0; old links still open it) works out a few numbers from the project's plan:
 
-- **At the top:** steps done, the time worked on them, goals finished and side trips. **Time worked** counts only the time when work was going on: time inside the steps (overlapping steps, such as a helper's and your AI's, count once) that is near a reply from your AI or a change to the plan. A gap of more than 20 minutes with nothing going on, such as a night, a weekend or a step waiting on you, is left out. Your AI's reply times are read from its chats (in Claude Code); chats Claude has already deleted, usually after about 30 days, can't be read, so older work counts only from the plan's changes and may show less than it took.
-- **Each day:** a bar for each day of the time range picked below (a year at most for all time; Home keeps its last-two-weeks chart). The **Show** picker above it chooses what a bar stands for: **Steps finished**, **Goals finished**, **Time worked** (minutes of work going on, counted as in the calendar) or **Tokens used** (all kinds, from the token book). Your browser remembers the choice; it works on every project's Dashboard and on the all-projects Statistics page. Hover a bar for its day and number: one tooltip, and the bar keeps its size. Today's bar is striped. Tokens are kept by day from 1.6.0 on; earlier days are read back once from the chats still on this computer, so a day whose chat has been deleted shows none.
-- **Estimates:** how long recent steps took against what your AI estimated, such as *Steps have taken about 1.4× as long as estimated*, worked out from the last finished steps (20 unless changed in Settings); the schedule allows for the same figure. Below it, how many of all the finished steps were done within their estimate, such as *Of all 12 finished steps with an estimate, 8 were done within their estimate.*
-- **Side trips:** how often the work stepped off the plan, how those side trips ended, and how many steps were added after one or cancelled.
-- **Longest steps**, and **Each goal** with **Sort by**: newest first (the usual), oldest first, longest time spent, most over its estimate, most side trips, or A to Z. The heading says which, your browser remembers it, and a long list scrolls in its own box. Click a goal to open it.
+- **At the top:** tasks done, the time worked on them, goals finished and detours. **Time worked** counts only the time when work was going on: time inside the tasks (overlapping tasks, such as a subagent's and your AI's, count once) that is near a reply from your AI or a change to the plan. A gap of more than 20 minutes with nothing going on, such as a night, a weekend or a task waiting on you, is left out. Your AI's reply times are read from its chats (in Claude Code); chats Claude has already deleted, usually after about 30 days, can't be read, so older work counts only from the plan's changes and may show less than it took.
+- **Each day:** a bar for each day of the time range picked below (a year at most for all time; Home keeps its last-two-weeks chart). The **Show** picker above it chooses what a bar stands for: **Tasks finished**, **Goals finished**, **Time worked** (minutes of work going on, counted as in the calendar) or **Tokens used** (all kinds, from the token book). Your browser remembers the choice; it works on every project's Dashboard and on the all-projects Statistics page. Hover a bar for its day and number: one tooltip, and the bar keeps its size. Today's bar is striped. Tokens are kept by day from 1.6.0 on; earlier days are read back once from the chats still on this computer, so a day whose chat has been deleted shows none.
+- **Estimates:** how long recent tasks took against what your AI estimated, such as *Tasks have taken about 1.4× as long as estimated*, worked out from the last finished tasks (20 unless changed in Settings); the schedule allows for the same figure. Below it, how many of all the finished tasks were done within their estimate, such as *Of all 12 finished tasks with an estimate, 8 were done within their estimate.*
+- **Detours:** how often the work stepped off the plan, how those detours ended, and how many tasks were added after one or cancelled.
+- **Longest tasks**, and **Each goal** with **Sort by**: newest first (the usual), oldest first, longest time spent, most over its estimate, most detours, or A to Z. The heading says which, your browser remembers it, and a long list scrolls in its own box. Click a goal to open it.
 
 ### Time range, charts and pace
 
-- **Time range:** a **7 days / 30 days / 90 days / All time** picker above the tiles (your choice is kept in this browser). Steps done, Time worked and Goals finished show the period's number and its change against the period before (for example *up 30% on the 30 days before*); with All time there is nothing to compare. Side trips stay all-time.
-- **Steps finished each week:** 12 columns, Monday to Sunday, the last one this week so far. On the all-projects page each column is stacked by project (the four busiest get their own shade and pattern, the rest share *Other projects*); hover a column for the counts.
-- **Days with work:** a calendar of the last 26 weeks, one square a day, Monday at the top; the darker, the longer work was going on, and a day with only finished steps is the lightest shade. Today has a bold edge.
+- **Time range:** a **7 days / 30 days / 90 days / All time** picker above the tiles (your choice is kept in this browser). Tasks done, Time worked and Goals finished show the period's number and its change against the period before (for example *up 30% on the 30 days before*); with All time there is nothing to compare. Detours stay all-time.
+- **Tasks finished each week:** 12 columns, Monday to Sunday, the last one this week so far. On the all-projects page each column is stacked by project (the four busiest get their own shade and pattern, the rest share *Other projects*); hover a column for the counts.
+- **Days with work:** a calendar of the last 26 weeks, one square a day, Monday at the top; the darker, the longer work was going on, and a day with only finished tasks is the lightest shade. Today has a bold edge.
 - **When in the day work happens:** minutes of work in each hour of the day over the range, with a line saying which part of the day is busiest.
-- **Estimates as a picture:** finished steps in the range in five buckets (*much faster* under half the estimate, *faster*, *about right* within a quarter either way, *slower*, *much slower* over double), and a line of how far off the estimates were each week (weeks with at least 2 finished steps).
-- **Pace and cost:** the typical time from a goal's first step starting to its last finishing (calendar time, nights included), the slowest goal, time steps waited on you and on others (CI, providers, people), and the AI tokens counted by the hooks (all time, since they started counting).
+- **Estimates as a picture:** finished tasks in the range in five buckets (*much faster* under half the estimate, *faster*, *about right* within a quarter either way, *slower*, *much slower* over double), and a line of how far off the estimates were each week (weeks with at least 2 finished tasks).
+- **Pace and cost:** the typical time from a goal's first task starting to its last finishing (calendar time, nights included), the slowest goal, time tasks waited on you and on others (CI, providers, people), and the AI tokens counted by the hooks (all time, since they started counting).
 - The charts use greys in Light, Dark and System, so series differ by shade, pattern and label; Vibrant uses colour. Every chart has a plain line under it saying what it shows, and hovering a bar or square says its numbers. A dashboard served by an older running version simply leaves the new parts out.
 
-**Since you last looked** is the first card on the project's Dashboard page. Its top line says what your AI did since you last opened this page, for example *Since you last looked (2 days ago): 7 steps finished, goal Login finished, 1 question waiting for you, 2 things to try*; if there is nothing, it says *Nothing new since you last looked.* Below it is the feed of what happened, newest first and grouped by day: who did it (your AI, or you on the dashboard), what (*finished step t3 Fix callback*, *finished goal Login*, *added a decision*, *asked you a question*, *added something to try*, and your own answers and tries), which goal, and when. Anything your AI did since your last look is marked **New**. The feed is worked out from the dates the plan already keeps, so it needs nothing from you and works even with History turned off. When you opened the page last is kept in this browser, per project, and moves on when you leave the page; the first time, nothing is marked New. The digest is not sent to your phone.
+**Since you last looked** is the first card on the project's Dashboard page. Its top line says what your AI did since you last opened this page, for example *Since you last looked (2 days ago): 7 tasks finished, goal Login finished, 1 question waiting for you, 2 manual tests*; if there is nothing, it says *Nothing new since you last looked.* Below it is the feed of what happened, newest first and grouped by day: who did it (your AI, or you on the dashboard), what (*finished task t3 Fix callback*, *finished goal Login*, *added a decision*, *asked you a question*, *added a manual test*, and your own answers and tries), which goal, and when. Anything your AI did since your last look is marked **New**. The feed is worked out from the dates the plan already keeps, so it needs nothing from you and works even with History turned off. When you opened the page last is kept in this browser, per project, and moves on when you leave the page; the first time, nothing is marked New. The digest is not sent to your phone.
 
 **Home** has the same numbers added up across all your projects, with a line per project; its **Dashboard** link opens that project's page.
 
-The **Plan check-up** card shows what your AI's last look over the plan fixed and what is left to look at, with **Check now** to run it again.
+The **Health check** card shows what your AI's last look over the plan fixed and what is left to look at, with **Check now** to run it again.
 
-Steps finished before Progressor kept finish times count on the day they last changed, and steps without a time or an estimate are left out of the comparison, never guessed.
+Tasks finished before Progressor kept finish times count on the day they last changed, and tasks without a time or an estimate are left out of the comparison, never guessed.
 
 ## Calendar
 
-**Calendar** in the sidebar shows the project by date, by **Month**, **Week**, **Day** or as a **List**, with **Today** and the arrows to move about (or the keys T, M, W, D, L and the arrow keys). It fills itself as your AI works: steps finished, goals added and finished, releases, hotfixes, your hand tests and handoffs. Ahead of today it shows the steps planned next, when each open goal should be done (from the estimates), and when goals that come back are due. Click an event to see it, with **Open the goal**; click a date, or **+3 more**, to see that whole day. The coloured labels above it show or hide each kind.
+**Calendar** in the sidebar shows the project by date, by **Month**, **Week**, **Day** or as a **List**, with **Today** and the arrows to move about (or the keys T, M, W, D, L and the arrow keys). It fills itself as your AI works: tasks finished, goals added and finished, releases, hotfixes, your manual tests and handoffs. Ahead of today it shows the tasks planned next, when each open goal should be done (from the estimates), and when goals that come back are due. Click an event to see it, with **Open the goal**; click a date, or **+3 more**, to see that whole day. The coloured labels above it show or hide each kind.
 
 ## History
 
@@ -280,11 +280,11 @@ Steps finished before Progressor kept finish times count on the day they last ch
 
 ## Handoffs
 
-**Handoffs** in the sidebar holds the write-ups your AI saved for whoever picks the work up next: what was done, the decisions, what is left open and what comes next. Pick one on the left to read it; **Copy** copies it to paste anywhere. Your AI writes one after each release by itself. **Ask for a handoff**, at the top, asks it for one between two dates or for the last few commits; it writes it at its next step and it shows up here.
+**Handoffs** in the sidebar holds the write-ups your AI saved for whoever picks the work up next: what was done, the decisions, what is left open and what comes next. Pick one on the left to read it; **Copy** copies it to paste anywhere. Your AI writes one after each release by itself. **Ask for a handoff**, at the top, asks it for one between two dates or for the last few commits; it writes it at its next update and it shows up here.
 
 ## Goals that come back
 
-On **Project notes**, **Goals that come back** lists the goals your AI set to repeat, such as a weekly dependency check: how often, when next, and a link to the latest one. A fresh goal is added by itself when one is due, never while the last one is still open. **Pause** stops it for now, **Let it carry on** starts it again, and **Stop** ends it for good (the goals it made stay).
+On **Project context**, **Goals that come back** lists the goals your AI set to repeat, such as a weekly dependency check: how often, when next, and a link to the latest one. A fresh goal is added by itself when one is due, never while the last one is still open. **Pause** stops it for now, **Let it carry on** starts it again, and **Stop** ends it for good (the goals it made stay).
 
 ## Phone notifications
 
@@ -307,19 +307,19 @@ A device stays signed in for a year. Everything updates live on every device at 
 
 ## Search
 
-The search box at the top (press `/` to jump to it) finds projects, goals and steps across all your projects as you type. Use the arrow keys and Enter, or click a result to open it.
+The search box at the top (press `/` to jump to it) finds projects, goals and tasks across all your projects as you type. Use the arrow keys and Enter, or click a result to open it.
 
 ## Settings
 
 **Settings** has its own page: click the gear at the top right, or **Settings** in the sidebar. Nothing on it is ever required: Progressor and your AI work fully with the defaults, whether or not you ever open it. On a wide window a menu on the left jumps to each group and marks the one you are reading; the button above it folds it away to a slim rail so the settings get more room, and your browser remembers which you chose. On a phone the groups are stacked, with a row of buttons at the top that folds away the same way.
 
-- **Features**: a switch for every optional part of Progressor, in two lists. **Pages and AI tools**: History, Handoffs, Milestones, Risks, Ready to launch?, Calendar, Wishlist, Hotfixes, Talking with your AI, Pictures and reports, AI usage, Shared things and Statistics (the Statistics page and each project's Dashboard). **Background work and reminders**: Health check, Alternatives, Your AI tries Manual tests, Dependencies, Recurring goals, Archive, Pull requests and CI checks, Cost, Update check, Phone notifications, Plan sync and Dashboard on your network. Switching one off hides its pages and menu entries, takes its tools out of what your AI reads, and stops its background work and reminders; nothing is deleted, and switching it on again brings it all back. A feature with its own settings (such as Plan sync) works only while both its switch here and its own setting are on, so the opt-in ones stay off until you set them up. Three presets set them all at once: **Full** (everything on, the default), **Standard** (Risks, Ready to launch?, Shared things and Dashboard on your network off) and **Lite** (everything off: just the plan itself). A project can have its own switches.
-- **Look**: the theme (Vibrant, the default, or Light, Dark and System in black, white and greys); **Motion**: **Full** (loading animations, pages gliding in, spinners on buttons that are sending), **Gentle** (only what says something is happening, slower) or **Off** (a computer set to reduce motion always gets Off); whether finished goals fold away straight away or wait for you to look, and how they are ordered (newest or oldest finished first, by name, or newest added) and grouped (by the day they were added); and whether a goal's steps show in plan order or under the day each was finished. The same order and grouping are under **Sort** next to Finished in the sidebar, and above a goal's steps.
+- **Features**: a switch for every optional part of Progressor, in two lists. **Pages and AI tools**: History, Handoffs, Milestones, Risks, Release checklist, Calendar, Ideas, Hotfixes, Talking with your AI, Pictures and reports, AI usage, Shared things and Statistics (the Statistics page and each project's Dashboard). **Background work and reminders**: Health check, Alternatives, Your AI tries Manual tests, Dependencies, Recurring goals, Archive, Pull requests and CI checks, Cost, Update check, Phone notifications, Plan sync and Dashboard on your network. Switching one off hides its pages and menu entries, takes its tools out of what your AI reads, and stops its background work and reminders; nothing is deleted, and switching it on again brings it all back. A feature with its own settings (such as Plan sync) works only while both its switch here and its own setting are on, so the opt-in ones stay off until you set them up. Three presets set them all at once: **Full** (everything on, the default), **Standard** (Risks, Release checklist, Shared things and Dashboard on your network off) and **Lite** (everything off: just the plan itself). A project can have its own switches.
+- **Look**: the theme (Vibrant, the default, or Light, Dark and System in black, white and greys); **Motion**: **Full** (loading animations, pages gliding in, spinners on buttons that are sending), **Gentle** (only what says something is happening, slower) or **Off** (a computer set to reduce motion always gets Off); whether finished goals fold away straight away or wait for you to look, and how they are ordered (newest or oldest finished first, by name, or newest added) and grouped (by the day they were added); and whether a goal's tasks show in plan order or under the day each was finished. The same order and grouping are under **Sort** next to Finished in the sidebar, and above a goal's tasks.
 - **Notifications**: a desktop pop-up when a goal is finished, and [phone notifications](#phone-notifications).
 - **Other devices**: [opening the dashboard on your phone, tablet or another computer](#on-your-phone-tablet-or-another-computer).
-- **AI & plan**: what your AI does by itself: estimates, commits and tests, goals that wait, the plan check-up, goals that come back, handoffs and ways to go; and **Goals held by a closed chat**: how long a goal stays held, with no change to it, by an AI chat the computer can't tell apart from another program (24 hours unless you change it).
+- **AI & plan**: what your AI does by itself: estimates, commits and tests, goals that wait, the Health check, goals that come back, handoffs and ways to go; and **Goals held by a closed chat**: how long a goal stays held, with no change to it, by an AI chat the computer can't tell apart from another program (24 hours unless you change it).
 - **History & releases**: how long the plan's history is kept, and which files a release updates.
-- **Advanced**: where the dashboard runs (with your AI sessions, or always, in the background), the code editor files open in, bringing back the things to try you put off, and the Progressor servers running on your computer.
+- **Advanced**: where the dashboard runs (with your AI sessions, or always, in the background), the code editor files open in, bringing back the manual tests you put off, and the Progressor servers running on your computer.
 - **About**: support Progressor, **Reset all settings to defaults** (after you confirm), and the note that Progressor is free: there is no paid version or subscription, and anyone selling one is not us.
 
 Every section has **Reset this section**. How the page looks is kept in your browser; settings for how Progressor works are kept on your computer, for all your projects, and a project can have its own. The old `#/stats` address of the Dashboard page still works; Settings is at `#/settings`.
@@ -352,7 +352,7 @@ The dashboard listens only on your own computer (`127.0.0.1`, and `::1` where th
 
 ### What the dashboard can change
 
-Only a few things, all from the dashboard's own page: stopping a Progressor server, marking a hand test or adding a screenshot to it, talking with your AI (sending or taking back a message, answering a question), editing the project notes (adding, rewording or removing a rule, and rewriting About this project), editing the rules and notes for every project (Rules for everything, About this computer, About me), removing a project from the dashboard (never its files), changing the wishlist (adding, rewording, ticking off or removing a wish), and reporting a bug as a hotfix; your AI is told about each change. Each is a `POST` that needs a custom header and the page's own `Origin`, which another website cannot send, and the dashboard answers only requests addressed to localhost (or, with Other devices on, from a signed-in device on the network, whose changes must come from the page served on that same address). A mark, message, answer or note is written through the same code as your AI's tools, while holding the plan's lock, so it can't collide with your AI writing at the same time. The request format is in the [reference](reference.md#the-dashboards-write-endpoint).
+Only a few things, all from the dashboard's own page: stopping a Progressor server, marking a manual test or adding a screenshot to it, talking with your AI (sending or taking back a message, answering a question), editing the project context (adding, rewording or removing a rule, and rewriting About this project), editing the rules and notes for every project (Global rules, About this computer, About me), removing a project from the dashboard (never its files), changing the ideas (adding, rewording, ticking off or removing an idea), and reporting a bug as a hotfix; your AI is told about each change. Each is a `POST` that needs a custom header and the page's own `Origin`, which another website cannot send, and the dashboard answers only requests addressed to localhost (or, with Other devices on, from a signed-in device on the network, whose changes must come from the page served on that same address). A mark, message, answer or note is written through the same code as your AI's tools, while holding the plan's lock, so it can't collide with your AI writing at the same time. The request format is in the [reference](reference.md#the-dashboards-write-endpoint).
 
 ### The dashboard in the background
 

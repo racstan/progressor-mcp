@@ -2,7 +2,7 @@
 
 **Your AI's plan, saved in your project and shown live on a dashboard.**
 
-Progressor is an MCP server for AI coding apps (Claude Code, Claude Desktop, Cursor, opencode and others). Your AI writes its plan (goals, steps, decisions, notes) into a `.progressor` folder in your project and keeps it up to date as it works, so the plan survives new conversations and compressed context. You follow every project on one page in your browser.
+Progressor is an MCP server for AI coding apps (Claude Code, Claude Desktop, Cursor, opencode and others). Your AI writes its plan (goals, tasks, decisions, notes) into a `.progressor` folder in your project and keeps it up to date as it works, so the plan survives new conversations and compressed context. You follow every project on one page in your browser.
 
 **Progressor is free. There is no paid version and no subscription. Anyone selling it is not us, so beware of impostors.** It's free for personal and other noncommercial use under the [PolyForm Noncommercial License 1.0.0](https://github.com/racstan/progressor-mcp/blob/main/LICENSE.md).
 

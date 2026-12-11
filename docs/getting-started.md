@@ -54,7 +54,7 @@ Tell your AI what you want, in your own words:
 
 > *"Add a contact form to the home page that emails me the message."*
 
-Your AI looks at your project, plans the work as a **goal** with a few **steps**, shows you the plan, and starts. On the dashboard you'll see the goal appear, the steps tick off one by one, and a line saying what the AI is doing right now.
+Your AI looks at your project, plans the work as a **goal** with a few **tasks**, shows you the plan, and starts. On the dashboard you'll see the goal appear, the tasks tick off one by one, and a line saying what the AI is doing right now.
 
 That's it. From here, just keep talking to your AI as you normally would. [Using Progressor](using.md) explains what you'll see along the way, and [the dashboard guide](dashboard.md) explains everything on the page.
 

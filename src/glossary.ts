@@ -1,7 +1,7 @@
 // The Glossary: a line or two of plain English for everything Progressor shows or offers, so someone who
 // doesn't code can look a word up. It is built from what already exists wherever it can be: page names
 // come from route.ts, the Settings pages and Features from their own lists (and their own sentences),
-// the goal/step/hand-test words from words.ts. Only the sentences that exist nowhere else live here, and
+// the goal/task/manual-test words from words.ts. Only the sentences that exist nowhere else live here, and
 // each is keyed by something real, so TypeScript or test/glossary.test.ts fails when something new has no entry:
 //   - PAGE_TEXT is a Record over every page (a new page does not compile without a line),
 //   - tools, slash commands, command-line commands and Settings sections are compared with the real
@@ -42,23 +42,25 @@ export const KIND_TITLE: Record<GlossaryKind, string> = {
 /** Words that run through the whole dashboard. */
 export const TERMS: GlossaryEntry[] = [
   { id: "term:goal", kind: "term", name: "Goal", text: "One piece of work you want done, with a one-line result to aim for. Your goals are what the dashboard lists." },
-  { id: "term:outcome", kind: "term", name: "Outcome", text: "The one-line result a goal is meant to reach. A goal is finished when its outcome is true." },
-  { id: "term:step", kind: "term", name: "Step", text: "One small piece of a goal that your AI does and ticks off. A goal is a list of steps." },
-  { id: "term:side-trip", kind: "term", name: "Side trip", text: "When your AI steps off the plan to deal with something else, such as a bug it found, and then comes back." },
-  { id: "term:hand-test", kind: "term", name: "Thing to try", text: "Something only a person can check, such as looking at a page on a phone. Your AI tries what it can itself and leaves the rest for you." },
-  { id: "term:rule", kind: "term", name: "Rule", text: "A lasting instruction your AI follows, such as 'always ask before spending money'. A hard rule is one it must never break." },
-  { id: "term:important-context", kind: "term", name: "Project notes", text: "Background about the project that your AI reads at the start of every chat: what it is, how to run it, what to avoid." },
+  { id: "term:outcome", kind: "term", name: "Done when", text: "The one-line result a goal is meant to reach. A goal is finished when its Done when line is true. Formerly Outcome (the tools still say outcome)." },
+  { id: "term:step", kind: "term", name: "Task", text: "One small piece of a goal that your AI does and ticks off. A goal is a list of tasks. Formerly called a step." },
+  { id: "term:side-trip", kind: "term", name: "Detour", text: "When your AI steps off the plan to deal with something else, such as a bug it found, and then comes back. Formerly called a side trip." },
+  { id: "term:hand-test", kind: "term", name: "Manual test", text: "Something only a person can check, such as looking at a page on a phone. Your AI tries what it can itself and leaves the rest for you. Formerly called a hand test or thing to try (the tools still say hand_test)." },
+  { id: "term:rule", kind: "term", name: "Project rule", text: "A lasting instruction your AI follows in one project, such as 'always ask before spending money'. A hard rule is one it must never break. Rules for all your projects are Global rules (formerly Rules for everything). Formerly called a Standing Instruction (the tools still say standing_instruction)." },
+  { id: "term:important-context", kind: "term", name: "Project context", text: "Background about the project that your AI reads at the start of every chat: what it is, how to run it, what to avoid. Formerly Important context or Project notes." },
   { id: "term:decision", kind: "term", name: "Decision", text: "A choice your AI wrote down because a later chat would not guess it, so it is not made twice." },
   { id: "term:note", kind: "term", name: "Note", text: "Something your AI noticed that belongs to a goal but isn't being fixed right now." },
   { id: "term:handoff", kind: "term", name: "Handoff", text: "A short write-up of what was done and what is left, for whoever picks the work up next, a person or another AI chat." },
-  { id: "term:helper", kind: "term", name: "Helper", text: "Another AI chat your AI hands a step to, so it works on the side while the main chat carries on." },
+  { id: "term:helper", kind: "term", name: "Subagent", text: "Another AI chat your AI hands a task to, so it works on the side while the main chat carries on. Formerly called a helper (the tools still say helper). The subagent limit is how many may run at once." },
   { id: "term:claimed", kind: "term", name: "Held by a chat", text: "A goal one AI chat is working on. Other chats leave it alone until it is let go or that chat closes." },
-  { id: "term:hand-over", kind: "term", name: "Waiting on you", text: "A step that stops until you do something: answer a question, try something out, or approve a choice." },
-  { id: "term:wish", kind: "term", name: "Wish", text: "Something you want from the project, written on the Wishlist. Your AI turns wishes into goals." },
+  { id: "term:hand-over", kind: "term", name: "Waiting on you", text: "A task that stops until you do something: answer a question, try something out, or approve a choice." },
+  { id: "term:wish", kind: "term", name: "Idea", text: "Something you want from the project, written on the Ideas page. Your AI turns ideas into goals. Formerly a wish on the Wishlist." },
+  { id: "term:inbox", kind: "term", name: "Inbox", text: "On Home, the goals and risks waiting for you: a question, a manual test, an approval, a failed check. Formerly Needs you." },
+  { id: "term:active-sessions", kind: "term", name: "Active sessions", text: "The AI chats working on a project right now, shown on Home and under a project's links. Formerly Working now." },
   { id: "term:risk", kind: "term", name: "Risk", text: "Something that could go wrong, how likely it is, how bad it would be and what would make it less likely." },
   { id: "term:milestone", kind: "term", name: "Milestone", text: "A date by which a group of goals should be done, shown beside when they really finish." },
   { id: "term:hotfix", kind: "term", name: "Hotfix", text: "An urgent bug in your own project, fixed before anything else." },
-  { id: "term:plan", kind: "term", name: "The plan", text: "Everything Progressor keeps about a project: goals, steps, notes and rules. It lives in a hidden folder called .progressor inside the project." },
+  { id: "term:plan", kind: "term", name: "The plan", text: "Everything Progressor keeps about a project: goals, tasks, notes and rules. It lives in a hidden folder called .progressor inside the project." },
   { id: "term:dashboard", kind: "term", name: "The dashboard", text: "This page. It shows the plan live as your AI works, for every project at once, and you can talk back to your AI from it." },
   { id: "term:mcp", kind: "term", name: "MCP", text: "The way an AI app talks to a tool like Progressor. You never have to do anything with it; it just lets your AI use Progressor." },
   { id: "term:live", kind: "term", name: "Live dot", text: "The small dot at the top: green while this page is up to date, red when it has lost touch with Progressor (it comes back by itself)." },
@@ -67,8 +69,8 @@ export const TERMS: GlossaryEntry[] = [
 /** The buttons in the top bar, each with the same icon it shows there. */
 export const BUTTONS: GlossaryEntry[] = [
   { id: "button:menu", kind: "button", name: "Menu", icon: "menu", text: "On a narrow screen, opens the sidebar with your projects and pages." },
-  { id: "button:search", kind: "button", name: "Search", icon: "search", text: "Finds a goal, step or project by any word in it." },
-  { id: "button:help", kind: "button", name: "Help", icon: "help", text: "Opens Help: what is new, the walkthrough, what the marks on a step mean, this Glossary, and where to report a problem. A dot on it means a new version has news." },
+  { id: "button:search", kind: "button", name: "Search", icon: "search", text: "Finds a goal, task or project by any word in it." },
+  { id: "button:help", kind: "button", name: "Help", icon: "help", text: "Opens Help: what is new, the walkthrough, what the marks on a task mean, this Glossary, and where to report a problem. A dot on it means a new version has news." },
   { id: "button:settings", kind: "button", name: "Settings", icon: "settings", text: "Opens a menu of Settings pages: how the page looks, notifications, other devices, how your AI plans, features, history and advanced options." },
   { id: "button:refresh", kind: "button", name: "Refresh", icon: "refresh", text: "Loads the newest version of this page. It appears when Progressor has been updated while the page was open." },
   { id: "button:home", kind: "button", name: "Home", icon: "home", text: "Back to the list of every project, with what each is working on." },
@@ -82,24 +84,24 @@ export const BUTTONS: GlossaryEntry[] = [
 
 /** What each page is for. A Record over every page, so a new page does not compile without a line. */
 export const PAGE_TEXT: Record<Exclude<Page, "goal"> | "glossary", string> = {
-  context: "What your AI knows about this project, and the rules it follows here. You can edit both; your AI reads your changes at its next check.",
+  context: "The Project context: what your AI knows about this project, and the Project rules it follows here. You can edit both; your AI reads your changes at its next check.",
   talk: "Write to your AI, answer its questions and see its replies, without going back to the chat.",
   dashboard: "One project at a glance: how far along it is, what is being worked on, charts and when it should finish.",
-  wishlist: "What you want from the project as a whole. Your AI turns wishes into goals.",
+  wishlist: "The Ideas page: what you want from the project as a whole. Your AI turns ideas into goals. Formerly the Wishlist.",
   risks: "What could go wrong in this project, how likely and how bad, and what would reduce it.",
   milestones: "Where the project was meant to be by which date, beside where it really is.",
-  readiness: "A checklist of what still stands before a launch or the next release.",
-  backlog: "Everything waiting for you to try by hand, across every project. Mark each one as working or not, one by one.",
+  readiness: "A checklist of what still stands before a launch or the next release. Formerly Ready to launch?",
+  backlog: "Every manual test waiting for you, across every project. Mark each one as working or not, one by one. Formerly Things to try.",
   hotfix: "Urgent bugs in your own project, fixed before other work.",
   history: "Every change to the plan, kept so you can look back and undo one.",
   handoffs: "Write-ups of the work done and what is left, for whoever picks it up next.",
   calendar: "What was done and what comes next, by month, week or day.",
   settings: "How this page looks and how Progressor behaves. It is split into pages, opened from the cog at the top.",
-  rules: "Rules your AI follows in every project, and anywhere it uses Progressor on this computer.",
+  rules: "Global rules: rules your AI follows in every project, and anywhere it uses Progressor on this computer. Formerly Rules for everything.",
   computer: "Facts about your setup that your AI should know in every project, such as your system and tools.",
   me: "How you like to work, so your AI knows it in every project.",
-  statistics: "Numbers across all your projects: what was finished, how long steps took and how good the estimates were.",
-  stuck: "Everything waiting on someone, in every project, oldest first: your steps, questions, things to try, other people, blocked goals and failed checks.",
+  statistics: "Numbers across all your projects: what was finished, how long tasks took and how good the estimates were.",
+  stuck: "Everything waiting on someone, in every project, oldest first: your tasks, questions, manual tests, other people, blocked goals and failed checks.",
   usage: "How much AI you use, by day, project and model, read from your AI app's own logs on this computer. Can warn you near a monthly limit.",
   glossary: "This page: what every button, page, setting, command and word in Progressor means. Type in the search box to find one.",
 };
@@ -115,27 +117,27 @@ export const SETTING_TEXT: Record<string, string> = {
   motion: "How much the page moves: full, less, or none.",
   "pop-ups": "Whether small notices appear in the corner when something happens.",
   "home-page": "What the Home page shows and in which order.",
-  finished: "Whether finished goals and steps stay in view or fold away.",
+  finished: "Whether finished goals and tasks stay in view or fold away.",
   tour: "Whether the short walkthrough opens each time, and a button to play it again.",
   features: "Switch whole features on or off, or pick Lite, Standard or Full. A feature that is off hides its pages and its AI tools; nothing is deleted.",
   insights: "Off unless you turn it on: an anonymous weekly count of which features you use, shown in full before anything is sent; never project names, paths or text.",
   phone: "Get a message on your phone when your AI needs you or finishes something.",
   updates: "Whether Progressor tells you when a newer version is out.",
   network: "Open this dashboard on your phone, tablet or another computer on your network, with a pairing code.",
-  estimates: "How your AI guesses how long steps take and learns from how long they really took.",
-  evidence: "Whether your AI attaches commits and test results to a step as proof it is done.",
+  estimates: "How your AI guesses how long tasks take and learns from how long they really took.",
+  evidence: "Whether your AI attaches commits and test results to a task as proof it is done.",
   dependencies: "Goals that must wait until another goal is finished.",
-  checkup: "Whether Progressor checks the plan from time to time for things that look wrong, and how often.",
+  checkup: "Whether Progressor runs a Health check on the plan from time to time for things that look wrong, and how often. Formerly Plan check-up.",
   history: "Whether every change to the plan is kept so you can undo it, and for how long.",
   release: "Turning finished goals into a numbered release with a list of what changed.",
   handoffs: "Whether your AI writes a handoff when it finishes a goal or a chat ends.",
   routines: "Goals that come back on a schedule, such as a weekly check.",
   alternatives: "Whether your AI lays out two to four choices for a big decision and goes ahead with its pick.",
   claims: "Goals still held by a chat that has closed, and a button to let them go.",
-  "hand-tests": "Whether your AI tries things to try by hand itself once they have waited a number of days. Things only you can try always wait for you.",
+  "hand-tests": "Whether your AI tries manual tests itself once they have waited a number of days. Manual tests only you can do always wait for you.",
   archive: "Tidying finished goals away from the main list. They are kept, under Hidden.",
   cost: "Whether Progressor works out what each goal cost in AI use, from your AI app's logs.",
-  ci: "Whether the dashboard shows the state of pull requests and automatic checks beside a step.",
+  ci: "Whether the dashboard shows the state of pull requests and automatic checks beside a task.",
   "any-folder": "Whether the dashboard also shows plans from folders your AI used without setting up Progressor there.",
   sync: "Keep your plans in one private online repository so every computer you use has them.",
   sharing: "Keep a project's plan on this computer, or put it in git so your team shares it; each person's messages, pictures, cost and history stay their own.",
@@ -145,48 +147,48 @@ export const SETTING_TEXT: Record<string, string> = {
 
 /** What each AI tool does, in plain words. Compared with the server's real tool list by the test. */
 export const TOOL_TEXT: Record<string, string> = {
-  get_status: "Your AI reads where the work stands: goals, current steps, rules and what is waiting for you.",
-  get_item: "Your AI looks up one goal, step, decision or rule by its address.",
-  add_goal: "Your AI adds a new goal with its outcome and steps.",
+  get_status: "Your AI reads where the work stands: goals, current tasks, rules and what is waiting for you.",
+  get_item: "Your AI looks up one goal, task, decision or rule by its address.",
+  add_goal: "Your AI adds a new goal with its Done when line and tasks.",
   add_hotfix: "Your AI adds an urgent bug fix and puts it ahead of other work.",
-  update_goal: "Your AI changes a goal's title, outcome or details.",
-  launch_readiness: "Your AI keeps the checklist for what stands before a launch.",
+  update_goal: "Your AI changes a goal's title, Done when line or details.",
+  launch_readiness: "Your AI keeps the Release checklist for what stands before a launch.",
   move_goal: "Your AI moves a goal earlier or later in the list.",
   drop_goal: "Your AI cancels a goal that is no longer needed, with the reason.",
   claim_goal: "Your AI says it is working on a goal, so other chats leave it alone.",
   start_project: "Your AI starts keeping a plan for a folder that had none.",
   share_plan: "Your AI puts the plan in git for your team, or keeps it on this computer only.",
   release_goal: "Your AI lets go of a goal without finishing it, so another chat can take it.",
-  complete_goal: "Your AI marks a goal finished once its outcome is true.",
+  complete_goal: "Your AI marks a goal finished once its Done when line is true.",
   resource: "Your AI takes or gives back a one-at-a-time thing, such as a test window, so two chats don't clash.",
-  add_tasks: "Your AI adds steps to a goal, each with an estimate.",
+  add_tasks: "Your AI adds tasks to a goal, each with an estimate.",
   add_small_fix: "Your AI records a quick fix that belongs to no goal.",
-  set_task_state: "Your AI marks a step as with a helper, waiting on you, waiting on someone, checked or released.",
-  update_tasks: "Your AI starts, finishes, drops or re-estimates several steps at once.",
-  move_task: "Your AI moves a step to another goal.",
-  update_task: "Your AI corrects a step's summary or estimate.",
+  set_task_state: "Your AI marks a task as with a subagent, waiting on you, waiting on someone, checked or released.",
+  update_tasks: "Your AI starts, finishes, drops or re-estimates several tasks at once.",
+  move_task: "Your AI moves a task to another goal.",
+  update_task: "Your AI corrects a task's summary or estimate.",
   save_risk: "Your AI records something that could go wrong, with how likely and how bad.",
   save_milestone: "Your AI records a date the project should reach and the goals it needs.",
-  start_detour: "Your AI says it is leaving the plan for a side trip, and why.",
-  end_detour: "Your AI ends a side trip: it merges back, returns to the plan or changes the plan.",
+  start_detour: "Your AI says it is leaving the plan for a Detour, and why.",
+  end_detour: "Your AI ends a Detour: it merges back, returns to the plan or changes the plan.",
   save_decision: "Your AI writes down a choice a later chat would not guess.",
   save_note: "Your AI saves something it noticed for a goal, to deal with later.",
   ask_developer: "Your AI asks you a question on the dashboard, with short choices to click.",
   reply_to_developer: "Your AI answers something you wrote on the dashboard.",
-  save_hand_test: "Your AI adds something to try by hand, or records how trying it went.",
-  attach_picture: "Your AI attaches a screenshot to a step or a thing to try.",
-  attach_report: "Your AI attaches a written report, such as test results, to a step.",
-  save_standing_instruction: "Your AI saves a lasting rule, for this project or for all of them.",
-  update_context: "Your AI updates the project notes it reads at the start of each chat.",
+  save_hand_test: "Your AI adds a manual test, or records how trying it went.",
+  attach_picture: "Your AI attaches a screenshot to a task or a manual test.",
+  attach_report: "Your AI attaches a written report, such as test results, to a task.",
+  save_standing_instruction: "Your AI saves a lasting Project rule, or a Global rule for all projects.",
+  update_context: "Your AI updates the Project context it reads at the start of each chat.",
   plan_history: "Your AI looks back at earlier versions of the plan, and can undo a change.",
   handoff: "Your AI writes up what was done and what is left for whoever picks the work up.",
 };
 
 /** The slash commands your AI app lists (typed as /progressor:<name> in Claude Code). */
 export const SLASH_TEXT: Record<string, string> = {
-  status: "Asks your AI where the work stands: goals, current steps, any side trip, what comes next, what waits for you, and the link to this project's dashboard.",
-  plan: "Asks your AI to turn a piece of work into a goal with steps, agreed with you before anything is added.",
-  review: "Asks your AI to go through a goal's steps against its outcome and add steps for anything missing.",
+  status: "Asks your AI where the work stands: goals, current tasks, any Detour, what comes next, what waits for you, and the link to this project's dashboard.",
+  plan: "Asks your AI to turn a piece of work into a goal with tasks, agreed with you before anything is added.",
+  review: "Asks your AI to go through a goal's tasks against its Done when line and add tasks for anything missing.",
   setup: "Asks your AI to set this folder up for Progressor: hooks, notes in CLAUDE.md and AGENTS.md, and a roadmap.",
   next: "Asks your AI to pick the work up where the plan left off.",
   dashboard: "Asks your AI for the link to this dashboard, and opens it in the AI app's browser if it has one.",
@@ -228,10 +230,10 @@ export function glossaryEntries(): GlossaryEntry[] {
 
 /** Settings section names, as the Settings pages show them (the test compares the ids with the real sections). */
 const SETTING_NAMES: Record<string, string> = {
-  theme: "Theme", motion: "Motion", "pop-ups": "Pop-ups", "home-page": "Homepage", finished: "Finished goals and steps", tour: "The walkthrough", features: "Features", insights: "Usage insights",
+  theme: "Theme", motion: "Motion", "pop-ups": "Pop-ups", "home-page": "Home page", finished: "Finished goals and tasks", tour: "The walkthrough", features: "Features", insights: "Usage insights",
   phone: "Phone notifications", updates: "New versions", network: "Phone, tablet and other computers", estimates: "Estimates", evidence: "Commits and tests",
-  dependencies: "Goals that wait", checkup: "Plan check-up", history: "History", release: "Releases", handoffs: "Handoffs", routines: "Goals that come back",
-  alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Things to try", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks",
+  dependencies: "Goals that wait", checkup: "Health check", history: "History", release: "Releases", handoffs: "Handoffs", routines: "Goals that come back",
+  alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Manual tests", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks",
   "any-folder": "Other projects", sync: "Sync", sharing: "Share with your team", "where-dashboard": "Where the dashboard runs", advanced: "Editor and servers",
 };
 
@@ -239,15 +241,15 @@ const GOAL_TEXT: Record<string, string> = {
   planned: "The goal is in the plan but nobody has started it yet.",
   active: "Your AI is working on this goal now.",
   paused: "Work stopped part way and can be picked up again by any chat.",
-  testing: "Everything is built; it waits for you to try the things listed for it.",
-  done: "The goal's outcome is true and its steps are done.",
+  testing: "Everything is built; it waits for you to do the manual tests listed for it.",
+  done: "The goal's Done when line is true and its tasks are done.",
   dropped: "The goal was cancelled and is kept only as a record.",
 };
 
 const HAND_TEXT: Record<string, string> = {
   pending: "Nobody has tried this yet.",
   works: "Tried by hand and it behaves as it should.",
-  "doesn't work": "Tried and it failed. The goal reopens with a new step to fix it.",
+  "doesn't work": "Tried and it failed. The goal reopens with a new task to fix it.",
   "won't test": "You chose not to try this one, so it no longer holds the goal back.",
 };
 
@@ -255,16 +257,16 @@ function wordEntries(): GlossaryEntry[] {
   const step = (k: string): string => STEP_HINT[k] ?? SIDE_TRIP_HINT[k] ?? STEP_TEXT[k] ?? "";
   return [
     ...Object.entries(GOAL_WORD).map(([k, name]): GlossaryEntry => ({ id: `goal:${k}`, kind: "word", name: `Goal: ${name}`, text: GOAL_TEXT[k] ?? "" })),
-    ...Object.entries(STEP_WORD).map(([k, name]): GlossaryEntry => ({ id: `step:${k}`, kind: "word", name: `Step: ${name}`, text: step(k) })),
-    ...Object.entries(HAND_WORD).map(([k, name]): GlossaryEntry => ({ id: `hand:${k}`, kind: "word", name: `To try: ${name}`, text: HAND_TEXT[k] ?? "" })),
+    ...Object.entries(STEP_WORD).map(([k, name]): GlossaryEntry => ({ id: `step:${k}`, kind: "word", name: `Task: ${name}`, text: step(k) })),
+    ...Object.entries(HAND_WORD).map(([k, name]): GlossaryEntry => ({ id: `hand:${k}`, kind: "word", name: `Manual test: ${name}`, text: HAND_TEXT[k] ?? "" })),
   ];
 }
 
 const STEP_TEXT: Record<string, string> = {
-  pending: "The step has not been started.",
-  "in progress": "Your AI is working on this step now.",
-  done: "The step is finished.",
-  dropped: "The step was cancelled because it was no longer needed.",
+  pending: "The task has not been started.",
+  "in progress": "Your AI is working on this task now.",
+  done: "The task is finished.",
+  dropped: "The task was cancelled because it was no longer needed.",
 };
 
 /** The same entries as the page shows them, grouped, for the tests and the page. */

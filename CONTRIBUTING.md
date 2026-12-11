@@ -4,7 +4,7 @@ Thanks for helping. Report problems and ideas through the [issue forms](https://
 
 ## Development
 
-The code uses Progressor's own terms (Goal, Task, Detour, Outcome, Standing Instruction), defined in the [glossary](GLOSSARY.md). Everything a person reads says them in everyday words instead (goal, step, side trip, Finished when, a rule your AI keeps): the dashboard's words are in `src/ui/words.ts`, and the [reference](docs/reference.md) has the full list.
+The code uses Progressor's own terms (Goal, Task, Detour, Done when, Project rule), defined in the [glossary](GLOSSARY.md). The dashboard and the guides say the same words (a few tool names keep older ones, such as `save_standing_instruction`): the dashboard's words are in `src/ui/words.ts`, and the [reference](docs/reference.md) has the full list.
 
 ```bash
 npm install

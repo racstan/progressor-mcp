@@ -138,19 +138,19 @@ Otherwise give it the command:
 
 ## What each app gets
 
-Claude Code is the one app that can run **hooks**: small steps that hand the AI your plan when a chat starts, add a one-line reminder to every message, and give the rules back after a long chat is trimmed. Every other app gets Progressor's tools and the dashboard, but not those.
+Claude Code is the one app that can run **hooks**: small commands that hand the AI your plan when a chat starts, add a one-line reminder to every message, and give the rules back after a long chat is trimmed. Every other app gets Progressor's tools and the dashboard, but not those.
 
 | | Claude Code | VS Code, Cursor, Windsurf, Codex, Claude Desktop, any other app |
 | --- | --- | --- |
 | All Progressor tools and the dashboard | Yes | Yes |
 | The AI is told how to use Progressor when it connects | Yes | Yes |
-| Steps follow your git commits by themselves | Yes | Yes |
+| Tasks follow your git commits by themselves | Yes | Yes |
 | The plan is handed to the AI when a chat starts | Yes, by itself | The AI has to ask (`get_status`) |
 | A short reminder with every message | Yes | No |
 | The rules come back after a chat is trimmed | Yes, by itself | The AI asks again |
 | The `/progressor:...` commands | Yes | No |
 
-Progressor tells you this without nagging: the dashboard's *Working now* box names the app each chat runs in and, for an app without hooks, has a small closed note saying what that means. The AI is told once per chat to do the hooks' job itself (ask for the plan at the start, and again if it seems to forget) and to say so to you once. To make that more reliable, ask your AI to call `get_status` when you start a chat, or keep the note `init` adds to `AGENTS.md`, which these apps read.
+Progressor tells you this without nagging: the dashboard's *Active sessions* box names the app each chat runs in and, for an app without hooks, has a small closed note saying what that means. The AI is told once per chat to do the hooks' job itself (ask for the plan at the start, and again if it seems to forget) and to say so to you once. To make that more reliable, ask your AI to call `get_status` when you start a chat, or keep the note `init` adds to `AGENTS.md`, which these apps read.
 
 ## What an app that starts a command costs
 

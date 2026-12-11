@@ -4,7 +4,7 @@
 
 **Your AI's plan, saved in your project and shown live on a dashboard.**
 
-Progressor is an [MCP](https://modelcontextprotocol.io) server for AI coding apps (Claude Code, Claude Desktop, Cursor, VS Code with Copilot, Windsurf, Codex and others). Your AI writes its plan into your project as a **goal** made of **steps**, and ticks each step off as it works. You watch every project on one page in your browser. Because the plan lives in your project, not in the chat, your AI picks up from the exact step it was on after its memory is compressed, or when you switch to another AI app.
+Progressor is an [MCP](https://modelcontextprotocol.io) server for AI coding apps (Claude Code, Claude Desktop, Cursor, VS Code with Copilot, Windsurf, Codex and others). Your AI writes its plan into your project as a **goal** made of **tasks**, and ticks each task off as it works. You watch every project on one page in your browser. Because the plan lives in your project, not in the chat, your AI picks up from the exact task it was on after its memory is compressed, or when you switch to another AI app.
 
 This is the Python package of Progressor. It is the same Progressor as the [npm package](https://www.npmjs.com/package/progressor-mcp), and it brings its own Node.js, so **you don't need Node installed**.
 

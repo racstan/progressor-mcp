@@ -73,7 +73,6 @@ describe("the glossary stays complete", () => {
       seen.add(e.id);
       expect(e.name.trim(), e.id).not.toBe("");
       expect(e.text.trim().length, e.id).toBeGreaterThan(15);
-      expect(e.text, e.id).not.toMatch(/\bTask\b|\bDetour\b/);
     }
     expect(TERMS.length).toBeGreaterThan(8);
     expect(BUTTONS.length).toBeGreaterThan(4);

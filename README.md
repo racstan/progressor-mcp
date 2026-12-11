@@ -45,13 +45,13 @@ Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this pro
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/demo.gif" alt="An AI works through &quot;Shopping list from recipes&quot;: the step it is on is highlighted, steps tick off, a side trip opens and comes back" width="900">
+  <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/demo.gif" alt="An AI works through &quot;Shopping list from recipes&quot;: the task it is on is highlighted, tasks tick off, a detour opens and comes back" width="900">
 </p>
 
 **New in 1.5.0: less ceremony.**
-- Your AI now **tries the things to try itself**, and writes down what it saw. They show as "Tried by the AI"; only what truly needs you waits for you.
-- A **merged pull request ticks off its step** by itself, and each step shows its pull request and whether its checks passed.
-- **Helpers show on their step**, so you can see who is working on what.
+- Your AI now **tries the manual tests itself**, and writes down what it saw. They show as "Tried by the AI"; only what truly needs you waits for you.
+- A **merged pull request ticks off its task** by itself, and each task shows its pull request and whether its checks passed.
+- **Subagents show on their task**, so you can see who is working on what.
 - Shorter answers from Progressor, and a **Buy me a coffee** button in the top bar if it helps you.
 
 It works with any app that supports [MCP](https://modelcontextprotocol.io) (the standard way AI apps add tools): Claude Code, Claude Desktop, VS Code with Copilot, Cursor, Windsurf, Codex and others.
@@ -61,26 +61,26 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
 ### Your AI lost the thread
 
 - **Vibe coding a project and can't keep track of what's going on anymore?**<br>
-  Your AI writes its plan, a **goal** made of **steps**, into your project and ticks each step off as it works. You see it live on one page in your browser, instead of hopping between projects in your IDE and sessions in your AI app: what it's doing right now, what's done and what's left.
+  Your AI writes its plan, a **goal** made of **tasks**, into your project and ticks each task off as it works. You see it live on one page in your browser, instead of hopping between projects in your IDE and sessions in your AI app: what it's doing right now, what's done and what's left.
 - **Your AI's memory got compressed, and your plan went with it?**<br>
-  Almost every AI app compresses long chats, and an AI that forgets the plan writes sloppy code and leaves bugs behind. Progressor keeps the plan in your project, not in the chat: say *"use Progressor"* and your AI carries on from the exact step it was on. Claude Code does it by itself.
+  Almost every AI app compresses long chats, and an AI that forgets the plan writes sloppy code and leaves bugs behind. Progressor keeps the plan in your project, not in the chat: say *"use Progressor"* and your AI carries on from the exact task it was on. Claude Code does it by itself.
 - **Switched from Claude Code to Cursor or Codex and lost everything?**<br>
   The plan belongs to the project, not the app. Whichever AI app opens the project next reads the same plan and picks up where the last one stopped.
 - **Your AI wandered off the plan and didn't tell you?**<br>
-  It can't drift quietly. Every **side trip** is recorded with its reason and drawn as a branch off the plan's map, so you see where the work left the route, and why.
+  It can't drift quietly. Every **detour** is recorded with its reason and drawn as a branch off the plan's map, so you see where the work left the route, and why.
 - **Your AI says "done", but is it?**<br>
-  Each finished step is linked to its commits, the test run behind it and, on GitHub or Gitea, its pull requests and checks. Anything only a person can check, like how it feels on your phone, waits for you with **Works** and **Doesn't work** buttons, and a note for your AI if you like.
+  Each finished task is linked to its commits, the test run behind it and, on GitHub or Gitea, its pull requests and checks. Anything only a person can check, like how it feels on your phone, waits for you with **Works** and **Doesn't work** buttons, and a note for your AI if you like.
 - **Ready to ship?**<br>
-  **Ready to launch?** answers it in one line, then lists what is left for your AI, for you and for other people.
+  **Release checklist** answers it in one line, then lists what is left for your AI, for you and for other people.
 
 ### You're juggling too much
 
 - **Working on several projects at once and drowning in the micromanagement?**<br>
   **Home** shows every project on one page: what your AI is working on now, what needs you, and how far along each project is, whichever AI app is doing the work. Group them and drag them into the order you like.
 - **Walked away and missed the moment your AI needed you?**<br>
-  Questions, things to try and steps to check all wait in **Needs you**, and a free [ntfy](https://ntfy.sh) push can reach your phone the moment one arrives.
+  Questions, manual tests and tasks to check all wait in **Inbox**, and a free [ntfy](https://ntfy.sh) push can reach your phone the moment one arrives.
 - **A customer bug lands in the middle of a feature?**<br>
-  Paste it in as a **Hotfix** and it jumps the queue. Your AI finishes the step it's on, writes a test that shows the bug, then fixes it.
+  Paste it in as a **Hotfix** and it jumps the queue. Your AI finishes the task it's on, writes a test that shows the bug, then fixes it.
 - **A big decision, and you want a say?**<br>
   Your AI lays out 2 to 4 **ways to go** as cards, with its pick marked. Choose one, or don't: it goes ahead with its pick, and you can still change course later.
 - **Your AI changed the plan and you want the old one back?**<br>
@@ -91,13 +91,13 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
 ### Your project is in it for the long run
 
 - **Working on a project with long-term goals?**<br>
-  Goals can wait on other goals, even in another project. Every step gets an estimate, every goal a rough finish, and the **Calendar** shows what comes next and when. The estimates learn from how long steps really took, so they get better as you go.
+  Goals can wait on other goals, even in another project. Every task gets an estimate, every goal a rough finish, and the **Calendar** shows what comes next and when. The estimates learn from how long tasks really took, so they get better as you go.
 - **Release notes and weekly chores eating your evenings?**<br>
   Your AI writes the changelog and the next version number from the goals it finished, and asks you before publishing anything. Chores like a weekly dependency check become **goals that come back** by themselves.
 - **Handing the project to someone else, or to yourself next week?**<br>
   Your AI writes a **handoff**, a plain write-up of what was done and what's next, after each release or whenever you ask.
 - **Want a beautiful place to look up anything about your project?**<br>
-  Every step as a list or a map, a Dashboard of the numbers, a Calendar, search across all your projects, and four themes, from calm black and white to colourful.
+  Every task as a list or a map, a Dashboard of the numbers, a Calendar, search across all your projects, and four themes, from calm black and white to colourful.
 
 <p align="center">
   <a href="https://youtu.be/NwP0ZsM-MVI"><img src="https://img.shields.io/badge/video-watch_on_YouTube-111111?style=for-the-badge" alt="Watch the video"></a>
@@ -110,21 +110,21 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/goal.png" alt="A goal's steps: three done with their times, the current one highlighted, a side trip under the step it left from">
-      <h3>Every step, live</h3>
-      What the AI is working on is highlighted and moves; finished steps say when they were done. A <b>side trip</b> shows where the AI stepped off the plan, and why.
+      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/goal.png" alt="A goal's tasks: three done with their times, the current one highlighted, a detour under the task it left from">
+      <h3>Every task, live</h3>
+      What the AI is working on is highlighted and moves; finished tasks say when they were done. A <b>detour</b> shows where the AI stepped off the plan, and why.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/map.png" alt="The plan drawn as a map: stops ticked off along a line, a side trip branching off and a new step joining from it">
+      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/map.png" alt="The plan drawn as a map: stops ticked off along a line, a detour branching off and a new task joining from it">
       <h3>The plan as a map</h3>
-      Each step is a stop on a line. Side trips branch off and rejoin, and steps they add join the route, so you can see how the plan changed.
+      Each task is a stop on a line. Detours branch off and rejoin, and tasks they add join the route, so you can see how the plan changed.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/answer-a-question.gif" alt="Your AI's question waits on the goal's page; one click answers it, and the AI keeps the answer as a decision">
       <h3>It says when it needs you</h3>
-      A question, a step to check, something to try on your phone: it all waits in <b>Needs you</b>, and you answer with a click. Your AI sees your answer at its next step.
+      A question, a task to check, a manual test on your phone: it all waits in <b>Inbox</b>, and you answer with a click. Your AI sees your answer at its next update.
     </td>
     <td width="50%" valign="top">
       <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/conversation.png" alt="A goal's Conversation: the AI's question and your answer, your message and the AI's reply">
@@ -134,19 +134,19 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/dashboard.png" alt="The Dashboard page: steps done, time worked, goals finished, side trips, and a bar chart of steps finished each day">
+      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/dashboard.png" alt="The Dashboard page: tasks done, time worked, goals finished, detours, and a bar chart of tasks finished each day">
       <h3>A Dashboard of the numbers</h3>
-      How long steps take against their estimates (and how the estimates are getting better), how often the work drifts, and what got done each day, for each project and for all of them on Home.
+      How long tasks take against their estimates (and how the estimates are getting better), how often the work drifts, and what got done each day, for each project and for all of them on Home.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/notes.png" alt="Project notes: rules the AI follows, one marked Must, and About this project, each with Edit">
+      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/notes.png" alt="Project context: rules the AI follows, one marked Must, and About this project, each with Edit">
       <h3>Rules your AI keeps</h3>
-      <i>"Always ask before adding a dependency."</i> Lasting rules and the project's background live in <b>Project notes</b>. Add, change or remove them there, and your AI is told.
+      <i>"Always ask before adding a dependency."</i> Lasting rules and the project's background live in <b>Project context</b>. Add, change or remove them there, and your AI is told.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/home-groups.gif" alt="Home: Working now, Needs you by project and a card for each project; a new group is made in the sidebar and a project dragged into it">
+      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/home-groups.gif" alt="Home: Active sessions, Inbox by project and a card for each project; a new group is made in the sidebar and a project dragged into it">
       <h3>Every project on one page</h3>
       <b>Home</b> shows what your AI is working on now, what needs you, and a card for each project saying how it's doing, in any app. Put projects in groups and drag them into any order.
     </td>
@@ -158,21 +158,21 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/try-by-hand.gif" alt="Something to try by hand: a note is typed for the AI, then Works is pressed">
+      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/try-by-hand.gif" alt="A manual test by hand: a note is typed for the AI, then Works is pressed">
       <h3>Try it yourself, then say how it went</h3>
       Anything only a person can check waits for you. Mark it <b>Works</b>, <b>Doesn't work</b> or <b>Won't test</b>, with a note or a screenshot for your AI, or go through them all with <b>Try them one by one</b>.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/readiness.png" alt="Ready to launch?: the verdict, then what is left for you and for your AI, goal by goal">
-      <h3>Ready to launch?</h3>
+      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/readiness.png" alt="Release checklist: the verdict, then what is left for you and for your AI, goal by goal">
+      <h3>Release checklist</h3>
       One line answers <i>"can we ship?"</i>, then lists what is left for your AI, for you and for other people, and the serious risks nothing is reducing.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/calendar.png" alt="The Calendar: steps finished and goals added on each day of the month, and what comes next">
+      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/calendar.png" alt="The Calendar: tasks finished and goals added on each day of the month, and what comes next">
       <h3>A calendar of the work</h3>
-      What your AI finished each day, releases and handoffs, and ahead of today, the steps planned next and when each goal should be done.
+      What your AI finished each day, releases and handoffs, and ahead of today, the tasks planned next and when each goal should be done.
     </td>
     <td width="50%" valign="top">
       <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/settings.png" alt="The Settings page: a menu of sections on the left, and the theme, pop-ups and phone notifications">
@@ -186,7 +186,7 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
 
 A compressed chat, a new chat or a different AI app never costs you your progress:
 
-- **Everything is saved in your project.** The goals, every step and where each one stands, the side trips and why they happened, the decisions made along the way, notes, your rules and the project's background are kept in plain files in your project folder, not in the chat.
+- **Everything is saved in your project.** The goals, every task and where each one stands, the detours and why they happened, the decisions made along the way, notes, your rules and the project's background are kept in plain files in your project folder, not in the chat.
 - **Private, and yours.** The plan is plain markdown files on your computer: your plan and code are never sent anywhere (the few things that go over the network, such as the daily update check and the opt-in usage insights, are listed in [What leaves my computer?](docs/faq.md#what-leaves-my-computer)), and it's kept out of git unless you ask your AI to share it ([how](docs/faq.md#is-my-plan-private-should-i-commit-the-progressor-folder)). You can read every file, and delete them whenever you like. Work on more than one computer? One command keeps every plan the same on all of them, through a private GitHub repo of yours ([how](docs/sync.md)).
 - **The same plan for you and the AI.** What you see on the dashboard is what the AI reads, so you always know what's done, what's under way and what's waiting on you.
 
@@ -278,7 +278,7 @@ With this one running, leave `-p 127.0.0.1:4800:4800` out of the commands in ste
 
 ## Then just talk to your AI
 
-Tell it what you want to build, as you would anyway: *"Add a login page with Google sign-in."* It plans the work as a goal, shows you the steps, and starts. You don't need to learn any commands. If you want to nudge it, these work in most apps' `/` menu:
+Tell it what you want to build, as you would anyway: *"Add a login page with Google sign-in."* It plans the work as a goal, shows you the tasks, and starts. You don't need to learn any commands. If you want to nudge it, these work in most apps' `/` menu:
 
 | Command | What it does |
 | --- | --- |
@@ -286,7 +286,7 @@ Tell it what you want to build, as you would anyway: *"Add a login page with Goo
 | `/progressor:status` | Where things stand, in a few lines |
 | `/progressor:plan` | Plan something new together |
 | `/progressor:dashboard` | The dashboard's link |
-| `/progressor:review` | Check a goal against what finished looks like, and add steps if something is missing |
+| `/progressor:review` | Check a goal against what finished looks like, and add tasks if something is missing |
 | `/progressor:setup` | Set Progressor up in this project |
 
 ## On the dashboard
@@ -297,41 +297,41 @@ Open **http://localhost:4747** while your AI's app is open (your AI gives you th
 
 **Finding your way**
 
-- **Home** shows every project at once. **Working now** comes first, with the step your AI is on. **Needs you** follows, grouped by project in a box of a fixed height that scrolls inside. Then a card for each project: a progress bar, what the AI is doing, how many things need you, its **Ready to launch?** answer and when it last changed. Then the numbers across all of them.
+- **Home** shows every project at once. **Active sessions** comes first, with the task your AI is on. **Inbox** follows, grouped by project in a box of a fixed height that scrolls inside. Then a card for each project: a progress bar, what the AI is doing, how many things need you, its **Release checklist** answer and when it last changed. Then the numbers across all of them.
 - **Your projects, your way:** in Home's sidebar each project has a letter tile, a count of what needs you and a pulsing dot while your AI works on it. Press **+ Group** to make groups, and drag projects into them and into any order (or press Alt+Up / Alt+Down). Home's cards follow the same groups.
-- **Rules for everything**, **About this computer** and **About me**, each its own page in the sidebar: rules your AI follows in every project and anywhere it uses Progressor on this computer, such as *"Never push without asking me"*, plus facts about your setup and how you like to work. Add them there, or tell your AI *"in all my projects…"*. A project's **Project notes** can copy any of them in, to keep them with that project.
+- **Global rules**, **About this computer** and **About me**, each its own page in the sidebar: rules your AI follows in every project and anywhere it uses Progressor on this computer, such as *"Never push without asking me"*, plus facts about your setup and how you like to work. Add them there, or tell your AI *"in all my projects…"*. A project's **Project context** can copy any of them in, to keep them with that project.
 - **Remove a project** from the dashboard: point at it in Home's sidebar and press **×**. Its files and plan stay as they are, and it comes back if your AI uses Progressor there again.
 - **Breadcrumbs** at the top of every page say where you are, such as *Home › Bindery › Dashboard*; click Home or the project to go back.
-- **Search** in the top bar (press `/`) finds projects, goals and steps across all your projects as you type.
+- **Search** in the top bar (press `/`) finds projects, goals and tasks across all your projects as you type.
 - **On your phone or tablet too:** turn on **Settings › Other devices**, then scan the QR code it shows with your phone's camera. Off until you turn it on, and every device signs in first ([how it is kept safe](SECURITY.md#the-dashboard-on-your-network)).
-- **Settings** has its own page, from the gear at the top or the sidebar, grouped into Look, Notifications, Other devices, AI & plan, History & releases and Advanced, with a menu that folds away. Among them: how tall **Needs you** is and which parts **Home** shows, **Motion**, **What goals cost** and **Pull requests and checks**. Nothing there is required: Progressor works fully with the defaults.
+- **Settings** has its own page, from the gear at the top or the sidebar, grouped into Look, Notifications, Other devices, AI & plan, History & releases and Advanced, with a menu that folds away. Among them: how tall **Inbox** is and which parts **Home** shows, **Motion**, **What goals cost** and **Pull requests and checks**. Nothing there is required: Progressor works fully with the defaults.
 - **A short walkthrough** the first time you open the dashboard: a welcome that says Progressor is free (anyone selling it is not us), then the main parts of the page. Close it with Skip or ×, tick Don't show again, or take it again from ❓ Help or Settings › Look, where **Show the walkthrough when the page opens** turns it on or off. If you're updating from an earlier Progressor, you get What's new instead.
 - **Light, Dark, System or Vibrant.** Vibrant, the colourful one with black text, is the default; Light, Dark and System keep to black, white and greys.
 
 **Each goal**
 
 - **What the AI is doing:** *AI working*, *Waiting on you*, or *AI stopped* when its chat has closed, with how far along each goal is. What it's working on right now is highlighted and gently moves.
-- **Every step, as a list or a map,** with side trips (where the AI stepped off the plan, and why), decisions and notes. Each says when it was added, by whom, and when it changed.
-- **Commits and tests on each step:** a finished step shows the commits made for it and the test run behind it, linked when your project is on GitHub, GitLab or Gitea.
-- **Pull requests and checks on each goal:** on GitHub and Gitea, each goal and step shows its pull requests and whether the automatic checks passed, failed or are still running; a goal whose latest checks failed shows in Needs you.
-- **How long it will take:** your AI estimates each step and each goal shows a rough finish, *done in about 2 h*. The estimates learn: Progressor compares how long steps really took with the guesses and corrects the finish times.
+- **Every task, as a list or a map,** with detours (where the AI stepped off the plan, and why), decisions and notes. Each says when it was added, by whom, and when it changed.
+- **Commits and tests on each task:** a finished task shows the commits made for it and the test run behind it, linked when your project is on GitHub, GitLab or Gitea.
+- **Pull requests and checks on each goal:** on GitHub and Gitea, each goal and task shows its pull requests and whether the automatic checks passed, failed or are still running; a goal whose latest checks failed shows in Inbox.
+- **How long it will take:** your AI estimates each task and each goal shows a rough finish, *done in about 2 h*. The estimates learn: Progressor compares how long tasks really took with the guesses and corrects the finish times.
 - **Goals that wait on other goals** say *Waits on …*, even on a goal in another project, and their finish starts after that one's.
-- **Needs you:** a question, a step to check or something to try by hand waits in one place, and you answer with a click. Mark a thing to try **Works**, **Doesn't work** or **Won't test**, with a note and a screenshot for your AI if you like, or go through them all with **Try them one by one**. **Ways to go** shows 2 to 4 options as cards, with your AI's pick marked; if you don't choose, it goes ahead with its pick, and you can still change course later.
+- **Inbox:** a question, a task to check or a manual test waits in one place, and you answer with a click. Mark a manual test **Works**, **Doesn't work** or **Won't test**, with a note and a screenshot for your AI if you like, or go through them all with **Try them one by one**. **Ways to go** shows 2 to 4 options as cards, with your AI's pick marked; if you don't choose, it goes ahead with its pick, and you can still change course later.
 - **Talk to your AI** about one goal, or the whole project from **Message your AI**. Its replies show under your messages, and a number counts the ones you haven't read.
-- **Pictures:** your AI can attach a screenshot or recording to a goal or step, so you see the change instead of reading about it.
-- **What it cost:** each goal and step shows the tokens your AI used on it, counted by itself as it works, and money too if you put your AI's prices in Settings.
-- **Copy for your AI** and **Show in folder** on every goal and step.
+- **Pictures:** your AI can attach a screenshot or recording to a goal or task, so you see the change instead of reading about it.
+- **What it cost:** each goal and task shows the tokens your AI used on it, counted by itself as it works, and money too if you put your AI's prices in Settings.
+- **Copy for your AI** and **Show in folder** on every goal and task.
 
 **Each project's pages, in the sidebar** (under the project's name, Dashboard first; each page's heading names its project, such as *Bindery Dashboard*)
 
-- **Hotfixes:** paste a bug report, such as one from a customer, and it goes to the top of your goals. Every AI chat in the project is told; the one that takes it finishes the step it is on, writes a test that shows the bug, then fixes it. You can also just tell your AI: *"Hotfix: checkout fails when the cart has a coupon."*
-- **Ready to launch?:** one answer to *"can we ship?"*: what is left for your AI, for you and for other people, and the serious risks nothing is reducing.
-- **Milestones:** the bigger steps above your goals, the plan as first made beside what really happened, with how far each one drifted. Your AI plans and keeps them by itself.
+- **Hotfixes:** paste a bug report, such as one from a customer, and it goes to the top of your goals. Every AI chat in the project is told; the one that takes it finishes the task it is on, writes a test that shows the bug, then fixes it. You can also just tell your AI: *"Hotfix: checkout fails when the cart has a coupon."*
+- **Release checklist:** one answer to *"can we ship?"*: what is left for your AI, for you and for other people, and the serious risks nothing is reducing.
+- **Milestones:** the bigger pieces of work above your goals, the plan as first made beside what really happened, with how far each one drifted. Your AI plans and keeps them by itself.
 - **Risks:** what could go wrong, how likely and how bad, and the goals that reduce each one. Your AI keeps the list by itself.
-- **Project notes:** the rules your AI keeps and the project's background, which you can edit or copy in from the rules for everything, and **Goals that come back**: goals your AI set to repeat, such as a weekly dependency check, which you can pause or stop.
-- **Wishlist:** what you want from the project as a whole, in your own words, with files or pictures attached if you like. Your AI reads it and may suggest goals from it, but only you change it.
-- **Dashboard:** **Since you last looked** (what your AI did while you were away), the numbers worked out from the plan, with every goal in a list you can sort (newest, longest, most over its estimate…) (called Statistics before 1.3.0), with the **Plan check-up** card: what your AI's last look over the plan fixed, and **Check now**.
-- **Calendar:** the project by month, week, day or as a list: what your AI finished, releases, hotfixes and handoffs, and ahead of today, the steps planned next and when each goal should be done.
+- **Project context:** the rules your AI keeps and the project's background, which you can edit or copy in from the Global rules, and **Goals that come back**: goals your AI set to repeat, such as a weekly dependency check, which you can pause or stop.
+- **Ideas:** what you want from the project as a whole, in your own words, with files or pictures attached if you like. Your AI reads it and may suggest goals from it, but only you change it.
+- **Dashboard:** **Since you last looked** (what your AI did while you were away), the numbers worked out from the plan, with every goal in a list you can sort (newest, longest, most over its estimate…) (called Statistics before 1.3.0), with the **Health check** card: what your AI's last look over the plan fixed, and **Check now**.
+- **Calendar:** the project by month, week, day or as a list: what your AI finished, releases, hotfixes and handoffs, and ahead of today, the tasks planned next and when each goal should be done.
 - **History:** every change to the plan, by your AI or by you, with what it changed. **Go back to before this** undoes a change and everything after it, and going back can itself be undone.
 - **Handoffs:** write-ups of a stretch of work for whoever picks it up next. Your AI writes one after each release, or when you ask for one between two dates.
 
@@ -347,8 +347,8 @@ More in the [dashboard guide](docs/dashboard.md).
 
 You never have to ask for these, and each one has a section in Settings if you want to change how it works:
 
-- **Keeps the plan tidy.** At the start of each conversation it gives the plan a check-up, repairs what is safe to repair, and lists the rest.
-- **Records the work.** Each finished step is linked to its commits, branch and test run, and your AI is warned when a step's files are not saved in git yet.
+- **Keeps the plan tidy.** At the start of each conversation it gives the plan a health check, repairs what is safe to repair, and lists the rest.
+- **Records the work.** Each finished task is linked to its commits, branch and test run, and your AI is warned when a task's files are not saved in git yet.
 - **Learns from its estimates.** It sees how far off its guesses have been, so its next ones are better.
 - **Writes the changelog.** When it's time for a new version, a release goal gathers the finished goals and commits since the last release, and your AI writes the changelog entry and the new version number from them. It asks you before tagging or publishing anything.
 - **Brings routine work back.** A goal can come back every day, week, two weeks, month or on a weekday; a fresh one is added when it's due, never while the last one is still open.
@@ -365,7 +365,7 @@ Most problems can be fixed by asking your AI. [Troubleshooting](docs/troubleshoo
 
 - [Getting started](docs/getting-started.md): setting up, step by step
 - [Setup for your app](docs/apps.md): Claude Code, Claude Desktop, VS Code, Cursor, Windsurf, Codex and others
-- [Using Progressor](docs/using.md): goals, steps, side trips, and what to say to your AI
+- [Using Progressor](docs/using.md): goals, tasks, detours, and what to say to your AI
 - [The dashboard](docs/dashboard.md): everything on the page
 - [Questions](docs/faq.md) and [Troubleshooting](docs/troubleshooting.md)
 - [Updating and removing](docs/updating-and-removing.md)

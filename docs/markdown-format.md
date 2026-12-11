@@ -2,11 +2,11 @@
 
 Progress lives in two kinds of file inside the project (see [ADR 0002](adr/0002-progress-stored-as-markdown.md)):
 
-- `.progressor/roadmap.md`: the Roadmap (Goals) and Standing Instructions. Roadmaps from before 0.6 may also hold Ideas, which are still read but no longer added.
-- `.progressor/goals/<goal-id>.md`: one Plan File per Goal, holding its Tasks, decisions, notes, hand tests and Detours.
+- `.progressor/roadmap.md`: the Roadmap (Goals) and the Project rules, under the heading `## Standing Instructions`. Roadmaps from before 0.6 may also hold Ideas, which are still read but no longer added.
+- `.progressor/goals/<goal-id>.md`: one Plan File per Goal, holding its Tasks, decisions, notes, manual tests and Detours.
 - `.progressor/pictures/<goal-id>/`: the screenshots and recordings the Agent showed the Developer, copied under safe names (`p1.png`, `p2.webm`) with an `index.json` listing each one's `id`, `file`, `caption`, optional `task` and `handTest`, `kind` (`image` or `video`) and `addedAt`. Like `talk/`, it is kept out of git by `.progressor/.gitignore`.
-- `.progressor/wishlist.md`: the Developer's wishlist under a `# Wishlist` heading, one wish per line as `- [ ] Dark mode on phones ^w1` (`[x]` once ticked off). The Developer changes it from the dashboard; the Agent only reads it, in `get_status`. A line written by hand without an ID gets the next free one.
-- `.progressor/context.md`: the project's Important context, free-form markdown under a `# Important context` heading (at most 4000 characters). It has no items or IDs; `update_context` replaces it whole.
+- `.progressor/wishlist.md`: the Developer's ideas (the Ideas page) under a `# Wishlist` heading, one idea per line as `- [ ] Dark mode on phones ^w1` (`[x]` once ticked off). The Developer changes it from the dashboard; the Agent only reads it, in `get_status`. A line written by hand without an ID gets the next free one.
+- `.progressor/context.md`: the Project context, free-form markdown under a `# Important context` heading (at most 4000 characters). It has no items or IDs; `update_context` replaces it whole.
 - `.progressor/.gitignore`: written when a plan is started (by `init` or by the first change to the plan, whichever makes the `.progressor/` folder) with a single `*` rule, so a new plan stays out of git until the Developer shares it: the Agent deletes that line when asked (the server instructions allow that one edit), or the Developer does. A folder that already exists is never given one, so plans from before 1.0.0 keep what they had. Progressor adds `talk/` and `pictures/` to it either way.
 
 The files are written by the Agent through Progressor's tools, and they are ordinary markdown that a person can read in any viewer. Changes should go through the tools (ask the Agent), which keep the files consistent; but the parser is forgiving, so a hand edit never breaks a file (see [Hand edits](#hand-edits)). This document is the contract between the files and the tools.
@@ -100,11 +100,11 @@ Every item ends its line with an ID marker: a space, a caret and the ID (`^t2`).
 | Detour               | `## Detour: ...` heading in a Plan File | `d1`, `d2`, ...    | `progressor://<goal>/d1`         |
 | Decision             | `## Decisions` in a Plan File           | `c1`, `c2`, ...    | `progressor://<goal>/c1`         |
 | Note                 | `## Notes` in a Plan File               | `n1`, `n2`, ...    | `progressor://<goal>/n1`         |
-| Hand test            | `## Hand tests` in a Plan File          | `h1`, `h2`, ...    | `progressor://<goal>/h1`         |
+| Manual test            | `## Hand tests` in a Plan File          | `h1`, `h2`, ...    | `progressor://<goal>/h1`         |
 | Message              | `## Messages` in a talk file            | `m1`, `m2`, ...    | (none)                           |
 | Question             | `## Questions` in a talk file           | `q1`, `q2`, ...    | (none)                           |
 | Idea                 | `## Ideas` in roadmap.md                | `i1`, `i2`, ...    | `progressor://roadmap/i1`        |
-| Standing Instruction | `## Standing Instructions`              | `s1`, `s2`, ...    | `progressor://roadmap/s1`        |
+| Project rule | `## Standing Instructions`              | `s1`, `s2`, ...    | `progressor://roadmap/s1`        |
 
 IDs are never reused within a file: a new ID is one more than the highest number already in that file (including dropped items). `roadmap` is therefore not allowed as a Goal ID. Inside a file, a reference to another item in the same file is written as `^t2`; anywhere else it is the full `progressor://` ref.
 
@@ -135,16 +135,16 @@ A Task can also be in one of four more states. Each is a `state` line under a ch
 
 | Checkbox and line                 | State            | Meaning                                                              |
 | --------------------------------- | ---------------- | -------------------------------------------------------------------- |
-| `[/]` with `state: with a helper` | with a helper    | Handed to a helper agent that is working on it.                      |
+| `[/]` with `state: with a helper` | with a subagent    | Handed to a subagent that is working on it.                            |
 | `[/]` with `state: waiting on you`| waiting on you   | The Agent is waiting on the Developer, such as to test something by hand. |
-| `[/]` with `state: checked`       | checked          | The Agent checked a helper's work (tests, review); not merged yet.   |
+| `[/]` with `state: checked`       | checked          | The Agent checked a subagent's work (tests, review); not merged yet.   |
 | `[x]` with `state: released`      | released         | Merged and out: shipped, installed or published.                     |
 
-A `state` line counts only under the checkbox in the table; under any other checkbox, or with any other value, it is ignored (and kept, like any unknown detail), and the checkbox alone gives the state. Several Tasks can be with a helper, waiting on you or checked at once; they are not the current Task. Released counts as done in progress counts. A Goal can be completed once each of its Tasks is done, released or dropped. While any Task is waiting on you, the Goal is waiting on the Developer.
+A `state` line counts only under the checkbox in the table; under any other checkbox, or with any other value, it is ignored (and kept, like any unknown detail), and the checkbox alone gives the state. Several Tasks can be with a subagent, waiting on you or checked at once; they are not the current Task. Released counts as done in progress counts. A Goal can be completed once each of its Tasks is done, released or dropped. While any Task is waiting on you, the Goal is waiting on the Developer.
 
-### Helper info and evidence
+### Subagent info and evidence
 
-Handing a Task to a helper can record where its work is, and checking it can record what was checked. All of these lines are optional and extra, so a plan from before them reads as having none, and an older Progressor keeps them as unknown details:
+Handing a Task to a subagent can record where its work is, and checking it can record what was checked. All of these lines are optional and extra, so a plan from before them reads as having none, and an older Progressor keeps them as unknown details:
 
 ```markdown
 - [/] Add the session store ^t8
@@ -156,7 +156,7 @@ Handing a Task to a helper can record where its work is, and checking it can rec
   - checked since: 2026-10-27T09:30:00.000Z
 ```
 
-The helper lines are written when the Task is set to "with a helper" and are **kept** after that, through checked, done, released and dropped: they are how a branch left behind is found (see [the orphan warning](reference.md#helper-work-left-behind)). Giving them again replaces only the parts given. `evidence` is written with "checked" and kept through done and released, but removed if the Task goes back to a helper, to waiting on you, to in progress or to pending, since the check no longer holds. `checked since` is added when the Task becomes checked and removed when it stops being checked. Values are kept on one line.
+The subagent lines (`helper`, `helper branch`, `helper folder`) are written when the Task is set to `with a helper` (a subagent) and are **kept** after that, through checked, done, released and dropped: they are how a branch left behind is found (see [the orphan warning](reference.md#subagent-work-left-behind)). Giving them again replaces only the parts given. `evidence` is written with "checked" and kept through done and released, but removed if the Task goes back to a subagent, to waiting on you, to in progress or to pending, since the check no longer holds. `checked since` is added when the Task becomes checked and removed when it stops being checked. Values are kept on one line.
 
 ## Detail lines
 
@@ -167,19 +167,19 @@ Facts about an item are indented list lines under it, in the form `key: value`:
 | Task     | `state`        | One of the [states beyond the checkbox](#task-states-beyond-the-checkbox). |
 | Task     | `summary`      | One or two sentences on the fix or change the Task makes, on one line.   |
 | Task     | `code`         | A file the Task touches, in backticks; may end in `:line`. Repeatable.   |
-| Task     | `helper`       | A label for the helper agent working on the Task, such as the model (`Sonnet`). Optional; written with `state: with a helper`. |
-| Task     | `helper branch` | The git branch the helper works on (`feat/export`). Optional; written with `state: with a helper`. |
-| Task     | `helper folder` | The helper's worktree folder (a path). Optional; written with `state: with a helper`. |
+| Task     | `helper`       | A label for the subagent working on the Task, such as the model (`Sonnet`). Optional; written with `state: with a helper`. |
+| Task     | `helper branch` | The git branch the subagent works on (`feat/export`). Optional; written with `state: with a helper`. |
+| Task     | `helper folder` | The subagent's worktree folder (a path). Optional; written with `state: with a helper`. |
 | Task     | `evidence`     | One short line on what was checked (`715 passed, live send OK`). Optional; written with `state: checked`. |
 | Task     | `checked since` | The ISO time the Task became checked, while it is; written by the tools. |
 | Task     | `estimate`     | How long the Task should take: `45m`, `2h`, `1h 30m`. A value that is not a time is ignored (and kept). |
 | Task     | `time spent`   | Time worked on it in earlier stretches, in the same form; written by the tools. |
-| Task     | `started` | The ISO time work on the Task first began (in progress, with a helper, waiting on you or checked); kept for good once written. Written by the tools. |
+| Task     | `started` | The ISO time work on the Task first began (in progress, with a subagent, waiting on you or checked); kept for good once written. Written by the tools. |
 | Task     | `finished` | The ISO time the Task was done, released or cancelled, while it still is; removed if it goes back to work. Written by the tools. Older plans have neither line: the dashboard then shows a finished Task's `updated` time instead. |
-| Task     | `timing since` | The ISO time the stretch still running started, while the Task is in progress or with a helper (the clock stops while it waits on someone or is checked); written by the tools. |
+| Task     | `timing since` | The ISO time the stretch still running started, while the Task is in progress or with a subagent (the clock stops while it waits on someone or is checked); written by the tools. |
 | Task     | `moved from`   | The ref of the Task in another Goal this one was moved from (`progressor://billing/t4`). |
 | Task     | `added by`     | The Detour whose Return or Recalibration added this Task (`^d1`).        |
-| Task     | `from hand test` | The hand test whose failure added this Task (`^h2`).                   |
+| Task     | `from hand test` | The manual test whose failure added this Task (`^h2`).                   |
 | Task     | `dropped by`   | The Detour whose Recalibration dropped this Task (`^d1`).                |
 | Task     | `reason`       | Why the Task was dropped, when dropped directly.                         |
 | Task     | `commits`      | Short hashes of the commits made for it, newest first (at most 10). Written when it is finished; removed if it is reopened. |
@@ -187,27 +187,27 @@ Facts about an item are indented list lines under it, in the form `key: value`:
 | Task     | `tests`        | The test run behind it, in a few words (`715 passed`).                   |
 | Task     | `uncommitted`  | `yes` when its files still had changes not saved in git as it was finished. |
 | Goal     | `claimed by`   | The Claim: `<session> (pid <pid>) since <ISO time>`.                     |
-| Goal     | `outcome`      | The Outcome: what done looks like, on one line.                          |
+| Goal     | `outcome`      | The Done when line: what done looks like, on one line.                     |
 | Goal     | `reason`       | Why the Goal was dropped.                                                |
-| Goal     | `waiting on`   | `hand tests` on a started Goal nobody holds whose work is built but whose hand tests the Developer has not all marked; it reads as waiting on their tests instead of paused. |
+| Goal     | `waiting on`   | `hand tests` on a started Goal nobody holds whose work is built but whose manual tests the Developer has not all marked; it reads as waiting on their tests instead of paused. |
 | Goal     | `estimate`     | How long the Goal should take; it covers its open Tasks that have no estimate. Without it, the Goal's estimate is the sum of its open Tasks'. |
 | Goal     | `waits on`     | A goal it waits on: its ID here, or `<project>/<goal>` in another project. Repeatable. |
 | Goal     | `release`      | On a release goal: the version it releases (`1.4.0`).                    |
 | Goal     | `bundles`      | On a release goal: a finished goal it bundles, by ID. Repeatable.        |
 | Goal     | `from routine` | The routine that made it (`r1`).                                         |
-| Standing Instruction | `hard`  | `yes` (or `true`) for a hard rule that must never be broken; absent for a preference. |
-| Standing Instruction | `helpers at once` | The project's helper limit, a whole number from 1: the most Tasks that may be with a helper at once. One rule holds it; the tools move it rather than add a second. Any other value is ignored. |
+| Project rule | `hard`  | `yes` (or `true`) for a hard rule that must never be broken; absent for a preference. |
+| Project rule | `helpers at once` | The project's subagent limit, a whole number from 1: the most Tasks that may be with a subagent at once. One rule holds it; the tools move it rather than add a second. Any other value is ignored. |
 | Idea     | `promoted to`  | The ref of the Task or Goal it was promoted to.                          |
 | Idea     | `note`         | Free text recorded with the Idea.                                        |
 | Note     | `from`         | The ref of the Goal being worked on when the note was made, if another one. |
-| Hand test | `task`        | The Task the test is about (`^t3`), if the Agent said.                   |
-| Hand test | `note`        | What the Developer typed when it did not work, on one line.              |
-| Hand test | `by`          | `AI` when the AI tried the test and marked it; left out for the Developer's mark, which replaces it. The AI's mark is already seen and keeps its `note` for every result. |
-| Hand test | `marked`      | The ISO time the Developer marked it.                                    |
-| Hand test | `task added`  | The Task a failed result added (`^t7`); written by the tools.            |
-| Hand test | `seen`        | `yes` once the Agent has been shown the mark in a status; written by the tools. |
-| Goal, Task, decision, note, hand test | `updated from` | The project an Agent working elsewhere changed it from, and when: `<project name> at <ISO time>` (see [below](#changes-from-another-project)). |
-| Goal, Task, decision, note, hand test | `added`, `updated` | When it was added and when it last changed, and who did it: `<ISO time> by AI` or `<ISO time> by Developer` (the Developer, from the dashboard). Written by Progressor whenever it saves, never by hand, and last among an item's lines. A line that is missing or not in that form is ignored, so older plans work as they are and are not rewritten by being read. Moving a Task to another Goal keeps its `added`. A Goal's `claimed by` and the Agent seeing a hand test's mark are not changes. |
+| Manual test | `task`        | The Task the test is about (`^t3`), if the Agent said.                   |
+| Manual test | `note`        | What the Developer typed when it did not work, on one line.              |
+| Manual test | `by`          | `AI` when the AI tried the test and marked it; left out for the Developer's mark, which replaces it. The AI's mark is already seen and keeps its `note` for every result. |
+| Manual test | `marked`      | The ISO time the Developer marked it.                                    |
+| Manual test | `task added`  | The Task a failed result added (`^t7`); written by the tools.            |
+| Manual test | `seen`        | `yes` once the Agent has been shown the mark in a status; written by the tools. |
+| Goal, Task, decision, note, manual test | `updated from` | The project an Agent working elsewhere changed it from, and when: `<project name> at <ISO time>` (see [below](#changes-from-another-project)). |
+| Goal, Task, decision, note, manual test | `added`, `updated` | When it was added and when it last changed, and who did it: `<ISO time> by AI` or `<ISO time> by Developer` (the Developer, from the dashboard). Written by Progressor whenever it saves, never by hand, and last among an item's lines. A line that is missing or not in that form is ignored, so older plans work as they are and are not rewritten by being read. Moving a Task to another Goal keeps its `added`. A Goal's `claimed by` and the Agent seeing a manual test's mark are not changes. |
 
 A Detour's facts are the list lines directly under its heading:
 
@@ -219,15 +219,15 @@ A Detour's facts are the list lines directly under its heading:
 
 ## Decisions and notes
 
-`## Decisions` holds choices made along the way for this Goal that are not lasting project rules (those are Standing Instructions), one plain list line each, such as `- Keep the old session cookie name ^c1`.
+`## Decisions` holds choices made along the way for this Goal that are not lasting project rules (those are Project rules), one plain list line each, such as `- Keep the old session cookie name ^c1`.
 
 `## Notes` holds things spotted that belong to this Goal, often while working on another one: a checklist line each, `[ ]` while open and `[x]` once resolved. A plain list line with no checkbox reads as open. A note made while the Agent was working on a different Goal says which, with a `from` line.
 
 Both sections are created when their first item is added, after the Tasks and before any Detour. Lines are reworded in place; a removed decision or note is deleted from the file.
 
-## Hand tests
+## Manual tests
 
-`## Hand tests` holds the things only the Developer can try by hand, such as "OpenCode may ask permission to read an attached file: allow it and check the reply". The Agent adds them; the Developer marks each one on the dashboard. One checklist line each, and the checkbox is the result:
+`## Hand tests` holds the manual tests, the things only the Developer can try by hand, such as "OpenCode may ask permission to read an attached file: allow it and check the reply". The Agent adds them; the Developer marks each one on the dashboard. One checklist line each, and the checkbox is the result:
 
 | Checkbox | Result         | Meaning                                                    |
 | -------- | -------------- | ---------------------------------------------------------- |
@@ -250,7 +250,7 @@ Both sections are created when their first item is added, after the Tasks and be
 - [ ] Log out and check the cookie is gone ^h3
 ```
 
-The section is created after the Notes (or the Tasks) and before any Detour. A failed result adds a pending Task to the Goal, titled `Fix: <the test>` with a summary that holds the note, a `from hand test: ^h2` line and, on the test, the `task added` line that links back. Marking again or clearing drops that Task when nobody has started it. A hand test the Agent has not seen yet (no `seen` line) is shown to it once by `get_status`, which then adds `seen: yes`. Completing a Goal while a hand test is not tried yet leaves it started with a `waiting on: hand tests` line in the Roadmap, which comes off when the last test is marked (the Goal is then done) or when it is claimed again; `unmarked_hand_tests_ok` finishes it at once. Files from before this section read as having no hand tests; an older Progressor keeps the section as an unknown one.
+The section is created after the Notes (or the Tasks) and before any Detour. A failed result adds a pending Task to the Goal, titled `Fix: <the test>` with a summary that holds the note, a `from hand test: ^h2` line and, on the test, the `task added` line that links back. Marking again or clearing drops that Task when nobody has started it. A manual test the Agent has not seen yet (no `seen` line) is shown to it once by `get_status`, which then adds `seen: yes`. Completing a Goal while a manual test is not tried yet leaves it started with a `waiting on: hand tests` line in the Roadmap, which comes off when the last test is marked (the Goal is then done) or when it is claimed again; `unmarked_hand_tests_ok` finishes it at once. Files from before this section read as having no manual tests; an older Progressor keeps the section as an unknown one.
 
 ## Messages and questions
 
@@ -295,11 +295,11 @@ The dashboard writes messages and answers; the Agent's tools write questions and
 
 ## Hard rules
 
-A Standing Instruction is a preference unless it has a `hard: yes` line, which makes it a hard rule: one that must never be broken. Any other value, or no line, reads as a preference, so Roadmaps from before the flag keep working and an older Progressor keeps the line as an unknown detail. Progressor lists hard rules first, marked `HARD RULE`, in `get_status`, at session start and in the rules block of `get_status` with `for_helper`, and the dashboard marks them with a **Must** label. Their order in the file is not changed.
+A Project rule is a preference unless it has a `hard: yes` line, which makes it a hard rule: one that must never be broken. Any other value, or no line, reads as a preference, so Roadmaps from before the flag keep working and an older Progressor keeps the line as an unknown detail. Progressor lists hard rules first, marked `HARD RULE`, in `get_status`, at session start and in the rules block of `get_status` with `for_helper`, and the dashboard marks them with a **Must** label. Their order in the file is not changed.
 
 ## Estimates and time spent
 
-`estimate` lines on Tasks and Goals and the `helpers at once` line on a Standing Instruction are optional, and only written when the Agent sets them. The tools time a Task by themselves: entering one of the timed states (in progress, with a helper, waiting on you, checked) adds a `timing since` line, unless one is there; leaving them (done, released, dropped, or pending, which pauses it) removes it and adds the stretch to `time spent`, rounded to the minute. A plan from before these lines reads as having no estimates, no time spent and no limit, and reading it changes nothing. A moved Task takes its estimate, time spent and running clock with it. See the [reference](reference.md#estimates-the-helper-limit-and-the-schedule) for how the schedule uses them.
+`estimate` lines on Tasks and Goals and the `helpers at once` line on a Project rule are optional, and only written when the Agent sets them. The tools time a Task by themselves: entering one of the timed states (in progress, with a subagent, waiting on you, checked) adds a `timing since` line, unless one is there; leaving them (done, released, dropped, or pending, which pauses it) removes it and adds the stretch to `time spent`, rounded to the minute. A plan from before these lines reads as having no estimates, no time spent and no limit, and reading it changes nothing. A moved Task takes its estimate, time spent and running clock with it. See the [reference](reference.md#estimates-the-subagent-limit-and-the-schedule) for how the schedule uses them.
 
 ## Moving a Task between Goals
 
@@ -356,13 +356,13 @@ Goals that come back are routines, in their own `## Routines` section of `roadma
   - last goal: weekly-dependency-audit-2
 ```
 
-`every` is `1d`, `3d`, `1w`, `2w`, `1mo` or a weekday (`monday`); `step` is repeatable, with an optional estimate in brackets; `paused: yes` stops it adding goals for now. Due times are worked out in local time, so a routine keeps its time of day across a clock change. A goal it makes has `from routine: r1` and the routine's title, Outcome and steps.
+`every` is `1d`, `3d`, `1w`, `2w`, `1mo` or a weekday (`monday`); `step` is repeatable, with an optional estimate in brackets; `paused: yes` stops it adding goals for now. Due times are worked out in local time, so a routine keeps its time of day across a clock change. A goal it makes has `from routine: r1` and the routine's title, Done when and tasks.
 
 ## Other folders in `.progressor/`
 
 - `handoffs/`: the handoffs the AI wrote, one markdown file each (`2026-11-07-week-one.md`), starting with the title and `- range:`, `- commits:` and `- written: <ISO time> by AI` lines. They follow the plan's own git rule.
 - `history/`: the plan's history, for undoing changes. Kept on this computer (git-ignored).
-- `checkup/last.json`: the last plan check-up's result. Kept on this computer (git-ignored).
+- `checkup/last.json`: the last Health check's result. Kept on this computer (git-ignored).
 
 ## What is not in the files
 
