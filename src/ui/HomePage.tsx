@@ -161,6 +161,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
               )}
               {s.older.count > 0 && (
                 <div className="needs-project needs-older">
+                  <h3 className="needs-project-name">Older projects <span className="n">{s.older.projects.length}</span></h3>
                   <button className="list-row" aria-expanded={olderOpen} onClick={() => setOlderOpen((o) => !o)} title={olderOpen ? "Fold the older projects away" : "Show these projects. Nothing is deleted or marked."}>
                     <Icon name={olderOpen ? "chevronDown" : "chevronRight"} />
                     <span className="t sub">{olderLine(s.older)}</span>
@@ -170,6 +171,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
                       {s.older.projects.map(({ project, count: n, goals }) => (
                         <li key={project.id}>
                           <button className="list-row" onClick={() => onOpen(project.id)} title={`Open ${project.name}`}>
+                            <span aria-hidden="true" />
                             <span className="t">{project.name}</span>
                             <span className="sub">{n === 1 ? "1 manual test" : `${n} manual tests`}{goals.length > 1 ? ` in ${goals.length} goals` : ""}</span>
                           </button>
