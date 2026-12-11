@@ -18,6 +18,7 @@ import { registerTalkTools } from "./talk.js";
 import { registerHandTestsTools } from "./handTests.js";
 import { registerAttachmentsTools } from "./attachments.js";
 import { registerRulesTools } from "./rules.js";
+import { registerSharingTools } from "./sharing.js";
 import type { Goal } from "../roadmap.js";
 import type { GoalLookup } from "../dependencies.js";
 import type { Task } from "../planFile.js";
@@ -100,4 +101,5 @@ export function registerCoreTools(server: McpServer, ctx: ToolContext): void {
 export function registerFeatureTools(server: McpServer, ctx: FeatureToolContext): void {
   registerHistoryTools(server, ctx);
   registerHandoffTools(server, ctx);
+  registerSharingTools(server, ctx);
 }

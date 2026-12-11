@@ -11,6 +11,7 @@ import { takeGlobalNotice } from "./globalNotice.js";
 import { handTestLines } from "./handTestText.js";
 import { promptNewsLine, talkLines } from "./talkText.js";
 import { existsSync } from "node:fs";
+import { noPlanText, setUpForProgressor } from "./sharing.js";
 import { formatRules } from "./helperRules.js";
 import { linkedBranch } from "./stepSync.js";
 import { planRootFor } from "./worktree.js";
@@ -294,7 +295,11 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
     // A helper chat in a git worktree of the project reads the main folder's plan (worktree.ts).
     const placed = env.PROGRESSOR_ROOT ? { root: folder } : planRootFor(folder);
     const root = placed.root;
-    if (!existsSync(join(root, PROGRESSOR_DIR))) return "";
+    if (!existsSync(join(root, PROGRESSOR_DIR))) {
+      // A teammate who got the project's setup (its hooks or .mcp.json) without the plan hears how to start, once per chat.
+      const none = kind === "session-start" && setUpForProgressor(root) ? noPlanText(root) : undefined;
+      return none ? `${PREFIX} ${none}` : "";
+    }
     if (placed.worktree) {
       // A helper chat claims nothing: its tokens go to the step its branch is for.
       if (typeof data.transcript_path === "string" && data.transcript_path) {

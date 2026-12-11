@@ -68,6 +68,7 @@ describe("the MCP server", () => {
         "save_risk",
         "save_milestone",
         "save_standing_instruction",
+        "share_plan",
         "set_task_state",
         "start_project",
         "start_detour",

@@ -21,6 +21,7 @@ import { featuresSection } from "./Features.js";
 import { archiveSection } from "./Archive.js";
 import { costSection } from "./Cost.js";
 import { syncSection } from "./Sync.js";
+import { sharingSection } from "./Sharing.js";
 import { anyFolderSection, checksSection, homePageSection, updatesSection } from "./Home.js";
 import type { SettingsSection } from "./types.js";
 
@@ -54,6 +55,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   checksSection,
   anyFolderSection,
   syncSection,
+  sharingSection,
   backgroundSection,
   advancedSection,
 ];

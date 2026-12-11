@@ -30,6 +30,7 @@ import {
   newPlanFile,
   parsePlanFile,
 } from "./planFile.js";
+import { type Sharing, gitignoreFor, sharingOf } from "./sharing.js";
 import { ARCHIVE_DIR, type ArchivedGoal, archiveFileName, formatArchive, isArchiveFile, parseArchive, withGoal } from "./archive.js";
 import { pause, sweepTempFiles, withLock, withLockAsync } from "./lock.js";
 import { BACKUPS_DIR, FORMAT_FILE, PLAN_FORMAT, formatNote, upgradePlan } from "./planFormat.js";
@@ -1114,6 +1115,23 @@ export class Project {
     } catch {
       // a busy plan skips this count; the next message reads the same lines
     }
+  }
+
+  /** Whether the plan is kept on this computer (private) or in git for the team (shared); see sharing.ts. */
+  sharing(): Sharing {
+    return sharingOf(this.readText(this.path(".gitignore")));
+  }
+
+  /** Switches the plan between private and shared by rewriting `.progressor/.gitignore`; never starts a plan. */
+  setSharing(want: Sharing): Sharing {
+    if (!existsSync(join(this.root, PROGRESSOR_DIR))) throw new Error(`${this.root} has no plan yet, so there is nothing to share. Plan a Goal first.`);
+    return this.transaction(want === "shared" ? "Share the plan" : "Keep the plan private", () => {
+      const file = this.path(".gitignore");
+      const now = this.readText(file);
+      const text = gitignoreFor(want, now);
+      if (text !== now) this.writeText(file, text);
+      return want;
+    });
   }
 
   /** Makes sure `.progressor/.gitignore` keeps a folder out of git (each added once, to whatever is there). */

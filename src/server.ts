@@ -58,7 +58,7 @@ export const INSTRUCTIONS = `Progressor keeps the plan for this project in .prog
 10. The Developer can write to you on the dashboard: their messages and answers arrive at the end of your next Progressor reply under "New from the Developer". Act on each one and answer with reply_to_developer (whole_project: true for the whole project). For a product or UX choice, use ask_developer with 2 to 4 short choices instead of stopping in the chat.
 11. When you brief a helper agent, paste in get_status with for_helper: true (worktree helpers get it by themselves). Before using something only one can use at a time (a dev window, a port), claim it with resource; release it there.
 12. Work that belongs to another project using Progressor goes in that project's plan: pass project (its name on the dashboard) to get_status, add_goal and the other tools that take it.
-13. A * line in .progressor/.gitignore keeps the plan out of git; delete it to keep it in git.`;
+13. A * line in .progressor/.gitignore keeps the plan out of git; share_plan puts it in git.`;
 
 /** One correct call per tool, added to the SDK's answer when a call has the wrong shape, so the next try is right. */
 export const TOOL_EXAMPLES: Record<string, string> = {
@@ -77,6 +77,7 @@ export const TOOL_EXAMPLES: Record<string, string> = {
   add_tasks: 'add_tasks({ tasks: [{ title: "Fix typo", done: true, code: ["src/a.ts"], hand_test: "Check the button text" }] })',
   launch_readiness: "launch_readiness()",
   save_risk: 'save_risk({ title: "Windows paths break setup", likelihood: "medium", impact: "high", mitigation: "Test setup on Windows in CI", goals: ["tests-ci-deps"] })',
+  share_plan: 'share_plan({ shared: true })',
   save_milestone: 'save_milestone({ title: "First public release", why: "People can install it", target: "2026-12-15", goals: ["login", "docs"] })',
   add_small_fix: 'add_small_fix({ title: "Faster dev server start", summary: "Skip the type check on start.", code: ["vite.config.ts"] })',
   set_task_state: 'set_task_state({ task: "t2", state: "checked", evidence: "715 passed" })',

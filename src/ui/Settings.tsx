@@ -39,7 +39,7 @@ function Section({ section, ctx }: { section: SettingsSection; ctx: SettingsCont
     <section className="settings-section" data-section={section.id}>
       <div className="settings-head">
         <h3>{section.title}</h3>
-        <ResetSection section={section} ctx={ctx} />
+        {section.resettable !== false && <ResetSection section={section} ctx={ctx} />}
       </div>
       {/* while this computer's settings load, a placeholder: not "needs a newer dashboard", which is only
           true once the server has answered without them. Look is kept in this browser and needs none. */}

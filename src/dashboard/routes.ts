@@ -11,6 +11,7 @@ import { ntfyRoutes } from "./routes/ntfy.js";
 import { historyRoutes } from "./routes/history.js";
 import { feedRoutes } from "./routes/feed.js";
 import { archiveRoutes } from "./routes/archive.js";
+import { sharingRoutes } from "./routes/sharing.js";
 import { checkupRoutes } from "./routes/checkup.js";
 import { handoffRoutes } from "./routes/handoffs.js";
 import { reportRoutes } from "./routes/reports.js";
@@ -82,6 +83,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...feedRoutes,
   ...checkupRoutes,
   ...archiveRoutes,
+  ...sharingRoutes,
   ...handoffRoutes,
   ...routinesRoutes,
   ...calendarRoutes,

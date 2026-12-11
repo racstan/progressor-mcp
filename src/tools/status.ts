@@ -15,6 +15,7 @@ import { formatRules } from "../helperRules.js";
 import { takeGlobalNotice } from "../globalNotice.js";
 import { readGlobal } from "../globalRules.js";
 import { otherProject, flag } from "./inputs.js";
+import { noPlanText } from "../sharing.js";
 import { elsewhere, helperWarning, formatItem, isClaudeCode, formatOtherProject } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 import { heldData, itemData, itemsOutput, statusOutput } from "./outputs.js";
@@ -68,6 +69,8 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
       return respondData(wanted, (p) => ({ text: statusText(p), data: data(p) }));
       function statusText(p: Project): string {
         if (p !== project) return formatOtherProject(p, nameOf(p));
+        // A folder with no plan yet, such as a teammate's who got the hooks without it (sharing.ts); read before anything here writes one.
+        const noPlan = noPlanText(project.root);
         // A Goal another chat handed to the next one is taken by the first get_status of a chat that holds none.
         const handed = project.takeHandedGoals().map((g) => `Goal ${g.id} was handed to this chat; it is claimed for you.`);
         // The plan check-up (checkup.ts): once per Session by itself, or every finding when asked.
@@ -121,6 +124,7 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
         const chats = others.length > 0 ? `Other chats in this project: ${others.map((c) => `${c.session} (${c.goals.length > 0 ? `holds ${c.goals.map((g) => g.id).join(", ")}` : "no Goal"})`).join(", ")}` : undefined;
         return [
           ...handed,
+          ...(noPlan ? [noPlan] : []),
           now,
           ...routined,
           ...checked,

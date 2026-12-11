@@ -842,6 +842,20 @@ export async function runCheckup(projectId: string): Promise<CheckupView> {
 /** How many goals are in the archive (archive.ts); undefined when the server is too old. */
 export const getArchiveCount = async (projectId: string) =>
   (await getJson<{ archived: number }>(`/api/projects/${encodeURIComponent(projectId)}/archive`))?.archived;
+/** Whether a project's plan is private or shared with the team through git (routes/sharing.ts); undefined when the server is older. */
+export const getSharing = (projectId: string) =>
+  getJson<{ sharing: "private" | "shared"; on: boolean }>(`/api/projects/${encodeURIComponent(projectId)}/sharing`);
+/** Shares the plan through git, or keeps it on this computer; says what went wrong in words when refused. */
+export async function setSharing(projectId: string, shared: boolean): Promise<{ sharing: "private" | "shared"; on: boolean }> {
+  const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/sharing`, {
+    method: "POST",
+    headers: { "x-progressor": "sharing", "content-type": "application/json" },
+    body: JSON.stringify({ shared }),
+  });
+  const answer = (await res.json().catch(() => ({}))) as { sharing?: "private" | "shared"; on?: boolean; error?: string };
+  if (!res.ok || !answer.sharing) throw new Error(answer.error ?? `The server answered ${res.status}.`);
+  return { sharing: answer.sharing, on: answer.on !== false };
+}
 /** Moves finished goals into the archive now; says what went wrong in words when refused. */
 export async function archiveNow(projectId: string): Promise<{ moved: number; archived: number }> {
   const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/archive`, {

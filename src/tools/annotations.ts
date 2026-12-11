@@ -34,6 +34,7 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   complete_goal: add,
   move_goal: set,
   start_project: set,
+  share_plan: set,
   set_task_state: add,
   update_goal: replace,
   update_task: replace,

@@ -46,6 +46,7 @@ export const FEATURES = [
   { id: "updates", name: "Update check", blurb: "Progressor asks npm once a day whether a newer version is out, and tells you.", tools: [], pages: [], off: { "updates.check": false } },
   { id: "notifications", name: "Phone notifications", blurb: "Notifications on your phone through ntfy when your AI asks something or a Goal is finished, once set up.", tools: [], pages: [], off: { "ntfy.enabled": false } },
   { id: "sync", name: "Plan sync", blurb: "Every project's plan kept in one private git repo, shared by your computers, once set up.", tools: [], pages: [], off: { "sync.enabled": false } },
+  { id: "sharing", name: "Share with your team", blurb: "Keep the plan in git for your team, or on this computer only (the default); each person's messages, pictures, cost and history always stay their own.", tools: ["share_plan"], pages: [] },
   { id: "network", name: "Dashboard on your network", blurb: "Open this dashboard on a phone, tablet or other computer at home, once switched on.", tools: [], pages: [], off: { "network.enabled": false } },
 ] as const satisfies readonly Feature[];
 

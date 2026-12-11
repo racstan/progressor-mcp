@@ -137,6 +137,7 @@ export const SETTING_TEXT: Record<string, string> = {
   ci: "Whether the dashboard shows the state of pull requests and automatic checks beside a step.",
   "any-folder": "Whether the dashboard also shows plans from folders your AI used without setting up Progressor there.",
   sync: "Keep your plans in one private online repository so every computer you use has them.",
+  sharing: "Keep a project's plan on this computer, or put it in git so your team shares it; each person's messages, pictures, cost and history stay their own.",
   "where-dashboard": "Whether the dashboard runs in the background all the time, and where to find it.",
   advanced: "For people who look at the code: which editor to open files in, and the servers Progressor runs.",
 };
@@ -153,6 +154,7 @@ export const TOOL_TEXT: Record<string, string> = {
   drop_goal: "Your AI cancels a goal that is no longer needed, with the reason.",
   claim_goal: "Your AI says it is working on a goal, so other chats leave it alone.",
   start_project: "Your AI starts keeping a plan for a folder that had none.",
+  share_plan: "Your AI puts the plan in git for your team, or keeps it on this computer only.",
   release_goal: "Your AI lets go of a goal without finishing it, so another chat can take it.",
   complete_goal: "Your AI marks a goal finished once its outcome is true.",
   resource: "Your AI takes or gives back a one-at-a-time thing, such as a test window, so two chats don't clash.",
@@ -229,7 +231,7 @@ const SETTING_NAMES: Record<string, string> = {
   phone: "Phone notifications", updates: "New versions", network: "Phone, tablet and other computers", estimates: "Estimates", evidence: "Commits and tests",
   dependencies: "Goals that wait", checkup: "Plan check-up", history: "History", release: "Releases", handoffs: "Handoffs", routines: "Goals that come back",
   alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Things to try", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks",
-  "any-folder": "Other projects", sync: "Sync", "where-dashboard": "Where the dashboard runs", advanced: "Editor and servers",
+  "any-folder": "Other projects", sync: "Sync", sharing: "Share with your team", "where-dashboard": "Where the dashboard runs", advanced: "Editor and servers",
 };
 
 const GOAL_TEXT: Record<string, string> = {
