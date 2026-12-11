@@ -5,7 +5,7 @@ import { type Task } from "../planFile.js";
 import { type Goal } from "../roadmap.js";
 import { readSettings } from "../settings.js";
 import { parseWait } from "../alternatives.js";
-import { heldGoal } from "./inputs.js";
+import { heldGoal, flag } from "./inputs.js";
 import type { ToolContext } from "./index.js";
 
 export function registerTalkTools(server: McpServer, ctx: ToolContext): void {
@@ -69,7 +69,7 @@ export function registerTalkTools(server: McpServer, ctx: ToolContext): void {
         goal: heldGoal,
         message: z.string().describe("The message ID ('m2')."),
         reply: z.string().max(2000).describe("Your answer, in plain words for a non-programmer."),
-        whole_project: z.boolean().optional().describe("True for a whole-project message."),
+        whole_project: flag().optional().describe("True for a whole-project message."),
       },
     },
     ({ goal, message, reply, whole_project }) =>

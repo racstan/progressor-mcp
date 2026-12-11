@@ -14,7 +14,7 @@ import { readSettings } from "../settings.js";
 import { formatRules } from "../helperRules.js";
 import { takeGlobalNotice } from "../globalNotice.js";
 import { readGlobal } from "../globalRules.js";
-import { otherProject } from "./inputs.js";
+import { otherProject, flag } from "./inputs.js";
 import { elsewhere, helperWarning, formatItem, isClaudeCode, formatOtherProject } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 
@@ -43,9 +43,9 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
         "Summary of the Goals this Session holds (current, waiting and next Tasks, open Detour, decisions, open notes) and the Standing Instructions. Call it at the start of every conversation and after context compression. With project: another project's Goals and Tasks, to change them from here. With for_helper: only the rules, for a helper agent's brief.",
       inputSchema: {
         project: otherProject,
-        check: z.boolean().optional().describe("Also run the plan check-up and list everything it found."),
-        for_helper: z.boolean().optional().describe("Only the rules (for everything, then this project's, hard rules first), as a block for a helper's brief."),
-        full: z.boolean().optional().describe("Print the Standing Instructions, Important context and wishlist in full even if unchanged."),
+        check: flag().optional().describe("Also run the plan check-up and list everything it found."),
+        for_helper: flag().optional().describe("Only the rules (for everything, then this project's, hard rules first), as a block for a helper's brief."),
+        full: flag().optional().describe("Print the Standing Instructions, Important context and wishlist in full even if unchanged."),
       },
       annotations: { readOnlyHint: true },
     },

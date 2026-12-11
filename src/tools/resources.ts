@@ -3,7 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import { type Task } from "../planFile.js";
 import { holderText } from "../resources.js";
-import { resourceName, resourceLabel } from "./inputs.js";
+import { resourceName, resourceLabel, flag } from "./inputs.js";
 import { resourceLines } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 
@@ -22,7 +22,7 @@ export function registerResourcesTools(server: McpServer, ctx: ToolContext): voi
         label: resourceLabel,
         task: z.string().max(40).optional().describe("To claim: the Task it is for."),
         minutes: z.number().min(1).max(240).optional().describe("To claim: minutes until it frees itself (30 if omitted)."),
-        force: z.boolean().optional().describe("To release someone else's; only when the Developer asks."),
+        force: flag().optional().describe("To release someone else's; only when the Developer asks."),
       },
     },
     ({ action, resource, reason, label, task, minutes, force }) =>

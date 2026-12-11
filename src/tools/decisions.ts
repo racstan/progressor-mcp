@@ -3,7 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import { type Note } from "../planFile.js";
 import { type Goal } from "../roadmap.js";
-import { goalId, otherProject, heldGoal } from "./inputs.js";
+import { goalId, otherProject, heldGoal, flag } from "./inputs.js";
 import type { ToolContext } from "./index.js";
 
 export function registerDecisionsTools(server: McpServer, ctx: ToolContext): void {
@@ -44,7 +44,7 @@ export function registerDecisionsTools(server: McpServer, ctx: ToolContext): voi
         goal: goalId.describe("The Goal it belongs to."),
         id: z.string().optional().describe("A note's ID ('n2') to change; leave out to add one."),
         text: z.string().optional().describe("What you spotted, in one line; with id, new wording (empty removes it)."),
-        resolved: z.boolean().optional().describe("With id: true once dealt with, false to reopen."),
+        resolved: flag().optional().describe("With id: true once dealt with, false to reopen."),
         project: otherProject,
       },
     },

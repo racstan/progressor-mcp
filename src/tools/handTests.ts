@@ -3,7 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import { type Task } from "../planFile.js";
 import { type Goal } from "../roadmap.js";
-import { goalId, otherProject, heldGoal } from "./inputs.js";
+import { goalId, otherProject, heldGoal, flag } from "./inputs.js";
 import { goalNow } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 
@@ -24,7 +24,7 @@ export function registerHandTestsTools(server: McpServer, ctx: ToolContext): voi
         result: z.enum(["works", "doesn't work", "won't test"]).optional().describe("With id: your mark after trying it."),
         note: z.string().optional().describe("With result: what you did and saw, in a line or two."),
         picture: z.string().optional().describe("With result: a screenshot path (.png .jpg .jpeg .webp .gif) as proof."),
-        needs_developer: z.boolean().optional().describe("true: only the Developer can try it (their accounts, another computer, a phone)."),
+        needs_developer: flag().optional().describe("true: only the Developer can try it (their accounts, another computer, a phone)."),
       },
     },
     ({ goal, project: wanted, id, text, task, result, note, picture, needs_developer }) =>

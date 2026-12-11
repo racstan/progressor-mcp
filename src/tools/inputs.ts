@@ -4,6 +4,12 @@ import { parseDuration } from "../estimate.js";
 import { type NewTask, type Task, type TaskStatus } from "../planFile.js";
 import { type Goal } from "../roadmap.js";
 
+/**
+ * A yes/no input that also takes the words "true" and "false": some apps and smaller models send
+ * them as text. Its schema still says boolean, so it costs no more words in the tool list.
+ */
+export const flag = () => z.preprocess((v) => (v === "true" ? true : v === "false" ? false : v), z.boolean());
+
 export const resourceName = z.string().max(80).describe("The shared thing's name, such as 'dev-window'; case and spaces don't matter.");
 export const resourceLabel = z
   .string()
@@ -44,7 +50,7 @@ export const taskInput = z.object({
 
 /** A Task being added, which may already be done when past work is recorded. */
 export const newTaskInput = taskInput.extend({
-  done: z.boolean().optional().describe("Add it already done, for finished work."),
+  done: flag().optional().describe("Add it already done, for finished work."),
 });
 
 export const handTestsInput = z.array(z.string()).optional().describe("Things to try by hand, saved as hand tests on this Task.");

@@ -10,7 +10,7 @@ import { type Goal } from "../roadmap.js";
 import { readinessText } from "../readiness.js";
 import { readSettings } from "../settings.js";
 import { everyWords, parseEvery } from "../routines.js";
-import { estimateText, readEstimate, newTasks, newTaskInput, filled, goalId, otherProject, heldGoal, outcome, waitsOnInput } from "./inputs.js";
+import { estimateText, readEstimate, newTasks, newTaskInput, filled, goalId, otherProject, heldGoal, outcome, waitsOnInput, flag } from "./inputs.js";
 import { goalLine, taskLine, elsewhere, formatItem } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 
@@ -34,9 +34,9 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
           .optional()
           .describe("The whole Goal's estimate, such as '6h', while its Tasks have none; else the sum of its Tasks'."),
         tasks: z.array(newTaskInput).optional(),
-        allow_duplicate: z.boolean().optional().describe("Add it even if another Goal has the same title."),
-        done: z.boolean().optional().describe("Record a finished Goal; every Task then needs done: true."),
-        claim: z.boolean().optional().describe("Claim it now to start work. With project, only while Settings' 'Work on other projects from any folder' is on."),
+        allow_duplicate: flag().optional().describe("Add it even if another Goal has the same title."),
+        done: flag().optional().describe("Record a finished Goal; every Task then needs done: true."),
+        claim: flag().optional().describe("Claim it now to start work. With project, only while Settings' 'Work on other projects from any folder' is on."),
         waits_on: waitsOnInput,
         release: z
           .boolean()
@@ -94,7 +94,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
       inputSchema: {
         report: z.string().min(1).describe("The bug report as written: what goes wrong and how to make it happen."),
         title: z.string().optional().describe("A few words; the report's first line when left out."),
-        claim: z.boolean().optional().describe("Claim it now. With project, only while Settings' 'Work on other projects from any folder' is on."),
+        claim: flag().optional().describe("Claim it now. With project, only while Settings' 'Work on other projects from any folder' is on."),
         project: otherProject,
       },
     },
@@ -185,7 +185,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
       inputSchema: {
         goal: goalId,
         reason: z.string().min(1).describe("Why the Goal will not be done."),
-        stop_repeating: z.boolean().optional().describe("For a routine's goal: also stop the routine."),
+        stop_repeating: flag().optional().describe("For a routine's goal: also stop the routine."),
       },
     },
     ({ goal, reason, stop_repeating }) =>

@@ -386,6 +386,22 @@ describe("the dashboard command", () => {
   });
 });
 
+describe("yes/no inputs", () => {
+  it("take the words true and false as well, as some apps and smaller models send them", async () => {
+    const project = new Project({ root: tempDir("progressor-"), session: { id: "s-yn", pid: process.pid } });
+    const server = createServer(project);
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const c = new Client({ name: "test", version: "0" });
+    await Promise.all([server.connect(serverSide), c.connect(clientSide)]);
+    const r = (await c.callTool({ name: "add_goal", arguments: { title: "Login", claim: "true" } })) as { isError?: boolean; content: { text: string }[] };
+    expect(r.isError).toBeFalsy();
+    expect(project.sessionStatus().held.map((h) => h.goal!.id)).toEqual(["login"]);
+    const { tools } = await c.listTools();
+    const claim = (tools.find((t) => t.name === "add_goal")!.inputSchema.properties as Record<string, { type?: string }>).claim;
+    expect(claim?.type).toBe("boolean");
+  });
+});
+
 describe("the status command", () => {
   it("passes on the dashboard link, the project folder and what waits for the Developer, and asks for them in the summary", async () => {
     const project = new Project({ root: tempDir("progressor-"), session: { id: "s-st", pid: process.pid } });
