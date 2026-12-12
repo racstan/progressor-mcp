@@ -42,6 +42,14 @@ describe("a plan never shared is kept out of git", () => {
     expect(unsharedPlanChange(own)).toBeUndefined();
   });
 
+  it("is found when an older .gitignore hides only the personal folders and nothing was ever committed", () => {
+    const root = repoWithPlan();
+    writeFileSync(ignoreFile(root), "# The last plan check-up stays on this computer\ncheckup/\n");
+    const c = unsharedPlanChange(root);
+    expect(c?.contents).toBe(PRIVATE_GITIGNORE);
+    expect(c?.what).toMatch(/replace/);
+  });
+
   it("is part of Set up, which writes the private .gitignore and nothing else in the plan", () => {
     const root = repoWithPlan();
     const project = new Project({ root, session: { id: "s", pid: process.pid } });
