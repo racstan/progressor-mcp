@@ -1956,3 +1956,12 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .step-decisions { margin: var(--s2) 0; padding-left: var(--s3); border-left: 2px solid var(--line-strong); }
 .step-decisions h4 { margin: 0 0 var(--s1); font-size: var(--t-s); }
 .step-decisions ul { margin: 0; padding-left: 1.1em; display: grid; gap: var(--s1); }
+
+/* ---------- Set up: a project's folder missing the hooks or the note (SetupNeeds.tsx) ---------- */
+.setup-banner { border: var(--heavy); border-radius: var(--r-s); padding: var(--s3); margin: 0 0 var(--s4); max-width: 760px; }
+.setup-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.setup-changes { margin: var(--s2) 0; padding-left: var(--s4); }
+.setup-changes ul { margin: 2px 0; padding-left: var(--s4); }
+.side-setup { font-size: var(--t-xs, 11px); border: 1px solid var(--ink); border-radius: var(--r-s); padding: 0 4px; margin-left: auto; }
+[data-theme="vibrant"] .setup-banner { border-color: var(--accent); }
+[data-theme="vibrant"] .side-setup { border-color: var(--accent); color: var(--accent); }

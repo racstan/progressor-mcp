@@ -14,6 +14,8 @@ interface Props {
   /** The projects in the usual order (projectList.ts). */
   projects: ProjectEntry[];
   facts: Map<string, Facts> | undefined;
+  /** The projects whose folder lacks the hooks or the note: they say "Set up" (SetupNeeds.tsx). */
+  incomplete: ReadonlyMap<string, unknown>;
   layout: ProjectLayout;
   saveLayout: (next: ProjectLayout) => Promise<void>;
   canRemove: boolean;
@@ -26,7 +28,7 @@ const DRAG_TYPE = "text/x-progressor-project";
 /** Said on a project whose folder could not be watched live (watch.ts gave up): changes still show, a few seconds late. */
 const NOT_WATCHED_WORDS = "Progressor could not keep watching this folder, so it checks it every few seconds instead: changes show a little late";
 
-export function SideProjects({ projects, facts, layout, saveLayout, canRemove, onPick, onRemoved, toast }: Props) {
+export function SideProjects({ projects, facts, incomplete, layout, saveLayout, canRemove, onPick, onRemoved, toast }: Props) {
   const [dragging, setDragging] = useState<string>();
   const [over, setOver] = useState<string>();
   const [naming, setNaming] = useState<string | "new">();
@@ -90,7 +92,7 @@ export function SideProjects({ projects, facts, layout, saveLayout, canRemove, o
 
   const rows = (list: ProjectEntry[], group: string | undefined) =>
     list.map((p, i) => (
-      <SideProject key={p.id} project={p} facts={facts?.get(p.id)} canRemove={canRemove} onPick={() => onPick(p.id)} onRemoved={() => onRemoved(p)}
+      <SideProject key={p.id} project={p} facts={facts?.get(p.id)} setup={incomplete.has(p.id)} canRemove={canRemove} onPick={() => onPick(p.id)} onRemoved={() => onRemoved(p)}
         dragging={dragging === p.id} over={over === p.id} onKeyDown={keyMove(list, i, group)}
         drag={{
           draggable: true,
@@ -150,9 +152,10 @@ export function SideProjects({ projects, facts, layout, saveLayout, canRemove, o
  * A project in Home's sidebar. Hovering it or moving to it with the keyboard shows a remove button;
  * removing takes it off the dashboard only (registry.ts): its folder and plan stay as they are.
  */
-function SideProject({ project: p, facts, canRemove, onPick, onRemoved, drag, dragging, over, onKeyDown }: {
+function SideProject({ project: p, facts, setup, canRemove, onPick, onRemoved, drag, dragging, over, onKeyDown }: {
   project: ProjectEntry;
   facts: Facts | undefined;
+  setup: boolean;
   canRemove: boolean;
   onPick: () => void;
   onRemoved: () => void;
@@ -185,6 +188,7 @@ function SideProject({ project: p, facts, canRemove, onPick, onRemoved, drag, dr
           <span className="side-tile" aria-hidden="true">{projectInitials(p.name)}</span>
           <span className="side-project-name">{p.name}</span>
           {p.notWatchedLive && <span className="side-not-watched" aria-label={NOT_WATCHED_WORDS}>slow updates</span>}
+          {setup && <span className="side-setup" title="Setup incomplete" aria-label="Setup incomplete">Set up</span>}
           {facts?.working && <span className="side-working" aria-label="Your AI is working on it now" />}
           {facts && facts.needs > 0 && <span className="n" aria-label={`${facts.needs} need you`}>{facts.needs}</span>}
         </button>

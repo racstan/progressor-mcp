@@ -109,6 +109,8 @@ export interface DashboardOptions {
   ntfyFetch?: FetchFn;
   /** Stands in for git, gh and the network when pull requests and CI checks are asked for (tests; ci.ts). */
   ciDeps?: CiDeps;
+  /** Where Claude Code keeps the user's own settings, for telling whether hooks are set up (tests); the home folder unless set. */
+  claudeHome?: string;
   /** Called after this process stopped serving because a newer Progressor took the port over (daemon.ts). */
   onStepDown?: () => void;
   /**
@@ -516,6 +518,8 @@ class Hub {
   networkAddresses: string[] = [];
   /** Called when a settings change was saved from the dashboard, so the network listeners follow it. */
   onSettings: (() => void) | undefined;
+  /** Where Claude Code keeps the user's own settings, when not the home folder (tests). */
+  claudeHome: string | undefined;
   /** Wrong sign-in codes, by the address of the device that typed them. */
   private readonly pairGuard = new PairGuard();
   /**
@@ -1338,6 +1342,7 @@ class Hub {
       refresh: () => void this.sync(),
       fetch: this.ntfyFetch,
       ...(this.ciDeps ? { ci: this.ciDeps } : {}),
+      ...(this.claudeHome ? { claudeHome: this.claudeHome } : {}),
     };
   }
 
@@ -1730,6 +1735,7 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
       if (toBackground) holdOffUntil = Date.now() + 4000;
       void stopServing().then(() => options.onStepDown?.());
     }, reveal, settingsFile, options.ntfyFetch, options.ciDeps, options.pollMs);
+    hub.claudeHome = options.claudeHome;
     hub.onSettings = () => void syncNetwork();
     hub.port = p;
     hub.background = !!options.background;

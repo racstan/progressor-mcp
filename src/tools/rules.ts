@@ -34,7 +34,8 @@ export function registerRulesTools(server: McpServer, ctx: ToolContext): void {
             return g ? `Changed ${g.hard ? "global HARD RULE" : "Global rule"} ${g.id}: ${g.text}` : `Removed Global rule ${id}.`;
           }
           const s = p.updateStandingInstruction(id, { text, hard, helpersAtOnce: helpers_at_once });
-          return doneIn(p, s ? `Changed ${s.hard ? "HARD RULE" : "Project rule"} ${s.id}: ${s.text}${limitText(s)}` : `Removed Project rule ${id}.`);
+          const said = s ? `Changed ${s.hard ? "HARD RULE" : "Project rule"} ${s.id}: ${s.text}${limitText(s)}` : `Removed Project rule ${id}.`;
+          return p === project ? said : doneIn(p, said);
         }
         if (!text?.trim()) throw new Error("Write the rule first.");
         if (global) {

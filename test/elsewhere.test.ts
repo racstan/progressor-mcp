@@ -319,7 +319,8 @@ describe("the tools", () => {
     expect(withProject.sort()).toEqual(
       [
         "add_goal", "add_hotfix", "add_small_fix", "add_tasks", "claim_goal", "complete_goal", "get_item", "get_status", "launch_readiness", "move_goal",
-        "release_goal", "save_decision", "save_hand_test", "save_milestone", "save_note", "save_risk", "set_task_state", "share_plan", "update_goal", "update_task", "update_tasks",
+        "release_goal", "drop_goal", "move_task", "update_context", "save_standing_instruction", "ask_developer", "reply_to_developer",
+        "attach_picture", "attach_report", "import_plan", "plan_history", "save_decision", "save_hand_test", "save_milestone", "save_note", "save_risk", "set_task_state", "share_plan", "update_goal", "update_task", "update_tasks",
       ].sort(),
     );
   });
