@@ -9,6 +9,8 @@ export interface SetupChange {
 export interface SetupProject {
   id: string;
   name: string;
+  /** The project's folder, shown to tell projects with the same name apart. */
+  root: string;
   changes: SetupChange[];
 }
 
@@ -17,8 +19,12 @@ export function useSetupNeeds(): { needs: Map<string, SetupProject>; reload: () 
   const [list, setList] = useState<SetupProject[]>([]);
   const reload = useCallback(() => {
     void fetch("/api/setup")
-      .then((r) => r.json() as Promise<{ projects: SetupProject[] }>)
-      .then((v) => setList(v.projects ?? []))
+      .then((r) => r.json() as Promise<{ projects: SetupProject[]; scanning?: boolean }>)
+      .then((v) => {
+        setList(v.projects ?? []);
+        // the first reading of every project's folder is still going: ask again shortly
+        if (v.scanning) setTimeout(reload, 1500);
+      })
       .catch(() => undefined);
   }, []);
   useEffect(() => {
@@ -40,11 +46,14 @@ const post = async (path: string): Promise<void> => {
 };
 
 function Preview({ items }: { items: SetupProject[] }) {
+  // Projects with the same name show their folder too.
+  const same = (p: SetupProject) => items.filter((o) => o.name === p.name).length > 1;
   return (
     <ul className="setup-changes">
       {items.map((p) => (
         <li key={p.id}>
-          {items.length > 1 && <b>{p.name}</b>}
+          {(items.length > 1 || same(p)) && <b>{p.name}</b>}
+          {same(p) && <span className="quiet"> ({p.root})</span>}
           <ul>{p.changes.map((c) => <li key={c.file}><code>{c.file}</code>: {c.what}</li>)}</ul>
         </li>
       ))}

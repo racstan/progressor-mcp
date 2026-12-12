@@ -1,29 +1,86 @@
 // Setting a project's folder up from the dashboard (setupFolder.ts): the Set up button.
-//   GET  /api/setup                    { projects: [{ id, name, changes }] }  every project whose folder lacks the
-//                                      hooks or the note to the AI, with what Set up would change
-//   GET  /api/projects/:id/setup       { incomplete, changes }                 the same for one project
+//   GET  /api/setup                    { projects: [{ id, name, root, changes }] }  every project whose folder lacks
+//                                      the hooks, the Progressor MCP entry or the note to the AI, with what Set up adds
+//   GET  /api/projects/:id/setup       { incomplete, changes }                       the same for one project
 //   POST /api/projects/:id/setup       sets that project up: { applied: changes }
 //   POST /api/setup                    sets every such project up: { applied: [{ id, name, changes }] }
-// The same changes as `init` and the AI's start_project; a project that is set up is left as it is.
+// Only what is missing is added (never a rewrite of a working hook or entry). Plan-sync copies in the central
+// folder and registered folders with no plan are not projects and are skipped. The list is kept for a few
+// seconds, because the dashboard asks for it often and the check reads files for every project.
 import { homedir } from "node:os";
+import { join } from "node:path";
 import { listProjects } from "../registry.js";
-import { applySetup, planSetup, setupIncomplete } from "../../setupFolder.js";
+import { applySetup, missingChanges, notAProject, planSetup, readClaudeConfig, type SetupPlan } from "../../setupFolder.js";
 import { currentLaunch } from "../../init.js";
+import { PROGRESSOR_DIR } from "../../project.js";
 import type { Project } from "../../project.js";
 import type { FeatureRoute, RouteContext } from "../routes.js";
 
-const lines = (changes: { file: string; what: string }[]) => changes.map((c) => ({ file: c.file, what: c.what }));
+interface Item {
+  id: string;
+  name: string;
+  root: string;
+  changes: { file: string; what: string }[];
+}
 
-/** What Set up would change in a project's folder, or undefined when it is set up (or the folder can't be read). */
-function pending(ctx: RouteContext, project: Project) {
+const lines = (changes: { file: string; what: string }[]) => changes.map((c) => ({ file: c.file, what: c.what }));
+/** How long a list stays good; a Set up, or a longer wait, makes the next call read the folders again. */
+const KEEP_MS = 10_000;
+const cache = new Map<string, { at: number; items: Item[] }>();
+
+/** Reads every project's small files, a few at a time, so the one thread that also serves the AI chats is never held long. */
+function scanner(ctx: RouteContext) {
+  const home = ctx.claudeHome ?? homedir();
   const launch = currentLaunch();
-  try {
-    if (!setupIncomplete(project.root, launch, ctx.claudeHome ?? homedir())) return undefined;
-    const plan = planSetup(project, project.root, launch);
-    return plan.changes.length > 0 ? plan : undefined;
-  } catch {
-    return undefined;
-  }
+  const config = readClaudeConfig(home) ?? null;
+  const entries = listProjects(ctx.registryFile);
+  const items: Item[] = [];
+  const one = (entry: (typeof entries)[number]) => {
+    if (notAProject(entry.root, ctx.registryFile, home)) return;
+    try {
+      const changes = missingChanges(entry.root, launch, { home, config }).filter((c) => !c.path.startsWith(join(entry.root, PROGRESSOR_DIR)));
+      if (changes.length > 0) items.push({ id: entry.id, name: entry.name, root: entry.root, changes: lines(changes) });
+    } catch {
+      // a file Progressor can't read: not something Set up can safely fix
+    }
+  };
+  return { entries, items, one };
+}
+
+/** The whole list at once, for a person pressing Set up all. */
+function scanNow(ctx: RouteContext): Item[] {
+  const s = scanner(ctx);
+  s.entries.forEach(s.one);
+  return s.items;
+}
+
+const CHUNK = 2;
+let generation = 0;
+
+/** Starts reading the projects in the background; the list is kept when it is done. */
+function refreshInBackground(ctx: RouteContext): void {
+  const key = ctx.registryFile;
+  if (running.has(key)) return;
+  running.add(key);
+  const mine = generation;
+  let s!: ReturnType<typeof scanner>;
+  let i = 0;
+  const step = () => {
+    s ??= scanner(ctx); // the first tick reads the project list, so the request itself answers at once
+    for (const end = Math.min(i + CHUNK, s.entries.length); i < end; i++) s.one(s.entries[i]!);
+    if (i < s.entries.length) return void setImmediate(step);
+    running.delete(key);
+    if (mine === generation) cache.set(key, { at: Date.now(), items: s.items });
+  };
+  setImmediate(step);
+}
+const running = new Set<string>();
+
+/** What GET answers at once: the kept list (even a little old), and whether the first reading is still going. */
+function keptList(ctx: RouteContext): { projects: Item[]; scanning: boolean } {
+  const hit = cache.get(ctx.registryFile);
+  if (!hit || Date.now() - hit.at >= KEEP_MS) refreshInBackground(ctx);
+  return { projects: hit?.items ?? [], scanning: !hit };
 }
 
 function projectOf(ctx: RouteContext): Project {
@@ -32,14 +89,14 @@ function projectOf(ctx: RouteContext): Project {
   return project;
 }
 
-function everyPending(ctx: RouteContext) {
-  const out: { id: string; name: string; project: Project; plan: NonNullable<ReturnType<typeof pending>> }[] = [];
-  for (const entry of listProjects(ctx.registryFile)) {
-    const project = ctx.project(entry.id);
-    const plan = project && pending(ctx, project);
-    if (project && plan) out.push({ id: entry.id, name: entry.name, project, plan });
+/** One project's plan, worked out fresh: what Set up would add, or undefined when nothing is missing. */
+function planFor(ctx: RouteContext, project: Project): SetupPlan | undefined {
+  try {
+    const plan = planSetup(project, project.root, currentLaunch(), { home: ctx.claudeHome, existingOnly: true, registryFile: ctx.registryFile });
+    return plan.changes.length > 0 ? plan : undefined;
+  } catch {
+    return undefined;
   }
-  return out;
 }
 
 export const setupRoutes: FeatureRoute[] = [
@@ -47,14 +104,14 @@ export const setupRoutes: FeatureRoute[] = [
     method: "GET",
     pattern: /^\/api\/setup$/,
     handle(ctx) {
-      ctx.json(200, { projects: everyPending(ctx).map((p) => ({ id: p.id, name: p.name, changes: lines(p.plan.changes) })) });
+      ctx.json(200, keptList(ctx));
     },
   },
   {
     method: "GET",
     pattern: /^\/api\/projects\/([^/]+)\/setup$/,
     handle(ctx) {
-      const plan = pending(ctx, projectOf(ctx));
+      const plan = planFor(ctx, projectOf(ctx));
       ctx.json(200, { incomplete: !!plan, changes: plan ? lines(plan.changes) : [] });
     },
   },
@@ -64,8 +121,10 @@ export const setupRoutes: FeatureRoute[] = [
     header: "setup",
     handle(ctx) {
       const project = projectOf(ctx);
-      const plan = pending(ctx, project);
+      const plan = planFor(ctx, project);
       if (plan) applySetup(project, plan);
+      generation++;
+      cache.delete(ctx.registryFile);
       ctx.send("plan", { project: ctx.match[1] });
       ctx.refresh();
       ctx.json(200, { applied: plan ? lines(plan.changes) : [] });
@@ -76,11 +135,22 @@ export const setupRoutes: FeatureRoute[] = [
     pattern: /^\/api\/setup$/,
     header: "setup",
     handle(ctx) {
-      const done = everyPending(ctx);
-      for (const p of done) applySetup(p.project, p.plan);
-      for (const p of done) ctx.send("plan", { project: p.id });
+      generation++;
+      cache.delete(ctx.registryFile);
+      const done: Item[] = [];
+      for (const item of scanNow(ctx)) {
+        const project = ctx.project(item.id);
+        const plan = project && planFor(ctx, project);
+        if (project && plan) {
+          applySetup(project, plan);
+          done.push({ ...item, changes: lines(plan.changes) });
+        }
+      }
+      generation++;
+      cache.delete(ctx.registryFile);
+      for (const item of done) ctx.send("plan", { project: item.id });
       ctx.refresh();
-      ctx.json(200, { applied: done.map((p) => ({ id: p.id, name: p.name, changes: lines(p.plan.changes) })) });
+      ctx.json(200, { applied: done.map((p) => ({ id: p.id, name: p.name, changes: p.changes })) });
     },
   },
 ];

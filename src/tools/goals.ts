@@ -253,7 +253,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     ({ folder }) =>
       respondIn(undefined, () => {
         requireAnyFolder();
-        const plan = planSetup(project, folder.trim(), currentLaunch());
+        const plan = planSetup(project, folder.trim(), currentLaunch(), { home: options.claudeHome, registryFile });
         applySetup(project, plan);
         const entry = registerProject(plan.root, registryFile);
         const lines = changeLines(plan);

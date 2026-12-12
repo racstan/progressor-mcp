@@ -436,17 +436,45 @@ const change = (root: string, file: string, what: string, contents: string | nul
   path: join(root, file),
 });
 
+/** For setting a folder up without touching what already works: where to look for the user's own Claude Code settings. */
+export interface MissingOnly {
+  /** The folder holding .claude/settings.json (the user's hooks); the home folder. */
+  home: string;
+  /** Claude Code's ~/.claude.json, read once by the caller (its local and user MCP servers). */
+  config: Json | undefined;
+}
+
+/** Whether Progressor has an MCP entry for this folder at any scope: .mcp.json, Claude Code's local entry or the user's. */
+function serverEntryAnywhere(root: string, { config }: MissingOnly): boolean {
+  try {
+    if (readJson(root, MCP_FILE)?.mcpServers?.[SERVER_NAME] !== undefined) return true;
+  } catch {
+    // a broken .mcp.json is reported by planInit when it has to write it
+  }
+  return config?.mcpServers?.[SERVER_NAME] !== undefined || localServer(root, config) !== undefined;
+}
+
+/** Whether one of Progressor's hooks for this event is set up in the project's, its local or the user's settings. */
+function hookAnywhere(root: string, home: string, event: string, name: string): boolean {
+  return ([[root, SETTINGS_FILE], [root, LOCAL_SETTINGS_FILE], [home, SETTINGS_FILE]] as const).some(([dir, file]) => {
+    const settings = readSettings(dir, file);
+    const entries = settings && settings !== "unreadable" && Array.isArray(settings.hooks?.[event]) ? settings.hooks[event] : [];
+    return entries.some((e: any) => Array.isArray(e?.hooks) && e.hooks.some((h: any) => isProgressorHook(h, name)));
+  });
+}
+
 /**
  * The changes that set a project up. Without the server (`server: false`), .mcp.json is left alone:
  * that is for an app that already runs Progressor in this folder, say from the user's own MCP
  * settings, where a project entry would only start a second copy.
  */
-export function planInit(root: string, launch: Launch, { server = true }: { server?: boolean } = {}): Change[] {
+export function planInit(root: string, launch: Launch, { server = true, missing }: { server?: boolean; missing?: MissingOnly } = {}): Change[] {
   const changes: Change[] = [];
 
   const mcp = server ? (readJson(root, MCP_FILE) ?? {}) : {};
   const current = mcp.mcpServers?.[SERVER_NAME];
-  if (server && JSON.stringify(current) !== JSON.stringify(launch.mcp)) {
+  const serverWanted = missing ? !serverEntryAnywhere(root, missing) : JSON.stringify(current) !== JSON.stringify(launch.mcp);
+  if (server && serverWanted) {
     const next = { ...mcp, mcpServers: { ...(mcp.mcpServers ?? {}), [SERVER_NAME]: launch.mcp } };
     const how = launch.shared ? `connecting to the shared background process at ${launch.mcp.url}` : [launch.server.command, ...launch.server.args].join(" ");
     changes.push(change(root, MCP_FILE, `${current ? "update" : "add"} the "${SERVER_NAME}" MCP server (${how})`, text(next)));
@@ -456,11 +484,16 @@ export function planInit(root: string, launch: Launch, { server = true }: { serv
   const hooks: Json = { ...(settings.hooks ?? {}) };
   const edits: string[] = [];
   const touched: string[] = [];
+  // Only what is missing: the Stop hook is added along with the others, never alone (older setups lack it).
+  const needsHooks = !missing || Object.entries(NEEDED_HOOKS).some(([event, name]) => !hookAnywhere(root, missing.home, event, name));
   for (const [event, name] of Object.entries(HOOKS)) {
+    if (!needsHooks) break;
     const wanted = hookEntry(launch, event as keyof typeof HOOKS);
     const entries: any[] = Array.isArray(hooks[event]) ? hooks[event] : [];
     const ours = entries.flatMap((e) => (Array.isArray(e?.hooks) ? e.hooks : [])).filter((h: any) => isProgressorHook(h, name));
     if (ours.length === 1 && JSON.stringify(ours[0]) === JSON.stringify(wanted)) continue;
+    // Only what is missing: a hook that works, whichever way it starts Progressor, is never rewritten.
+    if (missing && hookAnywhere(root, missing.home, event, name)) continue;
     // Drop any older Progressor hook (say, an npx one) and add the current one.
     const kept = entries
       .map((e) => (Array.isArray(e?.hooks) ? { ...e, hooks: e.hooks.filter((h: any) => !isProgressorHook(h, name)) } : e))
@@ -471,7 +504,9 @@ export function planInit(root: string, launch: Launch, { server = true }: { serv
   }
   if (edits.length > 0) changes.push(change(root, SETTINGS_FILE, edits.join("; "), editSettings(root, { ...settings, hooks }, touched.map((event) => ({ event, value: hooks[event] })))));
 
-  for (const file of NOTE_FILES) {
+  // Only what is missing: the note in either file is enough.
+  const noteAnywhere = missing && NOTE_FILES.some((f) => existsSync(join(root, f)) && findNote(readFileSync(join(root, f), "utf8"), f));
+  for (const file of noteAnywhere ? [] : NOTE_FILES) {
     const notePath = join(root, file);
     const note = existsSync(notePath) ? readFileSync(notePath, "utf8") : undefined;
     const found = note === undefined ? undefined : findNote(note, file);

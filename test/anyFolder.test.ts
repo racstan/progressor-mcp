@@ -8,10 +8,12 @@ import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
 import { SETTINGS_DEFAULTS, readSettings, settingsFileFor, writeSettings } from "../src/settings.js";
 import { launchFor } from "../src/init.js";
-import { applySetup, planSetup, setupIncomplete } from "../src/setupFolder.js";
+import { applySetup, missingChanges, planSetup } from "../src/setupFolder.js";
 import { tempDir, writeSettingsAllOn } from "./tmp.js";
 
 const launch = launchFor({ viaNpx: false, platform: "linux" });
+// An empty home, so what is on this computer never decides a test.
+const home = () => ({ home: tempDir("progressor-home-"), config: null });
 
 // "here" is where the Agent works; "there" is another project it works on from here.
 let registry: string;
@@ -105,44 +107,44 @@ describe("starting a plan in a named folder", () => {
   });
 
   it("refuses an unsafe folder, even one with a plan, and writes nothing", () => {
-    const home = folder("pretend-home");
-    const unsafe = (r: string) => (r === home ? "that is a home folder" : undefined);
+    const pretend = folder("pretend-home");
+    const unsafe = (r: string) => (r === pretend ? "that is a home folder" : undefined);
     const p = new Project({ root: here, session: { id: "s-here", pid: 100 }, isAlive, unsafe });
-    expect(() => planSetup(p, home, launch)).toThrow(/will not set up/);
-    expect(existsSync(join(home, ".mcp.json"))).toBe(false);
+    expect(() => planSetup(p, pretend, launch, home())).toThrow(/will not set up/);
+    expect(existsSync(join(pretend, ".mcp.json"))).toBe(false);
   });
 
   it("plans and applies init's changes, then has nothing left to change", () => {
     const bare = folder("fresh3", false);
     const p = local(here, "s-here", 100);
-    const plan = planSetup(p, bare, launch);
+    const opts = home();
+    const plan = planSetup(p, bare, launch, opts);
     expect(plan.starting).toBe(true);
     expect(existsSync(join(bare, ".mcp.json"))).toBe(false);
     applySetup(p, plan);
     for (const f of [".mcp.json", ".claude/settings.json", "CLAUDE.md", "AGENTS.md", ".progressor/.gitignore", ".progressor/roadmap.md"]) expect(existsSync(join(bare, f)), f).toBe(true);
     expect(readFileSync(join(bare, ".progressor", ".gitignore"), "utf8")).toMatch(/^\*/m);
-    expect(planSetup(p, bare, launch).changes).toEqual([]);
-    expect(setupIncomplete(bare, launch, join(bare, "no-home"))).toBe(false);
+    expect(planSetup(p, bare, launch, opts).changes).toEqual([]);
   });
 
   it("repairs a folder that has a plan but no hooks or note, adding only what is missing", () => {
     const old = folder("old-plan");
     writeFileSync(join(old, ".progressor", "roadmap.md"), "# Roadmap\n");
     const p = local(here, "s-here", 100);
-    const plan = planSetup(p, old, launch);
+    const opts = home();
+    const plan = planSetup(p, old, launch, opts);
     expect(plan.starting).toBe(false);
     expect(plan.changes.map((c) => c.file).sort()).toEqual([".claude/settings.json", ".mcp.json", "AGENTS.md", "CLAUDE.md"]);
-    expect(setupIncomplete(old, launch, join(old, "no-home"))).toBe(true);
     applySetup(p, plan);
     expect(existsSync(join(old, ".progressor", ".gitignore"))).toBe(false);
-    expect(planSetup(p, old, launch).changes).toEqual([]);
+    expect(planSetup(p, old, launch, opts).changes).toEqual([]);
   });
 });
 
 describe("the tools", () => {
   let client: Client;
   async function connect() {
-    const server = createServer(local(here, "s-here", process.pid), { registryFile: registry });
+    const server = createServer(local(here, "s-here", process.pid), { registryFile: registry, claudeHome: tempDir("progressor-home-") });
     const [a, b] = InMemoryTransport.createLinkedPair();
     client = new Client({ name: "test", version: "0" });
     await Promise.all([server.connect(b), client.connect(a)]);
