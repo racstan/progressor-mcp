@@ -10,7 +10,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { listProjects } from "../registry.js";
-import { applySetup, missingChanges, notAProject, planSetup, readClaudeConfig, type SetupPlan } from "../../setupFolder.js";
+import { applySetup, missingChanges, notAProject, planSetup, readClaudeConfig, type SetupPlan, unsharedPlanChange } from "../../setupFolder.js";
 import { currentLaunch } from "../../init.js";
 import { PROGRESSOR_DIR } from "../../project.js";
 import type { Project } from "../../project.js";
@@ -39,6 +39,8 @@ function scanner(ctx: RouteContext) {
     if (notAProject(entry.root, ctx.registryFile, home)) return;
     try {
       const changes = missingChanges(entry.root, launch, { home, config }).filter((c) => !c.path.startsWith(join(entry.root, PROGRESSOR_DIR)));
+      const keepPrivate = unsharedPlanChange(entry.root);
+      if (keepPrivate) changes.push(keepPrivate);
       if (changes.length > 0) items.push({ id: entry.id, name: entry.name, root: entry.root, changes: lines(changes) });
     } catch {
       // a file Progressor can't read: not something Set up can safely fix

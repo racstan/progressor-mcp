@@ -134,9 +134,10 @@ describe("starting a plan in a named folder", () => {
     const opts = home();
     const plan = planSetup(p, old, launch, opts);
     expect(plan.starting).toBe(false);
-    expect(plan.changes.map((c) => c.file).sort()).toEqual([".claude/settings.json", ".mcp.json", "AGENTS.md", "CLAUDE.md"]);
+    // not in git, so never shared: it is also kept private (setupPrivatePlan.test.ts has the git cases)
+    expect(plan.changes.map((c) => c.file).sort()).toEqual([".claude/settings.json", ".mcp.json", ".progressor/.gitignore", "AGENTS.md", "CLAUDE.md"]);
     applySetup(p, plan);
-    expect(existsSync(join(old, ".progressor", ".gitignore"))).toBe(false);
+    expect(existsSync(join(old, ".progressor", ".gitignore"))).toBe(true);
     expect(planSetup(p, old, launch, opts).changes).toEqual([]);
   });
 });

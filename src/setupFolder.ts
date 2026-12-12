@@ -2,11 +2,12 @@
 // (AI app connection, hooks, the note to the Agent, the private plan folder), worked out first so they
 // can be shown before anything is written. Only what is MISSING is added: a hook, MCP entry or note that
 // works is never rewritten, wherever it lives (project, local or user settings; CLAUDE.md or AGENTS.md).
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { type Change, type Launch, applyChanges, planInit } from "./init.js";
-import { PROGRESSOR_DIR, type Project } from "./project.js";
+import { PRIVATE_GITIGNORE, PROGRESSOR_DIR, type Project } from "./project.js";
 import { unsafeRoot } from "./root.js";
 
 export interface SetupPlan {
@@ -60,6 +61,24 @@ export function missingChanges(root: string, launch: Launch, { home = homedir(),
   return planInit(root, launch, { missing: { home, config: config === null ? undefined : (config ?? readClaudeConfig(home)) } });
 }
 
+/**
+ * A plan that was never shared is kept out of git: when .progressor/ has no .gitignore of its own, git
+ * does not track any of it, and nothing else ignores it, a plain "commit everything" would publish it.
+ * Then the change adds the private .gitignore (as init does). A committed plan was shared on purpose and
+ * is left alone. Only runs git when the .gitignore is missing, so a scan of set-up projects stays cheap.
+ */
+export function unsharedPlanChange(root: string): Change | undefined {
+  const dir = join(root, PROGRESSOR_DIR);
+  const file = join(dir, ".gitignore");
+  if (!existsSync(dir) || existsSync(file)) return undefined;
+  const git = (...args: string[]) => spawnSync("git", ["-C", root, ...args], { encoding: "utf8", windowsHide: true, timeout: 5000 });
+  const tracked = git("ls-files", "--", PROGRESSOR_DIR);
+  // not a git repo (or no git): nothing is at risk today, and the file protects the plan if git comes later
+  if (tracked.status === 0 && tracked.stdout.trim() !== "") return undefined;
+  if (tracked.status === 0 && git("check-ignore", "-q", "--", `${PROGRESSOR_DIR}/roadmap.md`).status === 0) return undefined;
+  return { file: `${PROGRESSOR_DIR}/.gitignore`, what: "keep the plan out of git: it was never shared, so a commit would have published it", contents: PRIVATE_GITIGNORE, path: file };
+}
+
 /** What setting `folder` up would change, without writing anything. Refuses unsafe or missing folders. */
 export function planSetup(project: Project, folder: string, launch: Launch, options: SetupOptions & { registryFile?: string } = {}): SetupPlan {
   const root = project.checkFolder(folder);
@@ -69,6 +88,8 @@ export function planSetup(project: Project, folder: string, launch: Launch, opti
   // The plan's own files are the plan's business: for a folder that has one they are never a reason to set it up.
   const dir = join(root, PROGRESSOR_DIR);
   const changes = missingChanges(root, launch, options).filter((c) => starting || !c.path.startsWith(dir));
+  const keepPrivate = starting ? undefined : unsharedPlanChange(root);
+  if (keepPrivate) changes.push(keepPrivate);
   return { root, starting, changes };
 }
 
@@ -76,7 +97,8 @@ export function planSetup(project: Project, folder: string, launch: Launch, opti
 export function applySetup(project: Project, plan: SetupPlan): void {
   if (plan.starting) project.startPlanIn(plan.root);
   const dir = join(plan.root, PROGRESSOR_DIR);
-  applyChanges(plan.changes.filter((c) => !c.path.startsWith(dir)));
+  // the plan's files go through Project; its private .gitignore is not plan content, so it is written here
+  applyChanges(plan.changes.filter((c) => !c.path.startsWith(dir) || c.path === join(dir, ".gitignore")));
 }
 
 /** The plan's changes as lines, for a reply: "file: what". */
