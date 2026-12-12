@@ -205,7 +205,10 @@ export const COMMAND_TEXT: Record<string, string> = {
   init: "Sets a folder up for Progressor and your AI app: the hooks, the notes and the shared process. Run it once per project.",
   uninstall: "Takes out everything Progressor added on this computer.",
   dashboard: "Opens the dashboard for a folder when no AI chat is running.",
-  daemon: "Runs the dashboard in the background so it is always there: start, stop, status, install or uninstall.",
+  start: "Starts Progressor, the one process that serves the dashboard and every AI app: in this terminal, or with --background or --at-login (every login, and now).",
+  status: "Says whether Progressor runs, its address, version, memory and how many AI chats are connected.",
+  stop: "Stops Progressor; with --at-login it also stops starting it at login.",
+  daemon: "The older name for start --background, stop, status, start --at-login (install) and stop --at-login (uninstall).",
   sync: "Keeps your plans in one private git repository so every computer has them: connect, off, status, link or unlink.",
   serve: "Runs Progressor's own server inside this one terminal instead of sharing one background process.",
 };
