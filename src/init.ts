@@ -379,6 +379,11 @@ function oldSetupAdvice(root: string, launch: Launch): string | undefined {
   );
 }
 
+/** Whether no Progressor hooks are set up for this folder (project, local or user settings), as far as can be read. */
+export function hooksMissing(root: string, home: string): boolean {
+  return [hasHooks(root, SETTINGS_FILE), hasHooks(root, LOCAL_SETTINGS_FILE), hasHooks(home, SETTINGS_FILE)].every((h) => h === false);
+}
+
 /**
  * A line for the Agent when Claude Code has no Progressor hooks for this folder (in the project's
  * settings, its local settings or the user's), saying how to add them; undefined when they are there.
@@ -780,4 +785,9 @@ export function planAppRemove(target: AppTarget, { user = false }: { user?: bool
   const next: Json = { ...config, [key]: servers };
   if (Object.keys(servers).length === 0) delete next[key];
   return { file: display(target.path), what, contents: Object.keys(next).length === 0 ? null : text(next), path: target.path };
+}
+
+/** The launch for the program running now, as `init` works it out. */
+export function currentLaunch(env: NodeJS.ProcessEnv = process.env): Launch {
+  return launchFor({ viaNpx: startedViaNpx(), viaUvx: startedViaUvx(env), platform: process.platform, installed: installedProgram(env, process.platform), shared: sharedWanted(env), ...hubPort(env) });
 }

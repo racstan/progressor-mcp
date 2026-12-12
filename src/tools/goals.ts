@@ -2,6 +2,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import { registerProject } from "../dashboard/registry.js";
+import { currentLaunch } from "../init.js";
+import { applySetup, changeLines, planSetup } from "../setupFolder.js";
 import { waitsText } from "../dependencies.js";
 import { sayDuration } from "../estimate.js";
 import { type Note, type Task } from "../planFile.js";
@@ -239,15 +241,21 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Start a project's plan",
       description:
-        "Start a Progressor plan (like init) in an existing folder that has none, from a chat opened elsewhere, to then work on it with project. The reply confirms its full path. Does not create the folder. Only while Settings' 'Work on other projects from any folder' is on.",
+        "Set a folder up for Progressor (the same as init: app connection, hooks, note to the Agent, private plan), from a chat opened elsewhere, to then work on it with project. A folder with a plan gets only what it lacks. The reply lists what changed. Does not create the folder. Only while Settings' 'Work on other projects from any folder' is on.",
       inputSchema: { folder: z.string().min(1).describe("The folder's full path, such as /home/me/shop.") },
     },
     ({ folder }) =>
       respondIn(undefined, () => {
         requireAnyFolder();
-        project.startPlanIn(folder.trim());
-        const entry = registerProject(folder.trim(), registryFile);
-        return `Started a Progressor plan in ${entry.root} (project ${entry.name}). Add Goals to it from here with project: "${entry.name}".`;
+        const plan = planSetup(project, folder.trim(), currentLaunch());
+        applySetup(project, plan);
+        const entry = registerProject(plan.root, registryFile);
+        const lines = changeLines(plan);
+        const done = plan.starting ? "Started a Progressor plan" : lines.length > 0 ? "Repaired the Progressor setup" : "Progressor is already set up";
+        return [
+          `${done} in ${entry.root} (project ${entry.name}). Add Goals to it from here with project: "${entry.name}".`,
+          ...(lines.length > 0 ? ["Changed:", ...lines.map((l) => `- ${l}`)] : []),
+        ].join("\n");
       }),
   );
 

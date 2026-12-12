@@ -7,7 +7,11 @@ import { listProjects, registerProject } from "../src/dashboard/registry.js";
 import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
 import { SETTINGS_DEFAULTS, readSettings, settingsFileFor, writeSettings } from "../src/settings.js";
+import { launchFor } from "../src/init.js";
+import { applySetup, planSetup, setupIncomplete } from "../src/setupFolder.js";
 import { tempDir, writeSettingsAllOn } from "./tmp.js";
+
+const launch = launchFor({ viaNpx: false, platform: "linux" });
 
 // "here" is where the Agent works; "there" is another project it works on from here.
 let registry: string;
@@ -90,11 +94,48 @@ describe("claiming a Goal in another project", () => {
 });
 
 describe("starting a plan in a named folder", () => {
-  it("creates the plan and refuses a plan that is already there", () => {
+  it("creates the plan, and leaves a plan that is already there alone", () => {
     const bare = folder("fresh", false);
     local(here, "s-here", 100).startPlanIn(bare);
-    expect(readFileSync(join(bare, ".progressor", "roadmap.md"), "utf8")).toContain("## Goals");
-    expect(() => local(here, "s-here", 100).startPlanIn(bare)).toThrow(/already has a Progressor plan/);
+    const roadmap = join(bare, ".progressor", "roadmap.md");
+    expect(readFileSync(roadmap, "utf8")).toContain("## Goals");
+    writeFileSync(roadmap, "# Roadmap\n\n## Goals\n\nmine\n");
+    local(here, "s-here", 100).startPlanIn(bare);
+    expect(readFileSync(roadmap, "utf8")).toContain("mine");
+  });
+
+  it("refuses an unsafe folder, even one with a plan, and writes nothing", () => {
+    const home = folder("pretend-home");
+    const unsafe = (r: string) => (r === home ? "that is a home folder" : undefined);
+    const p = new Project({ root: here, session: { id: "s-here", pid: 100 }, isAlive, unsafe });
+    expect(() => planSetup(p, home, launch)).toThrow(/will not set up/);
+    expect(existsSync(join(home, ".mcp.json"))).toBe(false);
+  });
+
+  it("plans and applies init's changes, then has nothing left to change", () => {
+    const bare = folder("fresh3", false);
+    const p = local(here, "s-here", 100);
+    const plan = planSetup(p, bare, launch);
+    expect(plan.starting).toBe(true);
+    expect(existsSync(join(bare, ".mcp.json"))).toBe(false);
+    applySetup(p, plan);
+    for (const f of [".mcp.json", ".claude/settings.json", "CLAUDE.md", "AGENTS.md", ".progressor/.gitignore", ".progressor/roadmap.md"]) expect(existsSync(join(bare, f)), f).toBe(true);
+    expect(readFileSync(join(bare, ".progressor", ".gitignore"), "utf8")).toMatch(/^\*/m);
+    expect(planSetup(p, bare, launch).changes).toEqual([]);
+    expect(setupIncomplete(bare, launch, join(bare, "no-home"))).toBe(false);
+  });
+
+  it("repairs a folder that has a plan but no hooks or note, adding only what is missing", () => {
+    const old = folder("old-plan");
+    writeFileSync(join(old, ".progressor", "roadmap.md"), "# Roadmap\n");
+    const p = local(here, "s-here", 100);
+    const plan = planSetup(p, old, launch);
+    expect(plan.starting).toBe(false);
+    expect(plan.changes.map((c) => c.file).sort()).toEqual([".claude/settings.json", ".mcp.json", "AGENTS.md", "CLAUDE.md"]);
+    expect(setupIncomplete(old, launch, join(old, "no-home"))).toBe(true);
+    applySetup(p, plan);
+    expect(existsSync(join(old, ".progressor", ".gitignore"))).toBe(false);
+    expect(planSetup(p, old, launch).changes).toEqual([]);
   });
 });
 
@@ -170,6 +211,10 @@ describe("the tools", () => {
     expect(r.isError).toBe(false);
     expect(r.text).toContain(bare);
     expect(existsSync(join(bare, ".progressor", "roadmap.md"))).toBe(true);
+    for (const f of [".mcp.json", ".claude/settings.json", "CLAUDE.md", "AGENTS.md", ".progressor/.gitignore"]) {
+      expect(existsSync(join(bare, f)), f).toBe(true);
+      expect(r.text).toContain(f);
+    }
     expect(listProjects(registry).some((p) => p.root === bare)).toBe(true);
     // It can be worked on from here straight away.
     const added = await call("add_goal", { project: bare, title: "First", tasks: [{ title: "Go" }], claim: true });
@@ -185,13 +230,22 @@ describe("the tools", () => {
     expect(existsSync(dirname(missing))).toBe(false);
   });
 
-  it("start_project refuses a relative path, a file, a plan already there and a home folder", async () => {
+  it("start_project repairs a folder with a plan, and says so when nothing is missing", async () => {
+    const old = folder("old2");
+    writeFileSync(join(old, ".progressor", "roadmap.md"), "# Roadmap\n");
+    const fixed = await call("start_project", { folder: old });
+    expect(fixed.isError).toBe(false);
+    expect(fixed.text).toContain("Repaired");
+    expect(fixed.text).toContain(".claude/settings.json");
+    const again = await call("start_project", { folder: old });
+    expect(again.text).toContain("already set up");
+    expect(again.text).not.toContain("Changed:");
+  });
+
+  it("start_project refuses a relative path and a file", async () => {
     expect((await call("start_project", { folder: "relative/path" })).text).toMatch(/full path/);
     const file = join(here, "a.txt");
     writeFileSync(file, "x");
     expect((await call("start_project", { folder: file })).text).toMatch(/is not a folder/);
-    const again = await call("start_project", { folder: there });
-    expect(again.isError).toBe(true);
-    expect(again.text).toMatch(/already has a Progressor plan/);
   });
 });

@@ -1607,10 +1607,10 @@ export class Project {
   }
 
   /**
-   * Starts a plan in a folder that has none (an empty Roadmap), from a Session working in another
-   * project. The folder must exist; a home folder or drive top is refused like anywhere else.
+   * The real path of a folder another project's chat or the dashboard may set up: it must be given in
+   * full, exist, be a folder and not be an unsafe place (a home folder or a system folder).
    */
-  startPlanIn(folder: string): void {
+  checkFolder(folder: string): string {
     if (!isAbsolute(folder)) throw new Error(`Give the full path of the folder, not "${folder}".`);
     let isDir = false;
     try {
@@ -1620,7 +1620,20 @@ export class Project {
     }
     if (!isDir) throw new Error(`${folder} is not a folder, so nothing was created.`);
     const root = realpathSync(folder);
-    if (existsSync(join(root, PROGRESSOR_DIR))) throw new Error(`${root} already has a Progressor plan. Use project to work on it from here.`);
+    const why = this.unsafe(root);
+    if (why) throw new Error(`Progressor will not set up ${root}: ${why}, so nothing was changed. Give the project's own folder.`);
+    return root;
+  }
+
+  /** Whether a folder already has a Progressor plan. */
+  hasPlanIn(root: string): boolean {
+    return existsSync(join(root, PROGRESSOR_DIR));
+  }
+
+  /** Starts the plan (an empty Roadmap, private to this computer) in a checked folder that has none; one that has a plan is left as it is. */
+  startPlanIn(folder: string): void {
+    const root = this.checkFolder(folder);
+    if (this.hasPlanIn(root)) return;
     new Project({ root, session: this.session, unsafe: this.unsafe, now: this.now, history: this.history }).writeText(join(root, PROGRESSOR_DIR, ROADMAP_FILE), "# Roadmap\n\n## Goals\n\n");
   }
 
