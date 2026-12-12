@@ -5,11 +5,11 @@ import { type Task } from "../planFile.js";
 import { type Goal } from "../roadmap.js";
 import { readSettings } from "../settings.js";
 import { parseWait } from "../alternatives.js";
-import { heldGoal, flag } from "./inputs.js";
+import { heldGoal, flag, otherProject } from "./inputs.js";
 import type { ToolContext } from "./index.js";
 
 export function registerTalkTools(server: McpServer, ctx: ToolContext): void {
-  const { project, dashboard, settingsFile, withNow, respondIn } = ctx;
+  const { dashboard, settingsFile, doneIn, awayOk, respondIn } = ctx;
   server.registerTool(
     "ask_developer",
     {
@@ -29,10 +29,13 @@ export function registerTalkTools(server: McpServer, ctx: ToolContext): void {
         wait: z.string().optional().describe('How long to wait for a pick before going ahead, such as "10m"; default from settings ("0m": at once).'),
         task: z.string().optional().describe("The Task it is about ('t3')."),
         withdraw: z.string().optional().describe("An open question's ID ('q2') to withdraw instead."),
+        project: otherProject,
       },
     },
-    ({ goal, question, choices, alternatives, recommended, wait, task, withdraw }) =>
-      respondIn(undefined, () => {
+    ({ goal, question, choices, alternatives, recommended, wait, task, withdraw, project: wanted }) =>
+      respondIn(wanted, (project) => {
+        awayOk(project);
+        const withNow = (text: string) => doneIn(project, text);
         if (withdraw) return withNow(`Withdrew question ${project.withdrawQuestion(withdraw, goal).id}.`);
         if (!question) throw new Error("Give the question and its choices, or withdraw with a question ID.");
         if (alternatives) {
@@ -70,12 +73,14 @@ export function registerTalkTools(server: McpServer, ctx: ToolContext): void {
         message: z.string().describe("The message ID ('m2')."),
         reply: z.string().max(2000).describe("Your answer, in plain words for a non-programmer."),
         whole_project: flag().optional().describe("True for a whole-project message."),
+        project: otherProject,
       },
     },
-    ({ goal, message, reply, whole_project }) =>
-      respondIn(undefined, () => {
+    ({ goal, message, reply, whole_project, project: wanted }) =>
+      respondIn(wanted, (project) => {
+        awayOk(project);
         const m = whole_project ? project.replyToProjectMessage(message, reply) : project.replyToDeveloper(message, reply, goal);
-        return withNow(`Replied to message ${m.id}. The Developer sees it on the dashboard.`);
+        return doneIn(project, `Replied to message ${m.id}. The Developer sees it on the dashboard.`);
       }),
   );
 }

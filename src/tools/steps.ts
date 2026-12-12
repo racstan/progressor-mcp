@@ -11,7 +11,7 @@ import type { ToolContext } from "./index.js";
 import { taskData, tasksOutput } from "./outputs.js";
 
 export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
-  const { project, status, withNow, doneIn, respondData, calibrationLine, recordEvidence, helperContext } = ctx;
+  const { project, status, withNow, doneIn, awayOk, respondData, calibrationLine, recordEvidence, helperContext } = ctx;
   server.registerTool(
     "add_tasks",
     {
@@ -217,14 +217,16 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         to_goal: goalId.describe("The Goal to move it to."),
         before: z.string().optional().describe("A Task there to put it in front of."),
         after: z.string().optional().describe("A Task there to put it behind."),
+        project: otherProject,
       },
       outputSchema: tasksOutput,
     },
-    ({ goal, task, to_goal, before, after }) =>
-      respondData(undefined, () => {
-        const from = goal ?? project.claimedGoal()?.id;
-        const moved = project.moveTask(task, to_goal, { before, after }, goal);
-        const text = withNow(
+    ({ goal, task, to_goal, before, after, project: wanted }) =>
+      respondData(wanted, (p) => {
+        awayOk(p);
+        const from = goal ?? p.claimedGoal()?.id;
+        const moved = p.moveTask(task, to_goal, { before, after }, goal);
+        const text = doneIn(p, 
           `Moved ${task} ${moved.title} from ${from} to ${to_goal} as ${moved.ref}. The old ${task} stays in ${from}, dropped with the reason it moved.`,
         );
         return { text, data: { tasks: [taskData(moved)] } };

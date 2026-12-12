@@ -616,13 +616,16 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   const requireAnyFolder = () => {
     if (!readSettings(settingsFile, project.root).anyFolder.enabled) throw new Error(NEEDS_ANY_FOLDER);
   };
+  const awayOk = (p: Project) => {
+    if (p !== project) requireAnyFolder();
+  };
   // What a change to another project's plan answers with, instead of where this project's work stands.
   const doneIn = (p: Project, text: string) =>
     p === project ? withNow(text) : `${text}\nThat was in project ${nameOf(p)}; it is marked there as updated from ${p.from}.`;
 
   const ctx = {
     project, options, dashboard, registryFile, settingsFile, globalFile,
-    status, withNow, doneIn, respondIn, respondData, planOf, nameOf, requireAnyFolder, estimatesOf, releaseFor, calibrationLine,
+    status, withNow, doneIn, respondIn, respondData, planOf, nameOf, requireAnyFolder, awayOk, estimatesOf, releaseFor, calibrationLine,
     recordEvidence, goalLookup, unknownWaits, goalWaits, routineLines, chatsHere, helperContext, takeNews,
     untriedReminder, overdueReminder, riskReminder, milestoneReminder, finishedGoalMilestone, finishedGoalRisks, finishedGoalUpkeep,
     updateLine, syncLine,

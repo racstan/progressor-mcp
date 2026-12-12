@@ -4,11 +4,11 @@ import * as z from "zod";
 import { attachReport, removeReport } from "../reports.js";
 import { type Task } from "../planFile.js";
 import { type Goal } from "../roadmap.js";
-import { heldGoal } from "./inputs.js";
+import { heldGoal, otherProject } from "./inputs.js";
 import type { ToolContext } from "./index.js";
 
 export function registerAttachmentsTools(server: McpServer, ctx: ToolContext): void {
-  const { project, dashboard, withNow, respondIn } = ctx;
+  const { project, dashboard, doneIn, awayOk, respondIn } = ctx;
   server.registerTool(
     "attach_picture",
     {
@@ -22,15 +22,17 @@ export function registerAttachmentsTools(server: McpServer, ctx: ToolContext): v
         task: z.string().optional().describe("The Task it is about ('t3')."),
         hand_test: z.string().optional().describe("The manual test it is about ('h2')."),
         remove: z.string().optional().describe("A picture's ID ('p2') to remove instead."),
+        project: otherProject,
       },
     },
-    ({ goal, path, caption, task, hand_test, remove }) =>
-      respondIn(undefined, () => {
-        if (remove) return withNow(`Removed picture ${project.removePicture(remove, goal).id}.`);
+    ({ goal, path, caption, task, hand_test, remove, project: wanted }) =>
+      respondIn(wanted, (pr) => {
+        awayOk(pr);
+        if (remove) return doneIn(pr, `Removed picture ${pr.removePicture(remove, goal).id}.`);
         if (!path) throw new Error("Give the file's path and a caption, or remove with a picture ID.");
-        const p = project.attachPicture(path, caption ?? "", { task, handTest: hand_test }, goal);
+        const p = pr.attachPicture(path, caption ?? "", { task, handTest: hand_test }, goal);
         const where = p.task ? `Task ${p.task}` : p.handTest ? `manual test ${p.handTest}` : "the Goal";
-        return withNow(`Attached ${p.id} to ${where}: ${p.caption}. The Developer sees it on the dashboard.`);
+        return doneIn(pr, `Attached ${p.id} to ${where}: ${p.caption}. The Developer sees it on the dashboard.`);
       }),
   );
 
@@ -47,18 +49,20 @@ export function registerAttachmentsTools(server: McpServer, ctx: ToolContext): v
         text: z.string().optional().describe("The report, in markdown."),
         path: z.string().optional().describe("Instead of text: a .md or .txt file, absolute or from the project's (or this worktree's) folder."),
         remove: z.string().optional().describe("A report's ID ('r2') to remove instead."),
+        project: otherProject,
       },
     },
-    ({ goal, task, title, text, path, remove }) =>
-      respondIn(undefined, () => {
+    ({ goal, task, title, text, path, remove, project: wanted }) =>
+      respondIn(wanted, (p) => {
+        awayOk(p);
         if (remove) {
-          const id = goal ?? project.claimedGoals()[0]?.id;
+          const id = goal ?? p.claimedGoals()[0]?.id;
           if (!id) throw new Error("Say which goal the report is in (goal).");
-          return withNow(`Removed report ${removeReport(project, id, remove).id}.`);
+          return doneIn(p, `Removed report ${removeReport(p, id, remove).id}.`);
         }
         if (!task) throw new Error("Say which Task the report is about (task), with a title and its text or path.");
-        const r = attachReport(project, { task, title: title ?? "", text, path }, goal);
-        return withNow(`Attached report ${r.id} to Task ${r.task}: ${r.title}. Read it with get_item progressor://${r.goal}/${r.id}; the Developer sees it on the Task.`);
+        const r = attachReport(p, { task, title: title ?? "", text, path }, goal);
+        return doneIn(p, `Attached report ${r.id} to Task ${r.task}: ${r.title}. Read it with get_item progressor://${r.goal}/${r.id}; the Developer sees it on the Task.`);
       }),
   );
 }

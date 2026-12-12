@@ -77,7 +77,7 @@ export const otherProject = z
   .string()
   .optional()
   .describe(
-    "Another project's dashboard name, ID or folder, to use its plan instead of this one.",
+    "Another project's name, ID or folder, to act on its plan.",
   );
 /** The claimed Goal a tool acts on; only needed while the Session holds several. */
 export const heldGoal = z

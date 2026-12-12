@@ -5,6 +5,7 @@ import * as z from "zod";
 import { type HistoryItem, listHistory } from "../history.js";
 import type { Project, Restored } from "../project.js";
 import { readSettings } from "../settings.js";
+import { otherProject } from "./inputs.js";
 import type { FeatureToolContext } from "./index.js";
 
 /** When a change was made, to the minute, in UTC. */
@@ -46,10 +47,12 @@ export function registerHistoryTools(server: McpServer, ctx: FeatureToolContext)
       inputSchema: {
         restore: z.string().optional().describe("A change's ID from the list."),
         list: z.number().int().min(1).max(100).optional().describe("How many changes to list; 10 unless set."),
+        project: otherProject,
       },
     },
-    ({ restore, list }) =>
-      ctx.respondIn(undefined, (p: Project) => {
+    ({ restore, list, project: wanted }) =>
+      ctx.respondIn(wanted, (p: Project) => {
+        ctx.awayOk(p);
         if (restore) return ctx.doneIn(p, restoredText(p.restoreHistory(restore.trim())));
         return historyLines(listHistory(p.historyDir), list ?? 10, readSettings(ctx.settingsFile, p.root).history.enabled);
       }),

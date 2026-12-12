@@ -57,7 +57,7 @@ describe("Progressor's own tools", () => {
 });
 
 /** Set after the trim (lighter-tools), lowered after p-mcp-hygiene: raise it only for a new tool, not for longer wording. */
-const BUDGET_ALL_ON = 9660; // + restore_code (restore points), + import_plan (100), + check on complete_goal and update_goal (60; a field, not a tool)
+const BUDGET_ALL_ON = 9793; // + project on ten more tools (133), + restore_code (restore points), + import_plan (100), + check on complete_goal and update_goal (60; a field, not a tool)
 
 /** At the defaults: without the tools of Handoffs, Milestones, Release checklist, Hotfixes and Shared things (quieter-defaults). */
-const BUDGET = 8416;
+const BUDGET = 8570; // + start_project does the full setup, + project on ten more tools (any-project-anywhere)

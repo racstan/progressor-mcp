@@ -205,6 +205,64 @@ describe("the tools", () => {
     expect((await call("add_tasks", { project: "there-app", goal: "ship-it", tasks: [{ title: "More" }] })).isError).toBe(false);
   });
 
+  describe("the other plan tools take project", () => {
+    const seed = () => {
+      const owner = local(there, "s-there", 200);
+      owner.addGoal("Ship it", [{ title: "Build" }, { title: "Test" }]);
+      owner.addGoal("Other", [{ title: "Later" }]);
+      writeFileSync(join(there, "tasks.md"), "# Imported\n\n- [ ] One thing\n");
+      return owner;
+    };
+    const calls = (): [string, Record<string, unknown>][] => [
+      ["move_task", { goal: "ship-it", task: "t2", to_goal: "other", project: "there-app" }],
+      ["drop_goal", { goal: "other", reason: "not needed", project: "there-app" }],
+      ["update_context", { text: "Context from afar", project: "there-app" }],
+      ["save_standing_instruction", { text: "Always test first", project: "there-app" }],
+      ["ask_developer", { goal: "ship-it", question: "Which one?", choices: ["A", "B"], project: "there-app" }],
+      ["plan_history", { project: "there-app" }],
+      ["import_plan", { project: "there-app" }],
+    ];
+
+    it("change the other project's plan and say it was there", async () => {
+      seed();
+      expect((await call("claim_goal", { goal: "ship-it", project: "there-app" })).isError).toBe(false);
+      for (const [name, args] of calls()) {
+        const r = await call(name, args);
+        expect(r.isError, `${name}: ${r.text}`).toBe(false);
+      }
+      const plan = local(there, "s-there", 200);
+      expect(plan.roadmap().goal("other")!.status).toBe("dropped");
+      expect(plan.plan("ship-it").tasks.map((t) => t.status)).toContain("dropped");
+      expect(plan.context()).toContain("Context from afar");
+      expect(readFileSync(join(there, ".progressor", "roadmap.md"), "utf8")).toContain("Always test first");
+      expect(local(here, "s-here", 100).context()).not.toContain("Context from afar");
+    });
+
+    it("answer a reply, a picture and a report there too", async () => {
+      seed();
+      expect((await call("claim_goal", { goal: "ship-it", project: "there-app" })).isError).toBe(false);
+      writeFileSync(join(there, "shot.png"), Buffer.from("89504e470d0a1a0a", "hex"));
+      const pic = await call("attach_picture", { project: "there-app", goal: "ship-it", path: join(there, "shot.png"), caption: "shot", task: "t1" });
+      expect(pic.isError, pic.text).toBe(false);
+      expect(pic.text).toContain("That was in project there-app");
+      const rep = await call("attach_report", { project: "there-app", goal: "ship-it", task: "t1", title: "Run", text: "ok" });
+      expect(rep.isError, rep.text).toBe(false);
+      const reply = await call("reply_to_developer", { project: "there-app", message: "m9", reply: "x", whole_project: true });
+      expect(reply.text).not.toContain("That was in project here-app");
+    });
+
+    it("are refused with the setting off, and change nothing", async () => {
+      seed();
+      off();
+      for (const [name, args] of calls()) {
+        const r = await call(name, args);
+        expect(r.isError, name).toBe(true);
+        expect(r.text, name).toMatch(/Work on other projects from any folder/);
+      }
+      expect(local(there, "s-there", 200).roadmap().goal("other")!.status).not.toBe("dropped");
+    });
+  });
+
   it("start_project creates a plan in a named folder and confirms the full path", async () => {
     const bare = folder("fresh", false);
     const r = await call("start_project", { folder: bare });

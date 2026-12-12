@@ -45,6 +45,8 @@ export interface FeatureToolContext {
     wanted: string | undefined,
     body: (p: Project) => { text: string; data: T },
   ): { content: { type: "text"; text: string }[]; isError?: boolean; structuredContent?: T };
+  /** Refuses a change to another project's plan (p) while Settings' 'Work on other projects from any folder' is off. */
+  awayOk(p: Project): void;
   /** Ends a short reply with the Now line: where the work stands. */
   withNow(text: string): string;
   /** What a change answers with: the Now line here, or which project it was in. */

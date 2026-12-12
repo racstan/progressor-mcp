@@ -4,6 +4,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import { importPlan, previewText, readPlan } from "../importPlan.js";
+import { otherProject } from "./inputs.js";
 import type { Project } from "../project.js";
 import type { FeatureToolContext } from "./index.js";
 
@@ -17,10 +18,12 @@ export function registerImportTools(server: McpServer, ctx: FeatureToolContext):
       inputSchema: {
         from: z.string().optional().describe("A file or folder in the project; found by itself when left out."),
         go: z.boolean().optional().describe("Add them."),
+        project: otherProject,
       },
     },
-    ({ from, go }) =>
-      ctx.respondIn(undefined, (p: Project) => {
+    ({ from, go, project: wanted }) =>
+      ctx.respondIn(wanted, (p: Project) => {
+        ctx.awayOk(p);
         const preview = readPlan(p.root, from);
         if (!go) return `${previewText(preview)}\nCall import_plan again with go: true (and the same from) to add them.`;
         const { added, skipped } = importPlan(p, preview);

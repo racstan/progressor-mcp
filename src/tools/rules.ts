@@ -4,12 +4,12 @@ import * as z from "zod";
 import { MAX_CONTEXT_LENGTH } from "../project.js";
 import { type Goal } from "../roadmap.js";
 import { PART_TITLE, addGlobalRule, setGlobalContext, updateGlobalRule } from "../globalRules.js";
-import { helpersAtOnce, hardFlag, globalFlag } from "./inputs.js";
+import { helpersAtOnce, hardFlag, globalFlag, otherProject } from "./inputs.js";
 import { limitText } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 
 export function registerRulesTools(server: McpServer, ctx: ToolContext): void {
-  const { project, globalFile, withNow, respondIn } = ctx;
+  const { project, globalFile, withNow, doneIn, awayOk, respondIn } = ctx;
   server.registerTool(
     "save_standing_instruction",
     {
@@ -22,25 +22,27 @@ export function registerRulesTools(server: McpServer, ctx: ToolContext): void {
         hard: hardFlag,
         helpers_at_once: helpersAtOnce,
         global: globalFlag,
+        project: otherProject,
       },
     },
-    ({ id, text, hard, helpers_at_once, global }) =>
-      respondIn(undefined, () => {
+    ({ id, text, hard, helpers_at_once, global, project: wanted }) =>
+      respondIn(wanted, (p) => {
+        if (!global && !/^g\d+$/i.test((id ?? "").trim())) awayOk(p);
         if (id) {
           if (global || /^g\d+$/i.test(id.trim())) {
             const g = updateGlobalRule(globalFile, id, { text, hard, helpersAtOnce: helpers_at_once });
             return g ? `Changed ${g.hard ? "global HARD RULE" : "Global rule"} ${g.id}: ${g.text}` : `Removed Global rule ${id}.`;
           }
-          const s = project.updateStandingInstruction(id, { text, hard, helpersAtOnce: helpers_at_once });
-          return s ? `Changed ${s.hard ? "HARD RULE" : "Project rule"} ${s.id}: ${s.text}${limitText(s)}` : `Removed Project rule ${id}.`;
+          const s = p.updateStandingInstruction(id, { text, hard, helpersAtOnce: helpers_at_once });
+          return doneIn(p, s ? `Changed ${s.hard ? "HARD RULE" : "Project rule"} ${s.id}: ${s.text}${limitText(s)}` : `Removed Project rule ${id}.`);
         }
         if (!text?.trim()) throw new Error("Write the rule first.");
         if (global) {
           const g = addGlobalRule(globalFile, text, hard ?? false, helpers_at_once || undefined);
           return withNow(`Saved ${g.hard ? "global HARD RULE" : "Global rule"} ${g.id}: ${g.text}`);
         }
-        const s = project.addStandingInstruction(text, hard, helpers_at_once || undefined);
-        return withNow(`Saved ${s.hard ? "HARD RULE" : "Project rule"} ${s.id}: ${s.text}${limitText(s)}`);
+        const s = p.addStandingInstruction(text, hard, helpers_at_once || undefined);
+        return doneIn(p, `Saved ${s.hard ? "HARD RULE" : "Project rule"} ${s.id}: ${s.text}${limitText(s)}`);
       }),
   );
 
@@ -64,19 +66,20 @@ export function registerRulesTools(server: McpServer, ctx: ToolContext): void {
           .enum(["computer", "me"])
           .optional()
           .describe("With global: \"computer\" for About this computer (OS, tools, CI, hardware), \"me\" for About me and how I work."),
+        project: otherProject,
       },
     },
-    ({ text, global, part }) =>
-      respondIn(undefined, () => {
+    ({ text, global, part, project: wanted }) =>
+      respondIn(wanted, (p) => {
         if (global || part) {
           if (!part) throw new Error('Say which part of the context for everything: part: "computer" (About this computer) or "me" (About me and how I work).');
           const saved = setGlobalContext(globalFile, part, text);
           return saved ? `Saved "${PART_TITLE[part]}" for everything (${saved.length} of ${MAX_CONTEXT_LENGTH} characters).` : `Cleared "${PART_TITLE[part]}" for everything.`;
         }
-        const context = project.setContext(text);
-        return context
-          ? `Saved the Project context (${context.length} of ${MAX_CONTEXT_LENGTH} characters).`
-          : "Cleared the Project context.";
+        awayOk(p);
+        const context = p.setContext(text);
+        const said = context ? `Saved the Project context (${context.length} of ${MAX_CONTEXT_LENGTH} characters).` : "Cleared the Project context.";
+        return p === project ? said : doneIn(p, said);
       }),
   );
 }

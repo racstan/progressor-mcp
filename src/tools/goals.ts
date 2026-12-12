@@ -19,7 +19,7 @@ import { goalLine, taskLine, elsewhere, formatItem } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 
 export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
-  const { project, options, dashboard, registryFile, settingsFile, status, withNow, doneIn, respondIn, requireAnyFolder, estimatesOf, releaseFor, calibrationLine, goalLookup, unknownWaits, chatsHere, finishedGoalMilestone, finishedGoalRisks, finishedGoalUpkeep } = ctx;
+  const { project, options, dashboard, registryFile, settingsFile, status, withNow, doneIn, respondIn, requireAnyFolder, awayOk, estimatesOf, releaseFor, calibrationLine, goalLookup, unknownWaits, chatsHere, finishedGoalMilestone, finishedGoalRisks, finishedGoalUpkeep } = ctx;
   server.registerTool(
     "add_goal",
     {
@@ -193,15 +193,21 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
         goal: goalId,
         reason: z.string().min(1).describe("Why the Goal will not be done."),
         stop_repeating: flag().optional().describe("For a routine's goal: also stop the routine."),
+        project: otherProject,
       },
     },
-    ({ goal, reason, stop_repeating }) =>
-      respondIn(undefined, () => {
-        const g = project.dropGoal(goal, reason, { stopRepeating: stop_repeating });
-        const routine = g.fromRoutine ? project.roadmap().routine(g.fromRoutine) : undefined;
-        if (stop_repeating && g.fromRoutine) return `Dropped Goal ${g.id}: ${g.reason} It won't come back.`;
-        if (routine) return `Dropped Goal ${g.id}: ${g.reason} Routine ${routine.id} still brings it back ${everyWords(routine.every)} (stop_repeating stops it).`;
-        return `Dropped Goal ${g.id}: ${g.reason}`;
+    ({ goal, reason, stop_repeating, project: wanted }) =>
+      respondIn(wanted, (p) => {
+        awayOk(p);
+        const g = p.dropGoal(goal, reason, { stopRepeating: stop_repeating });
+        const routine = g.fromRoutine ? p.roadmap().routine(g.fromRoutine) : undefined;
+        const said =
+          stop_repeating && g.fromRoutine
+            ? `Dropped Goal ${g.id}: ${g.reason} It won't come back.`
+            : routine
+              ? `Dropped Goal ${g.id}: ${g.reason} Routine ${routine.id} still brings it back ${everyWords(routine.every)} (stop_repeating stops it).`
+              : `Dropped Goal ${g.id}: ${g.reason}`;
+        return p === project ? said : doneIn(p, said);
       }),
   );
 
