@@ -899,3 +899,16 @@ describe("get_item", () => {
     );
   });
 });
+
+describe("every chat's server stays small (memory rule s11)", () => {
+  it("shares one JSON Schema validator, made only when something needs it, instead of an Ajv per chat", () => {
+    const a = createServer(new Project({ root: tempDir(), session: { id: "s-a", pid: process.pid } }));
+    const b = createServer(new Project({ root: tempDir(), session: { id: "s-b", pid: process.pid } }));
+    const validator = (s: ReturnType<typeof createServer>) => (s.server as unknown as { _jsonSchemaValidator: object })._jsonSchemaValidator;
+    expect(validator(a)).toBe(validator(b));
+    expect(validator(a).constructor.name).not.toBe("AjvJsonSchemaValidator");
+    const check = (validator(a) as { getValidator: (s: object) => (v: unknown) => { valid: boolean } }).getValidator({ type: "object", required: ["x"] });
+    expect(check({ x: 1 }).valid).toBe(true);
+    expect(check({}).valid).toBe(false);
+  });
+});

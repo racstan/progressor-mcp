@@ -4,6 +4,8 @@ import { upkeepAtFinish } from "./planUpkeep.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv-provider.js";
+import type { jsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/types.js";
 import * as z from "zod";
 // No compiled parser for every schema in every chat: the shared process serves them all (memory rule s11),
 // and tool calls are few, so parsing without them costs nothing that shows.
@@ -238,10 +240,21 @@ export function serverInstructions(global: GlobalNotes): string {
 }
 
 
+/**
+ * The SDK's Server makes an Ajv for itself unless given a validator, and the shared process makes a
+ * server per chat (memory rule s11). It is used only for elicitation forms, which Progressor does not
+ * send, so every server shares one, made the first time anything asks.
+ */
+let ajv: AjvJsonSchemaValidator | undefined;
+const sharedValidator: jsonSchemaValidator = { getValidator: (schema) => (ajv ??= new AjvJsonSchemaValidator()).getValidator(schema) };
+
 export function createServer(project: Project, options: ServerOptions = {}): McpServer {
   // The rules and context for everything (globalRules.ts), beside the project list.
   const globalFile = globalFileFor(options.registryFile ?? defaultRegistryFile());
-  const server = new McpServer({ name: "progressor", version: BUILD.version }, { instructions: serverInstructions(readGlobal(globalFile)) });
+  const server = new McpServer(
+    { name: "progressor", version: BUILD.version },
+    { instructions: serverInstructions(readGlobal(globalFile)), jsonSchemaValidator: sharedValidator },
+  );
   withExamples(server);
   const offNow = () => {
     try {
