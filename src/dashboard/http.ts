@@ -507,6 +507,11 @@ const WARM_AFTER_MS = 300;
 /** A change only to the token book the hooks keep (cost.ts), which Home does not show. */
 const onlyCounting = (file: string) => file === "cost" || file.startsWith("cost/");
 
+/** Lets go of Home's answers too old for cachedFor to use again, so a project not looked at keeps none (memory rule s11). */
+export function dropStaleAnswers(answers: Map<string, { at: number }>, now: number, maxMs = CACHE_MS): void {
+  for (const [key, a] of answers) if (now - a.at >= maxMs) answers.delete(key);
+}
+
 class Hub {
   private readonly clients = new Set<ServerResponse>();
   private readonly projects = new Map<string, { api: ReturnType<typeof dashboardApi>; project: Project; watch: ProjectWatch }>();
@@ -592,6 +597,7 @@ class Hub {
       this.followUse();
       this.runRoutines();
       this.sendInsights();
+      dropStaleAnswers(this.answers, Date.now());
     }, rescanMs);
     this.timer.unref();
     // Home's answers, worked out ahead of the first visit (warm): one project at a time, so a click

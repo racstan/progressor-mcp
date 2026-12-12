@@ -31,3 +31,10 @@ describe("the plan text store", () => {
     expect(readKept(files[4]!)).toBe(big);
   });
 });
+
+describe("what the shared process keeps (memory rule s11)", () => {
+  it("keeps about a million characters of plan text: the projects in use, not every project's", () => {
+    // Measured 2026-12-12 with 25 projects: the old 4 million kept every plan, 4 to 8 MB of the 50 MB budget.
+    expect(TEXT_KEEP_CHARS).toBeLessThanOrEqual(1_000_000);
+  });
+});

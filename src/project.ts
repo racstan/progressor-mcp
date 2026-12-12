@@ -423,8 +423,12 @@ export function claimMayBeLive(
  */
 const keptTexts = new Map<string, { mtimeMs: number; size: number; text: string }>();
 let keptChars = 0;
-/** About 8 MB of text: every plan file of the projects in use, while those of the others are read again. */
-export const TEXT_KEEP_CHARS = 4_000_000;
+/**
+ * One to two MB of text: the plan files of the projects in use, while those of the others are read
+ * again when asked for. Four million kept every project's plan, 4 to 8 MB of the shared process's
+ * 50 MB (measured with 25 projects, 2026-12-12).
+ */
+export const TEXT_KEEP_CHARS = 1_000_000;
 
 function forget(path: string): void {
   const kept = keptTexts.get(path);
