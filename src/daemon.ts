@@ -71,7 +71,7 @@ export const nodeArgs = (launcher: string): string[] => [
 /** The launcher: picks the CLI from daemon.json beside it and runs `daemon run` in the same process. */
 export function launcherSource(): string {
   return `// Written by \`progressor-mcp daemon\`: starts Progressor's background dashboard with the newest
-// Progressor it knows of (daemon.json, beside this file). Safe to delete with \`progressor-mcp daemon uninstall\`.
+// Progressor it knows of (daemon.json, beside this file). Safe to delete with \`progressor-mcp stop --at-login\`.
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const here = (name) => fileURLToPath(new URL(name, import.meta.url));

@@ -257,11 +257,14 @@ It removes the project from `projects.json` and adds it to `hidden.json` beside 
 
 | Command | What it does |
 | --- | --- |
-| `progressor-mcp` | Runs the MCP server over stdio (what AI apps start). |
+| `progressor-mcp start [--background \| --at-login]` | Starts Progressor: the dashboard and every AI app's connection (`http://localhost:4747/mcp`), in one process. Without an option it runs in the terminal until Ctrl+C; `--background` runs it in a process of its own until you log out; `--at-login` starts it at every login, and now. See [running Progressor](dashboard.md#running-progressor). |
+| `progressor-mcp status` | Says whether Progressor runs, its address, version, memory and how many AI chats are connected. |
+| `progressor-mcp stop [--at-login]` | Stops it; `--at-login` also stops starting it at login. |
+| `progressor-mcp` | For apps that can only start a program: passes the app's messages on to the running Progressor (starting it if needed). Apps that can connect to an address should use `http://localhost:4747/mcp` instead, which saves a process per chat. |
 | `progressor-mcp init [folder] [--yes] [--no-server]` | Sets a project up: the server in `.mcp.json` (left out with `--no-server`), Claude Code's hooks in `.claude/settings.json`, the note in `CLAUDE.md` and `AGENTS.md`, and an empty Roadmap. Lists the changes and asks first; `--yes` skips the question. Running it again changes nothing unless something is missing. |
 | `progressor-mcp init [folder] --remove [--yes]` | Takes all of that out again, leaving `.progressor/` alone. |
 | `progressor-mcp dashboard [folder] [--no-open] [--forget <folder>]` | Opens the dashboard on every project in a folder, with no AI app running. See [the dashboard](dashboard.md#the-dashboard-without-an-ai-running). |
-| `progressor-mcp daemon <start\|stop\|status\|install\|uninstall>` | Runs the dashboard in a small background process, now or from every login. See [the dashboard in the background](dashboard.md#the-dashboard-in-the-background). |
+| `progressor-mcp daemon <start\|stop\|status\|install\|uninstall>` | The older spelling of `start --background`, `stop`, `status`, `start --at-login` and `stop --at-login`; it still works. |
 | `progressor-mcp sync <connect [repo] [--only-this]\|off\|status\|now\|add\|remove\|all\|link <key>\|unlink>` | Keeps every project's plan in one private git repo shared by your computers: `connect` finds or makes `<you>/progressor-plans` with `gh` (or takes `owner/repo` or a URL), clones it to `~/.progressor/plans` and turns sync on; `now` syncs at once; `add`, `remove` and `all` choose which projects sync (run `add`/`remove` in a project's folder; `connect --only-this` starts with just that project); `link` ties this folder to a plan key such as `github.com/owner/repo`. See [Plans on every computer](sync.md). |
 | `progressor-mcp hook <session-start\|prompt>` | Claude Code's hooks: prints the plan for the AI. |
 | `progressor-mcp --version` | Prints the version. |

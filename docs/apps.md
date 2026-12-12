@@ -40,7 +40,7 @@ Then type **/progressor:setup** in any project's chat: your AI adds the hooks, t
 
 All your chats share one small background process. `.mcp.json` gets its address (`http://localhost:4747/mcp`), the same on every system. On your computer only, Claude Code gets the same address with the project folder added, so each chat knows its project from the start. If you set up Progressor in a project before 1.7, run `progressor-mcp init` there once more to switch it: an older setup keeps working, but it uses several times the memory. Claude Desktop still starts `progressor-mcp`, through `cmd /c` on Windows, and that command now passes everything on to the shared process (see [What an app that starts a command costs](#what-an-app-that-starts-a-command-costs)).
 
-**On Windows**, `init` uses the right command for you. If you add Progressor by hand, put `cmd /c` before the command: `claude mcp add --scope user progressor -- cmd /c progressor-mcp`.
+**On Windows**, `init` uses the right command for you. If you add Progressor by hand, give Claude Code the address: `claude mcp add --scope user --transport http progressor http://localhost:4747/mcp` (and have Progressor running: `progressor-mcp start --at-login`). Only if you must use the command, put `cmd /c` before it: `claude mcp add --scope user progressor -- cmd /c progressor-mcp`.
 
 ## Claude Desktop (the chat app)
 
@@ -154,7 +154,7 @@ Progressor tells you this without nagging: the dashboard's *Active sessions* box
 
 ## What an app that starts a command costs
 
-All of Progressor runs in one shared background process, about 45 MB however many chats you have. An app that connects by address (Claude Code, VS Code, Cursor, Windsurf, Codex) adds nothing to that. An app that can only start a command (Claude Desktop, and any app above that is set up with the command) gets a small go-between, which passes its messages to the shared process: **about 17 MB for each one it starts** (measured on Windows; a little less on Linux). Claude Desktop starts one for the whole app, so with it Progressor uses about 63 MB together. Wherever your app can use the address, use it.
+All of Progressor runs in one shared background process: about 35 MB with no chat open and about 48 MB with two, a few MB more for each further chat. An app that connects by address (Claude Code, VS Code, Cursor, Windsurf, Codex) adds nothing to that. An app that can only start a command (Claude Desktop, and any app above that is set up with the command) gets a small go-between, which passes its messages to the shared process: **about 17 MB for each one it starts** (measured on Windows; a little less on Linux). Claude Desktop starts one for the whole app, so with it Progressor uses about 63 MB together. Wherever your app can use the address, use it.
 
 ## After adding it to an app other than Claude Code
 

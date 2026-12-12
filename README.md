@@ -12,18 +12,28 @@
 **Progressor is built for you to progress, with all these things in mind.** Your AI writes its plan into your project and keeps it up to date as it works, and you see every project on one page in your browser. Free for personal use.
 
 <a id="paste-this"></a>
-**Set it up in one paste.** Copy this into your AI's chat (Claude Code, Cursor, Codex, VS Code, any app with MCP), in the project you're working on. It installs Progressor and sets everything up for you:
+**Start it with one command.** Progressor runs on its own, one small process for the dashboard and every AI app:
+
+```bash
+npm install -g progressor-mcp
+progressor-mcp start --at-login
+```
+
+That starts it now and every time you log in; the dashboard is at **http://localhost:4747** and AI apps connect to **http://localhost:4747/mcp**. `progressor-mcp start` runs it in the terminal instead, `progressor-mcp status` says whether it runs, and `progressor-mcp stop` stops it.
+
+**Then set up your project in one paste.** Copy this into your AI's chat (Claude Code, Cursor, Codex, VS Code, any app with MCP), in the project you're working on. It installs and starts Progressor if needed, and sets everything up for you:
 
 ```text
 Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this project:
 1. Run `node --version`. If Node is missing or older than 22, install Node 22 or later
    for this computer (or tell me exactly how, if you can't), then carry on.
 2. Run `npm install -g progressor-mcp`.
-3. Run `progressor-mcp init --yes` in this folder. It sets up Claude Code, Claude Desktop,
+3. Run `progressor-mcp start --at-login`. It starts Progressor now and every time I log in.
+4. Run `progressor-mcp init --yes` in this folder. It sets up Claude Code, Claude Desktop,
    VS Code, Cursor, Windsurf and Codex wherever it finds them. If you are another app,
    also add the "progressor" MCP server to your settings as this guide shows:
    https://github.com/racstan/progressor-mcp/blob/main/docs/apps.md
-4. Tell me to restart this app, and to approve the "progressor" server if it asks.
+5. Tell me to restart this app, and to approve the "progressor" server if it asks.
    After the restart, call get_status and tell me in plain words that Progressor
    is ready, with the dashboard link.
 ```
@@ -86,7 +96,7 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
 - **Your AI changed the plan and you want the old one back?**<br>
   **History** keeps every change to the plan, by your AI or by you. **Go back to before this** undoes it, and the undo can be undone too.
 - **The dashboard dies the moment you close the chat?**<br>
-  Turn on the background dashboard and it stays up from the moment you log in, with no AI app open. All of Progressor, with the dashboard and your chats together, fits in about 50 MB of memory.
+  Progressor runs on its own (`progressor-mcp start --at-login`), from the moment you log in, with no AI app open. All of Progressor, with the dashboard and your chats together, fits in one small process.
 
 ### Your project is in it for the long run
 
@@ -212,7 +222,7 @@ Update Progressor with `npm install -g progressor-mcp@latest`, then tell me to r
 - **You'll be told:** when a newer version is out, the dashboard shows a notice with the command for your setup, and your AI is told once. Close it to hide it until the next version.
 - **Check your version:** `progressor-mcp --version`, or ❓ Help on the dashboard. **What's new** opens on the dashboard by itself after an update.
 - **Chats that were already open** keep the old version until they restart; the dashboard says so if one of them is serving the page.
-- **The background dashboard** (`progressor-mcp daemon install`) moves to the new version by itself; nothing to do.
+- **Progressor started at login** (`progressor-mcp start --at-login`) moves to the new version by itself; nothing to do.
 - **Set up with `npx`?** It updates itself the next time your app starts it.
 - **Python?** With uvx, `uv cache clean progressor-mcp`; with `uv tool`, `uv tool upgrade progressor-mcp`; with pip, `pip install -U progressor-mcp`. Then restart your app.
 - **Docker?** `docker pull ghcr.io/racstan/progressor-mcp`, then restart your app. For the always-running dashboard container, `docker rm -f progressor` and run its command again.
@@ -292,9 +302,9 @@ Tell it what you want to build, as you would anyway: *"Add a login page with Goo
 
 ## On the dashboard
 
-Open **http://localhost:4747** while your AI's app is open (your AI gives you the link). Everything on it is optional: your AI runs the plan by itself, and the page lets you watch and step in when you want to.
+Open **http://localhost:4747** (your AI gives you the link). Everything on it is optional: your AI runs the plan by itself, and the page lets you watch and step in when you want to.
 
-**Where it runs.** Usually the dashboard runs inside your AI's app and stops when the last one closes. If you'd like it up all the time, choose **Always, in the background** under Settings › Advanced, or run `progressor-mcp daemon install`: a small process starts when you log in and keeps the dashboard up with no AI app open (all of Progressor, with your chats, fits in about 50 MB). Your AI's sessions share it, and `progressor-mcp daemon uninstall` puts things back. Both ways work the same; neither is needed.
+**Where it runs.** Progressor is one small process on your computer that serves the dashboard and every AI app. `progressor-mcp start --at-login` starts it now and at every login, with no AI app open (or choose **Always, in the background** under Settings › Advanced); `progressor-mcp stop --at-login` undoes that. Without it, the first AI chat that needs Progressor starts it, and it stops when you log out.
 
 **Finding your way**
 

@@ -1,6 +1,6 @@
 # The dashboard
 
-The dashboard is a page in your browser that shows what your AI is doing, live. Open **http://localhost:4747** while your AI's app is open: your AI gives you the exact link when it starts, or ask it *"Where's the dashboard?"*. Keep it beside your AI's window, or in a tab. It updates by itself; you never need to refresh.
+The dashboard is a page in your browser that shows what your AI is doing, live. Open **http://localhost:4747** while Progressor runs (`progressor-mcp start --at-login` keeps it running from login; see [running Progressor](#running-progressor)): your AI gives you the exact link when it starts, or ask it *"Where's the dashboard?"*. Keep it beside your AI's window, or in a tab. It updates by itself; you never need to refresh.
 
 The dashboard shows the plan. The one thing you do on it yourself is mark the things your AI asks you to try by hand (see [Manual tests](#manual-tests)); to change anything else in the plan, tell your AI.
 
@@ -338,7 +338,7 @@ Every section has **Reset this section**. How the page looks is kept in your bro
 
 - **❓ Help**: **What's new**, what changed in each version, newest first, with yours marked (a dot on the Help button means there is a version you haven't looked at). It also opens by itself the first time you open the dashboard after an update (not on your very first visit, when the walkthrough comes first); tick **Don't show again** in it to stop that; **Take the walkthrough again**; then report a problem or suggest an idea. Both open a form on GitHub with your Progressor version and system already filled in.
 - **If the page is out of date**, a bar at the bottom says so, with a **Refresh** button: when Progressor was updated after you opened the page, or when the page has been out of touch with Progressor for a minute. It goes away by itself once things are back to normal.
-- **The green dot** at the top means the page is live. If it turns orange and says *Reconnecting…*, Progressor has closed (it runs while your AI's app is open, unless it runs in the background); it comes back by itself when the app is open again.
+- **The green dot** at the top means the page is live. If it turns orange and says *Reconnecting…*, Progressor has stopped; it comes back by itself once it runs again (`progressor-mcp start`, or the next AI chat that needs it).
 
 ---
 
@@ -364,26 +364,30 @@ The dashboard listens only on your own computer (`127.0.0.1`, and `::1` where th
 
 Only a few things, all from the dashboard's own page: stopping a Progressor server, marking a manual test or adding a screenshot to it, talking with your AI (sending or taking back a message, answering a question), editing the project context (adding, rewording or removing a rule, and rewriting About this project), editing the rules and notes for every project (Global rules, About this computer, About me), removing a project from the dashboard (never its files), changing the ideas (adding, rewording, ticking off or removing an idea), and reporting a bug as a hotfix; your AI is told about each change. Each is a `POST` that needs a custom header and the page's own `Origin`, which another website cannot send, and the dashboard answers only requests addressed to localhost (or, with Phone and network on, from a signed-in device on the network, whose changes must come from the page served on that same address). A mark, message, answer or note is written through the same code as your AI's tools, while holding the plan's lock, so it can't collide with your AI writing at the same time. The request format is in the [reference](reference.md#the-dashboards-write-endpoint).
 
-### The dashboard in the background
+### Running Progressor
 
-Usually the dashboard runs inside your AI's app (each chat runs a small Progressor server, and one of them serves the page), so it stops when the last chat closes. To keep it up all the time, choose **Always, in the background** under **Settings → Advanced → Where the dashboard runs**, or ask your AI to run:
+Progressor is one small process on your computer: it serves this dashboard and every AI app's connection (`http://localhost:4747/mcp`), for every project at once. Start it with:
 
 ```bash
-progressor-mcp daemon install
+progressor-mcp start --at-login
 ```
 
-A small background process then starts every time you log in and serves every project and Workspace, with no AI app open. It is the same dashboard. Your AI chats still each run a small Progressor process, because that is how a chat talks to Progressor, but the dashboard itself then runs only in the background one: when it starts, it takes the page over from whichever chat was serving it, and chats that open later just use it. If it stops, a chat takes the page back within a few seconds. When you update Progressor, the newer version takes the page over and the background process moves to it by itself.
-
-Switching in Settings takes up to about 20 seconds. The section says so and shows a spinner while it works; the page may lose touch for a moment while the background dashboard moves in (it says *Reconnecting…*), then it says when it's done. Afterwards the section says who serves the page and how many AI chats are connected. It uses about 30 MB of memory on Windows with two dozen projects, as Task Manager counts it (its own, private memory; a little more for a moment while you use the page), and its heap is capped at 96 MB. It starts without admin rights: from a script in your Startup folder on Windows, a LaunchAgent on macOS, and a systemd user service on Linux (or an autostart entry where there's no systemd). Its output goes to `~/.progressor/daemon.log`.
+It starts now and every time you log in, with no AI app open, and without admin rights: from a script in your Startup folder on Windows, a LaunchAgent on macOS, and a systemd user service on Linux (or an autostart entry where there's no systemd). Choosing **Always, in the background** under **Settings → Advanced → Where the dashboard runs** does the same. Its output goes to `~/.progressor/daemon.log`. When you update Progressor, the newer version takes over and the process moves to it by itself.
 
 | Command | What it does |
 | --- | --- |
-| `progressor-mcp daemon status` | Says whether it runs, its address, version and memory (its own memory, as Task Manager or your system monitor counts it). |
-| `progressor-mcp daemon start` / `stop` | Starts it now (until you log out), or stops it. |
-| `progressor-mcp daemon install` | Starts it at every login, and now. |
-| `progressor-mcp daemon uninstall` | Stops starting it at login, and stops it. |
+| `progressor-mcp start` | Runs it in this terminal, with its messages shown, until you press Ctrl+C. |
+| `progressor-mcp start --background` | Runs it in a process of its own, until you log out or stop it. |
+| `progressor-mcp start --at-login` | Starts it at every login, and now. |
+| `progressor-mcp status` | Says whether it runs, its address, version, memory (its own memory, as Task Manager or your system monitor counts it) and how many AI chats are connected. |
+| `progressor-mcp stop` | Stops it. |
+| `progressor-mcp stop --at-login` | Stops starting it at login, and stops it. |
 
-Choosing **With your AI sessions** again in Settings does the same as `uninstall`. Neither way is needed: everything works the same either way.
+`progressor-mcp daemon start`, `stop`, `status`, `install` and `uninstall` are the older names for the same commands and still work.
+
+If it isn't running, the first AI chat that needs Progressor starts it in the background, so nothing breaks; it then runs until you log out. Choosing **With your AI sessions** in Settings does the same as `stop --at-login`.
+
+Switching in Settings takes up to about 20 seconds. The section says so and shows a spinner while it works; the page may lose touch for a moment (it says *Reconnecting…*), then it says when it's done. Afterwards the section says who serves the page and how many AI chats are connected. With two dozen projects it uses about 35 MB on Windows with no AI chat, and about 48 MB with two chats once it has settled, as Task Manager counts it (its own, private memory). While you use the dashboard it uses up to about 60 MB for a few minutes, and its heap is capped at 64 MB.
 
 ### The dashboard without an AI running
 
@@ -397,4 +401,4 @@ Progressor looks through that folder and its subfolders (5 levels deep, skipping
 
 ### Running servers
 
-**Settings → Advanced** lists the Progressor servers running on your computer: one per open AI chat, plus any `progressor-mcp dashboard` and the background dashboard. For each it shows the project, the goals it's working on (a chat can work on several at once), its memory and when it started. **Stop** ends one after you confirm; that chat loses Progressor until it starts again. Stopping the one serving the dashboard hands it to another within a few seconds.
+**Settings → Advanced** lists the Progressor servers running on your computer: Progressor itself, each AI chat connected to it, any `progressor-mcp dashboard`, and any app that started a Progressor of its own. For each it shows the project, the goals it's working on (a chat can work on several at once), its memory and when it started. **Stop** ends one after you confirm; that chat loses Progressor until it starts again. Stopping the one serving the dashboard hands it to another within a few seconds.
