@@ -3,7 +3,7 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type CostBook, collectTranscript, emptyBook, goalCost, money, readBook, tokenWords, totalTokens } from "../src/cost.js";
+import { type CostBook, collectTranscript, emptyBook, eachLine, goalCost, money, pastActivity, pastDaily, readBook, tokenWords, totalTokens } from "../src/cost.js";
 import { tempDir } from "./tmp.js";
 
 const usage = (input: number, output: number, cacheWrite = 0, cacheRead = 0) => ({
@@ -208,5 +208,40 @@ describe("money in words", () => {
     expect(moneyWords(1234567.8)).toBe("$1,234,567.80");
     expect(moneyWords(3.4)).toBe("$3.40");
     expect(moneyWords(0.001)).toBe("under $0.01");
+  });
+});
+
+describe("transcripts are read in small pieces (memory rule s11)", () => {
+  const reply = (n: number, at: string) =>
+    JSON.stringify({ type: "assistant", timestamp: at, message: { id: `m${n}`, usage: { input_tokens: 10, output_tokens: 5 }, content: [{ type: "text", text: `é ${"x".repeat(n % 7)}` }] } });
+
+  it("gives each whole line once, across piece boundaries, and stops before a line not yet finished", () => {
+    const file = join(tempDir(), "chat.jsonl");
+    const lines = ["first", "", "sécond line", "a".repeat(25), "last"];
+    writeFileSync(file, `${lines.join("\n")}\nhalf`);
+    const seen: string[] = [];
+    const end = eachLine(file, 0, (l) => seen.push(l), 8);
+    expect(seen).toEqual(["first", "", "sécond line", "a".repeat(25), "last"]);
+    expect(end).toBe(Buffer.byteLength(`${lines.join("\n")}\n`));
+    const after: string[] = [];
+    expect(eachLine(file, Buffer.byteLength("first\n"), (l) => after.push(l), 8, Buffer.byteLength("first\n\nsécond line\n"))).toBe(
+      Buffer.byteLength("first\n\nsécond line\n"),
+    );
+    expect(after).toEqual(["", "sécond line"]);
+  });
+
+  it("counts a big transcript the same as before", () => {
+    const file = join(tempDir(), "big.jsonl");
+    const text = Array.from({ length: 3000 }, (_, i) => reply(i, `2026-11-${String(1 + (i % 28)).padStart(2, "0")}T10:00:00.000Z`)).join("\n");
+    writeFileSync(file, `${text}\n`);
+    const book = emptyBook();
+    collectTranscript(book, file);
+    expect(totalTokens(book.other)).toBe(3000 * 15);
+    expect(book.chats[file]!.offset).toBe(Buffer.byteLength(`${text}\n`));
+    const old: CostBook = { ...emptyBook(), chats: { [file]: { offset: book.chats[file]!.offset } } };
+    delete (old as Partial<CostBook>).active;
+    delete (old as Partial<CostBook>).daily;
+    expect(pastActivity(old)!.length).toBe(book.active!.length);
+    expect(pastDaily(old)).toEqual(book.daily);
   });
 });

@@ -14,12 +14,12 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Project } from "../project.js";
 import { chooseRoot, unsafeRoot } from "../root.js";
 import { appRoots, createServer } from "../server.js";
 import { type ChatRecord, refreshRecord, sessionOfProcess, setChatsSource } from "../servers.js";
 import { planRootFor } from "../worktree.js";
+import { NodeMcpTransport } from "./mcpTransport.js";
 import { registerProject } from "./registry.js";
 
 export interface McpTimings {
@@ -46,7 +46,7 @@ interface Chat {
   mcpId?: string;
   project: Project;
   server: McpServer;
-  transport: StreamableHTTPServerTransport;
+  transport: NodeMcpTransport;
   /** Open listening streams. */
   streams: number;
   hadStream: boolean;
@@ -209,7 +209,7 @@ export class McpSessions {
       id,
       project,
       server,
-      transport: undefined as unknown as StreamableHTTPServerTransport,
+      transport: undefined as unknown as NodeMcpTransport,
       streams: 0,
       hadStream: false,
       lastSeen: Date.now(),
@@ -218,7 +218,7 @@ export class McpSessions {
       ...("worktree" in where && where.worktree ? { worktree: where.worktree } : {}),
       ...("branch" in where && where.branch ? { branch: where.branch } : {}),
     };
-    chat.transport = new StreamableHTTPServerTransport({
+    chat.transport = new NodeMcpTransport({
       sessionIdGenerator: () => randomUUID(),
       onsessioninitialized: (mcpId) => {
         chat.mcpId = mcpId;

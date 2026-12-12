@@ -62,6 +62,42 @@ export const ACTIVITY_MARK_MS = 5 * 60_000;
 /** The most marks kept (about 350 days of steady work); the oldest go first. */
 const MAX_MARKS = 100_000;
 
+/** How much of a transcript is read at a time: Claude Code's grow past 100 MB, which must never sit in memory whole (rule s11). */
+const PIECE = 256 * 1024;
+
+/**
+ * Calls `onLine` with each whole line of `file` from byte `from` up to `to` (the file's end by
+ * default), with the byte just after it, reading the file a piece at a time; returns the byte just
+ * after the last whole line. A line still being written is left for next time. Only one line is held whole.
+ */
+export function eachLine(file: string, from: number, onLine: (line: string, next: number) => void, piece = PIECE, to?: number): number {
+  const fd = openSync(file, "r");
+  try {
+    const end = Math.min(to ?? Infinity, fstatSync(fd).size);
+    const buf = Buffer.allocUnsafe(piece);
+    let carry: Buffer[] = [];
+    let pos = from;
+    let done = from;
+    while (pos < end) {
+      const got = readSync(fd, buf, 0, Math.min(piece, end - pos), pos);
+      if (got <= 0) break;
+      let start = 0;
+      for (let nl = buf.indexOf(0x0a, 0); nl >= 0 && nl < got; nl = buf.indexOf(0x0a, start)) {
+        const part = buf.subarray(start, nl);
+        start = nl + 1;
+        done = pos + start;
+        onLine((carry.length ? Buffer.concat([...carry, part]) : part).toString("utf8"), done);
+        carry = [];
+      }
+      if (start < got) carry.push(Buffer.from(buf.subarray(start, got)));
+      pos += got;
+    }
+    return done;
+  } finally {
+    closeSync(fd);
+  }
+}
+
 const ASSISTANT = /"type"\s*:\s*"assistant"/;
 const TIMESTAMP = /"timestamp"\s*:\s*"([^"]+)"/;
 
@@ -74,20 +110,11 @@ export function pastActivity(book: CostBook): number[] | undefined {
   if (book.active !== undefined) return undefined;
   const found: CostBook = { ...emptyBook(), active: [] };
   for (const [file, place] of Object.entries(book.chats)) {
-    let text: string;
     try {
-      const fd = openSync(file, "r");
-      try {
-        const buf = Buffer.alloc(Math.min(place.offset, fstatSync(fd).size));
-        readSync(fd, buf, 0, buf.length, 0);
-        text = buf.toString("utf8");
-      } finally {
-        closeSync(fd);
-      }
+      eachLine(file, 0, (line) => ASSISTANT.test(line) && addActivity(found, TIMESTAMP.exec(line)?.[1]), PIECE, place.offset);
     } catch {
       continue; // a chat that is gone or cannot be read adds nothing
     }
-    for (const line of text.split("\n")) if (ASSISTANT.test(line)) addActivity(found, TIMESTAMP.exec(line)?.[1]);
   }
   return found.active!;
 }
@@ -117,22 +144,9 @@ export function pastDaily(book: CostBook): Record<string, number> | undefined {
   if (book.daily !== undefined) return undefined;
   const found: CostBook = emptyBook();
   for (const [file, place] of Object.entries(book.chats)) {
-    let text: string;
-    try {
-      const fd = openSync(file, "r");
-      try {
-        const buf = Buffer.alloc(Math.min(place.offset, fstatSync(fd).size));
-        readSync(fd, buf, 0, buf.length, 0);
-        text = buf.toString("utf8");
-      } finally {
-        closeSync(fd);
-      }
-    } catch {
-      continue;
-    }
     let lastId: string | undefined;
-    for (const line of text.split("\n")) {
-      if (!ASSISTANT.test(line)) continue;
+    const onLine = (line: string) => {
+      if (!ASSISTANT.test(line)) return;
       try {
         const entry = JSON.parse(line) as { timestamp?: unknown; message?: { id?: unknown; usage?: Record<string, unknown> } };
         const id = typeof entry.message?.id === "string" ? entry.message.id : undefined;
@@ -141,6 +155,11 @@ export function pastDaily(book: CostBook): Record<string, number> | undefined {
       } catch {
         // a line that cannot be read adds nothing
       }
+    };
+    try {
+      eachLine(file, 0, onLine, PIECE, place.offset);
+    } catch {
+      continue; // a chat that is gone or cannot be read adds nothing
     }
   }
   return found.daily ?? {};
@@ -287,22 +306,17 @@ function addLine(book: CostBook, place: ChatPlace, line: string, fallback?: Cost
 export function collectTranscript(book: CostBook, file: string, fallback?: CostFallback): void {
   if (!existsSync(file)) return;
   const place = (book.chats[file] ??= { offset: 0 });
-  let fd: number | undefined;
   try {
-    fd = openSync(file, "r");
-    const size = fstatSync(fd).size;
+    const size = statSync(file).size;
     if (size < place.offset) place.offset = 0; // a transcript started over
     if (size === place.offset) return;
-    const buf = Buffer.alloc(size - place.offset);
-    readSync(fd, buf, 0, buf.length, place.offset);
-    const end = buf.lastIndexOf(0x0a);
-    if (end < 0) return; // no whole line yet
-    for (const line of buf.subarray(0, end).toString("utf8").split("\n")) if (line.trim()) addLine(book, place, line, fallback);
-    place.offset += end + 1;
+    // the place moves on with each line counted, so a read that fails halfway counts nothing twice
+    eachLine(file, place.offset, (line, next) => {
+      if (line.trim()) addLine(book, place, line, fallback);
+      place.offset = next;
+    });
   } catch {
     // a transcript that cannot be read adds nothing
-  } finally {
-    if (fd !== undefined) closeSync(fd);
   }
 }
 

@@ -6,7 +6,8 @@
 // the loopback interface only. The Developer can change two things there, and nothing else: stop a
 // running Progressor server, and mark a manual test on a Goal (ADR 0004).
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
-import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import { createRequire } from "node:module";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { type Origin, latestOrigin } from "../origin.js";
 import type { Decision, HandResult, HandTest, Message, Note, Question, TaskStatus } from "../planFile.js";
@@ -59,6 +60,10 @@ import { costPrices, costView } from "./routes/cost.js";
 import { type StatsRange, insights as rangeInsights, parseRange } from "../statsInsights.js";
 import { type RevealRunner, insideProject, revealCommand, runReveal } from "./reveal.js";
 import { CLI_PATH, VERSION } from "../paths.js";
+
+// Not `import ... from "node:http"`: an ES import builds the module's whole namespace, which loads Node's
+// fetch and WebSocket code, about 7 MB more in the one shared process (memory rule s11, test/mcpTransport.test.ts).
+const { createServer } = createRequire(import.meta.url)("node:http") as typeof import("node:http");
 
 export const DEFAULT_PORT = 4747;
 /** The loopback address this process uses to reach a dashboard (its own or another Progressor's). */
