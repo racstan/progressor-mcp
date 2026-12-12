@@ -78,7 +78,7 @@ const here = (name) => fileURLToPath(new URL(name, import.meta.url));
 const state = JSON.parse(readFileSync(here("./daemon.json"), "utf8"));
 const cli = [state.cli, ...(state.fallback ?? [])].find((c) => typeof c === "string" && existsSync(c));
 if (!cli) {
-  console.error("progressor: the Progressor this background dashboard ran has been removed. Run: npx -y progressor-mcp daemon install");
+  console.error("progressor: the Progressor this background dashboard ran has been removed. Run: npx -y progressor-mcp start --at-login");
   process.exit(1);
 }
 process.env.PROGRESSOR_REGISTRY ??= here("./projects.json");
@@ -287,6 +287,31 @@ export function parseDaemonArgs(args: string[]): DaemonAction {
   if (!word || args.includes("--help") || args.includes("-h")) return { action: "help" };
   if (!(ACTIONS as readonly string[]).includes(word)) return { action: "unknown", word };
   return name ? { action: word as (typeof ACTIONS)[number], name } : { action: word as (typeof ACTIONS)[number] };
+}
+
+/** What `progressor-mcp start | stop | status` asks for: the same actions as `daemon`, plus running in this terminal. */
+export type StartAction = { action: "foreground" } | DaemonAction;
+
+/**
+ * The plain commands: `start` runs Progressor in this terminal, `start --background` in a process of
+ * its own, `start --at-login` at every login and now; `stop` stops it (`--at-login` also stops starting
+ * it at login); `status` says whether it runs.
+ */
+export function parseStartArgs(command: "start" | "stop" | "status", args: string[]): StartAction {
+  if (args.includes("--help") || args.includes("-h")) return { action: "help" };
+  const at = args.indexOf("--name");
+  const name = at >= 0 ? args[at + 1] : undefined;
+  const flags = args.filter((a, i) => !(at >= 0 && (i === at || i === at + 1)));
+  const allowed = command === "start" ? ["--background", "--at-login"] : command === "stop" ? ["--at-login"] : [];
+  const odd = flags.find((f) => !allowed.includes(f));
+  if (odd) return { action: "unknown", word: odd };
+  if (flags.length > 1) return { action: "unknown", word: flags[1]! };
+  const withName = <T extends object>(a: T) => (name ? { ...a, name } : a);
+  if (command === "status") return { action: "status" };
+  if (command === "stop") return withName({ action: flags[0] ? "uninstall" : "stop" } as const);
+  if (flags[0] === "--background") return { action: "start" };
+  if (flags[0] === "--at-login") return withName({ action: "install" } as const);
+  return { action: "foreground" };
 }
 
 /** What `status` and the Settings page know about the running background dashboard. */

@@ -9,6 +9,7 @@ import {
   loginItem,
   nodeArgs,
   parseDaemonArgs,
+  parseStartArgs,
   privateFromSmaps,
   vbsQuote,
 } from "../src/daemon.js";
@@ -204,5 +205,28 @@ describe("the process's own memory", () => {
   it("says nothing when the file has no private lines", () => {
     expect(privateFromSmaps("Rss: 100 kB\n")).toBeUndefined();
     expect(privateFromSmaps("")).toBeUndefined();
+  });
+});
+
+describe("the plain start, stop and status commands", () => {
+  it("runs in this terminal by default, and in the background or at login when asked", () => {
+    expect(parseStartArgs("start", [])).toEqual({ action: "foreground" });
+    expect(parseStartArgs("start", ["--background"])).toEqual({ action: "start" });
+    expect(parseStartArgs("start", ["--at-login"])).toEqual({ action: "install" });
+    expect(parseStartArgs("start", ["--at-login", "--name", "progressor-test"])).toEqual({ action: "install", name: "progressor-test" });
+  });
+
+  it("stops it, and stops starting it at login when asked", () => {
+    expect(parseStartArgs("stop", [])).toEqual({ action: "stop" });
+    expect(parseStartArgs("stop", ["--at-login"])).toEqual({ action: "uninstall" });
+    expect(parseStartArgs("status", [])).toEqual({ action: "status" });
+  });
+
+  it("shows help, and refuses options it does not know", () => {
+    expect(parseStartArgs("start", ["--help"])).toEqual({ action: "help" });
+    expect(parseStartArgs("status", ["-h"])).toEqual({ action: "help" });
+    expect(parseStartArgs("start", ["--frobnicate"])).toEqual({ action: "unknown", word: "--frobnicate" });
+    expect(parseStartArgs("status", ["--at-login"])).toEqual({ action: "unknown", word: "--at-login" });
+    expect(parseStartArgs("start", ["--at-login", "--background"])).toEqual({ action: "unknown", word: "--background" });
   });
 });

@@ -22,6 +22,7 @@ import {
   loginItem,
   nodeArgs,
   parseDaemonArgs,
+  parseStartArgs,
   privateFromSmaps,
 } from "./daemon.js";
 import { DEFAULT_PORT, VERSION, hubInfo, startDashboard } from "./dashboard/http.js";
@@ -37,7 +38,7 @@ Runs the Progressor dashboard in a small background process, so it stays up when
   status     say whether it runs, its address, version and memory
   install    start it every time you log in, and now
   uninstall  stop starting it at login, and stop it
-Without it, the dashboard runs while your AI's app is open, as usual. Both ways work the same.`;
+The same as: progressor-mcp start --background | stop | status | start --at-login | stop --at-login`;
 
 /** This Progressor's command line program. */
 const CLI = CLI_PATH;
@@ -165,7 +166,7 @@ export async function startDaemon(registryFile = defaultRegistryFile()): Promise
 /** Asks the background process to stop, and waits until it has. */
 export async function stopDaemon(registryFile = defaultRegistryFile()): Promise<string> {
   const r = record(registryFile);
-  if (!r) return "The background dashboard was not running.";
+  if (!r) return "Progressor was not running.";
   requestStop(defaultServersDir(registryFile), r.pid);
   if (!(await waitFor(() => !record(registryFile), 8000))) {
     try {
@@ -174,7 +175,7 @@ export async function stopDaemon(registryFile = defaultRegistryFile()): Promise<
       // it has gone after all
     }
   }
-  return "Stopped the background dashboard. The dashboard runs again whenever your AI's app is open.";
+  return "Stopped Progressor. Start it again with: progressor-mcp start";
 }
 
 function loginPlan(registryFile: string, name: string): LoginItemPlan {
@@ -339,4 +340,61 @@ export async function runDaemonCommand(args: string[]): Promise<number> {
     console.error(`progressor: ${(e as Error).message}`);
     return 1;
   }
+}
+
+const START_USAGE = `Usage: progressor-mcp start [--background | --at-login]
+       progressor-mcp status
+       progressor-mcp stop [--at-login]
+
+Starts Progressor: one process that serves the dashboard and every AI app, at http://localhost:4747.
+  start               run it in this terminal until you press Ctrl+C
+  start --background  run it in a process of its own, until you log out or stop it
+  start --at-login    start it every time you log in, and now
+  status              say whether it runs, its address, version and memory
+  stop                stop it
+  stop --at-login     stop starting it at login, and stop it
+AI apps connect to http://localhost:4747/mcp. Apps that can only start a program use: progressor-mcp`;
+
+/**
+ * `progressor-mcp start` in the foreground: runs the same process the login entry starts (same
+ * memory limits, daemon.ts), with its output in this terminal, until Ctrl+C. When one already runs,
+ * says so and leaves it.
+ */
+async function runForeground(registryFile = defaultRegistryFile()): Promise<number> {
+  if (record(registryFile)) {
+    console.log(`Progressor is already running. ${describeStatus(await daemonStatus(registryFile))}\nStop it with: progressor-mcp stop`);
+    return 0;
+  }
+  prepare(registryFile);
+  const files = daemonFiles(registryFile);
+  console.log("Starting Progressor in this terminal. Press Ctrl+C to stop it.");
+  const child = spawn(process.execPath, nodeArgs(files.launcher), {
+    stdio: "inherit",
+    env: { ...process.env, ...DAEMON_ENV, PROGRESSOR_REGISTRY: registryFile },
+  });
+  // Ctrl+C reaches the child too; this process only waits for it to finish.
+  const ignore = () => undefined;
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, ignore);
+  return await new Promise<number>((done) => {
+    child.on("exit", (code) => done(code ?? 0));
+    child.on("error", (e) => {
+      console.error(`progressor: could not start: ${e.message}`);
+      done(1);
+    });
+  });
+}
+
+/** `progressor-mcp start | stop | status`, the plain way to run Progressor on its own. */
+export async function runStartCommand(command: "start" | "stop" | "status", args: string[]): Promise<number> {
+  const parsed = parseStartArgs(command, args);
+  if (parsed.action === "help") {
+    console.log(START_USAGE);
+    return 0;
+  }
+  if (parsed.action === "unknown") {
+    console.error(`progressor: no option "${parsed.word}" for ${command}.\n\n${START_USAGE}`);
+    return 1;
+  }
+  if (parsed.action === "foreground") return await runForeground();
+  return await runDaemonCommand([parsed.action, ...(parsed.name ? ["--name", parsed.name] : [])]);
 }

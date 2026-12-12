@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// `progressor-mcp` connects an app that starts MCP servers on stdio to the one shared Progressor process
+// `progressor-mcp` (no command) connects an app that starts MCP servers on stdio to the one shared Progressor process
 // (forward.ts), starting it if needed; `progressor-mcp serve` runs the MCP server in this process instead.
 // `progressor-mcp hook <event>` is the Claude Code
 // hook: it reads the hook's JSON on stdin, prints text for the Agent's context and exits.
 // `progressor-mcp uninstall [folder]` takes out everything Progressor added on this computer.
 // `progressor-mcp dashboard [folder]` opens the dashboard on a Workspace with no Agent running.
 // `progressor-mcp init [folder]` sets a project up for Progressor and Claude Code.
-// `progressor-mcp daemon <start|stop|status|install|uninstall>` runs the dashboard in the background.
+// `progressor-mcp start [--background|--at-login]`, `status` and `stop [--at-login]` run Progressor on its
+// own: one process for the dashboard and every AI app (daemonCommand.ts). `daemon <...>` is the older spelling.
 // `progressor-mcp sync <connect|off|status|link|unlink>` keeps plans in one private git repo across computers.
 // `progressor-mcp --version` prints the version, for bug reports.
 // Each part is loaded only when needed, so the hook (which runs on every prompt) starts fast.
@@ -40,6 +41,9 @@ if (process.argv[2] === "--version" || process.argv[2] === "-v") {
 } else if (process.argv[2] === "dashboard") {
   const { runDashboardCommand } = await import("./dashboardCommand.js");
   process.exit(await runDashboardCommand(process.argv.slice(3)));
+} else if (process.argv[2] === "start" || process.argv[2] === "stop" || process.argv[2] === "status") {
+  const { runStartCommand } = await import("./daemonCommand.js");
+  process.exit(await runStartCommand(process.argv[2], process.argv.slice(3)));
 } else if (process.argv[2] === "daemon") {
   const { runDaemonCommand } = await import("./daemonCommand.js");
   // `daemon run` (the background process itself) returns only once it has been stopped
