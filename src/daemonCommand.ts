@@ -395,6 +395,13 @@ export async function runStartCommand(command: "start" | "stop" | "status", args
     console.error(`progressor: no option "${parsed.word}" for ${command}.\n\n${START_USAGE}`);
     return 1;
   }
-  if (parsed.action === "foreground") return await runForeground();
-  return await runDaemonCommand([parsed.action, ...(parsed.name ? ["--name", parsed.name] : [])]);
+  const port = readState(daemonFiles(defaultRegistryFile()).state)?.port ?? (Number(process.env.PROGRESSOR_PORT) || DEFAULT_PORT);
+  const connect = `AI apps connect to http://localhost:${port}/mcp (apps that can only start a program: progressor-mcp).`;
+  if (parsed.action === "foreground") {
+    console.log(connect);
+    return await runForeground();
+  }
+  const code = await runDaemonCommand([parsed.action, ...(parsed.name ? ["--name", parsed.name] : [])]);
+  if (code === 0 && (parsed.action === "start" || parsed.action === "install")) console.log(connect);
+  return code;
 }

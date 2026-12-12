@@ -55,8 +55,9 @@ if (process.argv[2] === "--version" || process.argv[2] === "-v") {
   // `serve`, or no shared dashboard to use: the MCP server in this process, as before 1.7
   await import("./serve.js");
 } else {
-  // Every chat shares one process (memory rule s11): pass the app's messages to it (forward.ts),
-  // starting it when it isn't running. Only if that can't be done does this process serve by itself.
+  // The fallback for apps that can only start a program: apps that can connect by address use
+  // http://localhost:4747/mcp directly. Every chat shares one process (memory rule s11), so this one
+  // only passes the app's messages to it (forward.ts), starting it when it isn't running. Only if that can't be done does this process serve by itself.
   const { forwardFromStdio } = await import("./forwardCommand.js");
   if ((await forwardFromStdio()) === "no hub") await import("./serve.js");
   else process.exit(0);

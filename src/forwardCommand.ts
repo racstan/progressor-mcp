@@ -1,5 +1,6 @@
-// `progressor-mcp` started on stdio by an app without HTTP MCP: forwards to the shared process
-// (forward.ts), starting the background dashboard when it isn't running. Kept apart from the
+// `progressor-mcp` started on stdio by an app without HTTP MCP: the fallback relay. Apps connect to
+// the shared process by address (http://localhost:4747/mcp); one that can only start a program gets
+// this small process per chat, which forwards to it (forward.ts) and starts it when it isn't running. Kept apart from the
 // dashboard's code so this process loads only node:http and a few small files.
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
@@ -32,8 +33,13 @@ async function startHub(port: number): Promise<boolean> {
   return false;
 }
 
+/** One line for the app's log: the address this relay passes the chat to, which the app could use itself. */
+export const relayNotice = (port: number) =>
+  `progressor: relaying this chat to http://localhost:${port}/mcp. Apps that can connect to an address should use it directly; it saves a process per chat.\n`;
+
 export async function forwardFromStdio(): Promise<"ended" | "no hub"> {
   const port = process.env.PROGRESSOR_PORT ? Number(process.env.PROGRESSOR_PORT) : DEFAULT_PORT;
+  process.stderr.write(relayNotice(port));
   return runForwarder({
     input: process.stdin,
     output: process.stdout,

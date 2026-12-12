@@ -351,8 +351,8 @@ export function describeStatus(s: DaemonStatus | undefined): string {
         : s.sessions === 0
           ? " No AI chat is open right now."
           : s.sessions === 1
-            ? " 1 AI chat is connected; it runs a small Progressor process of its own to talk to it."
-            : ` ${s.sessions} AI chats are connected; each runs a small Progressor process of its own to talk to it.`;
+            ? " 1 AI chat is connected."
+            : ` ${s.sessions} AI chats are connected.`;
     return `Served by the background dashboard: ${url}, version ${s.version}, process ${s.pid}, ${mb(s.memory)} of memory.${chats}`;
   }
   return `The background dashboard is running (version ${s.version}, process ${s.pid}, ${mb(s.memory)} of memory). Another Progressor process serves ${url} right now; this one takes over when it closes.`;

@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { startDashboard } from "../src/dashboard/http.js";
 import { runForwarder } from "../src/forward.js";
-import { forwardRoot } from "../src/forwardCommand.js";
+import { forwardRoot, relayNotice } from "../src/forwardCommand.js";
 import { homedir } from "node:os";
 import { tempDir } from "./tmp.js";
 
@@ -119,5 +119,14 @@ describe("the forwarder stays small (memory rule s11)", () => {
       const text = readFileSync(join(__dirname, "..", "src", file), "utf8");
       expect(text, file).not.toMatch(/^import (?!type )[^;]*from "node:(http|https|net)"/m);
     }
+  });
+});
+
+describe("the relay is only a fallback", () => {
+  it("tells the app's log the address to connect to instead", () => {
+    expect(relayNotice(4747)).toBe(
+      "progressor: relaying this chat to http://localhost:4747/mcp. Apps that can connect to an address should use it directly; it saves a process per chat.\n",
+    );
+    expect(relayNotice(31877)).toContain("http://localhost:31877/mcp");
   });
 });
