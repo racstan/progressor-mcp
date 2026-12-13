@@ -52,7 +52,8 @@ describe("the hook's count", () => {
     utimesSync(book, past, past);
     const before = readFileSync(book, "utf8");
     p.collectCost(file);
-    expect(statSync(book).mtimeMs).toBe(past.getTime());
+    // file systems keep the time to a fraction of a millisecond (Linux gave 0.001 ms less)
+    expect(Math.abs(statSync(book).mtimeMs - past.getTime())).toBeLessThan(1);
     expect(readFileSync(book, "utf8")).toBe(before);
     appendFileSync(file, lines(reply("m2", 5)));
     p.collectCost(file);

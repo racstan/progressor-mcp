@@ -898,6 +898,10 @@ export class Project {
       writeFileSync(path, text);
     } finally {
       rmSync(tmp, { force: true });
+      // This process's own write: drop what is kept for the file, since a same-size write in the same
+      // millisecond (- [ ] to - [-]) leaves its size and modified time as they were.
+      forget(path);
+      settledVerdicts.delete(path);
     }
   }
 
