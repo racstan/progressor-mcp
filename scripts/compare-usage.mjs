@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Compares the usage page's numbers (src/usage.ts, built to dist/) with ccusage's on the same Claude Code logs.
-//   node scripts/compare-usage.mjs [--logs <projects folder>] [--month 2026-12] [--limit 1]
+// Compares the usage page's numbers (src/usage.ts, built to dist/) with ccusage's on the same logs, for each AI app and in all.
+//   node scripts/compare-usage.mjs [--apps codex,opencode] [--logs <projects folder>] [--month 2026-12] [--limit 1]
 //   node scripts/compare-usage.mjs --prices      check every model price against ccusage's bundled prices
-// ccusage is not a dependency of Progressor: point CCUSAGE at its binary (default: `ccusage` on the PATH), or
-// install it somewhere as a devDependency. It is run with `claude daily --json --offline`, so only Claude Code's logs count.
+// ccusage (https://github.com/ryoppippi/ccusage, MIT) is not a dependency of Progressor: point CCUSAGE at its binary (default:
+// `ccusage` on the PATH). Each app is run as `ccusage <app> daily --json --offline`; an app with no logs on either side is not
+// shown. With --logs (another Claude Code projects folder) only Claude Code is compared.
 // Exits 1 when a difference is above --limit percent (default 1), in tokens or in dollars.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -105,38 +106,62 @@ if (args.includes("--prices")) {
 const logs = opt("--logs", defaultLogs);
 const month = opt("--month", new Date().toISOString().slice(0, 7));
 const limit = Number(opt("--limit", "1"));
+const names = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode", gemini: "Gemini CLI", copilot: "GitHub Copilot CLI", amp: "Amp", droid: "Droid", cline: "Cline", kilo: "Kilo", qwen: "Qwen", pi: "pi-agent" };
+const wanted = (opt("--apps", "") || "").split(",").filter(Boolean);
+const apps = Object.keys(names).filter((a) => (logs === defaultLogs || a === "claude") && (wanted.length === 0 || wanted.includes(a)));
 const usage = await import(new URL("usage.js", dist).href);
 const scratch = mkdtempSync(join(tmpdir(), "compare-usage-"));
-const book = await usage.refreshUsage(join(scratch, "usage.json"), logs, true);
-const mine = { all: { tokens: 0, cost: 0 }, month: { tokens: 0, cost: 0 } };
-for (const [day, byProject] of Object.entries(book.days))
-  for (const byModel of Object.values(byProject))
-    for (const [model, u] of Object.entries(byModel)) {
-      const tokens = u.input + u.output + u.cacheWrite + u.cacheRead;
-      const cost = usage.usageCost(u, model, { input: 0, output: 0 }) ?? 0;
-      for (const k of day.startsWith(month) ? ["all", "month"] : ["all"]) {
-        mine[k].tokens += tokens;
-        mine[k].cost += cost;
-      }
-    }
+const book = await usage.refreshUsage(join(scratch, "usage.json"), logs, true, logs === defaultLogs ? homedir() : null);
 rmSync(scratch, { recursive: true, force: true });
-const out = runCcusage(logs === defaultLogs ? {} : { CLAUDE_CONFIG_DIR: join(logs, "..") });
-const theirs = { all: { tokens: 0, cost: 0 }, month: { tokens: 0, cost: 0 } };
-for (const d of out.daily)
-  for (const k of d.date.startsWith(month) ? ["all", "month"] : ["all"]) {
-    theirs[k].tokens += d.totalTokens;
-    theirs[k].cost += d.totalCost;
+const zero = () => ({ all: { tokens: 0, cost: 0 }, month: { tokens: 0, cost: 0 } });
+const mine = {};
+for (const [day, byApp] of Object.entries(book.days))
+  for (const [app, byProject] of Object.entries(byApp))
+    for (const byModel of Object.values(byProject))
+      for (const [model, u] of Object.entries(byModel)) {
+        const t = (mine[app] ??= zero());
+        const tokens = u.input + u.output + u.cacheWrite + u.cacheRead + (u.extra ?? 0);
+        const cost = usage.usageCost(u, model, { input: 0, output: 0 }) ?? usage.usageCostOf(u, model, { input: 0, output: 0 }).cost;
+        for (const k of day.startsWith(month) ? ["all", "month"] : ["all"]) {
+          t[k].tokens += tokens;
+          t[k].cost += cost;
+        }
+      }
+const theirs = {};
+for (const app of apps) {
+  let out;
+  try {
+    out = JSON.parse(execFileSync(ccusageBin, [app, "daily", "--json", "--offline"], { env: { ...process.env, ...(app === "claude" && logs !== defaultLogs ? { CLAUDE_CONFIG_DIR: join(logs, "..") } : {}) }, maxBuffer: 1 << 29, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+  } catch {
+    continue; // ccusage could not read this app
   }
+  const t = (theirs[app] = zero());
+  for (const d of out.daily)
+    for (const k of d.date.startsWith(month) ? ["all", "month"] : ["all"]) {
+      t[k].tokens += d.totalTokens;
+      t[k].cost += d.totalCost ?? d.costUSD ?? 0;
+    }
+}
 let failed = false;
 const row = (label, a, b) => {
   const t = pct(a.tokens, b.tokens);
   const c = pct(a.cost, b.cost);
   if (Math.abs(t) > limit || Math.abs(c) > limit) failed = true;
   console.log(
-    `${label.padEnd(9)} Progressor ${a.tokens.toLocaleString("en-US").padStart(15)} tokens $${a.cost.toFixed(2).padStart(9)} | ccusage ${b.tokens.toLocaleString("en-US").padStart(15)} tokens $${b.cost.toFixed(2).padStart(9)} | ${t.toFixed(3)}% tokens, ${c.toFixed(3)}% dollars`,
+    `${label.padEnd(20)} Progressor ${a.tokens.toLocaleString("en-US").padStart(15)} tokens $${a.cost.toFixed(2).padStart(9)} | ccusage ${b.tokens.toLocaleString("en-US").padStart(15)} tokens $${b.cost.toFixed(2).padStart(9)} | ${t.toFixed(3)}% tokens, ${c.toFixed(3)}% dollars`,
   );
 };
-row(month, mine.month, theirs.month);
-row("all time", mine.all, theirs.all);
+const sum = (list, k) => list.reduce((acc, x) => ({ tokens: acc.tokens + x[k].tokens, cost: acc.cost + x[k].cost }), { tokens: 0, cost: 0 });
+const shown = apps.filter((a) => (mine[a]?.all.tokens ?? 0) > 0 || (theirs[a]?.all.tokens ?? 0) > 0);
+for (const app of shown) {
+  const a = mine[app] ?? zero();
+  const b = theirs[app] ?? zero();
+  console.log(`${names[app]}`);
+  row("  " + month, a.month, b.month);
+  row("  all time", a.all, b.all);
+}
+console.log("All apps together");
+row("  " + month, sum(shown.map((a) => mine[a] ?? zero()), "month"), sum(shown.map((a) => theirs[a] ?? zero()), "month"));
+row("  all time", sum(shown.map((a) => mine[a] ?? zero()), "all"), sum(shown.map((a) => theirs[a] ?? zero()), "all"));
 console.log(failed ? `Over the ${limit}% limit.` : `Within ${limit}%.`);
 process.exit(failed ? 1 : 0);

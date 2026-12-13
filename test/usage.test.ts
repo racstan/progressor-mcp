@@ -110,6 +110,33 @@ describe("the usage summary", () => {
     expect(v.byModel.month).toHaveLength(1);
   });
 
+  it("totals every AI app, for each period, with the folders and models of all of them together", () => {
+    const book = emptyUsageBook();
+    const s = { input: 1_000_000, output: 0, cacheWrite: 0, cacheRead: 0 };
+    book.days["2026-12-09"] = { claude: { "C--Code-App": { "claude-sonnet-4-5": s } }, codex: { "C--Code-App": { "gpt-5": s } } };
+    book.days["2026-06-01"] = { opencode: { "app:opencode": { "big-pickle": s } } };
+    book.names["app:opencode"] = "OpenCode (no folder)";
+    const v = usageView(book, { now: new Date(2026, 11, 9, 12).getTime(), prices: { input: 0, output: 0 }, monthlyLimit: 0 });
+    expect(v.byApp.month.map((a) => [a.app, a.name])).toEqual([["claude", "Claude Code"], ["codex", "Codex"]]);
+    expect(v.byApp.all.map((a) => a.app).sort()).toEqual(["claude", "codex", "opencode"]);
+    expect(v.byApp.month[0]!.cost).toBeCloseTo(3);
+    expect(v.byApp.month[1]!.cost).toBeCloseTo(1.25);
+    expect(v.byApp.all.find((a) => a.app === "opencode")).toMatchObject({ tokens: 1_000_000, unpriced: true, cost: 0 });
+    expect(v.byFolder.month.map((f) => [f.name, f.tokens])).toEqual([["App", 2_000_000]]); // one project, two apps
+    expect(v.byModel.month.map((m) => m.model).sort()).toEqual(["claude-sonnet-4-5", "gpt-5"]);
+    expect(v.month.tokens).toBe(2_000_000);
+  });
+
+  it("adds a recorded cost to the priced rest, and shows a model with no price as unpriced only when tokens were left over", () => {
+    const book = emptyUsageBook();
+    const paid = { cost: 0.5, input: 100, output: 0, cacheWrite: 0, cacheRead: 0 };
+    book.days["2026-12-09"] = { opencode: { x: { mystery: { input: 100, output: 0, cacheWrite: 0, cacheRead: 0, paid }, other: { input: 150, output: 0, cacheWrite: 0, cacheRead: 0, paid } } } };
+    const v = usageView(book, { now: new Date(2026, 11, 9, 12).getTime(), prices: { input: 0, output: 0 }, monthlyLimit: 0 });
+    expect(v.month).toMatchObject({ tokens: 250, unpriced: true });
+    expect(v.month.cost).toBeCloseTo(1);
+    expect(usageCost({ input: 100, output: 0, cacheWrite: 0, cacheRead: 0, paid }, "mystery", { input: 0, output: 0 })).toBeCloseTo(0.5);
+  });
+
   it("says over when the limit is passed and has no limit warning when none is set", () => {
     const book = emptyUsageBook();
     book.days["2026-12-09"] = { claude: { x: { "claude-sonnet-4-5": { input: 1_000_000, output: 0, cacheWrite: 0, cacheRead: 0 } } } };
@@ -206,6 +233,18 @@ describe("each reply counts once, like ccusage", () => {
     writeFileSync(join(root, "C--Code-App", "b.jsonl"), line);
     await scanUsage(book, root);
     expect(total(book).output).toBe(4);
+  });
+
+  it("still reads a book kept before the apps were counted (Claude Code only), and adds to it", async () => {
+    const { root, file } = logs();
+    const store = join(tempDir("progressor-usage-store-"), "usage.json");
+    const old = { version: 2, files: {}, names: { "C--Code-App": "App" }, paths: {}, days: { "2026-12-01": { "C--Code-App": { "claude-sonnet-4-5": { input: 7, output: 8, cacheWrite: 0, cacheRead: 0 } } } } };
+    writeFileSync(store, JSON.stringify(old));
+    writeFileSync(file, withReq("m1", "r1", { output_tokens: 4 }));
+    const book = await refreshUsage(store, root, true);
+    expect(book.version).toBe(3);
+    expect(book.days["2026-12-01"]!.claude!["C--Code-App"]!["claude-sonnet-4-5"]).toMatchObject({ input: 7, output: 8 });
+    expect(total(book).output).toBe(8 + 4);
   });
 
   it("remembers the replies between runs, through usage.json and usage.ids", async () => {

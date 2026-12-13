@@ -10,7 +10,7 @@ import { type Db, columnsOf, hasTable, openDb } from "./sqlite.js";
 import type { AppContext, FilePlace, UsageApp } from "./types.js";
 import type { Usage } from "../cost.js";
 
-const PAGE = 400;
+const PAGE = 100;
 
 interface Fields {
   model?: unknown;

@@ -24,7 +24,7 @@ export function limitWords(limit: NonNullable<UsageView["limit"]>): string {
 }
 
 /**
- * How much AI you use, across every project on this computer: today, this week and this month, spend and by model. Read from your AI app's own logs on
+ * How much AI you use, across every project and AI app on this computer: today, this week and this month, spend, and by app, folder and model. Read from your AI apps' own logs on
  * this computer (usage.ts); the money is an estimate from published prices. Read only.
  */
 export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpenSettings: () => void }) {
@@ -43,7 +43,7 @@ export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpe
   return (
     <div className="page stats usage">
       <h1 className="page-title">AI usage</h1>
-      <p className="page-sub">How much AI you use, by day, folder and model, read from your AI app's own logs on this computer. Nothing leaves it. Money is an estimate from published prices, counted the way ccusage counts. For every AI app, not only Claude Code, see <a href="https://github.com/racstan/aiusagemcp" target="_blank" rel="noopener noreferrer">aiusagewebmcp</a>.</p>
+      <p className="page-sub">How much AI you use, by day, app, folder and model, read from your AI apps' own logs on this computer: Claude Code, Codex, OpenCode, Gemini CLI, GitHub Copilot CLI, Amp, Droid, Cline, Kilo, Qwen and pi-agent. Nothing leaves it, and nothing needs setting up. Money is an estimate from published prices, counted the way ccusage counts.</p>
       {view === undefined ? (
         <Loading size="card" />
       ) : view === null ? (
@@ -51,7 +51,7 @@ export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpe
       ) : "off" in view ? (
         <p className="empty">AI usage is switched off. You can switch it back on under Settings, Features.</p>
       ) : view.since === undefined ? (
-        <p className="empty">No AI usage found yet. It appears here once your AI app has logs on this computer.</p>
+        <p className="empty">No AI usage found yet. It appears here once one of your AI apps has logs on this computer.</p>
       ) : (
         <>
           {view.limit ? (
@@ -88,6 +88,10 @@ export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpe
             </div>
           </div>
           <section className="section">
+            <h2>By app</h2>
+            <ul className="list">{view.byApp[period].map((a) => <li key={a.app}><div className="list-row static"><span className="t">{a.name}</span><span className="end">{totalWords(a)}</span></div></li>)}</ul>
+          </section>
+          <section className="section">
             <h2>By folder</h2>
             <ul className="list">{view.byFolder[period].map((f) => <li key={f.key}><div className="list-row static" title={f.path}><span className="t">{f.name}</span><span className="end">{totalWords(f)}</span></div></li>)}</ul>
           </section>
@@ -95,7 +99,7 @@ export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpe
             <h2>By model</h2>
             <ul className="list">{view.byModel[period].map((m) => <li key={m.model}><div className="list-row static"><span className="t">{m.model}</span><span className="end">{totalWords(m)}</span></div></li>)}</ul>
           </section>
-          <p className="quiet">Counting from {dayWords(view.since)}. Each goal's own tokens are on the goal's page. A model Progressor has no price for uses the prices under Settings, What goals cost; without them it shows tokens only (a + after money means some was left out).</p>
+          <p className="quiet">Counting from {dayWords(view.since)}. Each goal's own tokens, Claude Code only, are on the goal's page. A model Progressor has no price for (a free one, say) uses the prices under Settings, What goals cost; without them it shows tokens only (a + after money means some was left out).</p>
         </>
       )}
     </div>
