@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { moneyWords, tokenWords } from "../costWords.js";
-import type { UsageTotal, UsageView } from "../usage.js";
+import type { Period, UsageTotal, UsageView } from "../usage.js";
 import { getJson } from "./data.js";
 import { Loading } from "./Loading.js";
 
@@ -15,6 +15,8 @@ function totalWords(t: UsageTotal): string {
   return `${money} · ${tokenWords(t.tokens)}`;
 }
 
+const PERIOD_WORDS: Record<Period, string> = { month: "This month", days30: "Last 30 days", all: "All time" };
+
 /** What the limit warning says, in plain words; none when no limit is set. */
 export function limitWords(limit: NonNullable<UsageView["limit"]>): string {
   const of = `${moneyWords(limit.spent)} of your ${moneyWords(limit.amount)} monthly limit`;
@@ -22,12 +24,12 @@ export function limitWords(limit: NonNullable<UsageView["limit"]>): string {
 }
 
 /**
- * How much AI you use, across every project on this computer: today, this week and this month, spend
- * over the last 30 days, and this month by project and by model. Read from your AI app's own logs on
+ * How much AI you use, across every project on this computer: today, this week and this month, spend and by model. Read from your AI app's own logs on
  * this computer (usage.ts); the money is an estimate from published prices. Read only.
  */
 export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpenSettings: () => void }) {
   const [view, setView] = useState<Shown | null>();
+  const [period, setPeriod] = useState<Period>("month");
   useEffect(() => {
     let alive = true;
     getJson<Shown>("/api/usage")
@@ -41,7 +43,7 @@ export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpe
   return (
     <div className="page stats usage">
       <h1 className="page-title">AI usage</h1>
-      <p className="page-sub">How much AI you use, by day, project and model, read from your AI app's own logs on this computer. Nothing leaves it. Money is an estimate from published prices, counted the way ccusage counts. For every AI app, not only Claude Code, see <a href="https://github.com/racstan/aiusagemcp" target="_blank" rel="noopener noreferrer">aiusagewebmcp</a>.</p>
+      <p className="page-sub">How much AI you use, by day, folder and model, read from your AI app's own logs on this computer. Nothing leaves it. Money is an estimate from published prices, counted the way ccusage counts. For every AI app, not only Claude Code, see <a href="https://github.com/racstan/aiusagemcp" target="_blank" rel="noopener noreferrer">aiusagewebmcp</a>.</p>
       {view === undefined ? (
         <Loading size="card" />
       ) : view === null ? (
@@ -77,13 +79,21 @@ export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpe
               ))}
             </div>
           </section>
+          <div className="range-pick" role="radiogroup" aria-label="Period">
+            <span className="quiet">Show</span>
+            <div className="choice">
+              {(Object.keys(PERIOD_WORDS) as Period[]).map((p) => (
+                <button key={p} role="radio" aria-checked={period === p} onClick={() => setPeriod(p)}>{PERIOD_WORDS[p]}</button>
+              ))}
+            </div>
+          </div>
           <section className="section">
-            <h2>This month by project</h2>
-            <ul className="list">{view.byProject.map((p) => <li key={p.key}><div className="list-row static"><span className="t">{p.name}</span><span className="end">{totalWords(p)}</span></div></li>)}</ul>
+            <h2>By folder</h2>
+            <ul className="list">{view.byFolder[period].map((f) => <li key={f.key}><div className="list-row static" title={f.path}><span className="t">{f.name}</span><span className="end">{totalWords(f)}</span></div></li>)}</ul>
           </section>
           <section className="section">
-            <h2>This month by model</h2>
-            <ul className="list">{view.byModel.map((m) => <li key={m.model}><div className="list-row static"><span className="t">{m.model}</span><span className="end">{totalWords(m)}</span></div></li>)}</ul>
+            <h2>By model</h2>
+            <ul className="list">{view.byModel[period].map((m) => <li key={m.model}><div className="list-row static"><span className="t">{m.model}</span><span className="end">{totalWords(m)}</span></div></li>)}</ul>
           </section>
           <p className="quiet">Counting from {dayWords(view.since)}. Each goal's own tokens are on the goal's page. A model Progressor has no price for uses the prices under Settings, What goals cost; without them it shows tokens only (a + after money means some was left out).</p>
         </>

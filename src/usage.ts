@@ -25,11 +25,13 @@ export interface UsageBook {
   days: UsageDays;
   /** A project folder's real name, from the folder the chat ran in. */
   names: Record<string, string>;
+  /** A project folder's full path, from the folder the chat ran in (shown on hover). */
+  paths: Record<string, string>;
   /** The replies already counted (kept in usage.ids, not in usage.json). */
   ids: IdSet;
 }
 
-export const emptyUsageBook = (): UsageBook => ({ version: 2, files: {}, days: {}, names: {}, ids: new IdSet() });
+export const emptyUsageBook = (): UsageBook => ({ version: 2, files: {}, days: {}, names: {}, paths: {}, ids: new IdSet() });
 
 /** Where Claude Code keeps its chats. */
 export const claudeLogsRoot = (): string => process.env.PROGRESSOR_USAGE_LOGS || join(homedir(), ".claude", "projects");
@@ -158,12 +160,15 @@ function addReply(book: UsageBook, place: FilePlace, key: string, isWorktree: bo
   const ms = Date.parse(RE.time.exec(text)?.[1] ?? "");
   if (usage === undefined || model === undefined || Number.isNaN(ms)) return;
   const cwd = RE.cwd.exec(text)?.[1];
-  if (!isWorktree && !book.names[key] && cwd) {
+  if (!isWorktree && (!book.names[key] || !book.paths[key]) && cwd) {
     try {
       const dir = JSON.parse(cwd) as string;
       // a subagent working in a worktree inside the project (.claude/worktrees/<name>) still names the project itself
       const own = dir.replace(/[\\/]+$/, "").replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/, "");
-      if (own) book.names[key] = basename(own);
+      if (own) {
+        book.names[key] ??= basename(own);
+        book.paths[key] = own;
+      }
     } catch {
       // a folder name that cannot be read
     }
@@ -329,15 +334,20 @@ export interface UsageTotal {
   unpriced: boolean;
 }
 
+/** The periods the usage page can total: this calendar month, the last 30 days, and everything the book keeps (400 days). */
+export const PERIODS = ["month", "days30", "all"] as const;
+export type Period = (typeof PERIODS)[number];
+export type ByPeriod<T> = Record<Period, T[]>;
+
 export interface UsageView {
   today: UsageTotal;
   week: UsageTotal;
   month: UsageTotal;
   /** The last 30 days, oldest first, every day present. */
   byDay: ({ day: string } & UsageTotal)[];
-  /** This month, most first. */
-  byProject: ({ key: string; name: string } & UsageTotal)[];
-  byModel: ({ model: string } & UsageTotal)[];
+  /** Every folder that used AI (Progressor projects or not), most first, for each period; `path` is the folder's full path. */
+  byFolder: ByPeriod<{ key: string; name: string; path: string } & UsageTotal>;
+  byModel: ByPeriod<{ model: string } & UsageTotal>;
   limit?: { amount: number; spent: number; percent: number; state: "ok" | "near" | "over" };
   /** The oldest day with any usage. */
   since?: string;
@@ -353,7 +363,7 @@ function addTo(t: UsageTotal, u: Usage, model: string, prices: Prices): void {
 
 const slot = (m: Map<string, UsageTotal>, k: string): UsageTotal => m.get(k) ?? m.set(k, none()).get(k)!;
 
-export function usageView(book: Pick<UsageBook, "days"> & Partial<Pick<UsageBook, "names">>, opts: { now: number; prices: Prices; monthlyLimit: number }): UsageView {
+export function usageView(book: Pick<UsageBook, "days"> & Partial<Pick<UsageBook, "names" | "paths">>, opts: { now: number; prices: Prices; monthlyLimit: number }): UsageView {
   const { now, prices } = opts;
   const dayOf = (back: number) => {
     const d = new Date(now);
@@ -363,28 +373,39 @@ export function usageView(book: Pick<UsageBook, "days"> & Partial<Pick<UsageBook
   const today = dayOf(0);
   const weekFrom = dayOf(6);
   const monthPrefix = today.slice(0, 7);
-  const v: UsageView = { today: none(), week: none(), month: none(), byDay: Array.from({ length: 30 }, (_, i) => ({ day: dayOf(29 - i), ...none() })), byProject: [], byModel: [] };
+  const v: UsageView = {
+    today: none(),
+    week: none(),
+    month: none(),
+    byDay: Array.from({ length: 30 }, (_, i) => ({ day: dayOf(29 - i), ...none() })),
+    byFolder: { month: [], days30: [], all: [] },
+    byModel: { month: [], days30: [], all: [] },
+  };
   const days = new Map(v.byDay.map((d) => [d.day, d]));
-  const projects = new Map<string, UsageTotal>();
-  const models = new Map<string, UsageTotal>();
-  for (const [day, byProject] of Object.entries(book.days)) {
+  const folders = { month: new Map<string, UsageTotal>(), days30: new Map<string, UsageTotal>(), all: new Map<string, UsageTotal>() };
+  const models = { month: new Map<string, UsageTotal>(), days30: new Map<string, UsageTotal>(), all: new Map<string, UsageTotal>() };
+  for (const [day, byFolder] of Object.entries(book.days)) {
     if (!v.since || day < v.since) v.since = day;
-    for (const [key, byModel] of Object.entries(byProject))
+    if (day > today) continue;
+    const inPeriod: Period[] = ["all", ...(day >= days.keys().next().value! ? (["days30"] as const) : []), ...(day.startsWith(monthPrefix) ? (["month"] as const) : [])];
+    for (const [key, byModel] of Object.entries(byFolder))
       for (const [model, u] of Object.entries(byModel)) {
         if (day === today) addTo(v.today, u, model, prices);
-        if (day >= weekFrom && day <= today) addTo(v.week, u, model, prices);
+        if (day >= weekFrom) addTo(v.week, u, model, prices);
         const inDays = days.get(day);
         if (inDays) addTo(inDays, u, model, prices);
-        if (day.startsWith(monthPrefix) && day <= today) {
-          addTo(v.month, u, model, prices);
-          addTo(slot(projects, key), u, model, prices);
-          addTo(slot(models, model), u, model, prices);
+        if (day.startsWith(monthPrefix)) addTo(v.month, u, model, prices);
+        for (const p of inPeriod) {
+          addTo(slot(folders[p], key), u, model, prices);
+          addTo(slot(models[p], model), u, model, prices);
         }
       }
   }
   const most = (a: UsageTotal, b: UsageTotal) => b.cost - a.cost || b.tokens - a.tokens;
-  v.byProject = [...projects].map(([key, t]) => ({ key, name: book.names?.[key] ?? projectName(key), ...t })).sort(most);
-  v.byModel = [...models].map(([model, t]) => ({ model, ...t })).sort(most);
+  for (const p of PERIODS) {
+    v.byFolder[p] = [...folders[p]].map(([key, t]) => ({ key, name: book.names?.[key] ?? projectName(key), path: book.paths?.[key] ?? key, ...t })).sort(most);
+    v.byModel[p] = [...models[p]].map(([model, t]) => ({ model, ...t })).sort(most);
+  }
   if (opts.monthlyLimit > 0) {
     const percent = Math.round((v.month.cost / opts.monthlyLimit) * 100);
     v.limit = { amount: opts.monthlyLimit, spent: v.month.cost, percent, state: percent >= 100 ? "over" : percent >= 80 ? "near" : "ok" };
@@ -403,7 +424,7 @@ const idsFileFor = (file: string): string => file.replace(/\.json$/, "") + ".ids
 export function readUsageBook(file: string): UsageBook {
   try {
     const data = JSON.parse(readFileSync(file, "utf8")) as Partial<UsageBook>;
-    if (data && data.version === 2 && data.files && data.days) return { version: 2, files: data.files, days: data.days, names: data.names ?? {}, ids: new IdSet(idsFileFor(file)) };
+    if (data && data.version === 2 && data.files && data.days) return { version: 2, files: data.files, days: data.days, names: data.names ?? {}, paths: data.paths ?? {}, ids: new IdSet(idsFileFor(file)) };
   } catch {
     // none, or unreadable: start again from the logs
   }

@@ -30,7 +30,7 @@ describe("the AI usage page's data", () => {
     const v = await get();
     expect(v.today.tokens).toBe(1_000_000);
     expect(v.today.cost).toBeCloseTo(3);
-    expect(v.byProject[0].tokens).toBe(1_000_000);
+    expect(v.byFolder.month[0].tokens).toBe(1_000_000);
     writeSettings(settings, "features", { usage: false });
     expect(await get()).toEqual({ off: true });
   });

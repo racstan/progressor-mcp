@@ -85,11 +85,29 @@ describe("the usage summary", () => {
     expect(v.today.cost).toBeCloseTo(3);
     expect(v.month.cost).toBeCloseTo(6);
     expect(v.month.tokens).toBe(2_000_000); // Nov 20 is last month
-    expect(v.byProject.map((p) => p.name)).toEqual(["App", "Shop"]);
-    expect(v.byProject[0]!.tokens).toBe(1_000_000);
-    expect(v.byModel[0]!.model).toBe("claude-sonnet-4-5");
+    expect(v.byFolder.month.map((p) => p.name)).toEqual(["App", "Shop"]);
+    expect(v.byFolder.month[0]!.tokens).toBe(1_000_000);
+    expect(v.byModel.month[0]!.model).toBe("claude-sonnet-4-5");
     expect(v.byDay).toHaveLength(30);
     expect(v.limit).toEqual({ amount: 7, spent: 6, percent: 86, state: "near" });
+  });
+
+  it("totals folders and models for this month, the last 30 days and all time", () => {
+    const book = emptyUsageBook();
+    const s = { input: 1_000_000, output: 0, cacheWrite: 0, cacheRead: 0 };
+    book.days["2026-12-09"] = { "C--Code-App": { "claude-sonnet-4-5": s } };
+    book.days["2026-11-20"] = { "C--Code-App": { "claude-sonnet-4-5": s }, "C--Code-Shop": { "claude-opus-4-5": s } }; // 19 days back
+    book.days["2026-06-01"] = { "C--Code-Old": { "claude-sonnet-4-5": s } };
+    book.paths = { "C--Code-App": String.raw`C:\Code\App` };
+    const v = usageView(book, { now: new Date(2026, 11, 9, 12).getTime(), prices: { input: 0, output: 0 }, monthlyLimit: 0 });
+    expect(v.byFolder.month.map((p) => p.name)).toEqual(["App"]);
+    expect(v.byFolder.days30.map((p) => p.name)).toEqual(["App", "Shop"]);
+    expect(v.byFolder.days30[0]!.tokens).toBe(2_000_000);
+    expect(v.byFolder.all.map((p) => p.name)).toEqual(["App", "Shop", "Old"]);
+    expect(v.byFolder.all[0]!.path).toBe(String.raw`C:\Code\App`);
+    expect(v.byFolder.all[1]!.path).toBe("C--Code-Shop"); // no folder seen yet: the log folder's name
+    expect(v.byModel.days30.map((m) => m.model).sort()).toEqual(["claude-opus-4-5", "claude-sonnet-4-5"]);
+    expect(v.byModel.month).toHaveLength(1);
   });
 
   it("says over when the limit is passed and has no limit warning when none is set", () => {
@@ -110,6 +128,7 @@ describe("project names from the folder a chat ran in", () => {
     const book = emptyUsageBook();
     await scanUsage(book, root);
     expect(book.names["C--Code-App"]).toBe("App");
+    expect(book.paths["C--Code-App"]).toBe(String.raw`C:\Code\App`);
     const posix = logs();
     writeFileSync(posix.file, at("/home/me/App/.claude/worktrees/agent-x1", "m3"));
     const other = emptyUsageBook();
