@@ -117,7 +117,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
                   ))}
                   {inbox.tests.length > 0 && (
                     <div className="needs-project needs-tests">
-                      <h3 className="needs-project-name">Manual tests waiting on you <span className="n">{inbox.tests.reduce((n, t) => n + t.count, 0)}</span></h3>
+                      <h3 className="needs-project-name">Manual tests waiting on you <span className="n">{inbox.tests.reduce((n, t) => n + t.count, 0) + s.older.count}</span></h3>
                       <ul className="list">
                         {inbox.tests.map(({ project, count, goals }) => {
                           const isOpen = opened.has(project.id);

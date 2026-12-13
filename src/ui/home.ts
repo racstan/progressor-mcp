@@ -109,6 +109,14 @@ export interface OlderTests<P, G> {
   projects: { project: P; count: number; goals: { goal: G; count: number; key: string }[] }[];
 }
 
+/** "809 manual tests in 32 projects, 261 of them in 11 projects not worked on for 2 weeks": the whole total first, then the part that is not in Inbox. */
+function manualTestsWords(tests: number, testProjects: number, older: { count: number; projects: readonly unknown[] }): string {
+  const total = tests + older.count;
+  const projects = testProjects + older.projects.length;
+  const split = older.count > 0 ? `, ${older.count} of them in ${count(older.projects.length, "project", "projects")} not worked on for 2 weeks` : "";
+  return `${count(total, "manual test", "manual tests")}${projects > 1 ? ` in ${projects} projects` : ""}${split}`;
+}
+
 /** "Older projects: 712 manual tests in 21 projects not worked on for 2 weeks"; empty when there are none. */
 export function olderLine(o: { count: number; projects: readonly unknown[] }): string {
   return o.count > 0 ? `Older projects: ${count(o.count, "manual test", "manual tests")} in ${count(o.projects.length, "project", "projects")} not worked on for 2 weeks` : "";
@@ -178,7 +186,7 @@ export function homeSections<G extends GoalLike, P extends ProjectLike<G>>(proje
           unexplained > 0 ? count(unexplained, "goal waits on you", "goals wait on you") : "",
           checksFailed > 0 ? count(checksFailed, "goal with failed checks", "goals with failed checks") : "",
           seriousRisks.length > 0 ? count(seriousRisks.length, "serious risk", "serious risks") : "",
-          tests > 0 ? `${count(tests, "manual test", "manual tests")}${testProjects > 1 ? ` in ${testProjects} projects` : ""}` : "",
+          tests + older.count > 0 ? manualTestsWords(tests, testProjects, older) : "",
           inProgress.length > 0 ? `${inProgress.length} in progress` : "",
           count(projects.length, "project", "projects"),
         ]
@@ -419,7 +427,7 @@ export function upcomingMilestones<M extends MilestoneLike>(
       if (!t) return { ...x, when: x.milestone.expected ? `No date set · expected ${dateWords(x.milestone.expected)}` : "No date set", late: false };
       const left = dayNumber(t) - today;
       const due = left < 0 ? `${days(-left)} late` : left === 0 ? "Due today" : `Due in ${days(left)}`;
-      const expected = x.milestone.expected && x.milestone.expected !== t ? ` · expected ${dateWords(x.milestone.expected)}` : "";
+      const expected = x.milestone.expected && x.milestone.expected !== t ? ` · expected ${dateWords(x.milestone.expected)}` : x.milestone.paused ? " · paused, no date" : "";
       return { ...x, when: `${due}${expected}`, late: left < 0 || (!!x.milestone.expected && x.milestone.expected > t) };
     });
 }

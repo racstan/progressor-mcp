@@ -363,10 +363,13 @@ describe("manual tests from projects nobody has worked on lately", () => {
   });
   const projects = [project("fresh", 2, 3), project("edge", 13, 1), project("stale", 20, 5), project("ancient", 90, 4)];
 
-  it("counts only the tests of projects that changed in the last 14 days", () => {
+  it("keeps Inbox to the tests of projects that changed in the last 14 days, and says the whole total first in the summary", () => {
     const s = homeSections(projects, {}, now);
     expect(s.needsYou.map((x) => x.project.id)).toEqual(["fresh", "fresh", "edge", "edge"]);
-    expect(s.summary).toContain("8 manual tests in 2 projects");
+    expect(s.summary).toContain("26 manual tests in 4 projects, 18 of them in 2 projects not worked on for 2 weeks");
+    expect(s.summary).not.toContain("8 manual tests");
+    // with none older, the line is as it was
+    expect(homeSections([projects[0]!, projects[1]!], {}, now).summary).toContain("8 manual tests in 2 projects");
     expect(inboxParts(s).tests.map((t) => [t.project.id, t.count])).toEqual([["fresh", 6], ["edge", 2]]);
   });
 
