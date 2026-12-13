@@ -182,7 +182,9 @@ export function planLocalRemove(root: string, config: Json | undefined): LocalSt
 export function onPath(command: string, env: Record<string, string | undefined>, platform: NodeJS.Platform): boolean {
   const exts = platform === "win32" ? ["", ...(env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean)] : [""];
   const dirs = isAbsolute(command) ? [""] : (env.PATH ?? env.Path ?? "").split(delimiter).filter(Boolean);
-  return dirs.some((dir) => exts.some((ext) => existsSync(join(dir, command + ext))));
+  // Windows doesn't mind the case of an extension (PATHEXT says .CMD, npm writes .cmd); try both where the disk does
+  const cases = (ext: string) => (ext === ext.toLowerCase() ? [ext] : [ext, ext.toLowerCase()]);
+  return dirs.some((dir) => exts.some((ext) => cases(ext).some((e) => existsSync(join(dir, command + e)))));
 }
 
 /** PATH folders that hold a copy only one run can see: npx's own (in its cache) and a project's node_modules/.bin. */

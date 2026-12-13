@@ -3,7 +3,7 @@
 // can be shown before anything is written. Only what is MISSING is added: a hook, MCP entry or note that
 // works is never rewritten, wherever it lives (project, local or user settings; CLAUDE.md or AGENTS.md).
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { type Change, type Launch, applyChanges, planInit } from "./init.js";
@@ -40,8 +40,10 @@ export function readClaudeConfig(home = homedir()): Record<string, any> | undefi
 /** Whether a folder is inside Progressor's central folder (~/.progressor, or the one holding the project list): plan-sync copies, not projects. */
 export function insideCentral(root: string, registryFile?: string, home = homedir()): boolean {
   const central = [join(home, ".progressor"), ...(registryFile ? [resolve(registryFile, "..")] : [])];
-  return central.some((c) => {
-    const rel = relative(resolve(c), resolve(root));
+  // the real path too: a folder can have two names (macOS's /var is /private/var), and checkFolder gives the real one
+  const real = (p: string) => { try { return realpathSync(p); } catch { return resolve(p); } };
+  return central.flatMap((c) => [resolve(c), real(c)]).some((c) => {
+    const rel = relative(c, resolve(root));
     return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
   });
 }

@@ -66,7 +66,8 @@ function bucket(book: UsageBook, ms: number, app: string, key: string, model: st
 function nameFolder(book: UsageBook, key: string, cwd: string): void {
   const own = cwd.replace(/[\\/]+$/, "").replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/, "");
   if (!own) return;
-  book.names[key] ??= basename(own);
+  // the last part of the path with either kind of slash: logs written on Windows name the project on Linux and macOS too
+  book.names[key] ??= own.split(/[\\/]/).pop() || basename(own);
   book.paths[key] = own;
 }
 
