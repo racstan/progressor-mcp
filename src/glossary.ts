@@ -8,7 +8,7 @@
 //     lists by the test, in both directions.
 
 import { FEATURES } from "./features.js";
-import { PAGE_TITLE } from "./ui/route.js";
+import { PAGE_ICON, PAGE_TITLE } from "./ui/route.js";
 import type { Page } from "./ui/route.js";
 import { SETTINGS_ABOUT, SETTINGS_GROUPS } from "./ui/settings/groups.js";
 import { GOAL_WORD, HAND_WORD, SIDE_TRIP_HINT, STEP_HINT, STEP_WORD } from "./ui/words.js";
@@ -108,10 +108,6 @@ export const PAGE_TEXT: Record<Exclude<Page, "goal"> | "glossary", string> = {
   glossary: "This page: what every button, page, setting, command and word in Progressor means. Type in the search box to find one.",
 };
 
-const PAGE_ICON: Partial<Record<keyof typeof PAGE_TEXT, IconName>> = {
-  board: "board", context: "note", talk: "send", dashboard: "chart", wishlist: "star", risks: "warning", milestones: "flag", readiness: "check", backlog: "check", hotfix: "flag", history: "history",
-  handoffs: "note", calendar: "calendar", settings: "settings", rules: "list", computer: "computer", me: "person", statistics: "chart", stuck: "warning", usage: "chart", glossary: "help",
-};
 
 /** What each Settings section does, by section id (src/ui/settings/index.ts). */
 export const SETTING_TEXT: Record<string, string> = {

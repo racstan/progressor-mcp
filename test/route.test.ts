@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAGE_HASH, PAGE_TITLE, breadcrumbs, everyProjectPage, newHash, pageHeading, projectPage, routeFromHash, tabTitle } from "../src/ui/route.js";
+import { PAGE_HASH, PAGE_ICON, PAGE_TITLE, breadcrumbs, everyProjectPage, newHash, pageHeading, projectPage, routeFromHash, tabTitle } from "../src/ui/route.js";
 
 describe("the page in the address", () => {
   it("is a goal's page for #/goal/<id>, and the default goal's page with no hash", () => {
@@ -234,5 +234,14 @@ describe("pages renamed to the community's terms", () => {
 
   it("names the project on the Project context page", () => {
     expect(pageHeading("context", "Bindery")).toBe("Bindery project context");
+  });
+});
+
+describe("the icon of each page", () => {
+  it("is its own: no two pages share one, but a project's Statistics and the all-projects Statistics, which are one page at two levels", () => {
+    const { dashboard, ...rest } = PAGE_ICON;
+    expect(dashboard).toBe(PAGE_ICON.statistics);
+    const icons = Object.values(rest);
+    expect(new Set(icons).size).toBe(icons.length);
   });
 });

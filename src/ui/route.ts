@@ -1,6 +1,7 @@
 // Which page the address shows: `#/goal/<id>` for a goal, or one hash per page. The project is in
 // the address's ?project= part, so each page works on Home and in any project alike.
 
+import type { IconName } from "./Icon.js";
 import { settingsPageFor } from "./settings/groups.js";
 export type Page = "goal" | "board" | "context" | "talk" | "dashboard" | "wishlist" | "risks" | "milestones" | "readiness" | "backlog" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me" | "statistics" | "stuck" | "usage" | "glossary";
 
@@ -53,6 +54,12 @@ export const PAGE_TITLE: Record<Exclude<Page, "goal">, string> = {
   stuck: "What's stuck",
   usage: "AI usage",
   glossary: "Glossary",
+};
+
+/** The icon of each page, in the sidebar and the Glossary: one each, except a project's Statistics and the all-projects Statistics, which are the same page at two levels. */
+export const PAGE_ICON: Record<Exclude<Page, "goal">, IconName> = {
+  board: "board", context: "note", talk: "send", dashboard: "chart", wishlist: "star", risks: "warning", milestones: "flag", readiness: "checklist", backlog: "check", hotfix: "bolt", history: "history",
+  handoffs: "handoff", calendar: "calendar", settings: "settings", rules: "list", computer: "computer", me: "person", statistics: "chart", stuck: "inbox", usage: "coin", glossary: "help",
 };
 
 export interface Route {
