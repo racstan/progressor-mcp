@@ -107,7 +107,24 @@ describe("the Set up endpoints", () => {
     expect((await list()).projects).toEqual([]);
   });
 
+  it("ignore a project: it leaves the list, is remembered, Set up all skips it, and Show again brings it back", async () => {
+    expect((await post(`/api/projects/${idA}/setup/ignore`)).status).toBe(200);
+    const after = await list();
+    expect(after.projects.map((p: any) => p.id)).toEqual([idB]);
+    expect(after.ignored.map((p: any) => p.id)).toEqual([idA]);
+    expect((await get(`/api/projects/${idA}/setup`)).ignored).toBe(true);
+    expect(readFileSync(join(registry, "..", "setup-ignored.json"), "utf8")).toContain(idA);
+    const all = (await (await post("/api/setup")).json()) as any;
+    expect(all.applied.map((p: any) => p.id)).toEqual([idB]);
+    expect(existsSync(join(rootA, "CLAUDE.md"))).toBe(false);
+    expect((await post(`/api/projects/${idA}/setup/unignore`)).status).toBe(200);
+    const back = await list();
+    expect(back.projects.map((p: any) => p.id)).toEqual([idA]);
+    expect(back.ignored).toEqual([]);
+  });
+
   it("refuse a post that does not come from the dashboard's own page", async () => {
+    expect((await post(`/api/projects/${idA}/setup/ignore`, {})).status).toBeGreaterThanOrEqual(400);
     expect((await post(`/api/projects/${idA}/setup`, {})).status).toBeGreaterThanOrEqual(400);
     expect((await post("/api/setup", {})).status).toBeGreaterThanOrEqual(400);
     expect(existsSync(join(rootA, "CLAUDE.md"))).toBe(false);

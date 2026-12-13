@@ -4,11 +4,16 @@
 //   GET  /api/projects/:id/setup       { incomplete, changes }                       the same for one project
 //   POST /api/projects/:id/setup       sets that project up: { applied: changes }
 //   POST /api/setup                    sets every such project up: { applied: [{ id, name, changes }] }
+//   POST /api/projects/:id/setup/ignore    the Developer's Ignore: the project is no longer offered Set up
+//   POST /api/projects/:id/setup/unignore  Show again (Settings)
+// Set up is optional (the AI reads the plan through Progressor either way), so ignored projects, kept in
+// setup-ignored.json beside projects.json, leave the list and Set up all, and GET /api/setup names them in ignored.
 // Only what is missing is added (never a rewrite of a working hook or entry). Plan-sync copies in the central
 // folder and registered folders with no plan are not projects and are skipped. The list is kept for a few
 // seconds, because the dashboard asks for it often and the check reads files for every project.
+import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { listProjects } from "../registry.js";
 import { applySetup, missingChanges, notAProject, planSetup, readClaudeConfig, type SetupPlan, unsharedPlanChange } from "../../setupFolder.js";
 import { currentLaunch } from "../../init.js";
@@ -85,6 +90,29 @@ function keptList(ctx: RouteContext): { projects: Item[]; scanning: boolean } {
   return { projects: hit?.items ?? [], scanning: !hit };
 }
 
+const ignoredFile = (registryFile: string) => join(dirname(registryFile), "setup-ignored.json");
+/** The ids of the projects the Developer chose to ignore for Set up. */
+function readIgnored(registryFile: string): string[] {
+  try {
+    const ids = (JSON.parse(readFileSync(ignoredFile(registryFile), "utf8")) as { ignored?: unknown }).ignored;
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function setIgnored(registryFile: string, id: string, ignore: boolean): void {
+  const ids = readIgnored(registryFile).filter((x) => x !== id);
+  if (ignore) ids.push(id);
+  writeFileSync(ignoredFile(registryFile), JSON.stringify({ ignored: ids }, null, 2) + "\n");
+}
+
+/** The list split by the Developer's Ignore, read fresh so an Ignore shows at once. */
+function answer(ctx: RouteContext): { projects: Item[]; ignored: Item[]; scanning: boolean } {
+  const kept = keptList(ctx);
+  const ignored = new Set(readIgnored(ctx.registryFile));
+  return { projects: kept.projects.filter((p) => !ignored.has(p.id)), ignored: kept.projects.filter((p) => ignored.has(p.id)), scanning: kept.scanning };
+}
+
 function projectOf(ctx: RouteContext): Project {
   const project = ctx.project(ctx.match[1]!);
   if (!project) throw new Error("No such project on the dashboard.");
@@ -106,7 +134,7 @@ export const setupRoutes: FeatureRoute[] = [
     method: "GET",
     pattern: /^\/api\/setup$/,
     handle(ctx) {
-      ctx.json(200, keptList(ctx));
+      ctx.json(200, answer(ctx));
     },
   },
   {
@@ -114,7 +142,7 @@ export const setupRoutes: FeatureRoute[] = [
     pattern: /^\/api\/projects\/([^/]+)\/setup$/,
     handle(ctx) {
       const plan = planFor(ctx, projectOf(ctx));
-      ctx.json(200, { incomplete: !!plan, changes: plan ? lines(plan.changes) : [] });
+      ctx.json(200, { incomplete: !!plan, ignored: readIgnored(ctx.registryFile).includes(ctx.match[1]!), changes: plan ? lines(plan.changes) : [] });
     },
   },
   {
@@ -140,7 +168,8 @@ export const setupRoutes: FeatureRoute[] = [
       generation++;
       cache.delete(ctx.registryFile);
       const done: Item[] = [];
-      for (const item of scanNow(ctx)) {
+      const ignored = new Set(readIgnored(ctx.registryFile));
+      for (const item of scanNow(ctx).filter((p) => !ignored.has(p.id))) {
         const project = ctx.project(item.id);
         const plan = project && planFor(ctx, project);
         if (project && plan) {
@@ -153,6 +182,16 @@ export const setupRoutes: FeatureRoute[] = [
       for (const item of done) ctx.send("plan", { project: item.id });
       ctx.refresh();
       ctx.json(200, { applied: done.map((p) => ({ id: p.id, name: p.name, changes: p.changes })) });
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/projects\/([^/]+)\/setup\/(ignore|unignore)$/,
+    header: "setup",
+    handle(ctx) {
+      projectOf(ctx);
+      setIgnored(ctx.registryFile, ctx.match[1]!, ctx.match[2] === "ignore");
+      ctx.json(200, { ignored: ctx.match[2] === "ignore" });
     },
   },
 ];

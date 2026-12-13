@@ -578,7 +578,7 @@ pre { font: var(--t-s)/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; b
   .brand .word, .search kbd, .crumb .sep { display: none; }
   .search { flex: 1 1 auto; min-width: 0; }
   .page { padding: var(--s5) var(--s4) var(--s7); }
-  .main .setup-banner { width: calc(100% - 2 * var(--s4)); }
+  .main .setup-hint { width: calc(100% - 2 * var(--s4)); }
   .page-title { font-size: 20px; }
   .step-row { padding: var(--s3) var(--s1); }
   .step-detail { padding-left: calc(20px + var(--s3) + var(--s1)); }
@@ -1959,13 +1959,10 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .step-decisions h4 { margin: 0 0 var(--s1); font-size: var(--t-s); }
 .step-decisions ul { margin: 0; padding-left: 1.1em; display: grid; gap: var(--s1); }
 
-/* ---------- Set up: a project's folder missing the hooks or the note (SetupNeeds.tsx) ---------- */
-/* Sits above the page in the same centred column: as wide as .page (or .page.wide) less its side padding. */
-.setup-banner { border: var(--heavy); border-radius: var(--r-s); padding: var(--s3); margin: var(--s4) auto 0; width: calc(100% - 2 * var(--s5)); max-width: calc(760px - 2 * var(--s5)); box-sizing: border-box; }
-.page-enter:has(> .page.wide) > .setup-banner { max-width: calc(1040px - 2 * var(--s5)); }
+/* ---------- Set up (optional): a project's folder missing the hooks or the note (SetupNeeds.tsx) ---------- */
+/* The optional hint: one quiet line above the project page, in its centred column (as wide as .page less its side padding). */
+.setup-hint { margin: var(--s4) auto 0; width: calc(100% - 2 * var(--s5)); max-width: calc(760px - 2 * var(--s5)); font-size: var(--t-s); }
+.page-enter:has(> .page.wide) > .setup-hint { max-width: calc(1040px - 2 * var(--s5)); }
 .setup-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .setup-changes { margin: var(--s2) 0; padding-left: var(--s4); }
 .setup-changes ul { margin: 2px 0; padding-left: var(--s4); }
-.side-setup { font-size: var(--t-xs, 11px); border: 1px solid var(--ink); border-radius: var(--r-s); padding: 0 4px; margin-left: auto; }
-[data-theme="light"] .setup-banner { border-color: var(--accent); }
-[data-theme="light"] .side-setup { border-color: var(--accent); color: var(--accent); }

@@ -35,7 +35,7 @@ import { Icon, Ring } from "./Icon.js";
 import { GoalMenu, MenuPanel } from "./Menus.js";
 import { sortProjects } from "./projectList.js";
 import { SideProjects } from "./SideProjects.js";
-import { SetupBanner, useSetupNeeds } from "./SetupNeeds.js";
+import { SetupHint, useSetupNeeds } from "./SetupNeeds.js";
 import { TryOneByOne, Walkthrough, type WalkGoal } from "./TryOneByOne.js";
 import { type SearchHit, SearchBox } from "./Search.js";
 import { Conversation } from "./Talk.js";
@@ -832,7 +832,7 @@ export function App() {
                   <Icon name={PAGE_ICON.me} /> About me
                 </button>
               </div>
-              <SideProjects projects={sortProjects(projects ?? [])} facts={sideFacts} incomplete={setupNeeds} layout={layout} saveLayout={saveLayout} canRemove={!sample}
+              <SideProjects projects={sortProjects(projects ?? [])} facts={sideFacts} layout={layout} saveLayout={saveLayout} canRemove={!sample}
                 onPick={pickProject} toast={toast}
                 onRemoved={(p) => {
                   if (p.id === pickedProject) goHome();
@@ -1015,7 +1015,7 @@ export function App() {
           <UpdateNotice toast={toast} />
           <Breadcrumbs trail={trail} onHome={goHome} onProject={() => projectId && pickProject(projectId)} />
           <div key={`${onHome ? "home" : projectId}:${page}`} className="page-enter">
-            {!sample && (onHome ? <SetupBanner all items={[...setupNeeds.values()]} onDone={reloadSetup} toast={toast} /> : projectId && setupNeeds.has(projectId) && <SetupBanner items={[setupNeeds.get(projectId)!]} onDone={reloadSetup} toast={toast} />)}
+            {!sample && !onHome && (page === "board" || page === "goal") && projectId && setupNeeds.has(projectId) && <SetupHint item={setupNeeds.get(projectId)!} onDone={reloadSetup} toast={toast} />}
             {main}
           </div>
         </main>

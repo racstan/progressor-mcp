@@ -138,6 +138,7 @@ export const SETTING_TEXT: Record<string, string> = {
   cost: "Whether Progressor works out what each goal cost in AI use, from your AI app's logs.",
   ci: "Whether the dashboard shows the state of pull requests and automatic checks beside a task.",
   "any-folder": "Whether the dashboard also shows plans from folders your AI used without setting up Progressor there.",
+  "folder-setup": "The projects whose optional Set up hint you chose to ignore, each with Show again. Set up adds the hooks and a short note to a project's folder so your AI gets the plan and your messages a little sooner.",
   sync: "Keep your plans in one private online repository so every computer you use has them.",
   sharing: "Keep a project's plan on this computer, or put it in git so your team shares it; each person's messages, pictures, cost and history stay their own.",
   "where-dashboard": "Whether the dashboard runs in the background all the time, and where to find it.",
@@ -238,7 +239,7 @@ const SETTING_NAMES: Record<string, string> = {
   phone: "Phone notifications", webhooks: "Webhooks", updates: "New versions", network: "Phone, tablet and other computers", estimates: "Estimates", evidence: "Commits and tests",
   dependencies: "Goals that wait", checkup: "Health check", history: "History", release: "Releases", handoffs: "Handoffs", routines: "Goals that come back",
   alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Manual tests", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks",
-  "any-folder": "Other projects", sync: "Sync", sharing: "Share with your team", "where-dashboard": "Where the dashboard runs", advanced: "Editor and servers",
+  "any-folder": "Other projects", "folder-setup": "Folder setup", sync: "Sync", sharing: "Share with your team", "where-dashboard": "Where the dashboard runs", advanced: "Editor and servers",
 };
 
 const GOAL_TEXT: Record<string, string> = {

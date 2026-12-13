@@ -1,6 +1,7 @@
 // The "Home page" section of Settings (kept in this browser): how tall the Inbox box is, which
 // parts Home shows, and bringing back things put off. And "Pull requests and checks" (settings.ts,
 // "ci", kept on this computer): whether goals and tasks look up their pull requests and CI checks.
+import { IgnoredSetups, showAllSetups } from "../SetupNeeds.js";
 import { Choice } from "../Menus.js";
 import { clearStored, useStored } from "../data.js";
 import { HOME_HIDDEN_KEY, HOME_PARTS, NEEDS_BOX_DEFAULT, NEEDS_BOX_KEY, type NeedsBox, hiddenParts, isNeedsBox, showPart } from "../home.js";
@@ -135,4 +136,18 @@ export const checksSection: SettingsSection = {
   title: "Pull requests and checks",
   Component: Checks,
   reset: (ctx) => ctx.resetComputer("ci"),
+};
+
+/** Projects whose optional Set up hint was ignored (SetupNeeds.tsx), each with Show again. */
+export const folderSetupSection: SettingsSection = {
+  id: "folder-setup",
+  group: "advanced",
+  title: "Folder setup",
+  Component: () => (
+    <>
+      <p className="quiet">Set up adds the hooks and a short note to a project's folder so your AI gets the plan and your messages a little sooner. It is optional. Projects you chose Ignore for:</p>
+      <IgnoredSetups />
+    </>
+  ),
+  reset: () => showAllSetups(),
 };

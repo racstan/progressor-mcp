@@ -1,5 +1,5 @@
-// "Setup incomplete" and the Set up button (routes/setup.ts, setupFolder.ts): a project whose folder is
-// missing the hooks or the note to the AI gets the same changes `init` makes, shown first, then applied.
+// The optional Set up hint (routes/setup.ts, setupFolder.ts): a project whose folder is missing the hooks or
+// the note to the AI can get the same changes `init` makes, shown first, then applied, or be ignored.
 import { useCallback, useEffect, useState } from "react";
 
 export interface SetupChange {
@@ -61,17 +61,16 @@ function Preview({ items }: { items: SetupProject[] }) {
   );
 }
 
-/** One project's banner (its page) or Home's "Set up all" (several): a button, then the preview, then Apply. */
-export function SetupBanner({ items, all = false, onDone, toast }: { items: SetupProject[]; all?: boolean; onDone: () => void; toast: (text: string) => void }) {
+/** A project page's quiet, optional hint (Set up is never needed: the AI reads the plan through Progressor
+ * either way): Set up shows the changes first, Ignore hides the hint for that project (Settings › Folder setup undoes it). */
+export function SetupHint({ item, onDone, toast }: { item: SetupProject; onDone: () => void; toast: (text: string) => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  if (items.length === 0) return null;
-  const label = all ? "Set up all" : "Set up";
-  const apply = async () => {
+  const run = async (path: string, done: string) => {
     setBusy(true);
     try {
-      await post(all ? "/api/setup" : `/api/projects/${encodeURIComponent(items[0]!.id)}/setup`);
-      toast(all ? `Set up ${items.length} project${items.length === 1 ? "" : "s"}.` : `${items[0]!.name} is set up.`);
+      await post(path);
+      toast(done);
       setOpen(false);
       onDone();
     } catch (e) {
@@ -80,25 +79,51 @@ export function SetupBanner({ items, all = false, onDone, toast }: { items: Setu
       setBusy(false);
     }
   };
+  const base = `/api/projects/${encodeURIComponent(item.id)}/setup`;
   return (
-    <section className="setup-banner" aria-label="Setup incomplete">
+    <section className="setup-hint" aria-label="Optional setup">
       <div className="setup-head">
-        <b>Setup incomplete</b>
-        <span className="quiet">
-          {all ? `${items.length} project${items.length === 1 ? " is" : "s are"} missing the hooks or the note to your AI.` : "This project's folder is missing the hooks or the note to your AI, so your messages reach it late."}
-        </span>
-        {!open && <button className="btn small" onClick={() => setOpen(true)}>{label}</button>}
+        <span className="quiet">Optional: set up this folder so your AI gets the plan and your messages a little sooner.</span>
+        {!open && <button className="btn ghost small" onClick={() => setOpen(true)}>Set up</button>}
+        {!open && <button className="btn ghost small" disabled={busy} onClick={() => void run(`${base}/ignore`, `Won't suggest Set up for ${item.name} again.`)}>Ignore</button>}
       </div>
       {open && (
         <>
           <p className="quiet">Set up will make these changes, the same as <code>init</code>. Nothing else is touched.</p>
-          <Preview items={items} />
+          <Preview items={[item]} />
           <div className="phone-actions">
-            <button className="btn small" disabled={busy} onClick={() => void apply()}>{busy ? "Setting up…" : `Apply: ${label}`}</button>
+            <button className="btn small" disabled={busy} onClick={() => void run(base, `${item.name} is set up.`)}>{busy ? "Setting up…" : "Apply"}</button>
             <button className="btn ghost small" onClick={() => setOpen(false)}>Cancel</button>
           </div>
         </>
       )}
     </section>
   );
+}
+
+/** Settings › Folder setup: the projects whose Set up hint was ignored, each with Show again. */
+export function IgnoredSetups() {
+  const [items, setItems] = useState<SetupProject[] | undefined>();
+  const load = useCallback(() => {
+    void fetch("/api/setup").then((r) => r.json() as Promise<{ ignored?: SetupProject[] }>).then((v) => setItems(v.ignored ?? [])).catch(() => setItems([]));
+  }, []);
+  useEffect(load, [load]);
+  if (!items) return <p className="quiet">Loading…</p>;
+  if (items.length === 0) return <p className="quiet">No project's Set up hint is ignored.</p>;
+  return (
+    <ul className="setup-changes">
+      {items.map((p) => (
+        <li key={p.id}>
+          <b>{p.name}</b> <span className="quiet">({p.root})</span>{" "}
+          <button className="btn ghost small" onClick={() => void post(`/api/projects/${encodeURIComponent(p.id)}/setup/unignore`).then(load)}>Show again</button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Show again for every ignored project ("Reset this section"). */
+export async function showAllSetups(): Promise<void> {
+  const v = (await fetch("/api/setup").then((r) => r.json())) as { ignored?: SetupProject[] };
+  for (const p of v.ignored ?? []) await post(`/api/projects/${encodeURIComponent(p.id)}/setup/unignore`);
 }
