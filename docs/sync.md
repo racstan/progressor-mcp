@@ -61,7 +61,7 @@ If a project and its git worktrees (extra folders of the same repository) are al
 
 ## The sync badge
 
-While sync is on, a small grey badge sits in the top bar of the dashboard: *Synced 3 min ago*, *Syncing…*, *Offline · 2 waiting*, *Sync problem*, or *1 new clash* (a clash settled since you last opened Settings › Sync). Click it to open Settings › Sync. Problems are shown with a heavier border and bold text; in the Vibrant theme they are amber.
+While sync is on, a small grey badge sits in the top bar of the dashboard: *Synced 3 min ago*, *Syncing…*, *Offline · 2 waiting*, *Sync problem*, or *1 new clash* (a clash settled since you last opened Settings › Sync). Click it to open Settings › Sync. Problems are shown with a heavier border and bold text; in the Light theme they are amber.
 
 ## Check it or turn it off
 

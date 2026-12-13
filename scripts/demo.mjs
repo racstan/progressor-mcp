@@ -577,7 +577,7 @@ mark("home-end");
 await card("Your look.", "", "11", 2000);
 for (const [theme, words] of [
   ["dark", "Dark…"],
-  ["vibrant", "…or Vibrant, if you like colour."],
+  ["light", "…or Light, if you like colour."],
 ]) {
   await page.evaluate((t) => {
     localStorage.setItem("progressor.theme", t);
@@ -587,7 +587,7 @@ for (const [theme, words] of [
   await page.goto(url(`#/goal/${list.id}`));
   await page.reload();
   await page.getByRole("tab", { name: /Steps/ }).waitFor();
-  await caption(words, "Light, dark or Vibrant");
+  await caption(words, "Light or Dark");
   await pause(3500);
   await shot(theme);
 }

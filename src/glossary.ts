@@ -111,7 +111,7 @@ export const PAGE_TEXT: Record<Exclude<Page, "goal"> | "glossary", string> = {
 
 /** What each Settings section does, by section id (src/ui/settings/index.ts). */
 export const SETTING_TEXT: Record<string, string> = {
-  theme: "Light, Dark, System (follows your computer) or the colourful Vibrant look. Kept in this browser.",
+  theme: "Light (colourful), Dark (black, white and greys) or System (Light or Dark, following your computer). Kept in this browser.",
   motion: "How much the page moves: full, less, or none.",
   "pop-ups": "Whether small notices appear in the corner when something happens.",
   "home-page": "What the Home page shows and in which order.",

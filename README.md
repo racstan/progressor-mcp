@@ -107,7 +107,7 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
 - **Handing the project to someone else, or to yourself next week?**<br>
   Your AI writes a **handoff**, a plain write-up of what was done and what's next, after each release or whenever you ask.
 - **Want a beautiful place to look up anything about your project?**<br>
-  Every project opens on a board of its goals; every task as a list or a map, Statistics with the numbers, a Calendar, search across all your projects, and four themes, from calm black and white to colourful.
+  Every project opens on a board of its goals; every task as a list or a map, Statistics with the numbers, a Calendar, search across all your projects, and three themes: a colourful Light, a calm black-and-white Dark, and System, which follows your computer.
 
 <p align="center">
   <a href="https://youtu.be/NwP0ZsM-MVI"><img src="https://img.shields.io/badge/video-watch_on_YouTube-111111?style=for-the-badge" alt="Watch the video"></a>
@@ -161,9 +161,9 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
       <b>Home</b> shows what your AI is working on now, what needs you, and a card for each project saying how it's doing, in any app. Put projects in groups and drag them into any order.
     </td>
     <td width="50%" valign="top">
-      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/vibrant.png" alt="The dashboard in the colourful Vibrant theme">
-      <h3>Light, dark or colourful</h3>
-      <b>Vibrant</b> by default, with black text, or a calm black-and-white look in light or dark. <a href="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/dark.png">See dark</a>.
+      <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/light.png" alt="The dashboard in the colourful Light theme">
+      <h3>Light, Dark or System</h3>
+      <b>Light</b> by default, colourful with black text, or a calm black-and-white <b>Dark</b>, or <b>System</b>, which follows your computer. <a href="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/dark.png">See dark</a>.
     </td>
   </tr>
   <tr>
@@ -317,7 +317,7 @@ Open **http://localhost:4747** (your AI gives you the link). Everything on it is
 - **On your phone or tablet too:** turn on **Settings › Phone and network**, then scan the QR code it shows with your phone's camera. Off until you turn it on, and every device signs in first ([how it is kept safe](SECURITY.md#the-dashboard-on-your-network)).
 - **Settings** has its own page, from the gear at the top or the sidebar, split into small pages (Look, Notifications, Phone and network, Features, Usage insights, Goals, Estimates & cost, Checks, Manual tests, Sync, Sharing, History & releases, Advanced and About), with a list of pages that folds away. Among them: how tall **Inbox** is and which parts **Home** shows, **Motion**, **What goals cost** and **Pull requests and checks**. Nothing there is required: Progressor works fully with the defaults.
 - **A short walkthrough** the first time you open the dashboard: a welcome that says Progressor is free (anyone selling it is not us), then the main parts of the page. Close it with Skip or ×, tick Don't show again, or take it again from ❓ Help or Settings › Look, where **Show the walkthrough when the page opens** turns it on or off. If you're updating from an earlier Progressor, you get What's new instead.
-- **Light, Dark, System or Vibrant.** Vibrant, the colourful one with black text, is the default; Light, Dark and System keep to black, white and greys.
+- **Light, Dark or System.** Light, the colourful one with black text, is the default; Dark keeps to black, white and greys; System follows your computer.
 
 **Each goal**
 
