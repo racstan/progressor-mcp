@@ -18,6 +18,8 @@ export interface Usage {
   cacheWrite: number;
   /** Tokens read from the prompt cache: many, but cheap. */
   cacheRead: number;
+  /** Of cacheWrite, the ones written for an hour (priced higher than the 5-minute ones); the usage page keeps it, the cost book does not. */
+  cacheWrite1h?: number;
 }
 
 /** Where one chat's transcript was read up to, and the goal and task it was on there. */

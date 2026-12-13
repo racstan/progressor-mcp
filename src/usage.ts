@@ -8,6 +8,7 @@ import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, read
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { collectGarbage } from "./gcTrim.js";
+import { IdSet } from "./idSet.js";
 import { type Prices, type Usage, localDay, noUsage, totalTokens } from "./cost.js";
 
 /** Tokens per day -> project folder -> model. */
@@ -15,18 +16,19 @@ export type UsageDays = Record<string, Record<string, Record<string, Usage>>>;
 
 interface FilePlace {
   offset: number;
-  lastId?: string;
 }
 
 export interface UsageBook {
-  version: 1;
+  version: 2;
   files: Record<string, FilePlace>;
   days: UsageDays;
   /** A project folder's real name, from the folder the chat ran in. */
   names: Record<string, string>;
+  /** The replies already counted (kept in usage.ids, not in usage.json). */
+  ids: IdSet;
 }
 
-export const emptyUsageBook = (): UsageBook => ({ version: 1, files: {}, days: {}, names: {} });
+export const emptyUsageBook = (): UsageBook => ({ version: 2, files: {}, days: {}, names: {}, ids: new IdSet() });
 
 /** Where Claude Code keeps its chats. */
 export const claudeLogsRoot = (): string => process.env.PROGRESSOR_USAGE_LOGS || join(homedir(), ".claude", "projects");
@@ -57,14 +59,34 @@ const RE = {
   model: /"model"\s*:\s*"([^"]+)"/,
   time: /"timestamp"\s*:\s*"([^"]+)"/,
   cwd: /"cwd"\s*:\s*("(?:[^"\\]|\\.)*")/,
-  usage: /"usage"\s*:\s*\{([^}]*)/,
+  requestId: /"requestId"\s*:\s*"([^"]+)"/,
 };
 const TOKENS = {
   input: /"input_tokens"\s*:\s*(\d+)/,
   output: /"output_tokens"\s*:\s*(\d+)/,
   cacheWrite: /"cache_creation_input_tokens"\s*:\s*(\d+)/,
   cacheRead: /"cache_read_input_tokens"\s*:\s*(\d+)/,
+  cacheWrite1h: /"ephemeral_1h_input_tokens"\s*:\s*(\d+)/,
 };
+
+/** The text of the first "usage":{...} object in a line, found by matching its braces (it holds a nested cache_creation object). */
+function usageObject(text: string): string | undefined {
+  const m = /"usage"\s*:\s*\{/.exec(text);
+  if (!m) return undefined;
+  const start = m.index + m[0].length;
+  let depth = 1;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (inString) {
+      if (c === 0x5c) i++;
+      else if (c === 0x22) inString = false;
+    } else if (c === 0x22) inString = true;
+    else if (c === 0x7b) depth++;
+    else if (c === 0x7d && --depth === 0) return text.slice(start, i);
+  }
+  return text.slice(start); // a line cut short: what there is
+}
 const field = (usage: string, re: RegExp) => num(Number(re.exec(usage)?.[1]));
 /** How much of a line is looked at first (its start, its usage and its end). */
 const EDGE = 1500;
@@ -78,7 +100,7 @@ function addLine(book: UsageBook, place: FilePlace, key: string, isWorktree: boo
     to - from <= 3 * EDGE
       ? data.toString("utf8", from, to)
       : [data.toString("utf8", from, from + EDGE), data.toString("utf8", at, Math.min(to, at + EDGE)), data.toString("utf8", to - EDGE, to)].join(" ");
-  if (!RE.usage.test(text) || !RE.time.test(text) || !RE.model.test(text)) text = data.toString("utf8", from, to); // not where expected: read the whole line
+  if (usageObject(text) === undefined || !RE.time.test(text) || !RE.model.test(text)) text = data.toString("utf8", from, to); // not where expected: read the whole line
   addReply(book, place, key, isWorktree, text);
 }
 
@@ -125,9 +147,12 @@ function addLong(book: UsageBook, place: FilePlace, key: string, isWorktree: boo
   addReply(book, place, key, isWorktree, [long.head, long.mid, long.tail].map((b) => b.toString("utf8")).join(" "));
 }
 
+/** The last reply added in the log being read: a reply split over several lines is counted again with its last line's (fuller) numbers. */
+let last: { id: string; request: string | undefined; into: Usage; add: Usage } | undefined;
+
 function addReply(book: UsageBook, place: FilePlace, key: string, isWorktree: boolean, text: string): void {
   if (!RE.assistant.test(text)) return;
-  const usage = RE.usage.exec(text)?.[1];
+  const usage = usageObject(text);
   const model = RE.model.exec(text)?.[1];
   const ms = Date.parse(RE.time.exec(text)?.[1] ?? "");
   if (usage === undefined || model === undefined || Number.isNaN(ms)) return;
@@ -143,16 +168,33 @@ function addReply(book: UsageBook, place: FilePlace, key: string, isWorktree: bo
     }
   }
   const id = RE.id.exec(text.slice(text.indexOf('"message"') >= 0 ? text.indexOf('"message"') : 0))?.[1];
-  if (id && id === place.lastId) return; // a reply split over several lines counts once
-  if (id) place.lastId = id;
+  const request = RE.requestId.exec(text)?.[1];
+  const add: Usage = { input: field(usage, TOKENS.input), output: field(usage, TOKENS.output), cacheWrite: field(usage, TOKENS.cacheWrite), cacheRead: field(usage, TOKENS.cacheRead) };
+  const write1h = Math.min(field(usage, TOKENS.cacheWrite1h), add.cacheWrite);
+  if (write1h > 0) add.cacheWrite1h = write1h;
+  if (id && last && last.id === id && last.request === request) {
+    // the next line of the same reply: it carries the numbers so far, so only what grew is added
+    for (const k of ["input", "output", "cacheWrite", "cacheRead", "cacheWrite1h"] as const) {
+      const grew = (add[k] ?? 0) - (last.add[k] ?? 0);
+      if (grew > 0) {
+        last.into[k] = (last.into[k] ?? 0) + grew;
+        last.add[k] = add[k]!;
+      }
+    }
+    return;
+  }
+  last = undefined;
+  // a reply copied into another log (or again into this one) counts once; one with no request id cannot be matched
+  if (id && request && !book.ids.add(`${id}:${request}`)) return;
   if (model === SYNTHETIC) return;
-  const add = { input: field(usage, TOKENS.input), output: field(usage, TOKENS.output), cacheWrite: field(usage, TOKENS.cacheWrite), cacheRead: field(usage, TOKENS.cacheRead) };
   if (totalTokens(add) === 0) return;
   const into = ((book.days[localDay(ms)] ??= {})[key] ??= {})[model] ??= noUsage();
   into.input += add.input;
   into.output += add.output;
   into.cacheWrite += add.cacheWrite;
   into.cacheRead += add.cacheRead;
+  if (add.cacheWrite1h) into.cacheWrite1h = (into.cacheWrite1h ?? 0) + add.cacheWrite1h;
+  if (id) last = { id, request, into, add: { ...add } };
 }
 
 /** The read buffer, kept from one log to the next so each of the hundreds of logs does not allocate its own. */
@@ -168,10 +210,8 @@ async function readNew(book: UsageBook, path: string, rel: string, key: string, 
   try {
     fd = openSync(path, "r");
     const size = fstatSync(fd).size;
-    if (size < place.offset) {
-      place.offset = 0; // started over
-      delete place.lastId;
-    }
+    last = undefined;
+    if (size < place.offset) place.offset = 0; // started over
     if (size === place.offset) return;
     // One buffer is reused: what is left of a half-read line stays at its start, and the next piece is read after it.
     let buf = spare ?? Buffer.allocUnsafe(2 * CHUNK);
@@ -367,10 +407,13 @@ export function usageView(book: Pick<UsageBook, "days"> & Partial<Pick<UsageBook
 /** usage.json beside the project list. */
 export const usageFileFor = (registryFile: string): string => join(dirname(registryFile), "usage.json");
 
+/** The replies already counted, beside usage.json. */
+const idsFileFor = (file: string): string => file.replace(/\.json$/, "") + ".ids";
+
 export function readUsageBook(file: string): UsageBook {
   try {
     const data = JSON.parse(readFileSync(file, "utf8")) as Partial<UsageBook>;
-    if (data && data.version === 1 && data.files && data.days) return { version: 1, files: data.files, days: data.days, names: data.names ?? {} };
+    if (data && data.version === 2 && data.files && data.days) return { version: 2, files: data.files, days: data.days, names: data.names ?? {}, ids: new IdSet(idsFileFor(file)) };
   } catch {
     // none, or unreadable: start again from the logs
   }
@@ -380,8 +423,11 @@ export function readUsageBook(file: string): UsageBook {
 function writeUsageBook(file: string, book: UsageBook): void {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(book));
+  writeFileSync(tmp, JSON.stringify({ ...book, ids: undefined }));
   renameSync(tmp, file);
+  // after the totals: a crash between the two can only let a copy be counted again later, never lose a reply
+  book.ids.save(idsFileFor(file));
+  book.ids.release();
 }
 
 let running: Promise<UsageBook> | undefined;

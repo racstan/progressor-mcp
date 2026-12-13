@@ -1,7 +1,8 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { emptyUsageBook, projectName, priceOf, scanUsage, usageCost, usageView } from "../src/usage.js";
+import { IdSet } from "../src/idSet.js";
+import { emptyUsageBook, projectName, priceOf, refreshUsage, scanUsage, usageCost, usageView } from "../src/usage.js";
 import { tempDir } from "./tmp.js";
 
 const reply = (id: string, at: string, model: string, u: Partial<Record<string, number>> = {}) =>
@@ -152,5 +153,94 @@ describe("long log lines", () => {
     appendFileSync(file, line.slice(2_500_000));
     await scanUsage(book, root);
     expect(Object.values(Object.values(book.days)[0]!["C--Code-App"]!)[0]!.output).toBe(9);
+  });
+});
+
+describe("each reply counts once, like ccusage", () => {
+  const withReq = (id: string, req: string | undefined, u: Record<string, unknown>, at = "2026-12-01T10:00:00Z") =>
+    JSON.stringify({ type: "assistant", timestamp: at, ...(req ? { requestId: req } : {}), message: { id, model: "claude-opus-5-5", usage: u } }) + "\n";
+  const total = (book: ReturnType<typeof emptyUsageBook>) => {
+    let output = 0;
+    let input = 0;
+    for (const d of Object.values(book.days)) for (const p of Object.values(d)) for (const u of Object.values(p)) (output += u.output), (input += u.input);
+    return { input, output };
+  };
+
+  it("drops a reply copied into another chat file or another folder, by message id and request id", async () => {
+    const { root, file } = logs();
+    mkdirSync(join(root, "C--Code-Other"), { recursive: true });
+    const line = withReq("m1", "r1", { input_tokens: 3, output_tokens: 4 });
+    writeFileSync(file, line + withReq("m2", "r2", { input_tokens: 1, output_tokens: 1 }) + line); // copied again after a compaction
+    writeFileSync(join(root, "C--Code-App", "b.jsonl"), line); // a resumed chat's copy
+    writeFileSync(join(root, "C--Code-Other", "c.jsonl"), line);
+    const book = emptyUsageBook();
+    await scanUsage(book, root);
+    expect(total(book)).toEqual({ input: 4, output: 5 });
+  });
+
+  it("keeps the dropped ones dropped on a later scan, after the book is saved and read back", async () => {
+    const { root, file } = logs();
+    const line = withReq("m1", "r1", { output_tokens: 4 });
+    writeFileSync(file, line);
+    const book = emptyUsageBook();
+    await scanUsage(book, root);
+    writeFileSync(join(root, "C--Code-App", "b.jsonl"), line);
+    await scanUsage(book, root);
+    expect(total(book).output).toBe(4);
+  });
+
+  it("remembers the replies between runs, through usage.json and usage.ids", async () => {
+    const { root, file } = logs();
+    const line = withReq("m1", "r1", { output_tokens: 4 });
+    writeFileSync(file, line);
+    const store = join(tempDir("progressor-usage-store-"), "usage.json");
+    await refreshUsage(store, root, true);
+    writeFileSync(join(root, "C--Code-App", "b.jsonl"), line + withReq("m2", "r2", { output_tokens: 1 }));
+    const book = await refreshUsage(store, root, true);
+    expect(total(book).output).toBe(5);
+  });
+
+  it("counts the same message id under another request id, and replies with no request id", async () => {
+    const { root, file } = logs();
+    writeFileSync(file, withReq("m1", "r1", { output_tokens: 4 }) + withReq("m1", "r2", { output_tokens: 4 }, "2026-12-01T10:01:00Z") + withReq("m3", undefined, { output_tokens: 1 }) + withReq("m3", undefined, { output_tokens: 1 }, "2026-12-01T10:02:00Z") + withReq("m5", "r9", { output_tokens: 2 }, "2026-12-01T10:03:00Z"));
+    const book = emptyUsageBook();
+    await scanUsage(book, root);
+    expect(total(book).output).toBe(4 + 4 + 1 + 2); // the two with no request id: a reply split over lines counts once
+  });
+
+  it("keeps the last line's numbers of a reply split over several lines", async () => {
+    const { root, file } = logs();
+    writeFileSync(file, withReq("m1", "r1", { input_tokens: 5, output_tokens: 2 }) + withReq("m1", "r1", { input_tokens: 5, output_tokens: 40 }));
+    const book = emptyUsageBook();
+    await scanUsage(book, root);
+    expect(total(book)).toEqual({ input: 5, output: 40 });
+  });
+
+  it("reads a usage object with a nested cache_creation, wherever output_tokens comes, and the 1-hour writes", async () => {
+    const { root, file } = logs();
+    writeFileSync(
+      file,
+      withReq("m1", "r1", { input_tokens: 1, cache_creation_input_tokens: 30, cache_read_input_tokens: 5, cache_creation: { ephemeral_5m_input_tokens: 10, ephemeral_1h_input_tokens: 20 }, output_tokens: 7, service_tier: "standard" }),
+    );
+    const book = emptyUsageBook();
+    await scanUsage(book, root);
+    const u = Object.values(Object.values(book.days)[0]!["C--Code-App"]!)[0]!;
+    expect(u).toEqual({ input: 1, output: 7, cacheWrite: 30, cacheRead: 5, cacheWrite1h: 20 });
+  });
+});
+
+describe("the set of replies seen", () => {
+  it("says whether a key is new, grows past its first size, and is saved and read back", () => {
+    const set = new IdSet();
+    const keys = Array.from({ length: 20_000 }, (_, i) => `msg_${i}:req_${i * 7}`);
+    for (const k of keys) expect(set.add(k)).toBe(true);
+    for (const k of keys) expect(set.add(k)).toBe(false);
+    expect(set.size).toBe(20_000);
+    const file = join(tempDir("progressor-ids-"), "usage.ids");
+    set.save(file);
+    const back = new IdSet(file);
+    expect(back.add(keys[5]!)).toBe(false);
+    expect(back.add("msg_new:req_new")).toBe(true);
+    expect(new IdSet(join(tempDir("progressor-ids-"), "none")).add("x")).toBe(true); // a missing file is an empty set
   });
 });
