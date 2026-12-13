@@ -491,7 +491,7 @@ export function estimateWords(c: { steps: number; estimated: number; spent: numb
   if (c.steps === 0 || c.estimated <= 0) return "No finished task has both an estimate and a time yet.";
   const within = c.withinEstimate === 1 ? "was" : "were";
   const its = c.withinEstimate === 1 ? "its" : "their";
-  return `${c.steps === 1 ? "Of the 1 finished task" : `Of all ${c.steps} finished tasks`} with an estimate, ${c.withinEstimate} ${within} done within ${its} estimate.`;
+  return `${c.steps === 1 ? "Of the 1 finished task" : `Of all ${c.steps} finished tasks`} with an estimate and a recorded time, ${c.withinEstimate} ${within} done within ${its} estimate.`;
 }
 
 /**

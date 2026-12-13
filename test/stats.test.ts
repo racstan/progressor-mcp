@@ -10,8 +10,8 @@ const goal = (id: string, status: StatsGoal["status"], tasks: StatsTask[], detou
 
 const plan: StatsGoal[] = [
   goal("login", "done", [
-    task("t1", "done", { estimate: 60, spent: 90, finishedAt: at(27, 10) }),
-    task("t2", "released", { estimate: 30, spent: 20, finishedAt: at(28, 9) }),
+    task("t1", "done", { estimate: 60, spent: 90, startedAt: at(27, 8), finishedAt: at(27, 10) }),
+    task("t2", "released", { estimate: 30, spent: 20, startedAt: at(28, 8), finishedAt: at(28, 9) }),
     task("t3", "dropped", { droppedBy: "d1" }),
     task("t4", "done", { spent: 15, addedBy: "d1", updated: { at: at(28, 11) } }),
   ], [{ status: "recalibrated" }]),
@@ -84,7 +84,7 @@ describe("statistics from the plan", () => {
 
 describe("statistics across every project", () => {
   const shop = projectStats(plan, NOW);
-  const blog = projectStats([goal("post", "active", [task("t1", "done", { estimate: 30, spent: 30, finishedAt: at(28, 8) })], [{ status: "returned" }])], NOW);
+  const blog = projectStats([goal("post", "active", [task("t1", "done", { estimate: 30, spent: 30, startedAt: at(28, 7), finishedAt: at(28, 8) })], [{ status: "returned" }])], NOW);
   const all = combineStats([{ id: "a", name: "Shop", stats: shop }, { id: "b", name: "Blog", stats: blog }]);
 
   it("adds up the counts, the time and the comparison with estimates", () => {
@@ -143,5 +143,21 @@ describe("statistics across every project", () => {
     const none = combineStats([]);
     expect(none.steps).toEqual({ done: 0, open: 0, cancelled: 0 });
     expect(none.perProject).toEqual([]);
+  });
+});
+
+describe("the comparison with estimates only counts times that say something", () => {
+  it("leaves out tasks finished in a batch, tasks with a stopped clock (over 10 times the estimate) and tasks never started", () => {
+    const g = [
+      goal("g", "active", [
+        task("t1", "done", { estimate: 60, spent: 40, startedAt: at(27, 8), finishedAt: at(27, 10) }), // counts, within
+        task("t2", "done", { estimate: 60, spent: 90, startedAt: at(27, 8), finishedAt: at(27, 10) }), // counts, not within
+        task("t3", "done", { estimate: 30, spent: 1, startedAt: at(27, 9, 0), finishedAt: at(27, 9, 1) }), // finished in a batch
+        task("t4", "done", { estimate: 120, spent: 5000, startedAt: at(10, 8), finishedAt: at(27, 10) }), // the clock ran through nights
+        task("t5", "done", { estimate: 30, spent: 20, finishedAt: at(27, 10) }), // never started
+      ]),
+    ];
+    const s = projectStats(g, NOW);
+    expect(s.time.compared).toEqual({ steps: 2, estimated: 120, spent: 130, withinEstimate: 1 });
   });
 });

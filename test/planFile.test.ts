@@ -417,3 +417,30 @@ describe("details later features write on a Task", () => {
     expect(() => plan.setTaskDetail("t9", "commits", "x")).toThrow(/No Task t9/);
   });
 });
+
+describe("a Task's clock stops when nothing is going on", () => {
+  const source = "# Voice\n\n## Tasks\n\n- [ ] Transcribe it ^t1\n";
+  it("adds only the worked minutes of a stretch when the plan can say them, not the wall-clock time", () => {
+    const plan = parsePlanFile(source, "voice");
+    plan.now = () => new Date("2026-10-26T10:00:00.000Z");
+    plan.setTaskStatus("t1", "in progress");
+    plan.now = () => new Date("2026-10-27T10:00:00.000Z"); // a night and a day later
+    const asked: [number, number][] = [];
+    plan.workedMinutes = (from, to) => {
+      asked.push([from, to]);
+      return 35;
+    };
+    plan.setTaskStatus("t1", "done");
+    expect(asked).toEqual([[Date.parse("2026-10-26T10:00:00.000Z"), Date.parse("2026-10-27T10:00:00.000Z")]]);
+    expect(plan.task("t1")!.spent).toBe(35);
+  });
+
+  it("adds the wall-clock time when nothing says better", () => {
+    const plan = parsePlanFile(source, "voice");
+    plan.now = () => new Date("2026-10-26T10:00:00.000Z");
+    plan.setTaskStatus("t1", "in progress");
+    plan.now = () => new Date("2026-10-26T10:40:00.000Z");
+    plan.setTaskStatus("t1", "done");
+    expect(plan.task("t1")!.spent).toBe(40);
+  });
+});

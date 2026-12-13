@@ -438,6 +438,12 @@ function sortDetails(b: ItemBlock, order: string[] = DETAIL_ORDER): void {
 export class PlanFile {
   /** The clock that times the Tasks (see TIMED). */
   now: () => Date = () => new Date();
+  /**
+   * How many minutes of a stretch [from, to] (ms) work was going on, when something can say (the replies
+   * of the chats, the project's cost book); undefined when nothing can. A Task's clock adds only these
+   * when it stops, so a night or a weekend with the Task left "in progress" does not count.
+   */
+  workedMinutes: ((from: number, to: number) => number | undefined) | undefined;
 
   constructor(
     readonly goalId: string,
@@ -681,7 +687,10 @@ export class PlanFile {
     if (TIMED.includes(status)) {
       if (!since) setDetail(b, SINCE, this.now().toISOString());
     } else if (since !== undefined) {
-      const spent = (parseDuration(getDetail(b, SPENT) ?? "") ?? 0) + minutesSince(since, this.now());
+      const now = this.now();
+      const wall = minutesSince(since, now);
+      const worked = this.workedMinutes?.(Date.parse(since), now.getTime());
+      const spent = (parseDuration(getDetail(b, SPENT) ?? "") ?? 0) + (worked === undefined ? wall : Math.min(wall, worked));
       setDetail(b, SPENT, spent >= 0.5 ? formatDuration(spent) : getDetail(b, SPENT));
       setDetail(b, SINCE, undefined);
     }

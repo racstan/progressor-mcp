@@ -58,7 +58,7 @@ import { COST_DIR, COST_FILE, type CostBook, type CostFallback, chatHasNews, col
 import { type Claim, type Goal, GOAL_BUNDLES, GOAL_CHECK, GOAL_FOR_LAUNCH, GOAL_FROM_ROUTINE, GOAL_RESTORE_POINT, GOAL_RELEASE, GOAL_WAITS_ON, GOALS, IDEAS, type Idea, ROADMAP_REF, STANDING_INSTRUCTIONS, Roadmap, type StandingInstruction, helperLimit, ruleLimit } from "./roadmap.js";
 import { type Actor, type DateScope, stampDates } from "./dates.js";
 import { type Schedule, computeSchedule, helperCount } from "./schedule.js";
-import { type Calibration, calibration } from "./stats.js";
+import { type Calibration, IDLE_MS, activeMinutes, calibration } from "./stats.js";
 import { PEOPLE_FILE, type Person, findPerson, formatPeople, nextPersonId, parsePeople, personName } from "./people.js";
 import { type ActualMilestone, MILESTONES_FILE, type Milestone, actualRoadmap, changeWords, dayOf, formatMilestones, isDay, milestoneLine, nextMilestoneId, parseMilestones } from "./milestones.js";
 import { RISKS_FILE, type Risk, type RiskChanges, type Level, formatRisks, nextRiskId, parseRisks, riskLine, riskScore, unreducedSeriousRisks } from "./risks.js";
@@ -950,6 +950,23 @@ export class Project {
     return roadmap;
   }
 
+  /**
+   * The minutes of a stretch in which the AI was replying here (the cost book's reply marks, with the
+   * usual 20-minute gaps allowed), for a Task's clock (planFile.ts workedMinutes). With no marks the
+   * hooks never counted, so nothing says: undefined. Marks but none in the stretch: the clock gets
+   * 20 minutes, not the whole night.
+   */
+  private workedMinutes = (from: number, to: number): number | undefined => {
+    try {
+      const marks = this.costBook().active;
+      if (!marks || marks.length === 0) return undefined;
+      const worked = activeMinutes([[from, to]], marks);
+      return worked > 0 ? worked : Math.min(Math.round((to - from) / 60_000), IDLE_MS / 60_000);
+    } catch {
+      return undefined;
+    }
+  };
+
   plan(goalId: string): PlanFile {
     const text = this.readText(this.path("goals", `${goalId}.md`)) ?? this.archivedEntry(goalId)?.goal.text;
     let plan: PlanFile;
@@ -964,6 +981,7 @@ export class Project {
       plan = newPlanFile(goalId, goal.title);
     }
     plan.now = this.now;
+    plan.workedMinutes = this.workedMinutes;
     return plan;
   }
 
@@ -1792,6 +1810,7 @@ export class Project {
     this.markGoal(roadmap, goal.id);
     const plan = newPlanFile(goal.id, title);
     plan.now = this.now;
+    plan.workedMinutes = this.workedMinutes;
     if (tasks.length > 0) this.markItems(plan, plan.addTasks(tasks).map((t) => t.id));
     this.saveNewGoal(roadmap, plan);
     return roadmap.goal(goal.id)!;
@@ -1813,6 +1832,7 @@ export class Project {
     this.markGoal(roadmap, goal.id);
     const plan = newPlanFile(goal.id, title);
     plan.now = this.now;
+    plan.workedMinutes = this.workedMinutes;
     plan.report = text;
     const tasks = plan.addTasks([
       { title: "Write a test that shows the bug", summary: "A test that follows the report and fails because of the bug." },
@@ -2060,6 +2080,7 @@ export class Project {
       plan = newPlanFile(SMALL_FIXES_ID, "Small fixes");
     }
     plan.now = this.now;
+    plan.workedMinutes = this.workedMinutes;
     const { handTest: tryIt, ...task } = fix;
     const [added] = plan.addTasks([{ ...task, done: true }], undefined, { finishedNow: true });
     const test = tryIt?.trim() ? plan.addHandTest(tryIt, added!.id) : undefined;

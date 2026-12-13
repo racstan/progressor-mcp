@@ -36,7 +36,7 @@ export interface ProjectStats {
   time: {
     /** Minutes worked on every task, a task still running counted up to now. */
     spent: number;
-    /** The finished tasks that have both an estimate and a time: their sums, and how many took no longer than estimated. */
+    /** The finished tasks that have both an estimate and a time that says something (realTime, under 10 times the estimate): their sums, and how many took no longer than estimated. */
     compared: { steps: number; estimated: number; spent: number; withinEstimate: number };
   };
   /** Over the goals that were not cancelled. */
@@ -50,6 +50,8 @@ export interface ProjectStats {
 }
 
 const DAYS = 14;
+/** A time over this many times the estimate is a clock that was left running, not work. */
+const MAX_OVER = 10;
 const LONGEST = 5;
 const FINISHED: TaskStatus[] = ["done", "released"];
 
@@ -159,7 +161,8 @@ export function projectStats(goals: StatsGoal[], now: Date, activity?: number[])
   const kept = goals.filter((g) => g.status !== "dropped");
   const isDone = (t: StatsTask) => FINISHED.includes(t.status);
 
-  const compared = tasks.filter(({ t }) => isDone(t) && t.estimate !== undefined && t.spent > 0);
+  // Only times that say something: not one recorded in a batch or never started (realTime), nor one over 10 times its estimate (a clock left running).
+  const compared = tasks.filter(({ t }) => isDone(t) && t.estimate !== undefined && t.spent > 0 && realTime(t, now) && t.spent <= MAX_OVER * t.estimate);
   const endings: Record<DetourStatus, number> = { "merged back": 0, returned: 0, recalibrated: 0, open: 0 };
   for (const g of kept) for (const d of g.detours) endings[d.status]++;
 
