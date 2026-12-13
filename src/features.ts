@@ -39,6 +39,7 @@ export const FEATURES = [
   { id: "talk", name: "Talking with your AI", blurb: "Messages, questions and answers between you and your AI on the dashboard.", tools: ["ask_developer", "reply_to_developer"], pages: ["talk"] },
   { id: "pictures", name: "Pictures and reports", blurb: "Screenshots and written reports attached to Tasks and manual tests.", tools: ["attach_picture", "attach_report"], pages: [] },
   { id: "usage", name: "AI usage", blurb: "How much AI you use, by day, project and model, read from your AI app's logs on this computer.", tools: [], pages: ["usage"] },
+  { id: "setupHint", name: "Set up hint", blurb: "A quiet line on a project's page offering to add the hooks and a short note to its folder, so your AI gets the plan and your messages a little sooner. Optional either way.", tools: [], pages: [] },
   { id: "resources", name: "Shared things", blurb: "Locks so two chats don't use a one-at-a-time thing together.", tools: ["resource"], pages: [], startsOff: true },
   { id: "statistics", name: "Statistics", blurb: "Numbers on what was finished, how long the work took and how good the estimates were: the Statistics page for every project and each project's own.", tools: [], pages: ["statistics", "dashboard"] },
   { id: "checkup", name: "Health check", blurb: "Your AI checks the plan for problems once per chat and fixes what it safely can.", tools: [], pages: [], off: { "checkup.onStatus": false, "checkup.autoRepair": false } },

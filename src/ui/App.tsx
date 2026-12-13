@@ -1015,7 +1015,7 @@ export function App() {
           <UpdateNotice toast={toast} />
           <Breadcrumbs trail={trail} onHome={goHome} onProject={() => projectId && pickProject(projectId)} />
           <div key={`${onHome ? "home" : projectId}:${page}`} className="page-enter">
-            {!sample && !onHome && (page === "board" || page === "goal") && projectId && setupNeeds.has(projectId) && <SetupHint item={setupNeeds.get(projectId)!} onDone={reloadSetup} toast={toast} />}
+            {!sample && !onHome && (page === "board" || page === "goal") && featureOn(computer?.settings.features, "setupHint") && projectId && setupNeeds.has(projectId) && <SetupHint item={setupNeeds.get(projectId)!} onDone={reloadSetup} toast={toast} />}
             {main}
           </div>
         </main>
