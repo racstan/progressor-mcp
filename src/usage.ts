@@ -3,13 +3,14 @@
 // ~/.claude/projects/<folder>/, and sub-agents under <chat>/subagents/) the way ccusage does, but with
 // no outside code and nothing leaving this computer. Logs can be gigabytes, so they are read as a
 // stream in 1 MB pieces, only what is new since the last time (a place per file), and only the totals
-// are kept (usage.json beside the project list). Money is an estimate: published prices per model.
+// are kept (usage.json beside the project list). Money is an estimate: ccusage's per-model prices (costWords.ts).
 import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { collectGarbage } from "./gcTrim.js";
 import { IdSet } from "./idSet.js";
 import { type Prices, type Usage, localDay, noUsage, totalTokens } from "./cost.js";
+import { modelPrice, priceUsage, settingsPrice } from "./costWords.js";
 
 /** Tokens per day -> project folder -> model. */
 export type UsageDays = Record<string, Record<string, Record<string, Usage>>>;
@@ -309,24 +310,13 @@ export async function scanUsage(book: UsageBook, root: string = claudeLogsRoot()
 
 // --- Prices -------------------------------------------------------------------------------------
 
-/** Published prices in dollars per million tokens (input, output); an estimate, newest family first. */
-const PRICE_TABLE: [RegExp, Prices][] = [
-  [/opus-(?:4-[5-9]|[5-9])/, { input: 5, output: 25 }],
-  [/opus/, { input: 15, output: 75 }],
-  [/sonnet/, { input: 3, output: 15 }],
-  [/haiku-(?:4|[5-9])/, { input: 1, output: 5 }],
-  [/haiku-3-5/, { input: 0.8, output: 4 }],
-  [/haiku/, { input: 0.25, output: 1.25 }],
-];
+/** The price of a model, or undefined when it is not one Progressor knows (the table is in costWords.ts, shared with the cost view). */
+export const priceOf = modelPrice;
 
-/** The price of a model, or undefined when it is not one Progressor knows. */
-export const priceOf = (model: string): Prices | undefined => PRICE_TABLE.find(([re]) => re.test(model))?.[1];
-
-/** What the tokens cost on a model (cache writes at 1.25 times input, cache reads at a tenth); the Settings prices stand in for an unknown model, none set means undefined. */
+/** What the tokens cost on a model; the Settings prices stand in for an unknown model, none set means undefined. */
 export function usageCost(u: Usage, model: string, fallback: Prices): number | undefined {
-  const p = priceOf(model) ?? (fallback.input > 0 || fallback.output > 0 ? fallback : undefined);
-  if (!p) return undefined;
-  return (u.input * p.input + u.cacheWrite * p.input * 1.25 + u.cacheRead * p.input * 0.1 + u.output * p.output) / 1_000_000;
+  const p = modelPrice(model) ?? (fallback.input > 0 || fallback.output > 0 ? settingsPrice(fallback) : undefined);
+  return p ? priceUsage(u, p) : undefined;
 }
 
 // --- The summary --------------------------------------------------------------------------------

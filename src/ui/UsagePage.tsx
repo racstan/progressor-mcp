@@ -41,7 +41,7 @@ export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpe
   return (
     <div className="page stats usage">
       <h1 className="page-title">AI usage</h1>
-      <p className="page-sub">How much AI you use, by day, project and model, read from your AI app's own logs on this computer. Nothing leaves it. Money is an estimate from published prices.</p>
+      <p className="page-sub">How much AI you use, by day, project and model, read from your AI app's own logs on this computer. Nothing leaves it. Money is an estimate from published prices, counted the way ccusage counts. For every AI app, not only Claude Code, see <a href="https://github.com/racstan/aiusagemcp" target="_blank" rel="noopener noreferrer">aiusagewebmcp</a>.</p>
       {view === undefined ? (
         <Loading size="card" />
       ) : view === null ? (

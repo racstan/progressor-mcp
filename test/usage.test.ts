@@ -67,7 +67,7 @@ describe("reading AI logs", () => {
 describe("what usage costs", () => {
   const u = { input: 1_000_000, output: 1_000_000, cacheWrite: 1_000_000, cacheRead: 1_000_000 };
   it("prices known models, and falls back to the Settings prices for others", () => {
-    expect(priceOf("claude-sonnet-4-5")).toEqual({ input: 3, output: 15 });
+    expect(priceOf("claude-sonnet-4-5")).toMatchObject({ input: 3, output: 15 });
     expect(usageCost(u, "claude-sonnet-4-5", { input: 0, output: 0 })).toBeCloseTo(3 + 15 + 3.75 + 0.3);
     expect(usageCost(u, "mystery", { input: 0, output: 0 })).toBeUndefined();
     expect(usageCost(u, "mystery", { input: 2, output: 10 })).toBeCloseTo(2 + 10 + 2.5 + 0.2);
