@@ -32,7 +32,8 @@ import { GoalPage } from "./GoalPage.js";
 import { Home } from "./HomePage.js";
 import { type PutOff, RISK_WHY, homeSections, needsWhy, projectInitials, sidebarFacts, sidebarSections } from "./home.js";
 import { Icon, Ring } from "./Icon.js";
-import { GoalMenu } from "./Menus.js";
+import { Choice, GoalMenu } from "./Menus.js";
+
 import { sortProjects } from "./projectList.js";
 import { SideProjects } from "./SideProjects.js";
 import { SetupHint, useSetupNeeds } from "./SetupNeeds.js";
@@ -59,6 +60,9 @@ import { onOpen, setTourOnOpen, setWhatsNewAuto, tourClosed, tourOnOpen, whatsNe
 import type { FileLink } from "./Steps.js";
 import { goalState, resourceWords } from "./words.js";
 import { Loading, busyClass } from "./Loading.js";
+
+/** The Settings pages the gear's menu lists by name; the rest are one click away under All settings. */
+const QUICK_SETTINGS = ["features", "notifications", "network"];
 
 type Goal = RoadmapView["goals"][number];
 
@@ -734,14 +738,20 @@ export function App() {
           {settingsMenu && (
             <>
               <div className="settings-menu-shield" onClick={() => setSettingsMenu(false)} />
-              <div className="settings-menu" role="menu" aria-label="Settings pages" onKeyDown={(e) => e.key === "Escape" && setSettingsMenu(false)}>
-                {settingsPages(SETTINGS_SECTIONS).map((p) => (
-                  <button key={p.id} role="menuitem" aria-current={page === "settings" && (route.settingsPage ?? settingsPages(SETTINGS_SECTIONS)[0]!.id) === p.id}
-                    onClick={() => openSettings(p.id)}>
-                    {p.title}
-                    <small>{p.blurb}</small>
-                  </button>
+              {/* A short menu like Help: the theme switch right here, the pages used most, then every setting. */}
+              <div className="settings-menu help-menu" role="menu" aria-label="Settings" onKeyDown={(e) => e.key === "Escape" && setSettingsMenu(false)}
+                onClick={(e) => (e.target as HTMLElement).closest("[role=menuitem]") && setSettingsMenu(false)}>
+                <div className="menu-theme">
+                  <span>Theme</span>
+                  <Choice value={theme ?? "light"} onChange={(t) => setTheme(t === "light" ? undefined : t)}
+                    options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "system", label: "System", hint: "Light or Dark, following your computer" }]} />
+                </div>
+                <hr />
+                {QUICK_SETTINGS.map((id) => settingsPages(SETTINGS_SECTIONS).find((p) => p.id === id)).map((p) => p && (
+                  <button key={p.id} role="menuitem" title={p.blurb} onClick={() => openSettings(p.id)}>{p.title}</button>
                 ))}
+                <hr />
+                <button role="menuitem" onClick={() => openSettings()}>All settings</button>
               </div>
             </>
           )}
