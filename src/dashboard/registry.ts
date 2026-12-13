@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { PROGRESSOR_DIR } from "../project.js";
 import { slugify } from "../roadmap.js";
+import { planRootFor } from "../worktree.js";
 
 export interface ProjectEntry {
   /** Stable ID used in dashboard URLs: the folder name plus a short hash of the full path. */
@@ -90,6 +91,7 @@ const byName = (a: WorkspaceEntry, b: WorkspaceEntry) => a.name.localeCompare(b.
  * back once their AI uses Progressor there again.
  */
 export function registerProject(root: string, file = defaultRegistryFile()): ProjectEntry {
+  root = mainRootOf(root);
   unhideProject(root, file);
   return add("projects", root, file);
 }
@@ -141,9 +143,24 @@ export function hiddenProjectIds(file = defaultRegistryFile()): Set<string> {
   return new Set(readHidden(file).map((h) => h.id));
 }
 
-/** The registered projects that still have a progress record, by name. */
+/**
+ * The folder a project's plan lives in: a linked git worktree is the project it was made from (its
+ * main checkout, when that has a plan), not a project of its own, however it came to hold a copy of the plan.
+ */
+export const mainRootOf = (root: string): string => planRootFor(root).root;
+
+/** The registered projects that still have a progress record, by name; a worktree an older Progressor registered counts as its main checkout, once. */
 export function listProjects(file = defaultRegistryFile()): ProjectEntry[] {
-  return read(file).projects.filter((p) => existsSync(join(p.root, PROGRESSOR_DIR))).sort(byName);
+  const seen = new Set<string>();
+  const out: ProjectEntry[] = [];
+  for (const p of read(file).projects) {
+    const main = mainRootOf(p.root);
+    const entry = main === p.root ? p : { ...projectEntry(main) };
+    if (!existsSync(join(entry.root, PROGRESSOR_DIR)) || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    out.push(entry);
+  }
+  return out.sort(byName);
 }
 
 /**

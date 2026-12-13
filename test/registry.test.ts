@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -101,5 +101,40 @@ describe("where the registry lives", () => {
   it("is never the real one while the tests run", () => {
     expect(basename(saved ?? "")).toBe("projects.json");
     expect(saved).not.toBe(join(homedir(), ".progressor", "projects.json"));
+  });
+});
+
+describe("worktrees are not projects", () => {
+  /** A main checkout with a plan, and a linked worktree of it that has the plan checked in too, as git makes one. */
+  function withWorktree() {
+    const main = project("shop");
+    mkdirSync(join(main, ".git", "worktrees", "wt1"), { recursive: true });
+    writeFileSync(join(main, ".git", "worktrees", "wt1", "commondir"), "../..\n");
+    writeFileSync(join(main, ".git", "worktrees", "wt1", "HEAD"), "ref: refs/heads/feature\n");
+    const wt = join(main, ".claude", "worktrees", "wt1");
+    mkdirSync(join(wt, ".progressor"), { recursive: true });
+    writeFileSync(join(wt, ".git"), `gitdir: ${join(main, ".git", "worktrees", "wt1")}\n`);
+    return { main, wt };
+  }
+
+  it("registers a worktree as its main checkout", () => {
+    const { main, wt } = withWorktree();
+    const entry = registerProject(wt, registry);
+    expect(entry.root).toBe(main);
+    expect(listProjects(registry).map((p) => p.root)).toEqual([main]);
+  });
+
+  it("lists a worktree an older Progressor registered as its main checkout, once", () => {
+    const { main, wt } = withWorktree();
+    writeFileSync(registry, JSON.stringify({ projects: [projectEntry(main), projectEntry(wt)] }));
+    expect(listProjects(registry).map((p) => p.root)).toEqual([main]);
+    writeFileSync(registry, JSON.stringify({ projects: [projectEntry(wt)] }));
+    expect(listProjects(registry).map((p) => p.root)).toEqual([main]);
+  });
+
+  it("keeps a worktree whose main checkout has no plan as a project of its own", () => {
+    const { main, wt } = withWorktree();
+    rmSync(join(main, ".progressor"), { recursive: true });
+    expect(registerProject(wt, registry).root).toBe(wt);
   });
 });

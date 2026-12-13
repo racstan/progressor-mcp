@@ -150,3 +150,20 @@ describe("scanning a Workspace without holding up the dashboard", () => {
     expect(fresh).toBe(0);
   });
 });
+
+describe("worktrees found in a Workspace", () => {
+  it("count as their main checkout, once", () => {
+    const root = tempDir("progressor-ws-");
+    const main = join(root, "shop");
+    initialize(main);
+    mkdirSync(join(main, ".git", "worktrees", "w"), { recursive: true });
+    writeFileSync(join(main, ".git", "worktrees", "w", "commondir"), "../..\n");
+    const wt = join(root, "shop-wt");
+    initialize(wt);
+    writeFileSync(join(wt, ".git"), `gitdir: ${join(main, ".git", "worktrees", "w")}\n`);
+    const registry = join(tempDir("progressor-reg-"), "projects.json");
+    addWorkspace(root, registry);
+    const projects = allProjects(registry, () => [main, wt]);
+    expect(projects.map((p) => p.root)).toEqual([main]);
+  });
+});
