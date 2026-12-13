@@ -1,22 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-/** A panel that drops from the top bar: Help or Settings. */
-export function MenuPanel({ label, children, onClose }: { label: string; children: React.ReactNode; onClose: () => void }) {
-  useEffect(() => {
-    const away = (e: PointerEvent) => {
-      const t = e.target as Element;
-      if (!t.closest(".menu-panel") && !t.closest(".menu-btn") && !t.closest(".pop")) onClose();
-    };
-    addEventListener("pointerdown", away);
-    return () => removeEventListener("pointerdown", away);
-  }, [onClose]);
-  return (
-    <div className="menu-panel" role="dialog" aria-label={label}>
-      {children}
-    </div>
-  );
-}
-
 /** A row of mutually exclusive buttons, for a setting with a few short choices. */
 export function Choice<T extends string>({ value, options, onChange }: {
   value: T;

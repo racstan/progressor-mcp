@@ -24,7 +24,7 @@ import { EverywherePage } from "./EverywherePage.js";
 import { AllStatsPage } from "./AllStatsPage.js";
 import { Breadcrumbs } from "./Breadcrumbs.js";
 import { ErrorBoundary } from "./ErrorBoundary.js";
-import { describeSystem, ISSUES_URL, REPO_URL, issueUrl } from "./feedback.js";
+import { describeSystem, REPO_URL, issueUrl } from "./feedback.js";
 import { CoffeeButton } from "./Coffee.js";
 import { SyncBadge } from "./SyncBadge.js";
 import { type Finished, type FinishedSort, type GroupBy, type Seen, FINISHED_SORT_DEFAULT, FINISHED_SORT_KEY, FINISHED_SORT_WORDS, GROUP_BY_DEFAULT, GROUP_BY_KEY, GROUP_BY_WORDS, addedOf, dayGroups, doneMark, finishedOf, groupGoals, groupOpen, hideAll, isFinishedSort, isGroupBy, seenOnFirstVisit, sortFinished } from "./goalList.js";
@@ -32,7 +32,7 @@ import { GoalPage } from "./GoalPage.js";
 import { Home } from "./HomePage.js";
 import { type PutOff, RISK_WHY, homeSections, needsWhy, projectInitials, sidebarFacts, sidebarSections } from "./home.js";
 import { Icon, Ring } from "./Icon.js";
-import { GoalMenu, MenuPanel } from "./Menus.js";
+import { GoalMenu } from "./Menus.js";
 import { sortProjects } from "./projectList.js";
 import { SideProjects } from "./SideProjects.js";
 import { SetupHint, useSetupNeeds } from "./SetupNeeds.js";
@@ -44,7 +44,6 @@ import { type Snapshot, finishedNote, newlyFinished, snapshot } from "./notify.j
 import { Settings } from "./Settings.js";
 import { SETTINGS_SECTIONS } from "./settings/index.js";
 import { settingsPages } from "./settings/groups.js";
-import { FreeNotice } from "./FreeNotice.js";
 import { SettingsNotice } from "./SettingsNotice.js";
 import { UpdateNotice } from "./UpdateNotice.js";
 import { featureOn, pageShown } from "../features.js";
@@ -53,7 +52,6 @@ import { UsagePage } from "./UsagePage.js";
 import { canPopUp, editorName } from "./settings/Look.js";
 import type { SettingsContext, Theme } from "./settings/index.js";
 import { resolveTheme, savedTheme } from "./theme.js";
-import { StepKey } from "./StepKey.js";
 import { Tour, type TourEnd } from "./Tour.js";
 import { SAMPLE_GOALS, SAMPLE_ID, setSample, useSample } from "./sample.js";
 import type { TourShow } from "./tourSteps.js";
@@ -702,11 +700,31 @@ export function App() {
           aria-label={connection === "live" ? "Live" : connection === "connecting" ? "Connecting" : "Reconnecting"} />
         <SyncBadge onOpen={() => openSettings("sync")} />
         <CoffeeButton />
-        <button className={`iconbtn menu-btn ${panel === "help" ? "on" : ""}`} aria-haspopup="dialog" aria-expanded={panel === "help"}
-          title={unseen ? "Help · What's new in this version" : "Help"} aria-label="Help" onClick={() => openPanel("help")}>
-          <Icon name="help" size={18} />
-          {unseen && <span className="new-dot" aria-hidden="true" />}
-        </button>
+        <div className="settings-menu-wrap">
+          <button className={`iconbtn menu-btn ${panel === "help" ? "on" : ""}`} aria-haspopup="menu" aria-expanded={panel === "help"}
+            title={unseen ? "Help · What's new in this version" : "Help"} aria-label="Help" onClick={() => { setSettingsMenu(false); openPanel("help"); }}>
+            <Icon name="help" size={18} />
+            {unseen && <span className="new-dot" aria-hidden="true" />}
+          </button>
+          {panel === "help" && (
+            <>
+              <div className="settings-menu-shield" onClick={() => setPanel(undefined)} />
+              {/* A short menu like most apps' Help: one line each, links that leave the page marked, the version last. */}
+              <div className="settings-menu help-menu" role="menu" aria-label="Help" onKeyDown={(e) => e.key === "Escape" && setPanel(undefined)}
+                onClick={(e) => (e.target as HTMLElement).closest("[role=menuitem]") && setPanel(undefined)}>
+                <button role="menuitem" onClick={openChanges}>What's new{unseen && <span className="release-tag new">New</span>}</button>
+                <button role="menuitem" onClick={() => openPage("glossary")}>Glossary</button>
+                <button role="menuitem" onClick={startTour}>Take the walkthrough</button>
+                <hr />
+                <a role="menuitem" href={issueUrl("bug", { version: info?.version, system: describeSystem(navigator.userAgent) })} target="_blank" rel="noopener noreferrer"
+                  title="A problem with Progressor itself, not your project. Opens a GitHub issue with your version and system filled in.">Report a problem<span aria-hidden="true">↗</span></a>
+                <a role="menuitem" href={issueUrl("idea", { version: info?.version })} target="_blank" rel="noopener noreferrer">Suggest an idea<span aria-hidden="true">↗</span></a>
+                <a role="menuitem" href={REPO_URL} target="_blank" rel="noopener noreferrer">Progressor on GitHub<span aria-hidden="true">↗</span></a>
+                {info?.version && (<><hr /><span className="help-version">Progressor {info.version}</span></>)}
+              </div>
+            </>
+          )}
+        </div>
         <div className="settings-menu-wrap">
           <button data-tour="settings" className={`iconbtn ${page === "settings" ? "on" : ""}`} aria-current={page === "settings" ? "page" : undefined}
             aria-haspopup="menu" aria-expanded={settingsMenu}
@@ -741,58 +759,6 @@ export function App() {
         <ProjectList current={projectId} projects={projects ?? []} onPick={(id) => pickProject(id)} onHome={goHome} onClose={() => setSwitcherOpen(false)} />
       )}
 
-      {panel === "help" && (
-        <MenuPanel label="Help" onClose={() => setPanel(undefined)}>
-          <section>
-            <h3>What's new</h3>
-            <button className="card" onClick={openChanges}>
-              {unseen && <span className="release-tag new">New</span>} {latest ? `${latest.version}${latest.name ? ` · ${latest.name}` : ""}` : "What's new"}
-              <small>What changed in each version of Progressor.</small>
-            </button>
-          </section>
-          <section>
-            <h3>About Progressor</h3>
-            <a className="card" href={REPO_URL} target="_blank" rel="noopener noreferrer">
-              Progressor on GitHub
-              <small>The README and the full list of features.</small>
-            </a>
-          </section>
-          <section>
-            <h3>New here?</h3>
-            <button className="card" onClick={startTour}>
-              Take the walkthrough again
-              <small>A short walk past the main parts of the dashboard. Skip it at any time.</small>
-            </button>
-          </section>
-          <section>
-            <h3>What does this mean?</h3>
-            <button className="card" onClick={() => { setPanel(undefined); openPage("glossary"); }}>
-              Glossary
-              <small>Every button, page, setting, command and word in Progressor, in plain English. Searchable.</small>
-            </button>
-          </section>
-          <section>
-            <h3>What the marks on a task mean</h3>
-            <StepKey statuses={[]} all />
-          </section>
-          <section>
-            <h3>Facing a problem?</h3>
-            <a className="card" href={issueUrl("bug", { version: info?.version, system: describeSystem(navigator.userAgent) })} target="_blank" rel="noopener noreferrer">
-              Report a problem with Progressor
-              <small>A problem with Progressor itself, not your project: opens a GitHub issue with your Progressor version and system filled in. For a bug in your own project, use Hotfixes.</small>
-            </a>
-            <a className="card" href={issueUrl("idea", { version: info?.version })} target="_blank" rel="noopener noreferrer">
-              Suggest an idea or share feedback
-              <small>What would make Progressor work better for you? Every suggestion is read.</small>
-            </a>
-            <p className="hint">
-              Someone may have hit it already: <a href={ISSUES_URL} target="_blank" rel="noopener noreferrer">see the open issues</a>
-              {info?.version && <> · Progressor {info.version}</>}
-            </p>
-          </section>
-          <FreeNotice />
-        </MenuPanel>
-      )}
 
       {touring && <Tour onClose={closeTour} onShow={showSample} />}
       {showChanges && <WhatsNew version={info?.version} onClose={closeChanges} autoOpen={autoNew} onAutoOpen={setAutoNew} />}

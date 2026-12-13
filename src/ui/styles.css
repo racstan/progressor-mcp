@@ -508,17 +508,12 @@ button.list-row:hover { background: var(--hover); }
 .note-form .form-actions .hint { margin-left: auto; }
 
 /* ---------- menus, popover, toast ---------- */
-.menu-panel { position: fixed; top: 60px; right: var(--s4); z-index: 40; width: 360px; max-width: calc(100vw - 24px); max-height: calc(100vh - 80px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: var(--s4); }
 :is(.menu-panel, .settings-page) h3 { margin: 0 0 var(--s2); font-size: var(--t-s); font-weight: 600; color: var(--muted); }
 :is(.menu-panel, .settings-page) section + section, :is(.menu-panel, .settings-page) details + section, :is(.menu-panel, .settings-page) section + details { margin-top: var(--s5); }
 :is(.menu-panel, .settings-page) .hint { font-size: var(--t-s); color: var(--faint); margin: var(--s2) 0 0; }
 :is(.menu-panel, .settings-page) .card { display: block; text-decoration: none; color: var(--ink); padding: var(--s3); border-radius: var(--r-s); border: 1px solid var(--line); margin-bottom: var(--s2); }
 :is(.menu-panel, .settings-page) .card:hover { background: var(--hover); }
 :is(.menu-panel, .settings-page) .card small { display: block; color: var(--muted); font-size: var(--t-s); }
-.menu-panel details.advanced { border-top: 1px solid var(--line); padding-top: var(--s4); }
-.menu-panel details.advanced > summary { cursor: pointer; font-size: var(--t-s); font-weight: 600; color: var(--muted); }
-.menu-panel details.advanced[open] > summary { margin-bottom: var(--s4); }
-.menu-panel details.advanced section + section, .menu-panel details.advanced section + * { margin-top: var(--s5); }
 .picker { width: 100%; height: 32px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r-s); padding: 0 var(--s2); }
 .choice { display: flex; border: 1px solid var(--line); border-radius: var(--r-s); overflow: hidden; }
 .choice button { flex: 1; border: none; background: var(--panel); padding: 6px var(--s2); color: var(--muted); }
@@ -933,6 +928,14 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .settings-menu button { display: block; text-align: left; border: none; border-left: 3px solid transparent; background: none; padding: 7px var(--s3); color: var(--ink); border-radius: 0 var(--r-s) var(--r-s) 0; }
 .settings-menu button small { display: block; color: var(--muted); font-size: var(--t-s); }
 .settings-menu button:hover { background: var(--hover); }
+/* Help (App.tsx): one line per item like most apps' Help menu; links that leave the page end in an arrow, the version last. */
+.help-menu { width: 240px; }
+.help-menu :is(button, a) { display: flex; align-items: center; gap: var(--s2); text-align: left; border: none; background: none; padding: 7px var(--s3); color: var(--ink); text-decoration: none; border-radius: var(--r-s); font: inherit; cursor: pointer; }
+.help-menu :is(button, a):is(:hover, :focus-visible) { background: var(--hover); }
+.help-menu a > span { margin-left: auto; color: var(--muted); }
+.help-menu .release-tag { margin-left: auto; }
+.help-menu hr { border: none; border-top: 1px solid var(--line); margin: var(--s1) 0; }
+.help-version { padding: 4px var(--s3); color: var(--muted); font-size: var(--t-s); }
 .settings-menu button[aria-current="true"] { border-left-color: var(--ink); font-weight: 700; }
 [data-theme="light"] .settings-menu button[aria-current="true"] { border-left-color: var(--accent); }
 .settings-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: var(--s6); margin-top: var(--s5); align-items: start; transition: grid-template-columns .2s var(--ease); }
