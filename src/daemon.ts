@@ -6,6 +6,7 @@
 // The login entries never name a Progressor version: they run a small launcher in ~/.progressor that
 // starts whichever Progressor `daemon.json` names. When a newer Progressor takes the dashboard over,
 // the background process points `daemon.json` at the newer one and starts again from it.
+import { memoryNote } from "./memoryWords.js";
 import { dirname, join, posix, win32 } from "node:path";
 
 /** The name of the login entry (a Startup-folder script, a LaunchAgent, a systemd unit). */
@@ -325,6 +326,8 @@ export interface DaemonStatus {
   serving: boolean;
   /** How many AI chats' Progressor processes are running (they share the dashboard). */
   sessions?: number;
+  /** The relays of chats whose app starts a program (forward.ts), which run apart from the background process. */
+  relays?: { count: number; memory: number };
   startedAt: string;
 }
 
@@ -341,6 +344,15 @@ export function privateFromSmaps(text: string): number | undefined {
   return found ? kb * 1024 : undefined;
 }
 
+/** The relays' share, and all of Progressor together against the budget (memory rule s11); empty when no relay is known. */
+function relayWords(s: DaemonStatus): string {
+  if (!s.relays || s.relays.count === 0) return "";
+  const total = s.memory + s.relays.memory;
+  const note = memoryNote(total);
+  const n = s.relays.count;
+  return ` ${n} chat ${n === 1 ? "relay uses" : "relays use"} ${mb(s.relays.memory)} more: Progressor in all is ${mb(total)}${note ? `, ${note}` : ""}.`;
+}
+
 export function describeStatus(s: DaemonStatus | undefined): string {
   if (!s) return "The background dashboard is not running.";
   const url = `http://localhost:${s.port}/`;
@@ -353,7 +365,7 @@ export function describeStatus(s: DaemonStatus | undefined): string {
           : s.sessions === 1
             ? " 1 AI chat is connected."
             : ` ${s.sessions} AI chats are connected.`;
-    return `Served by the background dashboard: ${url}, version ${s.version}, process ${s.pid}, ${mb(s.memory)} of memory.${chats}`;
+    return `Served by the background dashboard: ${url}, version ${s.version}, process ${s.pid}, ${mb(s.memory)} of memory.${chats}${relayWords(s)}`;
   }
-  return `The background dashboard is running (version ${s.version}, process ${s.pid}, ${mb(s.memory)} of memory). Another Progressor process serves ${url} right now; this one takes over when it closes.`;
+  return `The background dashboard is running (version ${s.version}, process ${s.pid}, ${mb(s.memory)} of memory). Another Progressor process serves ${url} right now; this one takes over when it closes.${relayWords(s)}`;
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { type InfoView, type ServersView, stopServer } from "./data.js";
 import { Loading } from "./Loading.js";
+import { memoryNote } from "../memoryWords.js";
 
 type Server = ServersView["servers"][number];
 
@@ -22,6 +23,8 @@ function confirmText(s: Server, others: number): string {
       ? "Stop the background dashboard? If it starts at login, it starts again next time you log in."
       : s.kind === "dashboard"
       ? `Stop the dashboard command for ${s.root}?`
+      : s.kind === "relay"
+      ? `Stop the relay for ${s.name}? That AI chat loses Progressor until it starts again.`
       : `Stop the Progressor server for ${s.name}? That AI chat loses Progressor until it starts again.`;
   if (!s.serving) return what;
   return others > 0
@@ -71,7 +74,7 @@ export function ServersPanel({ servers, hub, reload, toast }: {
       {list.map((s) => (
         <div key={s.shared ? `${s.pid}-${s.session}` : s.pid} className={`server ${stopping.has(s.pid) ? "stopping" : ""}`}>
           <div className="server-head">
-            <b>{s.kind === "background" ? "Background dashboard" : s.name}</b>
+            <b>{s.kind === "background" ? "Background dashboard" : s.kind === "relay" ? `Chat relay: ${s.name}` : s.name}</b>
             {s.serving && <span className="badge" title="This process serves the page you are looking at">serves this dashboard</span>}
             <span className="sp" />
             {!s.shared && (
@@ -83,7 +86,7 @@ export function ServersPanel({ servers, hub, reload, toast }: {
           </div>
           <div className="server-path" title={s.root}>{s.root}</div>
           <div className="server-meta">
-            <span>{s.kind === "background" ? "Runs on its own, for every project" : s.kind === "dashboard" ? "Dashboard command" : s.goals.length > 0 ? `Working on: ${s.goals.map((g) => g.title).join(", ")}` : "Not working on a goal"}</span>
+            <span>{s.kind === "background" ? "Runs on its own, for every project" : s.kind === "dashboard" ? "Dashboard command" : s.kind === "relay" ? "Passes one AI chat to the background process" : s.goals.length > 0 ? `Working on: ${s.goals.map((g) => g.title).join(", ")}` : "Not working on a goal"}</span>
             <span>{s.shared ? "shares the background process" : megabytes(s.memory)}</span>
             <span title={new Date(s.startedAt).toLocaleString()}>started {age(s.startedAt)}</span>
             <span>pid {s.pid}</span>
@@ -92,7 +95,7 @@ export function ServersPanel({ servers, hub, reload, toast }: {
       ))}
       {list.length > 0 && (
         <p className="hint">
-          {processes} {processes === 1 ? "process" : "processes"}, {megabytes(total)} in all.{" "}
+          {processes} {processes === 1 ? "process" : "processes"}, {megabytes(total)} in all{memoryNote(total) ? `, ${memoryNote(total)}` : ""}. Each one's own (private) memory.{" "}
           {list.some((s) => s.shared)
             ? "AI chats connected over HTTP share the background process."
             : list.some((s) => s.kind === "background" && s.serving)

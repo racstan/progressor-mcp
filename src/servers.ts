@@ -10,8 +10,8 @@ import { processIsAlive } from "./project.js";
 
 export interface ServerRecord {
   pid: number;
-  /** A Session's MCP server, the `progressor-mcp dashboard` command, or the background dashboard (daemon.ts). */
-  kind: "session" | "dashboard" | "background";
+  /** A Session's MCP server, the `progressor-mcp dashboard` command, the background dashboard (daemon.ts), or a chat's relay to it (relayRecord.ts; no Session of its own). */
+  kind: "session" | "dashboard" | "background" | "relay";
   /** The project folder, or the Workspace folder for the dashboard command. */
   root: string;
   /** The Session ID, for a Session's server. */
@@ -25,7 +25,7 @@ export interface ServerRecord {
   startedAt: string;
   /** When the record was last refreshed. */
   beatAt: string;
-  /** Resident memory in bytes, as of the last refresh. */
+  /** Resident memory in bytes, as of the last refresh (the dashboard shows the process's private memory instead: memoryUse.ts ownMemory). */
   memory: number;
   /**
    * The AI chats this process serves over HTTP (one process for every chat, mcpSessions.ts). listServers
@@ -202,6 +202,7 @@ export function sessionOfProcess(dir: string, pid: number, now: () => Date = () 
   try {
     const record = JSON.parse(readFileSync(recordFile(dir, pid), "utf8")) as ServerRecord;
     if (record.pid !== pid || !(now().getTime() - Date.parse(record.beatAt) <= STALE_MS)) return undefined;
+    if (record.kind === "relay") return undefined;
     const own = record.kind === "session" ? record.session : "dashboard";
     const chats = Array.isArray(record.chats) ? record.chats.map((c) => c.session) : [];
     return chats.length > 0 ? [...(own ? [own] : []), ...chats] : own;

@@ -17,6 +17,7 @@ import { blockedOnTitles } from "../stuck.js";
 import { type EstimateSettings, MAX_ATTACHMENT_BYTES, MAX_PICTURE_BYTES, MIN_SAMPLES, PROGRESSOR_DIR, PROJECT_TALK, Project, ROADMAP_FILE, type SessionOf, claimMayBeLive, processIsAlive } from "../project.js";
 import { DEFAULT_EDITOR } from "./editor.js";
 import { buildGoalGraph } from "./graph.js";
+import { ownMemoryNow } from "../memoryUse.js";
 import { type ServerRecord, defaultServersDir, listServers, requestStop, sessionOfProcess } from "../servers.js";
 import { type SearchableProject, SearchIndex, compactProject, search } from "./search.js";
 import {
@@ -1004,7 +1005,10 @@ class Hub {
         } catch {
           // a Roadmap that cannot be read shows the server without its Goals
         }
-        return { ...s, name: entry?.name ?? projectEntry(s.root).name, project: entry?.id, goal: goals[0], goals, serving: s.pid === process.pid };
+        // each process's own (private) memory, the way `status` counts it, not the resident memory its record holds
+        const memory = s.shared ? 0 : ownMemoryNow(s.pid, s.memory);
+        const name = entry?.name ?? (s.root ? projectEntry(s.root).name : "A chat's relay");
+        return { ...s, memory, name, project: entry?.id, goal: goals[0], goals, serving: s.pid === process.pid };
       }),
     };
   }

@@ -3,13 +3,12 @@
 // dashboard command, the small forwarder for apps without HTTP), reads each one's own memory the way
 // Task Manager and the system monitors count it (private bytes on Windows, private pages on Linux,
 // resident memory on macOS) and adds them up. `node scripts/memory.mjs` prints it.
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { privateFromSmaps } from "./daemon.js";
 
-/** The budget and the absolute limit, in MB. */
-export const MEMORY_BUDGET_MB = 50;
-export const MEMORY_LIMIT_MB = 100;
+import { MEMORY_BUDGET_MB, MEMORY_LIMIT_MB } from "./memoryWords.js";
+export { MEMORY_BUDGET_MB, MEMORY_LIMIT_MB };
 
 export type ProcessKind = "background" | "chat" | "hook" | "dashboard" | "forwarder" | "command";
 
@@ -151,4 +150,43 @@ export function describeReport(r: MemoryReport, budgetMb = MEMORY_BUDGET_MB, lim
         ? `Over the ${budgetMb} MB budget (the limit is ${limitMb} MB).`
         : `Over the ${limitMb} MB limit.`;
   return [head, ...lines, verdict].join("\n");
+}
+
+/**
+ * A process's own memory, as Task Manager and the system monitors count it: private bytes on
+ * Windows, private pages on Linux, else (macOS) the resident memory its record has. Looked up at
+ * most once a minute per process, since the Settings page asks every few seconds.
+ */
+const memoryCache = new Map<number, { at: number; bytes: number }>();
+export async function ownMemory(pid: number, resident: number): Promise<number> {
+  const cached = memoryCache.get(pid);
+  if (cached && Date.now() - cached.at < 60_000) return cached.bytes;
+  let bytes: number | undefined;
+  try {
+    if (process.platform === "linux") bytes = privateFromSmaps(readFileSync(`/proc/${pid}/smaps_rollup`, "utf8"));
+    else if (process.platform === "win32")
+      bytes = await new Promise<number | undefined>((done) =>
+        execFile(
+          "powershell.exe",
+          ["-NoProfile", "-NonInteractive", "-Command", `(Get-Process -Id ${pid}).PrivateMemorySize64`],
+          { windowsHide: true, timeout: 5000 },
+          (error, out) => done(error ? undefined : Number(out.trim()) || undefined),
+        ),
+      );
+  } catch {
+    // the resident memory below
+  }
+  const result = bytes ?? resident;
+  memoryCache.set(pid, { at: Date.now(), bytes: result });
+  return result;
+}
+
+/**
+ * ownMemory without waiting, for a page that asks every few seconds: what was looked up last (the
+ * resident memory the first time), while a fresh look-up runs in the background for the next answer.
+ */
+export function ownMemoryNow(pid: number, resident: number): number {
+  const cached = memoryCache.get(pid);
+  if (!cached || Date.now() - cached.at >= 60_000) void ownMemory(pid, cached?.bytes ?? resident);
+  return cached?.bytes ?? resident;
 }

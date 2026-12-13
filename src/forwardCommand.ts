@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import { hubServesMcp, runForwarder } from "./forward.js";
 import { unsafeRoot } from "./root.js";
 import { CLI_PATH } from "./paths.js";
+import { announceRelay } from "./relayRecord.js";
 
 const DEFAULT_PORT = 4747;
 
@@ -40,13 +41,14 @@ export const relayNotice = (port: number) =>
 export async function forwardFromStdio(): Promise<"ended" | "no hub"> {
   const port = process.env.PROGRESSOR_PORT ? Number(process.env.PROGRESSOR_PORT) : DEFAULT_PORT;
   process.stderr.write(relayNotice(port));
-  return runForwarder({
-    input: process.stdin,
-    output: process.stdout,
-    port,
-    root: forwardRoot(process.env, process.cwd()),
-    startHub: () => startHub(port),
-  });
+  const root = forwardRoot(process.env, process.cwd());
+  // reports in, so the dashboard and `status` can count this process's memory with the rest of Progressor (relayRecord.ts)
+  const report = announceRelay({ root });
+  try {
+    return await runForwarder({ input: process.stdin, output: process.stdout, port, root, startHub: () => startHub(port) });
+  } finally {
+    report.close();
+  }
 }
 
 /**
