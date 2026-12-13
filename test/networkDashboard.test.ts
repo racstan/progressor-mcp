@@ -10,6 +10,7 @@ import { DEVICE_COOKIE, deviceCookie, pairCode } from "../src/dashboard/network.
 import { dashboardToken } from "../src/dashboard/respond.js";
 import { Project } from "../src/project.js";
 import { readSettings, writeSettings } from "../src/settings.js";
+import { TailscaleWatch } from "../src/dashboard/tailscale.js";
 import { tempDir } from "./tmp.js";
 
 const LAN = "127.0.0.2";
@@ -25,6 +26,17 @@ const lanWorks = await new Promise<boolean>((done) => {
 let d: Dashboard;
 let settingsFile: string;
 let port: number;
+let tailscale: TailscaleWatch;
+/** This computer's Tailscale name in these tests; the fake `tailscale` program answers with it. */
+const TS = "my-pc.tail1234.ts.net";
+let serving = false;
+let funnel = false;
+const fakeTailscale = () =>
+  new TailscaleWatch(async (args) => {
+    if (args[0] === "status") return JSON.stringify({ BackendState: "Running", Self: { DNSName: `${TS}.`, TailscaleIPs: ["100.101.102.103"] } });
+    if (!serving) return "{}";
+    return JSON.stringify({ Web: { [`${TS}:443`]: { Handlers: { "/": { Proxy: `http://127.0.0.1:${port}` } } } }, ...(funnel ? { AllowFunnel: { [`${TS}:443`]: true } } : {}) });
+  });
 
 interface Raw {
   status: number;
@@ -82,7 +94,8 @@ beforeEach(async () => {
   const project = new Project({ root: tempDir("progressor-network-project-"), session: { id: "s-a", pid: process.pid } });
   project.addGoal("Dark mode", [{ title: "Add the switch" }]);
   port = 20000 + Math.floor(Math.random() * 20000);
-  d = await startDashboard({ project, registryFile: join(dir, "projects.json"), settingsFile, port, uiDir: ui, networkAddresses: () => [LAN] });
+  [serving, funnel, tailscale] = [false, false, fakeTailscale()];
+  d = await startDashboard({ project, registryFile: join(dir, "projects.json"), settingsFile, port, uiDir: ui, networkAddresses: () => [LAN], tailscale });
   port = d.port;
 });
 afterEach(async () => {
@@ -103,7 +116,7 @@ describe.skipIf(!lanWorks)("the dashboard on your network", () => {
     await d.close();
     writeSettings(settingsFile, "network", { enabled: true });
     const project = new Project({ root: tempDir("progressor-network-project-"), session: { id: "s-b", pid: process.pid } });
-    d = await startDashboard({ project, registryFile: join(tempDir("progressor-network-"), "projects.json"), settingsFile, port, networkAddresses: () => [LAN] });
+    d = await startDashboard({ project, registryFile: join(tempDir("progressor-network-"), "projects.json"), settingsFile, port, networkAddresses: () => [LAN], tailscale });
     port = d.port;
     expect(await until(() => answers(LAN))).toBe(true);
   });
@@ -198,12 +211,12 @@ describe.skipIf(!lanWorks)("the dashboard on your network", () => {
     it("shows the sign-in link and code on this computer only", async () => {
       const here = JSON.parse((await raw("127.0.0.1", "/api/network", { headers: { host: `localhost:${port}` } })).body);
       expect(here.enabled).toBe(true);
-      expect(here.addresses).toEqual([`http://${LAN}:${port}/`]);
+      expect(here.addresses).toEqual([{ url: `http://${LAN}:${port}/`, kind: "home" }]);
       expect(here.code).toBe(pairCode(key()));
       expect(here.link).toBe(`http://${LAN}:${port}/pair?key=${key()}`);
       expect(here.qr).toMatch(/^<svg/);
       const there = JSON.parse((await raw(LAN, "/api/network", { headers: { cookie: signedIn() } })).body);
-      expect(there.addresses).toEqual([`http://${LAN}:${port}/`]);
+      expect(there.addresses).toEqual([{ url: `http://${LAN}:${port}/`, kind: "home" }]);
       expect(there.code).toBeUndefined();
       expect(there.link).toBeUndefined();
       expect(there.qr).toBeUndefined();
@@ -247,6 +260,99 @@ describe.skipIf(!lanWorks)("the dashboard on your network", () => {
 
     it("leaves this computer's own page as it was: no sign-in", async () => {
       expect((await raw("127.0.0.1", "/api/projects", { headers: { host: `localhost:${port}` } })).status).toBe(200);
+    });
+
+    describe("over Tailscale", () => {
+      beforeEach(async () => {
+        serving = true;
+        // a look the hub began before may still be on its way; the second one sees serve set up
+        await tailscale.soon(port, Date.now() + 60 * 60_000);
+        await tailscale.soon(port, Date.now() + 2 * 60 * 60_000);
+      });
+      /** A request as `tailscale serve` passes it on: to localhost, with the .ts.net name as the host. */
+      const served = (path: string, options: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
+        raw("127.0.0.1", path, { ...options, headers: { host: TS, "x-forwarded-proto": "https", ...options.headers } });
+
+      it("opens on this computer's own Tailscale name, and on no other .ts.net name", async () => {
+        expect((await raw(LAN, "/api/projects", { headers: { host: `${TS}:${port}`, cookie: signedIn() } })).status).toBe(200);
+        expect((await raw(LAN, "/", { headers: { host: `${TS}:${port}` } })).status).toBe(401);
+        expect((await raw(LAN, "/", { headers: { host: `other.tail1234.ts.net:${port}`, cookie: signedIn() } })).status).toBe(403);
+        expect((await raw(LAN, "/", { headers: { host: `my-pc.tail9999.ts.net:${port}`, cookie: signedIn() } })).status).toBe(403);
+      });
+
+      it("treats tailscale serve's HTTPS like a device on the network: sign-in needed, never this computer", async () => {
+        const page = await served("/");
+        expect(page.status).toBe(401);
+        expect(page.body).toContain('name="code"');
+        expect(page.body).not.toContain(dashboardToken);
+        expect((await served("/api/projects")).status).toBe(401);
+        expect((await served("/api/projects", { headers: { cookie: signedIn() } })).status).toBe(200);
+        const view = JSON.parse((await served("/api/network", { headers: { cookie: signedIn() } })).body);
+        expect(view.here).toBe(false);
+        expect(view.code).toBeUndefined();
+      });
+
+      it("refuses AI apps, hooks and taking the dashboard over through tailscale serve", async () => {
+        const cookie = signedIn();
+        expect((await served("/mcp", { method: "POST", headers: { cookie, "content-type": "application/json" }, body: "{}" })).status).toBe(403);
+        expect((await served("/hook/session-start", { method: "POST", headers: { cookie }, body: "{}" })).status).toBe(403);
+        const res = await served("/api/hub/step-down", { method: "POST", headers: { "x-progressor": "step-down", "x-progressor-hub": "999", cookie } });
+        expect(res.status).toBe(403);
+        expect(d.role).toBe("serving");
+      });
+
+      it("refuses another .ts.net name on localhost", async () => {
+        expect((await raw("127.0.0.1", "/api/projects", { headers: { host: "other.tail1234.ts.net", cookie: signedIn() } })).status).toBe(403);
+      });
+
+      it("is closed while the dashboard is not on the network", async () => {
+        await turn(false);
+        expect((await served("/api/projects", { headers: { cookie: signedIn() } })).status).toBe(403);
+      });
+
+      it("signs a device in with the code from the HTTPS page, with a cookie kept to HTTPS", async () => {
+        const send = (origin: string) =>
+          served("/pair", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin }, body: `code=${encodeURIComponent(pairCode(key()))}` });
+        expect((await send(`http://${TS}`)).status).toBe(403);
+        expect((await send("https://attacker.example")).status).toBe(403);
+        const right = await send(`https://${TS}`);
+        expect(right.status).toBe(303);
+        const cookie = String(right.headers["set-cookie"]);
+        expect(cookie).toContain(deviceCookie(key()));
+        expect(cookie).toMatch(/; Secure/);
+        // over plain http (the 100.x address or the name with the port) the cookie works without Secure
+        const plain = await raw(LAN, `/pair?key=${key()}`, { headers: { host: `${TS}:${port}` } });
+        expect(String(plain.headers["set-cookie"])).not.toMatch(/Secure/);
+      });
+
+      it("lets a signed-in device change things from the HTTPS page, and only from it", async () => {
+        const own = { origin: `https://${TS}`, "x-progressor": "settings", "x-progressor-token": dashboardToken, "content-type": "application/json", cookie: signedIn() };
+        const body = JSON.stringify({ section: "ci", values: { enabled: false } });
+        expect((await served("/api/settings", { method: "POST", headers: own, body })).status).toBe(200);
+        expect((await served("/api/settings", { method: "POST", headers: { ...own, origin: `http://${TS}` }, body })).status).toBe(403);
+        expect((await served("/api/settings", { method: "POST", headers: { ...own, origin: `http://localhost:${port}` }, body })).status).toBe(403);
+      });
+
+      it("refuses requests that come through Funnel, from the public internet", async () => {
+        expect((await served("/api/projects", { headers: { cookie: signedIn(), "tailscale-funnel-request": "?1" } })).status).toBe(403);
+        funnel = true;
+        await tailscale.soon(port, Date.now() + 3 * 60 * 60_000);
+        expect((await served("/api/projects", { headers: { cookie: signedIn() } })).status).toBe(403);
+      });
+
+      it("shows this computer the Tailscale name, the HTTPS address and a QR code for them", async () => {
+        const here = JSON.parse((await raw("127.0.0.1", "/api/network", { headers: { host: `localhost:${port}` } })).body);
+        expect(here.tailscale.name).toBe(TS);
+        expect(here.tailscale.url).toBe(`http://${TS}:${port}/`);
+        expect(here.tailscale.https).toBe(`https://${TS}/`);
+        expect(here.tailscale.link).toBe(`https://${TS}/pair?key=${key()}`);
+        expect(here.tailscale.qr).toMatch(/^<svg/);
+        expect(here.addresses).toEqual([{ url: `http://${LAN}:${port}/`, kind: "home" }]);
+        const there = JSON.parse((await served("/api/network", { headers: { cookie: signedIn() } })).body);
+        expect(there.tailscale.name).toBe(TS);
+        expect(there.tailscale.link).toBeUndefined();
+        expect(there.tailscale.qr).toBeUndefined();
+      });
     });
   });
 });

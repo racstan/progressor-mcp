@@ -72,9 +72,9 @@ export function deviceCookie(key: string): string {
   return mac(key, "progressor signed-in device").toString("hex");
 }
 
-/** The Set-Cookie header that signs a device in. */
-export function deviceCookieHeader(key: string): string {
-  return `${DEVICE_COOKIE}=${deviceCookie(key)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DEVICE_COOKIE_SECONDS}`;
+/** The Set-Cookie header that signs a device in; over HTTPS (tailscale serve) it is sent back over HTTPS only. */
+export function deviceCookieHeader(key: string, secure = false): string {
+  return `${DEVICE_COOKIE}=${deviceCookie(key)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DEVICE_COOKIE_SECONDS}${secure ? "; Secure" : ""}`;
 }
 
 /** Whether a request comes from a signed-in device. */
@@ -117,14 +117,15 @@ export class PairGuard {
 }
 
 /**
- * Whether a request on a network address names a host a device may use: an IP address, or this
- * computer's own name (with .local or .lan). Another site's name means a web page is trying to reach
- * the dashboard through DNS rebinding.
+ * Whether a request on a network address names a host a device may use: an IP address, this
+ * computer's own name (with .local or .lan), or its own Tailscale name (tailscale.ts), never another
+ * .ts.net name. Another site's name means a web page is trying to reach the dashboard through DNS rebinding.
  */
-export function networkHostAllowed(host: string | undefined, computer = hostname()): boolean {
+export function networkHostAllowed(host: string | undefined, computer = hostname(), tailscaleName?: string): boolean {
   if (!host) return false;
   const name = host.replace(/:\d+$/, "").toLowerCase();
   if (/^\[[0-9a-f:.]+\]$/.test(name) || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(name)) return true;
+  if (tailscaleName && name === tailscaleName.toLowerCase()) return true;
   const own = computer.toLowerCase();
   return [own, `${own}.local`, `${own}.lan`, `${own}.home`].includes(name);
 }

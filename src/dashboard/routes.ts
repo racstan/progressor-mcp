@@ -40,6 +40,7 @@ import { webhookRoutes } from "./routes/webhooks.js";
 import { importRoutes } from "./routes/import.js";
 import { setupRoutes } from "./routes/setup.js";
 import type { CiDeps } from "../ci.js";
+import type { TailscaleSelf } from "./tailscale.js";
 
 /** What the hub gives every feature route. */
 export interface HubContext {
@@ -57,6 +58,10 @@ export interface HubContext {
   fetch?: unknown;
   /** The addresses the dashboard is open on from other devices now, such as http://192.168.1.20:4747/ (network.ts). */
   networkUrls?: () => string[];
+  /** This computer on Tailscale as last read, asking for a fresh look soon (tailscale.ts). */
+  tailscale?: () => TailscaleSelf | undefined;
+  /** The port the dashboard is served on. */
+  port?: number;
   /** The folder holding Claude Code's own settings (the user's hooks), when not the home folder (tests; setup.ts). */
   claudeHome?: string;
   /** How pull requests and CI checks are asked for (ci.ts), so a test can stand in for git, gh and the network. Undefined means the real ones. */

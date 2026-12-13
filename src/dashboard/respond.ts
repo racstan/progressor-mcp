@@ -22,17 +22,26 @@ export function isCrossSite(req: IncomingMessage): boolean {
   return req.headers["sec-fetch-site"] === "cross-site";
 }
 
-/** Requests from a signed-in device on the network (network.ts), marked by the hub before they are routed. */
-const fromNetwork = new WeakSet<IncomingMessage>();
+/**
+ * Requests from a device on the network (network.ts), marked by the hub before they are routed, with
+ * how the device's page was opened: plain http on a network address, or https through tailscale serve.
+ */
+const fromNetwork = new WeakMap<IncomingMessage, "http" | "https">();
 
-/** Marks a request as one from a signed-in device on the network. */
-export function markFromNetwork(req: IncomingMessage): void {
-  fromNetwork.add(req);
+/** Marks a request as one from a device on the network; https when it came through tailscale serve (tailscale.ts). */
+export function markFromNetwork(req: IncomingMessage, scheme: "http" | "https" = "http"): void {
+  fromNetwork.set(req, scheme);
 }
 
-/** Whether a request came in on one of this computer's network addresses, not on localhost. */
+/** Whether a request came in from another device (a network address or tailscale serve), not from this computer. */
 export function isFromNetwork(req: IncomingMessage): boolean {
   return fromNetwork.has(req);
+}
+
+/** The origin of the page a device on the network has open, such as http://192.168.1.20:4747 or https://my-pc.tailnet.ts.net. */
+export function networkOrigin(req: IncomingMessage): string | undefined {
+  const scheme = fromNetwork.get(req);
+  return scheme && req.headers.host ? `${scheme}://${req.headers.host}` : undefined;
 }
 
 export function json(res: ServerResponse, status: number, body: unknown): void {
@@ -50,7 +59,7 @@ export function json(res: ServerResponse, status: number, body: unknown): void {
  */
 export function isFromDashboardPage(req: IncomingMessage, header: string): boolean {
   if (req.headers["x-progressor"] !== header || !hasDashboardToken(req)) return false;
-  if (isFromNetwork(req)) return !!req.headers.host && req.headers.origin === `http://${req.headers.host}`;
+  if (isFromNetwork(req)) return req.headers.origin !== undefined && req.headers.origin === networkOrigin(req);
   try {
     const origin = new URL(String(req.headers.origin ?? ""));
     const port = (req.headers.host ?? "").match(/:(\d+)$/)?.[1] ?? "80";

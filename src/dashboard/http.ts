@@ -30,9 +30,11 @@ import {
   projectEntry,
   registerProject,
 } from "./registry.js";
-import { answerTooBig, dashboardToken, isCrossSite, isFromDashboardPage, json, markFromNetwork, readBody, readBytes } from "./respond.js";
+import { answerTooBig, dashboardToken, isCrossSite, isFromDashboardPage, json, markFromNetwork, networkOrigin, readBody, readBytes } from "./respond.js";
 import { PairGuard, deviceCookieHeader, isPaired, lanAddresses, networkHostAllowed, sameCode, sameKey, signInPage } from "./network.js";
 import { type HubContext, featureRoutes, runFeatureRoute } from "./routes.js";
+import { TailscaleWatch } from "./tailscale.js";
+import { hostname } from "node:os";
 import { runRoutinesIn } from "./routes/routines.js";
 import { buildInsights } from "./routes/insights.js";
 import { insightsFileFor, maybeSendInsights, noteApps } from "../insights.js";
@@ -128,6 +130,8 @@ export interface DashboardOptions {
   background?: boolean;
   /** This computer's network addresses, for the dashboard on the network (network.ts); tests pass their own. */
   networkAddresses?: () => string[];
+  /** This computer on Tailscale, read now and then (tailscale.ts); tests pass one with a stand-in tailscale program. */
+  tailscale?: TailscaleWatch;
   /** How long AI chats connected over HTTP (/mcp) stay without a word; tests shorten it (mcpSessions.ts). */
   mcp?: McpTimings;
 }
@@ -567,6 +571,8 @@ class Hub {
   background = false;
   /** The network addresses the dashboard is open on now, when it is on the network (network.ts). */
   networkAddresses: string[] = [];
+  /** This computer on Tailscale: its .ts.net name and whether tailscale serve passes HTTPS on (tailscale.ts). */
+  tailscale?: TailscaleWatch;
   /** Called when a settings change was saved from the dashboard, so the network listeners follow it. */
   onSettings: (() => void) | undefined;
   /** Where Claude Code keeps the user's own settings, when not the home folder (tests). */
@@ -1403,6 +1409,11 @@ class Hub {
         }
       },
       networkUrls: () => this.networkAddresses.map((a) => `http://${a}:${this.port}/`),
+      tailscale: () => {
+        void this.tailscale?.soon(this.port);
+        return this.tailscale?.current();
+      },
+      port: this.port,
       refresh: () => void this.sync(),
       fetch: this.ntfyFetch,
       ...(this.ciDeps ? { ci: this.ciDeps } : {}),
@@ -1410,32 +1421,50 @@ class Hub {
     };
   }
 
-  handle = (req: IncomingMessage, res: ServerResponse): void => this.guarded(res, () => this.route(req, res, false));
+  /**
+   * A request on localhost. One that names this computer's own Tailscale name came through tailscale
+   * serve from another device (tailscale.ts): it is a network request, never this computer's own.
+   */
+  handle = (req: IncomingMessage, res: ServerResponse): void =>
+    this.guarded(res, () => {
+      const host = (req.headers.host ?? "").replace(/:\d+$/, "").toLowerCase();
+      const name = this.tailscale?.current().name;
+      if (name && host === name) return this.fromNetwork(req, res, "https");
+      // a .ts.net name not known yet: Tailscale may have just started or been renamed, so look again soon
+      if (host.endsWith(".ts.net")) void this.tailscale?.soon(this.port);
+      this.route(req, res, false);
+    });
+
+  /** A request that came in on one of this computer's network addresses (network.ts). */
+  handleNetwork = (req: IncomingMessage, res: ServerResponse): void => this.guarded(res, () => this.fromNetwork(req, res, "http"));
 
   /**
-   * A request that came in on one of this computer's network addresses (network.ts): only for a
-   * signed-in device, whatever host it names, and the sign-in page otherwise.
+   * A request from another device, on a network address or through tailscale serve: only for a
+   * signed-in device, and the sign-in page otherwise.
    */
-  handleNetwork = (req: IncomingMessage, res: ServerResponse): void =>
-    this.guarded(res, () => {
-      if (!networkHostAllowed(req.headers.host)) return json(res, 403, { error: "Open the dashboard by this computer's address." });
-      const { enabled, key } = readSettings(this.settingsFile).network;
-      if (!enabled || !key) return json(res, 403, { error: "The dashboard is not on the network." });
-      const url = new URL(`http://localhost${req.url ?? "/"}`);
-      if (url.pathname === "/pair")
-        return void this.pair(req, res, url, key).catch(() => (res.headersSent ? res.destroy() : json(res, 500, { error: "Something went wrong with that request." })));
-      if (!isPaired(req, key)) {
-        if (url.pathname.startsWith("/api/")) return json(res, 401, { error: "Sign in on this device first.", signIn: true });
-        return signIn(res, 401);
-      }
-      markFromNetwork(req);
-      this.route(req, res, true);
-    });
+  private fromNetwork(req: IncomingMessage, res: ServerResponse, scheme: "http" | "https"): void {
+    const tailscale = this.tailscale?.current();
+    if (!networkHostAllowed(req.headers.host, hostname(), tailscale?.name)) return json(res, 403, { error: "Open the dashboard by this computer's address." });
+    // Funnel puts tailscale serve on the public internet: the dashboard stays on the tailnet
+    if (scheme === "https" && (req.headers["tailscale-funnel-request"] !== undefined || tailscale?.funnel))
+      return json(res, 403, { error: "The dashboard does not answer through Tailscale Funnel. Use tailscale serve without Funnel." });
+    const { enabled, key } = readSettings(this.settingsFile).network;
+    if (!enabled || !key) return json(res, 403, { error: "The dashboard is not on the network." });
+    markFromNetwork(req, scheme);
+    const url = new URL(`http://localhost${req.url ?? "/"}`);
+    if (url.pathname === "/pair")
+      return void this.pair(req, res, url, key).catch(() => (res.headersSent ? res.destroy() : json(res, 500, { error: "Something went wrong with that request." })));
+    if (!isPaired(req, key)) {
+      if (url.pathname.startsWith("/api/")) return json(res, 401, { error: "Sign in on this device first.", signIn: true });
+      return signIn(res, 401);
+    }
+    this.route(req, res, true);
+  }
 
   /** Signs a device in: from the QR code's link (GET /pair?key=) or with the typed code (POST /pair). */
   private async pair(req: IncomingMessage, res: ServerResponse, url: URL, key: string): Promise<void> {
     const signedIn = () => {
-      res.writeHead(303, { location: "/", "set-cookie": deviceCookieHeader(key), "cache-control": "no-store" });
+      res.writeHead(303, { location: "/", "set-cookie": deviceCookieHeader(key, networkOrigin(req)?.startsWith("https:")), "cache-control": "no-store" });
       res.end();
     };
     if (req.method === "GET" || req.method === "HEAD") {
@@ -1446,7 +1475,7 @@ class Hub {
     }
     if (req.method !== "POST") return json(res, 405, { error: "Sign in with the code." });
     const origin = req.headers.origin;
-    if (origin !== undefined && origin !== `http://${req.headers.host}`) return json(res, 403, { error: "Sign in from the dashboard's own page." });
+    if (origin !== undefined && origin !== networkOrigin(req)) return json(res, 403, { error: "Sign in from the dashboard's own page." });
     const address = req.socket.remoteAddress ?? "";
     const text = await readBody(req, 1024);
     if (text === undefined) return answerTooBig(req, res, "That is too long.");
@@ -1748,6 +1777,8 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
   // one more listener on each of this computer's network addresses, on the same port.
   const settingsFile = options.settingsFile ?? settingsFileFor(registryFile);
   const findAddresses = options.networkAddresses ?? (() => lanAddresses());
+  // read in the background now and then while the dashboard is on the network, never while a request waits
+  const tailscale = options.tailscale ?? new TailscaleWatch();
   const lan = new Map<string, Server>();
   let lanKey = "";
   let lanBusy: Promise<void> = Promise.resolve();
@@ -1762,6 +1793,7 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
           // a key that went missing is made again, so the setting never leaves devices unable to sign in
           if (network.enabled && !network.key) network = writeSettings(settingsFile, "network", {}).network;
           if (network.enabled) [want, key] = [findAddresses().filter((a) => a !== host), network.key];
+          if (network.enabled) void tailscale.refresh(port);
         } catch {
           want = [];
         }
@@ -1809,6 +1841,7 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
       void stopServing().then(() => options.onStepDown?.());
     }, reveal, settingsFile, options.ntfyFetch, options.ciDeps, options.pollMs);
     hub.claudeHome = options.claudeHome;
+    hub.tailscale = tailscale;
     hub.onSettings = () => void syncNetwork();
     hub.port = p;
     hub.background = !!options.background;

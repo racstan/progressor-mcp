@@ -1,9 +1,11 @@
 // The "Phone and network" page of Settings: the dashboard on this computer's network too, so a phone,
 // tablet or other computer on the same network can open it (src/dashboard/network.ts). Off until
-// turned on. On this computer it shows the addresses, a QR code that signs a device in, and the code
-// to type; on another device only the addresses.
+// turned on. On this computer it shows the addresses (home network or Tailscale), a QR code that signs
+// a device in, and the code to type; on another device only the addresses. With Tailscale on this
+// computer it also shows its .ts.net name and the HTTPS address of tailscale serve (tailscale.ts).
 import { useEffect, useState } from "react";
 import { type NetworkView, getJson, newNetworkCode } from "../data.js";
+import { Choice } from "../Menus.js";
 import type { SettingsContext, SettingsSection } from "./types.js";
 
 const OFF_NOTE = "Off. Only this computer can open the dashboard.";
@@ -13,6 +15,7 @@ const WARNING =
 function Network({ ctx }: { ctx: SettingsContext }) {
   const enabled = (ctx.computer?.settings as { network?: { enabled: boolean } } | undefined)?.network?.enabled;
   const [view, setView] = useState<NetworkView>();
+  const [qrFor, setQrFor] = useState<"home" | "tailscale">("home");
   useEffect(() => {
     let gone = false;
     // the listeners follow the setting a moment after it is saved, so ask again shortly after
@@ -27,6 +30,10 @@ function Network({ ctx }: { ctx: SettingsContext }) {
   if (ctx.computer === null || enabled === undefined)
     return <p className="muted">Opening the dashboard on other devices needs a newer dashboard. Restart Progressor to get it.</p>;
   const here = view?.here ?? true;
+  // the QR code for the home network or for Tailscale; a choice only when there are both
+  const both = !!view?.qr && !!view.tailscale?.qr;
+  const shown = both ? qrFor : view?.qr ? "home" : "tailscale";
+  const qr = shown === "tailscale" ? view?.tailscale?.qr : view?.qr;
   const save = (on: boolean) => ctx.save("network", { enabled: on }).catch((e: Error) => ctx.toast(e.message));
   const signOutAll = async () => {
     if (!confirm("Make a new code? Every phone, tablet and other computer is signed out and has to sign in again.")) return;
@@ -56,17 +63,33 @@ function Network({ ctx }: { ctx: SettingsContext }) {
           ) : (
             <div className="network-addresses">
               <p>Open {view.addresses.length > 1 ? "one of these addresses" : "this address"} on the other device:</p>
-              <ul>{view.addresses.map((a) => <li key={a}><code>{a}</code></li>)}</ul>
+              <ul>
+                {view.addresses.map((a) => (
+                  <li key={a.url}>
+                    <code>{a.url}</code>{" "}
+                    <span className="network-kind">{a.kind === "tailscale" ? "Tailscale: works away from home" : "Home network"}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
+          {view.tailscale && <TailscaleNames ts={view.tailscale} />}
           {here && view.code && (
             <div className="network-pair">
-              {view.qr && (
+              {qr && (
                 <figure className="network-qr">
+                  {both && (
+                    <Choice value={shown} onChange={setQrFor}
+                      options={[{ value: "home", label: "Home network" }, { value: "tailscale", label: "Tailscale" }]} />
+                  )}
                   {/* the picture is made by the dashboard's own server (network.ts qrSvg), never from what someone typed */}
-                  <div className="network-qr-image" aria-label="QR code that opens the dashboard and signs the device in" role="img"
-                    dangerouslySetInnerHTML={{ __html: view.qr }} />
-                  <figcaption>Scan it with the phone's or tablet's camera: it opens the dashboard and signs the device in.</figcaption>
+                  <div className="network-qr-image" aria-label={`QR code that opens the dashboard ${shown === "tailscale" ? "over Tailscale" : "on the home network"} and signs the device in`} role="img"
+                    dangerouslySetInnerHTML={{ __html: qr }} />
+                  <figcaption>
+                    {shown === "tailscale"
+                      ? "Scan it with a phone or tablet that has the Tailscale app on: it opens the dashboard anywhere and signs the device in."
+                      : "Scan it with the phone's or tablet's camera: it opens the dashboard and signs the device in."}
+                  </figcaption>
                 </figure>
               )}
               <div className="network-code">
@@ -83,6 +106,27 @@ function Network({ ctx }: { ctx: SettingsContext }) {
             </div>
           )}
         </>
+      )}
+    </div>
+  );
+}
+
+/** This computer's Tailscale name, and the HTTPS address when tailscale serve passes it on (or how to set that up). */
+function TailscaleNames({ ts }: { ts: NonNullable<NetworkView["tailscale"]> }) {
+  const port = new URL(ts.url).port || "80";
+  return (
+    <div className="network-addresses network-tailscale">
+      <p>On Tailscale, a device on your tailnet can also open it by this computer's name, at home or away:</p>
+      <ul>
+        <li><code>{ts.url}</code> <span className="network-kind">Tailscale name</span></li>
+        {ts.https && <li><code>{ts.https}</code> <span className="network-kind">Tailscale HTTPS (tailscale serve)</span></li>}
+      </ul>
+      {ts.funnel ? (
+        <p className="phone-warning" role="note">
+          <b>Funnel is on for this address,</b> which puts it on the public internet. The dashboard does not answer through Funnel; turn Funnel off to use the HTTPS address.
+        </p>
+      ) : (
+        !ts.https && <p className="muted">For an HTTPS address, run <code>tailscale serve --bg {port}</code> on this computer.</p>
       )}
     </div>
   );

@@ -1698,6 +1698,10 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 /* Settings > Phone and network: the dashboard on the network (settings/Network.tsx) */
 .network-addresses ul { list-style: none; margin: var(--s1) 0 var(--s2); padding: 0; display: grid; gap: var(--s1); }
 .network-addresses code { font-weight: 700; overflow-wrap: anywhere; padding: 4px var(--s2); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel2); }
+.network-kind { font-size: var(--t-s); color: var(--muted); margin-left: var(--s1); }
+.network-tailscale { margin-top: var(--s2); }
+.network-tailscale .muted code { font-weight: 600; }
+.network-qr .choice { margin-bottom: var(--s1); }
 .network-pair { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; margin: var(--s2) 0 var(--s3); }
 .network-qr { margin: 0; display: grid; gap: var(--s1); max-width: 220px; }
 .network-qr-image { width: 200px; height: 200px; background: #fff; border: var(--heavy); border-radius: var(--r-s); padding: 6px; box-sizing: border-box; }

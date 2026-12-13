@@ -309,11 +309,21 @@ You get a push when your AI asks a question, has something for you to try, finis
 
 In **Settings → Phone and network**, turn on **Open this dashboard on my phone, tablet or other computers** (it is off until you do). The dashboard then shows:
 
-- **The address** to open on the other device, such as `http://192.168.1.20:4747/`. Your phone or tablet must be on the same network (the same Wi-Fi) as this computer.
-- **A QR code.** Scan it with the phone's or tablet's camera: it opens the dashboard and signs the device in.
+- **The address** to open on the other device, such as `http://192.168.1.20:4747/`, marked **Home network**. Your phone or tablet must be on the same network (the same Wi-Fi) as this computer.
+- **A QR code.** Scan it with the phone's or tablet's camera: it opens the dashboard and signs the device in. With Tailscale on, a **Home network / Tailscale** switch above it picks which address the QR code opens.
 - **A code** such as `K7QM-2XRP`, for a device without a camera: open the address and type it.
 
 A device stays signed in for a year. Everything updates live on every device at once, and every page fits a phone's screen: the menu opens from ☰ at the top left. **Sign every device out (new code)** signs every phone, tablet and other computer out; they sign in again with the new QR code or code. Turn it on only on networks you trust, such as at home: anyone with the code can see and change your plans. How it is kept safe is in [SECURITY.md](../SECURITY.md#the-dashboard-on-your-network).
+
+### Away from home, with Tailscale
+
+[Tailscale](https://tailscale.com) is a free app that puts your devices on one private network (a *tailnet*), wherever they are. With Tailscale on this computer and on your phone, the dashboard works away from home too, with nothing else to set up:
+
+- **This computer's Tailscale address**, such as `http://100.101.102.103:4747/`, is in the list, marked **Tailscale: works away from home**.
+- **This computer's Tailscale name**, such as `http://my-pc.tail1234.ts.net:4747/`, works too. Only this computer's own name is accepted; any other `.ts.net` name is refused.
+- **HTTPS:** run `tailscale serve --bg 4747` on this computer once (use your port if it is not 4747). The page then shows `https://my-pc.tail1234.ts.net/`, and the Tailscale QR code opens that. Until then the page shows that command.
+
+Every device still signs in once, with the QR code or the code, on each address it uses. The dashboard never answers through Tailscale **Funnel**, which would put it on the public internet; if Funnel is on for that address, the page says so. Progressor looks Tailscale up in the background every few minutes while Phone and network is on, so a name or HTTPS address you just set up shows within about half a minute of opening this page.
 
 ## Search
 

@@ -122,7 +122,7 @@ export const SETTING_TEXT: Record<string, string> = {
   phone: "Get a message on your phone when your AI needs you or finishes something.",
   webhooks: "Web addresses that get a signed message when a goal finishes, a Task starts, a question or manual test waits, or CI checks fail, for Slack, n8n, Zapier or your own script. Nothing is sent until you add one.",
   updates: "Whether Progressor tells you when a newer version is out.",
-  network: "Open this dashboard on your phone, tablet or another computer on your network, with a pairing code.",
+  network: "Open this dashboard on your phone, tablet or another computer on your network or over Tailscale, with a pairing code.",
   estimates: "How your AI guesses how long tasks take and learns from how long they really took.",
   evidence: "Whether your AI attaches commits and test results to a task as proof it is done.",
   dependencies: "Goals that must wait until another goal is finished.",
