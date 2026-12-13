@@ -7,8 +7,8 @@
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="stylesheet" href="/styles.css">
 <script>
-  // Apply the saved theme before the first paint, so a light/dark choice never flashes.
-  try { const t = localStorage.getItem("progressor.theme"); document.documentElement.dataset.theme = t || "vibrant"; } catch {}
+  // Apply the saved theme before the first paint, so a light/dark choice never flashes (an old "vibrant" or "light" is the new Light).
+  try { const t = localStorage.getItem("progressor.theme"); document.documentElement.dataset.theme = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light"; } catch {}
 </script>
 </head>
 <body>

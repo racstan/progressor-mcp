@@ -52,6 +52,7 @@ import { StuckPage } from "./StuckPage.js";
 import { UsagePage } from "./UsagePage.js";
 import { canPopUp, editorName } from "./settings/Look.js";
 import type { SettingsContext, Theme } from "./settings/index.js";
+import { resolveTheme, savedTheme } from "./theme.js";
 import { StepKey } from "./StepKey.js";
 import { Tour, type TourEnd } from "./Tour.js";
 import { SAMPLE_GOALS, SAMPLE_ID, setSample, useSample } from "./sample.js";
@@ -101,10 +102,6 @@ function useToast() {
   return [show, node] as const;
 }
 
-/** Light unless the Developer picked dark, or picked "match system" and the operating system is dark. */
-const isDark = (theme: Theme | undefined) =>
-  theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-
 const projectFromUrl = () => new URLSearchParams(location.search).get("project") ?? undefined;
 const workspaceFromUrl = () => new URLSearchParams(location.search).get("workspace") ?? undefined;
 
@@ -141,7 +138,8 @@ export function App() {
   const { page, goal: picked } = route;
   // The top bar's Settings menu, listing the Settings pages.
   const [settingsMenu, setSettingsMenu] = useState(false);
-  const [theme, setTheme] = useStored<Theme>("progressor.theme", undefined);
+  const [storedTheme, setTheme] = useStored<Theme>("progressor.theme", undefined);
+  const theme = savedTheme(storedTheme);
   const [finished, setFinished] = useStored<Finished>("progressor.finished", undefined);
   const [showHidden, setShowHidden] = useStored<"1">("progressor.show-hidden", undefined);
   // How the Finished list is ordered and grouped (goalList.ts); a stored value that is not one of the choices counts as the default.
@@ -370,10 +368,8 @@ export function App() {
 
   useLayoutEffect(() => {
     const apply = () => {
-      // Vibrant is the default: no choice stored means Vibrant
-      if (theme === undefined || theme === "vibrant") document.documentElement.dataset.theme = "vibrant";
-      else if (isDark(theme)) document.documentElement.dataset.theme = "dark";
-      else delete document.documentElement.dataset.theme;
+      // Light is the default; an old saved "vibrant" or "light" is Light too (see theme.ts)
+      document.documentElement.dataset.theme = resolveTheme(theme, matchMedia("(prefers-color-scheme: dark)").matches);
     };
     apply();
     if (theme !== "system") return;

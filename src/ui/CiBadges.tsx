@@ -1,5 +1,5 @@
 // Pull request links and a CI checks badge (ci.ts), beside a goal's or a task's commits.
-// Light, Dark and System tell the states apart by border, weight and fill; only Vibrant adds colour.
+// Dark tells the states apart by border, weight and fill; Light adds colour.
 // A run still going gently pulses its dot.
 import type { CiPullRequest } from "./data.js";
 import { CHECKS_HINT, CHECKS_WORDS, type ChecksState, pullRequestHint, pullRequestLabel } from "./words.js";

@@ -5,7 +5,8 @@ import type { Finished } from "../goalList.js";
 import type { PutOff } from "../home.js";
 import type { SettingsGroupId } from "./groups.js";
 
-export type Theme = "light" | "dark" | "system" | "vibrant";
+export type { Theme } from "../theme.js";
+import type { Theme } from "../theme.js";
 
 export interface SettingsContext {
   // How the page looks, kept in this browser.

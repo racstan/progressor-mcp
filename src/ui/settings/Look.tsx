@@ -36,12 +36,11 @@ export const canPopUp = (): NotificationPermission | "unsupported" => ("Notifica
 
 function Theme({ ctx }: { ctx: SettingsContext }) {
   return (
-    <Choice value={ctx.theme ?? "vibrant"} onChange={(t) => ctx.setTheme(t === "vibrant" ? undefined : t)}
+    <Choice value={ctx.theme ?? "light"} onChange={(t) => ctx.setTheme(t === "light" ? undefined : t)}
       options={[
-        { value: "vibrant", label: "Vibrant", hint: "Colourful, with black text: an indigo accent, green for done and amber for what needs you. The usual choice" },
-        { value: "light", label: "Light", hint: "Black, white and greys only" },
-        { value: "dark", label: "Dark", hint: "Always dark" },
-        { value: "system", label: "System", hint: "Light or dark, following your computer's setting" },
+        { value: "light", label: "Light", hint: "Colourful, with black text: an indigo accent, green for done and amber for what needs you. The usual choice" },
+        { value: "dark", label: "Dark", hint: "Always dark: black, white and greys only" },
+        { value: "system", label: "System", hint: "Light or Dark, following your computer's setting" },
       ]} />
   );
 }
