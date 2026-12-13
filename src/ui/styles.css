@@ -130,6 +130,8 @@ code { font: .92em ui-monospace, "Cascadia Code", Consolas, monospace; backgroun
 /* sidebar */
 .side-link { display: flex; align-items: center; gap: var(--s2); width: 100%; text-align: left; border: none; background: none; padding: 6px var(--s2); border-radius: var(--r-s); color: var(--muted); }
 .side-link:hover { background: var(--hover); color: var(--ink); }
+/* the sidebar's gap separates sections; links that follow each other at the top (Home, Settings) sit as close as links inside a group */
+.sidebar > .side-link + .side-link { margin-top: calc(-1 * var(--s4)); }
 .side-link[aria-current="true"] { background: var(--hover); color: var(--ink); font-weight: 600; }
 /* Remove / Edit links that show when their row is pointed at or reached with the keyboard */
 .reveal-on-hover { opacity: 0; transition: opacity .15s var(--ease); }
