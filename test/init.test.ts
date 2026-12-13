@@ -172,8 +172,6 @@ describe("init", () => {
       hooks: {
         SessionStart: [{ hooks: [{ type: "command", command: "progressor-mcp hook session-start || exit 0" }] }],
         UserPromptSubmit: [{ hooks: [{ type: "command", command: "progressor-mcp hook prompt || exit 0" }] }],
-        Stop: [{ hooks: [{ type: "command", command: "progressor-mcp hook stop || exit 0" }] }],
-        SessionEnd: [{ hooks: [{ type: "command", command: "progressor-mcp hook session-end || exit 0" }] }],
       },
     });
     expect(read("CLAUDE.md")).toMatch(/^<!-- progressor:start -->\n## Progressor\n[\s\S]*get_status[\s\S]*<!-- progressor:end -->\n$/);
@@ -247,7 +245,7 @@ describe("init", () => {
 });
 
 describe("hooks for the shared process (memory rule s11)", () => {
-  it("replaces the prompt and stop commands of an older setup with http hooks, once", () => {
+  it("replaces the prompt command of an older setup with an http hook, once, and leaves an old Stop hook alone", () => {
     write(
       ".claude/settings.json",
       JSON.stringify({
@@ -265,7 +263,7 @@ describe("hooks for the shared process (memory rule s11)", () => {
       { hooks: [{ type: "command", command: "echo mine" }] },
       { hooks: [{ type: "http", url: "http://localhost:4747/hook/prompt", timeout: 10 }] },
     ]);
-    expect(hooks.Stop).toEqual([{ hooks: [{ type: "http", url: "http://localhost:4747/hook/stop", timeout: 10 }] }]);
+    expect(hooks.Stop).toEqual([{ hooks: [{ type: "command", command: "npx -y progressor-mcp hook stop" }] }]);
     expect(planInit(root, shared).map((c) => c.file)).not.toContain(".claude/settings.json");
   });
 
@@ -432,23 +430,14 @@ describe("the hooks check", () => {
     expect(hooksAdvice(root, home, global)).toMatch(/couldn't read .claude\/settings.json/);
   });
 
-  it("asks for the Stop and SessionEnd hooks an older setup lacks, and setup adds just those", () => {
+  it("does not ask for Stop or SessionEnd hooks: chats are counted from the logs", () => {
     const home = tempDir("progressor-home-");
     const old = JSON.parse(hooksJson);
     delete old.hooks.Stop;
     delete old.hooks.SessionEnd;
     write(".claude/settings.json", JSON.stringify(old));
-    expect(hooksAdvice(root, home, global)).toMatch(/Stop and SessionEnd hooks are missing[\s\S]*init --no-server/);
-    old.hooks.Stop = JSON.parse(hooksJson).hooks.Stop;
-    write(".claude/settings.json", JSON.stringify(old));
-    expect(hooksAdvice(root, home, global)).toMatch(/The SessionEnd hook is missing/);
-    // the setup of what is missing writes the new hooks and leaves the old ones as they were
-    const changes = planInit(root, global, { missing: { home, config: undefined } });
-    applyChanges(changes);
-    const hooks = json(".claude/settings.json").hooks;
-    expect(hooks.SessionEnd).toEqual([{ hooks: [{ type: "command", command: "progressor-mcp hook session-end || exit 0" }] }]);
-    expect(hooks.UserPromptSubmit).toEqual(old.hooks.UserPromptSubmit);
     expect(hooksAdvice(root, home, global)).toBeUndefined();
+    expect(planInit(root, global, { missing: { home, config: undefined } }).map((c) => c.file)).not.toContain(".claude/settings.json");
   });
 
   it("reads a settings file with comments and trailing commas, as Claude Code does", () => {

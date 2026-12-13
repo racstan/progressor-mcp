@@ -1,7 +1,6 @@
-// A safety net for the cost book: the hooks read a chat's replies at its next prompt (or its Stop and
-// SessionEnd), but a chat can end without one (a single prompt, a helper's brief, a killed session), and
-// then its tokens were never booked. When the dashboard shows a Goal's or the project's tokens it also
-// reads the project's chat logs that grew since the last count. Only sizes are looked at to find them.
+// How chats are counted: the shared process reads the project's chat logs that grew since the last count,
+// on its rescan timer and when a Goal or Statistics page opens. No hook or setup is needed. Only sizes are
+// looked at to find them.
 import { closeSync, openSync, readSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { chatHasNews } from "./cost.js";
@@ -67,3 +66,15 @@ export function catchUpCost(project: Project, logsRoot: string = claudeLogsRoot(
   }
 }
 
+/** Most new bytes read per timer tick: small, so the shared process stays light (memory rule s11); a big backlog is read tick by tick. */
+const TICK_BUDGET = 8 * 1024 * 1024;
+let cursor = 0;
+/**
+ * Called from the dashboard's rescan timer: catches up one project per call, in turn, so chats are
+ * counted from the logs alone, with no hook and no page open.
+ */
+export function catchUpNext(projects: readonly Project[], logsRoot: string = claudeLogsRoot(), opts: { force?: boolean } = {}): void {
+  if (projects.length === 0) return;
+  cursor = (cursor + 1) % projects.length;
+  catchUpCost(projects[cursor]!, logsRoot, { ...opts, budgetBytes: TICK_BUDGET });
+}

@@ -34,16 +34,14 @@ describe("only what is missing", () => {
     expect(files(root, { home: tempDir("h-"), config: { projects: { [root]: { mcpServers: { progressor: {} } } } } as any })).toEqual([]);
   });
 
-  it("counts hooks in the user's own settings, and adds only the missing events (Stop and SessionEnd)", () => {
+  it("counts hooks in the user's own settings, and adds no hooks when both are there", () => {
     const root = plan();
     applyChanges(planInit(root, launch, { server: false }));
     const home = tempDir("progressor-home-");
     mkdirSync(join(home, ".claude"));
     writeFileSync(join(home, ".claude", "settings.json"), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: "command", command: "progressor-mcp hook session-start" }] }], UserPromptSubmit: [{ hooks: [{ type: "command", command: "progressor-mcp hook prompt" }] }] } }));
     const bare = plan();
-    const change = missingChanges(bare, launch, { home, config: null }).find((c) => c.file === ".claude/settings.json")!;
-    expect(change.what).toMatch(/Stop hook.*SessionEnd hook/);
-    expect(change.what).not.toMatch(/SessionStart|UserPromptSubmit/);
+    expect(missingChanges(bare, launch, { home, config: null }).find((c) => c.file === ".claude/settings.json")).toBeUndefined();
   });
 
   it("rewrites nothing that works: with one hook missing the other keeps its text", () => {

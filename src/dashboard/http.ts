@@ -58,7 +58,7 @@ import { WorkspaceScans, allProjects } from "./workspace.js";
 import { calibration, combineStats, projectStats } from "../stats.js";
 import type { Prices } from "../cost.js";
 import { costPrices, costView } from "./routes/cost.js";
-import { catchUpCost } from "../costCatchUp.js";
+import { catchUpCost, catchUpNext } from "../costCatchUp.js";
 import { type StatsRange, insights as rangeInsights, parseRange } from "../statsInsights.js";
 import { type RevealRunner, insideProject, revealCommand, runReveal } from "./reveal.js";
 import { CLI_PATH, VERSION } from "../paths.js";
@@ -638,6 +638,7 @@ class Hub {
       this.followUse();
       this.runRoutines();
       this.sendInsights();
+      this.countChats();
       dropStaleAnswers(this.answers, Date.now());
     }, rescanMs);
     this.timer.unref();
@@ -700,6 +701,11 @@ class Hub {
     if (Date.now() - this.routinesAt < ROUTINES_EVERY_MS) return;
     this.routinesAt = Date.now();
     for (const e of this.entries) runRoutinesIn(e.root, this.settingsFile);
+  }
+
+  /** Counts chats from the AI app's logs, one project per tick (costCatchUp.ts): no hook is needed. */
+  private countChats(): void {
+    catchUpNext(this.entries.flatMap((e) => { const p = this.projects.get(e.id)?.project; return p ? [p] : []; }));
   }
 
   private insightsAt = 0;

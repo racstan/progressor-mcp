@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { catchUpCost, logFolderFor } from "../src/costCatchUp.js";
+import { catchUpCost, catchUpNext, logFolderFor } from "../src/costCatchUp.js";
 import { totalTokens } from "../src/cost.js";
 import { Project } from "../src/project.js";
 import { tempDir } from "./tmp.js";
@@ -86,5 +86,28 @@ describe("catching up on logs no hook read", () => {
     expect(total(p)).toBe(1);
     catchUpCost(p, logs, { force: true });
     expect(total(p)).toBe(2);
+  });
+});
+
+describe("counting on the dashboard's timer, one project per tick", () => {
+  it("books a different project each time, within a small byte budget, with no page open", () => {
+    const logs = tempDir("progressor-tick-logs-");
+    const make = () => {
+      const root = tempDir("progressor-tick-");
+      const p = new Project({ root, session: { id: "s", pid: process.pid } });
+      p.addGoal("Login", [{ title: "Route" }]);
+      mkdirSync(join(logs, logFolderFor(root)), { recursive: true });
+      writeFileSync(join(logs, logFolderFor(root), "chat.jsonl"), reply("m1", 7));
+      return p;
+    };
+    const a = make();
+    const b = make();
+    const tokens = (p: Project) => p.costBook().other.input;
+    catchUpNext([a, b], logs, { force: true });
+    expect([tokens(a), tokens(b)].filter((n) => n > 0)).toHaveLength(1);
+    catchUpNext([a, b], logs, { force: true });
+    expect([tokens(a), tokens(b)]).toEqual([7, 7]);
+    // nothing to count: no projects is fine
+    expect(() => catchUpNext([], logs)).not.toThrow();
   });
 });
