@@ -60,6 +60,12 @@ export const modelPrice = (model: string): ModelPrice | undefined => MODEL_PRICE
 
 /** What the tokens cost at a model's prices; the 1-hour part of the cache writes (cacheWrite1h) is charged at its own price. */
 export function priceUsage(u: Usage, p: ModelPrice): number {
+  const paid = u.paid;
+  if (paid) {
+    // what the app recorded is taken as it is; only the tokens it did not record are priced
+    const rest: Usage = { input: u.input - paid.input, output: u.output - paid.output, cacheWrite: u.cacheWrite - paid.cacheWrite, cacheRead: u.cacheRead - paid.cacheRead };
+    return paid.cost + priceUsage(rest, p);
+  }
   const write1h = Math.min(u.cacheWrite1h ?? 0, u.cacheWrite);
   return (u.input * p.input + u.output * p.output + u.cacheRead * p.cacheRead + (u.cacheWrite - write1h) * p.write5m + write1h * p.write1h) / 1_000_000;
 }

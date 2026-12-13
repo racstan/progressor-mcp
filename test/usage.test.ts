@@ -20,7 +20,7 @@ describe("reading AI logs", () => {
     writeFileSync(file, reply("m1", "2026-12-01T10:00:00Z", "claude-sonnet-4-5") + reply("m1", "2026-12-01T10:00:01Z", "claude-sonnet-4-5") + reply("m2", "2026-12-01T11:00:00Z", "claude-opus-4-5") + "not json\n" + JSON.stringify({ type: "user" }) + "\n");
     const book = emptyUsageBook();
     await scanUsage(book, root);
-    const day = Object.values(book.days)[0]!;
+    const day = Object.values(book.days)[0]!.claude!;
     const project = day["C--Code-App"]!;
     expect(project["claude-sonnet-4-5"]).toEqual({ input: 10, output: 20, cacheWrite: 5, cacheRead: 100 });
     expect(project["claude-opus-4-5"]!.output).toBe(20);
@@ -36,7 +36,7 @@ describe("reading AI logs", () => {
     appendFileSync(file, reply("m2", "2026-12-01T10:05:00Z", "claude-sonnet-4-5").slice(30));
     await scanUsage(book, root);
     await scanUsage(book, root);
-    const u = Object.values(Object.values(book.days)[0]!["C--Code-App"]!)[0]!;
+    const u = Object.values(Object.values(book.days)[0]!.claude!["C--Code-App"]!)[0]!;
     expect(u.output).toBe(40);
   });
 
@@ -46,7 +46,7 @@ describe("reading AI logs", () => {
     writeFileSync(join(root, "C--Code-App--claude-worktrees-x", "s1", "subagents", "agent-1.jsonl"), reply("m9", "2026-12-02T10:00:00Z", "claude-haiku-4-5"));
     const book = emptyUsageBook();
     await scanUsage(book, root);
-    expect(Object.keys(Object.values(book.days)[0]!)).toEqual(["C--Code-App"]);
+    expect(Object.keys(Object.values(book.days)[0]!.claude!)).toEqual(["C--Code-App"]);
   });
 
   it("skips synthetic replies and copes with a missing folder", async () => {
@@ -78,9 +78,9 @@ describe("the usage summary", () => {
   it("adds up today, this week and this month, by day, project and model, and warns near the limit", () => {
     const book = emptyUsageBook();
     const s = { input: 1_000_000, output: 0, cacheWrite: 0, cacheRead: 0 }; // $3 on Sonnet
-    book.days["2026-12-09"] = { "C--Code-App": { "claude-sonnet-4-5": s } };
-    book.days["2026-12-03"] = { "C--Code-Shop": { "claude-sonnet-4-5": s } };
-    book.days["2026-11-20"] = { "C--Code-App": { "claude-sonnet-4-5": s } };
+    book.days["2026-12-09"] = { claude: { "C--Code-App": { "claude-sonnet-4-5": s } } };
+    book.days["2026-12-03"] = { claude: { "C--Code-Shop": { "claude-sonnet-4-5": s } } };
+    book.days["2026-11-20"] = { claude: { "C--Code-App": { "claude-sonnet-4-5": s } } };
     const v = usageView(book, { now: new Date(2026, 11, 9, 12).getTime(), prices: { input: 0, output: 0 }, monthlyLimit: 7 });
     expect(v.today.cost).toBeCloseTo(3);
     expect(v.month.cost).toBeCloseTo(6);
@@ -95,9 +95,9 @@ describe("the usage summary", () => {
   it("totals folders and models for this month, the last 30 days and all time", () => {
     const book = emptyUsageBook();
     const s = { input: 1_000_000, output: 0, cacheWrite: 0, cacheRead: 0 };
-    book.days["2026-12-09"] = { "C--Code-App": { "claude-sonnet-4-5": s } };
-    book.days["2026-11-20"] = { "C--Code-App": { "claude-sonnet-4-5": s }, "C--Code-Shop": { "claude-opus-4-5": s } }; // 19 days back
-    book.days["2026-06-01"] = { "C--Code-Old": { "claude-sonnet-4-5": s } };
+    book.days["2026-12-09"] = { claude: { "C--Code-App": { "claude-sonnet-4-5": s } } };
+    book.days["2026-11-20"] = { claude: { "C--Code-App": { "claude-sonnet-4-5": s }, "C--Code-Shop": { "claude-opus-4-5": s } } }; // 19 days back
+    book.days["2026-06-01"] = { claude: { "C--Code-Old": { "claude-sonnet-4-5": s } } };
     book.paths = { "C--Code-App": String.raw`C:\Code\App` };
     const v = usageView(book, { now: new Date(2026, 11, 9, 12).getTime(), prices: { input: 0, output: 0 }, monthlyLimit: 0 });
     expect(v.byFolder.month.map((p) => p.name)).toEqual(["App"]);
@@ -112,7 +112,7 @@ describe("the usage summary", () => {
 
   it("says over when the limit is passed and has no limit warning when none is set", () => {
     const book = emptyUsageBook();
-    book.days["2026-12-09"] = { x: { "claude-sonnet-4-5": { input: 1_000_000, output: 0, cacheWrite: 0, cacheRead: 0 } } };
+    book.days["2026-12-09"] = { claude: { x: { "claude-sonnet-4-5": { input: 1_000_000, output: 0, cacheWrite: 0, cacheRead: 0 } } } };
     const now = new Date(2026, 11, 9, 12).getTime();
     expect(usageView(book, { now, prices: { input: 0, output: 0 }, monthlyLimit: 2 }).limit?.state).toBe("over");
     expect(usageView(book, { now, prices: { input: 0, output: 0 }, monthlyLimit: 0 }).limit).toBeUndefined();
@@ -148,7 +148,7 @@ describe("long log lines", () => {
       writeFileSync(file, reply("m0", "2026-12-01T09:00:00Z", "claude-sonnet-4-5") + longReply("m1", size) + reply("m2", "2026-12-01T11:00:00Z", "claude-sonnet-4-5"));
       const book = emptyUsageBook();
       await scanUsage(book, root);
-      const u = Object.values(Object.values(book.days)[0]!["C--Code-App"]!)[0]!;
+      const u = Object.values(Object.values(book.days)[0]!.claude!["C--Code-App"]!)[0]!;
       expect(u.output, `size ${size}`).toBe(20 + 9 + 20);
       expect(u.input, `size ${size}`).toBe(10 + 7 + 10);
     }
@@ -159,7 +159,7 @@ describe("long log lines", () => {
     writeFileSync(file, `{"type":"user","message":{"content":"${"y".repeat(4_000_000)}"}}\n` + reply("m1", "2026-12-01T10:00:00Z", "claude-sonnet-4-5"));
     const book = emptyUsageBook();
     await scanUsage(book, root);
-    expect(Object.values(Object.values(book.days)[0]!["C--Code-App"]!)[0]!.output).toBe(20);
+    expect(Object.values(Object.values(book.days)[0]!.claude!["C--Code-App"]!)[0]!.output).toBe(20);
   });
 
   it("reads a long reply still being written from its start next time", async () => {
@@ -171,7 +171,7 @@ describe("long log lines", () => {
     expect(book.days).toEqual({});
     appendFileSync(file, line.slice(2_500_000));
     await scanUsage(book, root);
-    expect(Object.values(Object.values(book.days)[0]!["C--Code-App"]!)[0]!.output).toBe(9);
+    expect(Object.values(Object.values(book.days)[0]!.claude!["C--Code-App"]!)[0]!.output).toBe(9);
   });
 });
 
@@ -181,7 +181,7 @@ describe("each reply counts once, like ccusage", () => {
   const total = (book: ReturnType<typeof emptyUsageBook>) => {
     let output = 0;
     let input = 0;
-    for (const d of Object.values(book.days)) for (const p of Object.values(d)) for (const u of Object.values(p)) (output += u.output), (input += u.input);
+    for (const d of Object.values(book.days)) for (const a of Object.values(d)) for (const p of Object.values(a)) for (const u of Object.values(p)) (output += u.output), (input += u.input);
     return { input, output };
   };
 
@@ -243,7 +243,7 @@ describe("each reply counts once, like ccusage", () => {
     );
     const book = emptyUsageBook();
     await scanUsage(book, root);
-    const u = Object.values(Object.values(book.days)[0]!["C--Code-App"]!)[0]!;
+    const u = Object.values(Object.values(book.days)[0]!.claude!["C--Code-App"]!)[0]!;
     expect(u).toEqual({ input: 1, output: 7, cacheWrite: 30, cacheRead: 5, cacheWrite1h: 20 });
   });
 });

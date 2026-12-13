@@ -1,26 +1,26 @@
-// The usage tracker: how much AI you use, by day, project and model, across every project on this
-// computer. It reads the AI app's own logs (Claude Code keeps one JSONL transcript per chat under
-// ~/.claude/projects/<folder>/, and sub-agents under <chat>/subagents/) the way ccusage does, but with
-// no outside code and nothing leaving this computer. Logs can be gigabytes, so they are read as a
+// The usage tracker: how much AI you use, by day, app, project and model, across every project on this
+// computer. It reads the AI apps' own logs (Claude Code keeps one JSONL transcript per chat under
+// ~/.claude/projects/<folder>/, and sub-agents under <chat>/subagents/; the other apps are in src/usageApps/) the way
+// ccusage does (https://github.com/ryoppippi/ccusage, MIT), but with no outside code and nothing leaving this computer. Logs can be gigabytes, so they are read as a
 // stream in 1 MB pieces, only what is new since the last time (a place per file), and only the totals
 // are kept (usage.json beside the project list). Money is an estimate: ccusage's per-model prices (costWords.ts).
 import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { USAGE_APPS } from "./usageApps/index.js";
+import { breathe, readJsonFile, readLinesFrom } from "./usageApps/files.js";
+import { APP_IDS, appName } from "./usageApps/names.js";
+import type { AppContext, AppReply, FilePlace } from "./usageApps/types.js";
 import { collectGarbage } from "./gcTrim.js";
 import { IdSet } from "./idSet.js";
 import { type Prices, type Usage, localDay, noUsage, totalTokens } from "./cost.js";
 import { modelPrice, priceUsage, settingsPrice } from "./costWords.js";
 
-/** Tokens per day -> project folder -> model. */
-export type UsageDays = Record<string, Record<string, Record<string, Usage>>>;
-
-interface FilePlace {
-  offset: number;
-}
+/** Tokens per day -> AI app -> project folder -> model. */
+export type UsageDays = Record<string, Record<string, Record<string, Record<string, Usage>>>>;
 
 export interface UsageBook {
-  version: 2;
+  version: 3;
   files: Record<string, FilePlace>;
   days: UsageDays;
   /** A project folder's real name, from the folder the chat ran in. */
@@ -31,7 +31,7 @@ export interface UsageBook {
   ids: IdSet;
 }
 
-export const emptyUsageBook = (): UsageBook => ({ version: 2, files: {}, days: {}, names: {}, paths: {}, ids: new IdSet() });
+export const emptyUsageBook = (): UsageBook => ({ version: 3, files: {}, days: {}, names: {}, paths: {}, ids: new IdSet() });
 
 /** Where Claude Code keeps its chats. */
 export const claudeLogsRoot = (): string => process.env.PROGRESSOR_USAGE_LOGS || join(homedir(), ".claude", "projects");
@@ -53,6 +53,50 @@ const projectKey = (folder: string): string => folder.replace(/--claude-worktree
 
 /** A project's name from its log folder ("C--Code-App" -> "App"), when the logs said no better. */
 export const projectName = (folder: string): string => projectKey(folder).split("-").filter(Boolean).at(-1) ?? folder;
+
+/** The folder key other apps' replies are filed under: the name Claude Code gives the log folder of the same project (every letter or digit kept, the rest a dash). */
+export const folderKey = (cwd: string): string => projectKey(cwd.replace(/[^a-zA-Z0-9]/g, "-"));
+
+/** Where a reply's tokens go: the day, the app, the folder and the model's total. */
+function bucket(book: UsageBook, ms: number, app: string, key: string, model: string): Usage {
+  return ((((book.days[localDay(ms)] ??= {})[app] ??= {})[key] ??= {})[model] ??= noUsage());
+}
+
+/** Names a folder from the folder a reply ran in (a worktree inside the project still names the project itself). */
+function nameFolder(book: UsageBook, key: string, cwd: string): void {
+  const own = cwd.replace(/[\\/]+$/, "").replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/, "");
+  if (!own) return;
+  book.names[key] ??= basename(own);
+  book.paths[key] = own;
+}
+
+/** What an app is filed under when its replies do not say which folder they ran in. */
+const noFolder = (app: string): string => `app:${app}`;
+
+/** Adds one reply from an app other than Claude Code: a reply seen twice counts once. */
+function addAppReply(book: UsageBook, app: string, r: AppReply): void {
+  if (r.id && !book.ids.add(`${app}:${r.id}`)) return;
+  if (!r.model || totalTokens(r.usage) === 0 || !(r.time > 0)) return;
+  const dir = r.cwd?.trim();
+  const key = dir ? folderKey(dir) : noFolder(app);
+  if (dir) nameFolder(book, key, dir);
+  else book.names[key] ??= `${appName(app)} (no folder)`;
+  const into = bucket(book, r.time, app, key, r.model);
+  const u = r.usage;
+  into.input += u.input;
+  into.output += u.output;
+  into.cacheWrite += u.cacheWrite;
+  into.cacheRead += u.cacheRead;
+  if (u.extra) into.extra = (into.extra ?? 0) + u.extra;
+  if (u.paid) {
+    const p = (into.paid ??= { cost: 0, input: 0, output: 0, cacheWrite: 0, cacheRead: 0 });
+    p.cost += u.paid.cost;
+    p.input += u.paid.input;
+    p.output += u.paid.output;
+    p.cacheWrite += u.paid.cacheWrite;
+    p.cacheRead += u.paid.cacheRead;
+  }
+}
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
 
@@ -162,13 +206,8 @@ function addReply(book: UsageBook, place: FilePlace, key: string, isWorktree: bo
   const cwd = RE.cwd.exec(text)?.[1];
   if (!isWorktree && (!book.names[key] || !book.paths[key]) && cwd) {
     try {
-      const dir = JSON.parse(cwd) as string;
       // a subagent working in a worktree inside the project (.claude/worktrees/<name>) still names the project itself
-      const own = dir.replace(/[\\/]+$/, "").replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/, "");
-      if (own) {
-        book.names[key] ??= basename(own);
-        book.paths[key] = own;
-      }
+      nameFolder(book, key, JSON.parse(cwd) as string);
     } catch {
       // a folder name that cannot be read
     }
@@ -194,7 +233,7 @@ function addReply(book: UsageBook, place: FilePlace, key: string, isWorktree: bo
   if (id && request && !book.ids.add(`${id}:${request}`)) return;
   if (model === SYNTHETIC) return;
   if (totalTokens(add) === 0) return;
-  const into = ((book.days[localDay(ms)] ??= {})[key] ??= {})[model] ??= noUsage();
+  const into = bucket(book, ms, "claude", key, model);
   into.input += add.input;
   into.output += add.output;
   into.cacheWrite += add.cacheWrite;
@@ -288,8 +327,8 @@ const safeDir = async (dir: string): Promise<string[]> => {
   }
 };
 
-/** Reads every chat log under `root` that has grown since the last scan into the book. */
-export async function scanUsage(book: UsageBook, root: string = claudeLogsRoot()): Promise<void> {
+/** Reads every chat log under `root` that has grown since the last scan into the book, and, with a `home`, the other AI apps' logs under it. */
+export async function scanUsage(book: UsageBook, root: string = claudeLogsRoot(), home: string | null = null): Promise<void> {
   const seen = new Set<string>();
   for (const folder of await safeDir(root)) {
     const dir = join(root, folder);
@@ -307,10 +346,46 @@ export async function scanUsage(book: UsageBook, root: string = claudeLogsRoot()
       }
     }
   }
+  const claudeSeen = seen.size > 0;
+  if (home !== null) await scanApps(book, home, seen);
   // Only totals are kept; a log that is gone (old chats are deleted) keeps its totals but not its place.
-  if (seen.size > 0) for (const rel of Object.keys(book.files)) if (!seen.has(rel)) delete book.files[rel];
+  for (const rel of Object.keys(book.files)) {
+    const other = rel.includes(":");
+    if (!seen.has(rel) && (other ? home !== null : claudeSeen)) delete book.files[rel];
+  }
   const first = localDay(Date.now() - KEEP_DAYS * 86_400_000);
   for (const day of Object.keys(book.days)) if (day < first) delete book.days[day];
+}
+
+/** Reads the other AI apps' logs, each app on its own: one that is not installed finds nothing, and one that fails adds nothing. */
+async function scanApps(book: UsageBook, home: string, seen: Set<string>): Promise<void> {
+  for (const app of USAGE_APPS) {
+    const ctx: AppContext = {
+      home,
+      env: process.env,
+      place: (rel) => {
+        const key = `${app.id}:${rel}`;
+        seen.add(key);
+        return (book.files[key] ??= { offset: 0 });
+      },
+      add: (reply) => addAppReply(book, app.id, reply),
+      readLines: async (path, rel, onLine, has) => {
+        const place = ctx.place(rel);
+        await readLinesFrom(path, place, (line) => onLine(line, place), has);
+      },
+      readJson: (path, rel) => {
+        const place = ctx.place(rel);
+        const value = readJsonFile(path, place);
+        return value === undefined ? undefined : { value, place };
+      },
+      breathe,
+    };
+    try {
+      await app.scan(ctx);
+    } catch {
+      // an app whose logs cannot be read adds nothing
+    }
+  }
 }
 
 // --- Prices -------------------------------------------------------------------------------------
@@ -318,10 +393,23 @@ export async function scanUsage(book: UsageBook, root: string = claudeLogsRoot()
 /** The price of a model, or undefined when it is not one Progressor knows (the table is in costWords.ts, shared with the cost view). */
 export const priceOf = modelPrice;
 
-/** What the tokens cost on a model; the Settings prices stand in for an unknown model, none set means undefined. */
-export function usageCost(u: Usage, model: string, fallback: Prices): number | undefined {
+/**
+ * What the tokens cost on a model: the cost an app recorded itself, plus the rest priced (the Settings prices stand in for an
+ * unknown model); `unpriced` when some tokens had no price, so the money is short.
+ */
+export function usageCostOf(u: Usage, model: string, fallback: Prices): { cost: number; unpriced: boolean } {
   const p = modelPrice(model) ?? (fallback.input > 0 || fallback.output > 0 ? settingsPrice(fallback) : undefined);
-  return p ? priceUsage(u, p) : undefined;
+  if (p) return { cost: priceUsage(u, p), unpriced: false };
+  const paid = u.paid;
+  if (!paid) return { cost: 0, unpriced: true };
+  const rest = u.input - paid.input + (u.output - paid.output) + (u.cacheWrite - paid.cacheWrite) + (u.cacheRead - paid.cacheRead);
+  return { cost: paid.cost, unpriced: rest > 0 };
+}
+
+/** What the tokens cost on a model; undefined when the model has no price (and none is set in Settings). */
+export function usageCost(u: Usage, model: string, fallback: Prices): number | undefined {
+  const c = usageCostOf(u, model, fallback);
+  return c.unpriced ? undefined : c.cost;
 }
 
 // --- The summary --------------------------------------------------------------------------------
@@ -346,6 +434,8 @@ export interface UsageView {
   /** The last 30 days, oldest first, every day present. */
   byDay: ({ day: string } & UsageTotal)[];
   /** Every folder that used AI (Progressor projects or not), most first, for each period; `path` is the folder's full path. */
+  /** Every AI app that was used, most first, for each period. */
+  byApp: ByPeriod<{ app: string; name: string } & UsageTotal>;
   byFolder: ByPeriod<{ key: string; name: string; path: string } & UsageTotal>;
   byModel: ByPeriod<{ model: string } & UsageTotal>;
   limit?: { amount: number; spent: number; percent: number; state: "ok" | "near" | "over" };
@@ -356,9 +446,9 @@ export interface UsageView {
 const none = (): UsageTotal => ({ tokens: 0, cost: 0, unpriced: false });
 function addTo(t: UsageTotal, u: Usage, model: string, prices: Prices): void {
   t.tokens += totalTokens(u);
-  const c = usageCost(u, model, prices);
-  if (c === undefined) t.unpriced = true;
-  else t.cost += c;
+  const c = usageCostOf(u, model, prices);
+  if (c.unpriced) t.unpriced = true;
+  t.cost += c.cost;
 }
 
 const slot = (m: Map<string, UsageTotal>, k: string): UsageTotal => m.get(k) ?? m.set(k, none()).get(k)!;
@@ -378,31 +468,36 @@ export function usageView(book: Pick<UsageBook, "days"> & Partial<Pick<UsageBook
     week: none(),
     month: none(),
     byDay: Array.from({ length: 30 }, (_, i) => ({ day: dayOf(29 - i), ...none() })),
+    byApp: { month: [], days30: [], all: [] },
     byFolder: { month: [], days30: [], all: [] },
     byModel: { month: [], days30: [], all: [] },
   };
   const days = new Map(v.byDay.map((d) => [d.day, d]));
   const folders = { month: new Map<string, UsageTotal>(), days30: new Map<string, UsageTotal>(), all: new Map<string, UsageTotal>() };
+  const apps = { month: new Map<string, UsageTotal>(), days30: new Map<string, UsageTotal>(), all: new Map<string, UsageTotal>() };
   const models = { month: new Map<string, UsageTotal>(), days30: new Map<string, UsageTotal>(), all: new Map<string, UsageTotal>() };
-  for (const [day, byFolder] of Object.entries(book.days)) {
+  for (const [day, byAppDay] of Object.entries(book.days)) {
     if (!v.since || day < v.since) v.since = day;
     if (day > today) continue;
     const inPeriod: Period[] = ["all", ...(day >= days.keys().next().value! ? (["days30"] as const) : []), ...(day.startsWith(monthPrefix) ? (["month"] as const) : [])];
-    for (const [key, byModel] of Object.entries(byFolder))
-      for (const [model, u] of Object.entries(byModel)) {
+    for (const [app, byFolder] of Object.entries(byAppDay))
+      for (const [key, byModel] of Object.entries(byFolder))
+        for (const [model, u] of Object.entries(byModel)) {
         if (day === today) addTo(v.today, u, model, prices);
         if (day >= weekFrom) addTo(v.week, u, model, prices);
         const inDays = days.get(day);
         if (inDays) addTo(inDays, u, model, prices);
         if (day.startsWith(monthPrefix)) addTo(v.month, u, model, prices);
-        for (const p of inPeriod) {
-          addTo(slot(folders[p], key), u, model, prices);
-          addTo(slot(models[p], model), u, model, prices);
+          for (const p of inPeriod) {
+            addTo(slot(apps[p], app), u, model, prices);
+            addTo(slot(folders[p], key), u, model, prices);
+            addTo(slot(models[p], model), u, model, prices);
+          }
         }
-      }
   }
   const most = (a: UsageTotal, b: UsageTotal) => b.cost - a.cost || b.tokens - a.tokens;
   for (const p of PERIODS) {
+    v.byApp[p] = [...apps[p]].map(([app, t]) => ({ app, name: appName(app), ...t })).sort(most);
     v.byFolder[p] = [...folders[p]].map(([key, t]) => ({ key, name: book.names?.[key] ?? projectName(key), path: book.paths?.[key] ?? key, ...t })).sort(most);
     v.byModel[p] = [...models[p]].map(([model, t]) => ({ model, ...t })).sort(most);
   }
@@ -423,8 +518,14 @@ const idsFileFor = (file: string): string => file.replace(/\.json$/, "") + ".ids
 
 export function readUsageBook(file: string): UsageBook {
   try {
-    const data = JSON.parse(readFileSync(file, "utf8")) as Partial<UsageBook>;
-    if (data && data.version === 2 && data.files && data.days) return { version: 2, files: data.files, days: data.days, names: data.names ?? {}, paths: data.paths ?? {}, ids: new IdSet(idsFileFor(file)) };
+    const data = JSON.parse(readFileSync(file, "utf8")) as Partial<Omit<UsageBook, "version">> & { version?: number };
+    if (data && data.version === 3 && data.files && data.days) return { version: 3, files: data.files, days: data.days, names: data.names ?? {}, paths: data.paths ?? {}, ids: new IdSet(idsFileFor(file)) };
+    if (data && data.version === 2 && data.files && data.days) {
+      // an older book held Claude Code only, with no app level: its days move under "claude", and the other apps are read from their logs
+      const days: UsageDays = {};
+      for (const [day, byFolder] of Object.entries(data.days)) days[day] = { claude: byFolder as unknown as UsageDays[string][string] };
+      return { version: 3, files: data.files, days, names: data.names ?? {}, paths: data.paths ?? {}, ids: new IdSet(idsFileFor(file)) };
+    }
   } catch {
     // none, or unreadable: start again from the logs
   }
@@ -448,13 +549,15 @@ let lastFile = "";
 const FRESH_MS = 15_000;
 
 /** The book, brought up to date from the logs. One scan at a time; a fresh one is reused. `root` and `force` are for tests. */
-export async function refreshUsage(file: string, root: string = claudeLogsRoot(), force = false): Promise<UsageBook> {
+export async function refreshUsage(file: string, root?: string, force = false, home?: string | null): Promise<UsageBook> {
   if (running) return running;
   if (!force && lastFile === file && Date.now() - lastRun < FRESH_MS) return readUsageBook(file);
   running = (async () => {
     try {
       const book = readUsageBook(file);
-      await scanUsage(book, root);
+      // the other apps are read when the real logs are (or a home is given); a test that gives its own Claude Code logs reads those alone
+      const apps = home !== undefined ? home : root === undefined && !process.env.PROGRESSOR_USAGE_LOGS ? (process.env.PROGRESSOR_USAGE_HOME ?? homedir()) : (process.env.PROGRESSOR_USAGE_HOME ?? null);
+      await scanUsage(book, root ?? claudeLogsRoot(), apps);
       writeUsageBook(file, book);
       return book;
     } finally {

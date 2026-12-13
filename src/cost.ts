@@ -20,6 +20,10 @@ export interface Usage {
   cacheRead: number;
   /** Of cacheWrite, the ones written for an hour (priced higher than the 5-minute ones); the usage page keeps it, the cost book does not. */
   cacheWrite1h?: number;
+  /** Tokens an app counted in its total that are none of the four kinds above (not priced); the usage page keeps it. */
+  extra?: number;
+  /** Replies whose cost the app recorded itself (dollars) and the tokens those replies used, which are not priced again; the usage page keeps it. */
+  paid?: { cost: number; input: number; output: number; cacheWrite: number; cacheRead: number };
 }
 
 /** Where one chat's transcript was read up to, and the goal and task it was on there. */
@@ -203,7 +207,7 @@ export const sumUsage = (list: Usage[]): Usage => {
   for (const u of list) add(total, u);
   return total;
 };
-export const totalTokens = (u: Usage): number => u.input + u.output + u.cacheWrite + u.cacheRead;
+export const totalTokens = (u: Usage): number => u.input + u.output + u.cacheWrite + u.cacheRead + (u.extra ?? 0);
 
 /** A goal's whole use: its own and its tasks'. */
 export function goalCost(book: CostBook, goalId: string): Usage {
