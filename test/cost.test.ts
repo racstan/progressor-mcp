@@ -131,6 +131,76 @@ describe("the hooks count it", () => {
   });
 });
 
+describe("following the goal from the tool's reply", () => {
+  const call = (id: string, name: string, input: Record<string, unknown>) => ({ id, name: `mcp__progressor__${name}`, input });
+  const result = (id: string, text: string, asBlocks = false) =>
+    JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: asBlocks ? [{ type: "text", text }] : text }] } });
+  const taskJson = (goal: string, task: string, status: string) => JSON.stringify({ tasks: [{ ref: `progressor://${goal}/${task}`, id: task, title: "x", status }] });
+  const tokens = (u: { input: number }) => u.input;
+
+  it("books to a Goal added with claim: true, whose input names only a title", () => {
+    const file = transcript([
+      reply("m1", usage(1, 0), [call("c1", "add_goal", { title: "Fix things", claim: true })]),
+      result("c1", "Goal: Fix things (progressor://fix-things), claimed by this Session\nDone when: ..."),
+      reply("m2", usage(10, 0)),
+    ]);
+    const book = emptyBook();
+    collectTranscript(book, file);
+    expect(tokens(book.goals["fix-things"]!.usage)).toBe(10);
+    expect(tokens(book.other)).toBe(1);
+  });
+
+  it("does not claim a Goal that add_goal only added", () => {
+    const file = transcript([reply("m1", usage(1, 0), [call("c1", "add_goal", { title: "Later" })]), result("c1", "Added Goal later (progressor://later)."), reply("m2", usage(10, 0))]);
+    const book = emptyBook();
+    collectTranscript(book, file);
+    expect(book.goals.later).toBeUndefined();
+    expect(tokens(book.other)).toBe(11);
+  });
+
+  it("takes the Goal and Task of update_tasks start from its reply, though the call names no goal", () => {
+    const file = transcript([
+      reply("m1", usage(1, 0), [call("c1", "update_tasks", { operations: [{ action: "start", task: "t2" }] })]),
+      result("c1", taskJson("fix-stats", "t2", "in progress"), true),
+      reply("m2", usage(10, 0)),
+      reply("m3", usage(100, 0), [call("c2", "update_tasks", { operations: [{ action: "complete", task: "t2" }, { action: "start", task: "t3" }] })]),
+      result("c2", JSON.stringify({ tasks: [{ ref: "progressor://fix-stats/t2", id: "t2", status: "done" }, { ref: "progressor://fix-stats/t3", id: "t3", status: "in progress" }] })),
+      reply("m4", usage(1000, 0)),
+    ]);
+    const book = emptyBook();
+    collectTranscript(book, file);
+    expect(tokens(book.goals["fix-stats"]!.steps.t2!)).toBe(10 + 100);
+    expect(tokens(book.goals["fix-stats"]!.steps.t3!)).toBe(1000);
+    expect(tokens(book.other)).toBe(1);
+  });
+
+  it("follows set_task_state, and ignores calls that name another project", () => {
+    const file = transcript([
+      reply("m1", usage(1, 0), [call("c1", "claim_goal", { goal: "mine" })]),
+      reply("m2", usage(2, 0), [call("c2", "claim_goal", { goal: "theirs", project: "Other" }), call("c3", "update_tasks", { project: "Other", operations: [{ action: "start", task: "t9" }] })]),
+      result("c2", "Goal: Theirs (progressor://theirs), claimed by this Session"),
+      result("c3", taskJson("theirs", "t9", "in progress")),
+      reply("m3", usage(4, 0), [call("c4", "set_task_state", { task: "t1", state: "with a helper" })]),
+      result("c4", taskJson("mine", "t1", "with a helper")),
+      reply("m4", usage(8, 0)),
+    ]);
+    const book = emptyBook();
+    collectTranscript(book, file);
+    expect(book.goals.theirs).toBeUndefined();
+    expect(tokens(book.goals.mine!.usage)).toBe(2 + 4);
+    expect(tokens(book.goals.mine!.steps.t1!)).toBe(8);
+  });
+
+  it("keeps a call waiting for its reply between two reads of the transcript", () => {
+    const file = transcript([reply("m1", usage(1, 0), [call("c1", "add_goal", { title: "G", claim: true })])]);
+    const book = emptyBook();
+    collectTranscript(book, file);
+    appendFileSync(file, result("c1", "Goal: G (progressor://g), claimed by this Session") + "\n" + reply("m2", usage(5, 0)) + "\n");
+    collectTranscript(book, file);
+    expect(tokens(book.goals.g!.usage)).toBe(5);
+  });
+});
+
 describe("on the dashboard", () => {
   it("gives each goal's and step's tokens, and money once a price is set in Settings", async () => {
     const { Project } = await import("../src/project.js");

@@ -29,6 +29,8 @@ interface ChatPlace {
   task?: string;
   /** The last reply counted: a reply can be split over several lines. */
   lastId?: string;
+  /** Progressor calls whose reply has not been read yet, by the call's id: the reply names the Goal (see followResult). */
+  pending?: Record<string, { tool: string; claim?: boolean }>;
 }
 
 /** The cost file's format. Raise it with a new task in COST_UPGRADES, never by starting the book again. */
@@ -275,11 +277,73 @@ export interface CostFallback {
   task?: string | undefined;
 }
 
+/** The Progressor calls whose reply says where the chat is now (the call's own input may not name the Goal). */
+const FOLLOWED_BY_REPLY = new Set(["add_goal", "claim_goal", "update_tasks", "set_task_state"]);
+const MAX_PENDING = 20;
+const GOAL_REF = /progressor:\/\/([A-Za-z0-9._-]+)/;
+const TASK_REF = /^progressor:\/\/([^/]+)\/(.+)$/;
+const LEFT_OPEN = new Set(["done", "released", "dropped", "checked"]);
+
+const textOf = (content: unknown): string =>
+  typeof content === "string" ? content : Array.isArray(content) ? content.map((c) => (typeof (c as { text?: unknown })?.text === "string" ? (c as { text: string }).text : "")).join("\n") : "";
+
+/**
+ * Moves the chat's place on by a Progressor call's reply: a Goal claimed (claim_goal, or add_goal with
+ * claim) is the one named in the reply, and a Task started or finished (update_tasks, set_task_state)
+ * comes with its Goal in the reply's refs, so no guess is made from the call's input.
+ */
+function followResult(place: ChatPlace, call: { tool: string; claim?: boolean }, text: string): void {
+  switch (call.tool) {
+    case "add_goal":
+    case "claim_goal": {
+      if (call.tool === "add_goal" && !call.claim) return;
+      const goal = GOAL_REF.exec(text)?.[1];
+      if (goal && goal !== place.goal) {
+        place.goal = goal;
+        delete place.task;
+      } else if (goal) delete place.task;
+      return;
+    }
+    case "update_tasks":
+    case "set_task_state": {
+      let tasks: unknown;
+      try {
+        tasks = (JSON.parse(text) as { tasks?: unknown }).tasks;
+      } catch {
+        return; // an error or older wording: what the call's input said stays
+      }
+      for (const t of Array.isArray(tasks) ? (tasks as Record<string, unknown>[]) : []) {
+        const ref = typeof t.ref === "string" ? TASK_REF.exec(t.ref) : null;
+        const status = str(t.status);
+        if (!ref || !status) continue;
+        const [, goal, task] = ref;
+        if (status === "in progress" || status === "with a helper") {
+          place.goal = goal!;
+          place.task = task!;
+        } else if (LEFT_OPEN.has(status) && place.goal === goal && place.task === task) delete place.task;
+      }
+      return;
+    }
+  }
+}
+
 function addLine(book: CostBook, place: ChatPlace, line: string, fallback?: CostFallback): void {
   let entry: { type?: unknown; timestamp?: unknown; message?: { id?: unknown; usage?: Record<string, unknown>; content?: unknown } };
   try {
     entry = JSON.parse(line);
   } catch {
+    return;
+  }
+  if (entry?.type === "user" && place.pending && Array.isArray(entry.message?.content)) {
+    // the replies to Progressor calls
+    for (const block of entry.message.content as { type?: unknown; tool_use_id?: unknown; content?: unknown; is_error?: unknown }[]) {
+      const id = block?.type === "tool_result" && typeof block.tool_use_id === "string" ? block.tool_use_id : undefined;
+      const call = id ? place.pending[id] : undefined;
+      if (!id || !call) continue;
+      delete place.pending[id];
+      if (block.is_error !== true) followResult(place, call, textOf(block.content));
+    }
+    if (Object.keys(place.pending).length === 0) delete place.pending;
     return;
   }
   if (entry?.type !== "assistant" || !entry.message) return;
@@ -298,9 +362,19 @@ function addLine(book: CostBook, place: ChatPlace, line: string, fallback?: Cost
   if (id) place.lastId = id;
   // The reply's own tool calls change where the chat is from the next reply on.
   for (const block of Array.isArray(m.content) ? m.content : []) {
-    const b = block as { type?: unknown; name?: unknown; input?: unknown };
+    const b = block as { type?: unknown; id?: unknown; name?: unknown; input?: unknown };
     const tool = b?.type === "tool_use" ? progressorTool(b.name) : undefined;
-    if (tool) follow(place, tool, (b.input && typeof b.input === "object" ? b.input : {}) as Record<string, unknown>);
+    if (!tool) continue;
+    const input = (b.input && typeof b.input === "object" ? b.input : {}) as Record<string, unknown>;
+    // a call for another project's plan says nothing about where this chat is working here
+    if (str(input.project)) continue;
+    if (FOLLOWED_BY_REPLY.has(tool) && typeof b.id === "string") {
+      const pending = (place.pending ??= {});
+      pending[b.id] = { tool, ...(input.claim === true ? { claim: true } : {}) };
+      const ids = Object.keys(pending);
+      if (ids.length > MAX_PENDING) for (const old of ids.slice(0, ids.length - MAX_PENDING)) delete pending[old];
+    }
+    follow(place, tool, input);
   }
 }
 
