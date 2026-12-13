@@ -116,3 +116,41 @@ describe("project names from the folder a chat ran in", () => {
     expect(other.names["C--Code-App"]).toBe("App");
   });
 });
+
+describe("long log lines", () => {
+  /** An AI reply whose content is `size` bytes long, with the usage after it and the time at the end, as the real logs have them. */
+  const longReply = (id: string, size: number, at = "2026-12-01T10:00:00Z") =>
+    `{"type":"assistant","cwd":"C:\\\\Code\\\\App","message":{"id":"${id}","model":"claude-sonnet-4-5","content":[{"type":"text","text":"${"x".repeat(size)}"}],"usage":{"input_tokens":7,"output_tokens":9,"cache_creation_input_tokens":1,"cache_read_input_tokens":2}},"timestamp":"${at}"}\n`;
+
+  it("counts a reply of several megabytes, wherever the pieces it is read in end", async () => {
+    for (const size of [3_000, 262_000, 262_144, 262_500, 300_001, 524_000, 1_100_000, 1_300_001, 2_000_000, 3_145_700, 5_000_123]) {
+      const { root, file } = logs();
+      writeFileSync(file, reply("m0", "2026-12-01T09:00:00Z", "claude-sonnet-4-5") + longReply("m1", size) + reply("m2", "2026-12-01T11:00:00Z", "claude-sonnet-4-5"));
+      const book = emptyUsageBook();
+      await scanUsage(book, root);
+      const u = Object.values(Object.values(book.days)[0]!["C--Code-App"]!)[0]!;
+      expect(u.output, `size ${size}`).toBe(20 + 9 + 20);
+      expect(u.input, `size ${size}`).toBe(10 + 7 + 10);
+    }
+  });
+
+  it("skips a long line that is not a reply, and counts the next one", async () => {
+    const { root, file } = logs();
+    writeFileSync(file, `{"type":"user","message":{"content":"${"y".repeat(4_000_000)}"}}\n` + reply("m1", "2026-12-01T10:00:00Z", "claude-sonnet-4-5"));
+    const book = emptyUsageBook();
+    await scanUsage(book, root);
+    expect(Object.values(Object.values(book.days)[0]!["C--Code-App"]!)[0]!.output).toBe(20);
+  });
+
+  it("reads a long reply still being written from its start next time", async () => {
+    const { root, file } = logs();
+    const line = longReply("m1", 3_000_000);
+    writeFileSync(file, line.slice(0, 2_500_000));
+    const book = emptyUsageBook();
+    await scanUsage(book, root);
+    expect(book.days).toEqual({});
+    appendFileSync(file, line.slice(2_500_000));
+    await scanUsage(book, root);
+    expect(Object.values(Object.values(book.days)[0]!["C--Code-App"]!)[0]!.output).toBe(9);
+  });
+});

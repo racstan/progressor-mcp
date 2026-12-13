@@ -116,3 +116,13 @@ describe("the search index", () => {
     expect(reads).toBe(2);
   });
 });
+
+describe("compactProject", () => {
+  it("gives the same project with every string its own copy", async () => {
+    const { compactProject, ownCopy } = await import("../src/dashboard/search.js");
+    const project = { id: "p", name: "Name", root: "C:\\x", goals: [{ id: "g", title: "A Goal title", status: "active", outcome: undefined, tasks: [{ id: "t1", title: "Task one title here", status: "done", summary: "A long enough summary to be sliced" }] }] };
+    expect(compactProject(project)).toEqual(project);
+    expect(ownCopy(undefined)).toBeUndefined();
+    expect(ownCopy("A long enough summary to be sliced")).toBe("A long enough summary to be sliced");
+  });
+});

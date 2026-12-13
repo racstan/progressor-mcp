@@ -4,12 +4,10 @@
 // no outside code and nothing leaving this computer. Logs can be gigabytes, so they are read as a
 // stream in 1 MB pieces, only what is new since the last time (a place per file), and only the totals
 // are kept (usage.json beside the project list). Money is an estimate: published prices per model.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { open, readdir } from "node:fs/promises";
+import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { runInNewContext } from "node:vm";
-import { setFlagsFromString } from "node:v8";
 import { basename, dirname, join } from "node:path";
+import { collectGarbage } from "./gcTrim.js";
 import { type Prices, type Usage, localDay, noUsage, totalTokens } from "./cost.js";
 
 /** Tokens per day -> project folder -> model. */
@@ -34,8 +32,13 @@ export const emptyUsageBook = (): UsageBook => ({ version: 1, files: {}, days: {
 export const claudeLogsRoot = (): string => process.env.PROGRESSOR_USAGE_LOGS || join(homedir(), ".claude", "projects");
 
 const CHUNK = 256 * 1024;
-/** A single log line longer than this (a pasted picture) is skipped rather than held in memory. */
-const MAX_LINE = 16 * 1024 * 1024;
+/*
+ * Logs are read with the synchronous calls, a piece at a time with the event loop given back between
+ * pieces: the same reads through fs/promises left 10 MB more of the process's memory in use after a
+ * scan of 4 GB of logs (measured 2026-12-12, Windows), which the shared process is not allowed (rule s11).
+ */
+/** A log line longer than one piece read (a pasted picture) is not held in memory whole, so the read buffer never has to grow. */
+const LONG_LINE = CHUNK;
 /** Days kept: a year and a bit, so the longest view has its data. */
 const KEEP_DAYS = 400;
 const SYNTHETIC = "<synthetic>";
@@ -76,6 +79,53 @@ function addLine(book: UsageBook, place: FilePlace, key: string, isWorktree: boo
       ? data.toString("utf8", from, to)
       : [data.toString("utf8", from, from + EDGE), data.toString("utf8", at, Math.min(to, at + EDGE)), data.toString("utf8", to - EDGE, to)].join(" ");
   if (!RE.usage.test(text) || !RE.time.test(text) || !RE.model.test(text)) text = data.toString("utf8", from, to); // not where expected: read the whole line
+  addReply(book, place, key, isWorktree, text);
+}
+
+/** A line too long to hold whole: its start, the first "usage" in it and its end, which are all a reply's tokens need. */
+interface LongLine {
+  head: Buffer;
+  mid: Buffer | undefined;
+  /** How many more bytes after the "usage" the next pieces still have to give. */
+  midNeed: number;
+  tail: Buffer;
+}
+
+const tailOf = (b: Buffer): Buffer => Buffer.from(b.subarray(Math.max(0, b.length - EDGE)));
+
+const MARK = Buffer.from('"usage"');
+
+/** Takes the next piece of a long line, keeping only its start, its first "usage" and its last bytes (nothing the size of a piece is copied). */
+function addToLong(long: LongLine, piece: Buffer): void {
+  if (long.head.length < EDGE) long.head = Buffer.concat([long.head, piece.subarray(0, EDGE - long.head.length)]);
+  if (long.midNeed > 0) {
+    const more = piece.subarray(0, long.midNeed);
+    long.mid = Buffer.concat([long.mid!, more]);
+    long.midNeed -= more.length;
+  } else if (!long.mid) {
+    // a "usage" split between two pieces is looked for across the join
+    const join = Buffer.concat([long.tail.subarray(Math.max(0, long.tail.length - MARK.length + 1)), piece.subarray(0, MARK.length - 1)]);
+    const split = join.indexOf(MARK);
+    const at = split >= 0 ? -1 : piece.indexOf(MARK);
+    if (split >= 0) {
+      // the mark began in the tail: its text is the end of the tail, then the start of this piece
+      const fromTail = long.tail.subarray(Math.max(0, long.tail.length - MARK.length + 1)).subarray(split);
+      long.mid = Buffer.concat([fromTail, piece.subarray(0, EDGE - fromTail.length)]);
+      long.midNeed = EDGE - long.mid.length;
+    } else if (at >= 0) {
+      long.mid = Buffer.from(piece.subarray(at, at + EDGE));
+      long.midNeed = EDGE - long.mid.length;
+    }
+  }
+  long.tail = piece.length >= EDGE ? tailOf(piece) : tailOf(Buffer.concat([long.tail, piece]));
+}
+
+function addLong(book: UsageBook, place: FilePlace, key: string, isWorktree: boolean, long: LongLine): void {
+  if (!long.mid) return;
+  addReply(book, place, key, isWorktree, [long.head, long.mid, long.tail].map((b) => b.toString("utf8")).join(" "));
+}
+
+function addReply(book: UsageBook, place: FilePlace, key: string, isWorktree: boolean, text: string): void {
   if (!RE.assistant.test(text)) return;
   const usage = RE.usage.exec(text)?.[1];
   const model = RE.model.exec(text)?.[1];
@@ -105,23 +155,8 @@ function addLine(book: UsageBook, place: FilePlace, key: string, isWorktree: boo
   into.cacheRead += add.cacheRead;
 }
 
-/**
- * A garbage collection on request, for the first scan of gigabytes of logs: left alone, V8 lets the
- * heap grow by tens of MB first, and Progressor stays within a memory budget. Undefined if unavailable.
- */
-let collector: (() => void) | undefined | null = null;
-/** Set up only when a scan first runs, so a dashboard whose usage page is never opened changes no V8 flag. */
-const collect = (): void => {
-  if (collector === null) {
-    try {
-      setFlagsFromString("--expose-gc");
-      collector = runInNewContext("gc") as () => void;
-    } catch {
-      collector = undefined;
-    }
-  }
-  collector?.();
-};
+/** The read buffer, kept from one log to the next so each of the hundreds of logs does not allocate its own. */
+let spare: Buffer | undefined;
 /** Bytes read between collections. */
 const COLLECT_EVERY = 8 * 1024 * 1024;
 let sinceCollect = 0;
@@ -129,59 +164,79 @@ let sinceCollect = 0;
 /** Reads what is new in one log, as a stream, up to its last whole line. */
 async function readNew(book: UsageBook, path: string, rel: string, key: string, isWorktree: boolean): Promise<void> {
   const place = (book.files[rel] ??= { offset: 0 });
-  let handle;
+  let fd: number | undefined;
   try {
-    handle = await open(path, "r");
-    const size = (await handle.stat()).size;
+    fd = openSync(path, "r");
+    const size = fstatSync(fd).size;
     if (size < place.offset) {
       place.offset = 0; // started over
       delete place.lastId;
     }
     if (size === place.offset) return;
     // One buffer is reused: what is left of a half-read line stays at its start, and the next piece is read after it.
-    let buf = Buffer.allocUnsafe(2 * CHUNK);
+    let buf = spare ?? Buffer.allocUnsafe(2 * CHUNK);
+    spare = undefined;
     let pos = place.offset;
     let have = 0;
-    let skipping = false;
+    // A line that does not end within LONG_LINE bytes (a pasted picture, a whole file written) is not held: see LongLine.
+    let long: LongLine | undefined;
+    let longStart = 0;
     while (pos < size) {
       if (buf.length < have + CHUNK) {
         const bigger = Buffer.allocUnsafe(have + CHUNK);
         buf.copy(bigger, 0, 0, have);
         buf = bigger;
       }
-      const { bytesRead } = await handle.read(buf, have, Math.min(CHUNK, size - pos), pos);
+      const bytesRead = readSync(fd, buf, have, Math.min(CHUNK, size - pos), pos);
       if (bytesRead === 0) break;
       pos += bytesRead;
       if ((sinceCollect += bytesRead) >= COLLECT_EVERY) {
         sinceCollect = 0;
-        collect();
+        collectGarbage();
       }
       const end = have + bytesRead;
       let from = 0;
+      if (long) {
+        const nl = buf.subarray(0, end).indexOf(0x0a);
+        addToLong(long, buf.subarray(0, nl < 0 ? end : nl));
+        if (nl < 0) {
+          have = 0;
+          await new Promise<void>((resume) => setImmediate(resume));
+          continue;
+        }
+        addLong(book, place, key, isWorktree, long);
+        long = undefined;
+        from = nl + 1;
+      }
       for (let nl = buf.indexOf(0x0a, from); nl >= 0 && nl < end; nl = buf.indexOf(0x0a, from)) {
-        if (skipping) skipping = false;
-        else addLine(book, place, key, isWorktree, buf, from, nl);
+        addLine(book, place, key, isWorktree, buf, from, nl);
         from = nl + 1;
       }
       buf.copyWithin(0, from, end);
       have = end - from;
-      if (have > MAX_LINE) {
+      if (have > LONG_LINE) {
+        longStart = pos - have;
+        long = { head: Buffer.alloc(0), mid: undefined, midNeed: 0, tail: Buffer.alloc(0) };
+        addToLong(long, buf.subarray(0, have));
         have = 0;
-        skipping = true;
       }
       if (have === 0 && buf.length > 4 * CHUNK) buf = Buffer.allocUnsafe(2 * CHUNK);
+      // between two pieces the dashboard answers what it was asked
+      await new Promise<void>((resume) => setImmediate(resume));
     }
-    place.offset = pos - have;
+    // a long line still open is read again from its start next time
+    place.offset = long ? longStart : pos - have;
+    spare = buf.length <= 4 * CHUNK ? buf : undefined;
   } catch {
     // a log that cannot be read adds nothing
   } finally {
-    await handle?.close();
+    if (fd !== undefined) closeSync(fd);
   }
 }
 
 const safeDir = async (dir: string): Promise<string[]> => {
   try {
-    return await readdir(dir);
+    return readdirSync(dir);
   } catch {
     return [];
   }

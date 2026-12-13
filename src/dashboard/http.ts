@@ -18,7 +18,7 @@ import { type EstimateSettings, MAX_ATTACHMENT_BYTES, MAX_PICTURE_BYTES, MIN_SAM
 import { DEFAULT_EDITOR } from "./editor.js";
 import { buildGoalGraph } from "./graph.js";
 import { type ServerRecord, defaultServersDir, listServers, requestStop, sessionOfProcess } from "../servers.js";
-import { type SearchableProject, SearchIndex, search } from "./search.js";
+import { type SearchableProject, SearchIndex, compactProject, search } from "./search.js";
 import {
   type ProjectEntry,
   type WorkspaceEntry,
@@ -60,6 +60,7 @@ import { costPrices, costView } from "./routes/cost.js";
 import { type StatsRange, insights as rangeInsights, parseRange } from "../statsInsights.js";
 import { type RevealRunner, insideProject, revealCommand, runReveal } from "./reveal.js";
 import { CLI_PATH, VERSION } from "../paths.js";
+import { collectWhenQuiet, growthGuard } from "../gcTrim.js";
 
 // Not `import ... from "node:http"`: an ES import builds the module's whole namespace, which loads Node's
 // fetch and WebSocket code, about 7 MB more in the one shared process (memory rule s11, test/mcpTransport.test.ts).
@@ -158,6 +159,18 @@ export { VERSION };
 /** This Progressor's command line program, so an older background dashboard can move to it (daemon.ts). */
 const CLI = CLI_PATH;
 
+/** What the overview and the roadmap take from one Goal's Plan File (dashboardApi's planFacts). */
+interface PlanFacts {
+  counts: Record<TaskStatus, number>;
+  currentStep: string | undefined;
+  oldestWaiting: string | undefined;
+  /** The tries not yet marked, with the Goal they belong to. */
+  pendingTests: (HandTest & { goal: string; id: string; at: string | undefined })[];
+  /** The latest change an AI chat in another project made to a Task, decision or note. */
+  origin: Origin | undefined;
+}
+const TASK_STATES: TaskStatus[] = ["pending", "in progress", "waiting on someone", "with a helper", "waiting on you", "checked", "done", "released", "dropped"];
+
 /**
  * The JSON views of one project. Each call re-reads the markdown, which is the source of truth.
  * `sessionOf` names the Session a running process has announced, to spot a Claim whose pid was reused.
@@ -172,6 +185,34 @@ export function dashboardApi(
   handTestSettings: () => { autoTry: boolean; afterDays: number } = () => ({ autoTry: false, afterDays: 3 }),
 ) {
   const roadmapFile = `${PROGRESSOR_DIR}/${ROADMAP_FILE}`;
+  /**
+   * What the dashboard needs from a Goal's Plan File, kept until the file changes (its size or modified
+   * time): the overview, the roadmap and Home read every Goal of a project, and parsing them all each
+   * time made 10 MB of garbage for a project with 200 Goals (memory rule s11).
+   */
+  const kept = new Map<string, { key: string; facts: PlanFacts }>();
+  const planFacts = (goalId: string): PlanFacts => {
+    const st = statSync(join(project.root, project.planFilePath(goalId)), { throwIfNoEntry: false });
+    const key = st?.isFile() ? `${st.mtimeMs}:${st.size}` : undefined;
+    const hit = key ? kept.get(goalId) : undefined;
+    if (hit && hit.key === key) return hit.facts;
+    const plan = project.plan(goalId);
+    const counts = Object.fromEntries(TASK_STATES.map((state) => [state, 0])) as Record<TaskStatus, number>;
+    for (const t of plan.tasks) counts[t.status]++;
+    const facts: PlanFacts = {
+      counts,
+      currentStep: plan.tasks.find((t) => t.status === "in progress")?.title,
+      oldestWaiting: plan.tasks
+        .filter((t) => t.status === "waiting on you" && t.waitingSince)
+        .map((t) => t.waitingSince!.at)
+        .sort((a, b) => Date.parse(a) - Date.parse(b))[0],
+      pendingTests: plan.handTests.filter((h) => h.result === "pending").map((h) => ({ ...h, goal: goalId, id: h.id ?? "", at: h.added?.at })),
+      origin: latestOrigin([...plan.tasks, ...plan.decisions, ...plan.notes].map((i) => i.updatedFrom)),
+    };
+    if (key) kept.set(goalId, { key, facts });
+    else kept.delete(goalId);
+    return facts;
+  };
   // `roadmap` is passed in when the caller already read it, so a list of goals reads it once, not once per goal.
   const goalSummary = (goalId: string, roadmap: Roadmap = project.roadmap(), tests = handTestSettings()) => {
     const goal = roadmap.goal(goalId);
@@ -200,23 +241,16 @@ export function dashboardApi(
     // The Task the AI is on, for "Now: ..." on Home.
     let currentStep: string | undefined;
     try {
-      const plan = project.plan(goalId);
-      for (const t of plan.tasks) counts[t.status]++;
-      currentStep = plan.tasks.find((t) => t.status === "in progress")?.title;
-      oldestWaiting = plan.tasks
-        .filter((t) => t.status === "waiting on you" && t.waitingSince)
-        .map((t) => t.waitingSince!.at)
-        .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+      const facts = planFacts(goalId);
+      for (const state of Object.keys(counts) as TaskStatus[]) counts[state] = facts.counts[state];
+      currentStep = facts.currentStep;
+      oldestWaiting = facts.oldestWaiting;
       // Only the ones waiting on the Developer: those needing them, and those the AI has left too long.
-      const untried = forDeveloper(
-        plan.handTests.filter((h) => h.result === "pending").map((h) => ({ ...h, goal: goalId, id: h.id ?? "", at: h.added?.at })),
-        tests,
-        project.now(),
-      );
+      const untried = forDeveloper(facts.pendingTests, tests, project.now());
       untriedTests = untried.length;
       oldestUntried = summarizeUntried(untried.map((h) => ({ goal: goalId, at: h.added?.at }))).oldestAt;
       openQuestions = project.openQuestions(goalId);
-      fromElsewhere = latestOrigin([goal.updatedFrom, ...[...plan.tasks, ...plan.decisions, ...plan.notes].map((i) => i.updatedFrom)]);
+      fromElsewhere = latestOrigin([goal.updatedFrom, facts.origin]);
       done = counts.done + counts.released;
       total = Object.values(counts).reduce((a, b) => a + b, 0) - counts.dropped;
     } catch {
@@ -504,6 +538,10 @@ const INSIGHTS_EVERY_MS = 60 * 60_000;
 const CACHE_MS = 2 * 60_000;
 /** When the hub starts working out Home's answers ahead of the first visit (Hub.warm). */
 const WARM_AFTER_MS = 300;
+/** How long the dashboard is quiet before the hub collects garbage (gcTrim.ts). */
+const QUIET_GC_MS = 1500;
+/** How much the heap may grow between two collections while the hub works through projects or requests. */
+const GROWTH_GC_BYTES = 3 * 1024 * 1024;
 /** A change only to the token book the hooks keep (cost.ts), which Home does not show. */
 const onlyCounting = (file: string) => file === "cost" || file.startsWith("cost/");
 
@@ -613,7 +651,8 @@ class Hub {
   private warm(): void {
     const ids = this.entries.map((e) => e.id);
     const next = (i: number) => {
-      if (this.closed || i >= ids.length) return;
+      if (this.closed) return;
+      if (i >= ids.length) return this.quiet.touch(); // what working them out left behind is collected once
       const entry = this.entries.find((e) => e.id === ids[i]);
       try {
         if (entry) {
@@ -627,6 +666,7 @@ class Hub {
       } catch {
         // a plan that cannot be read is left for the visit itself to say so
       }
+      this.growth.check();
       setImmediate(() => next(i + 1));
     };
     next(0);
@@ -922,8 +962,9 @@ class Hub {
     if (!query.trim()) return [];
     const entries = this.sync();
     this.searchIndex.keepOnly(entries.map((e) => e.id));
-    const projects: SearchableProject[] = entries.map((entry) =>
-      this.searchIndex.get(entry.id, () => {
+    const projects: SearchableProject[] = entries.map((entry) => {
+      this.growth.check();
+      return this.searchIndex.get(entry.id, () => {
         const project = this.projects.get(entry.id)?.project;
         const base = { id: entry.id, name: entry.name, root: entry.root };
         try {
@@ -934,15 +975,15 @@ class Hub {
               return []; // a Plan File that cannot be read still lets its Goal be found
             }
           };
-          return {
+          return compactProject({
             ...base,
             goals: project!.roadmap().goals.map((g) => ({ id: g.id, title: g.title, status: g.status, outcome: g.outcome, tasks: tasksOf(g.id) })),
-          };
+          });
         } catch {
           return { ...base, goals: [] };
         }
-      }),
-    );
+      });
+    });
     return search(projects, query);
   }
 
@@ -1417,7 +1458,15 @@ class Hub {
     }
   }
 
+  /** Collects garbage once the dashboard goes quiet after a burst of requests (gcTrim.ts). */
+  private readonly quiet = collectWhenQuiet(QUIET_GC_MS);
+  private readonly growth = growthGuard(GROWTH_GC_BYTES);
+
   private route(req: IncomingMessage, res: ServerResponse, fromNetwork: boolean): void {
+    if (!req.url?.startsWith("/api/events")) {
+      this.quiet.touch();
+      res.once("finish", () => this.growth.check());
+    }
     if (!fromNetwork && !isLocalHost(req)) return json(res, 403, { error: "The dashboard only answers on localhost." });
     const url = new URL(`http://localhost${req.url ?? "/"}`);
     const path = url.pathname;
@@ -1567,6 +1616,7 @@ class Hub {
     this.closed = true;
     void this.mcpSessions?.then((m) => m.close());
     clearTimeout(this.warmTimer);
+    this.quiet.stop();
     this.planSync.stop();
     clearInterval(this.timer);
     clearTimeout(this.lookTimer);

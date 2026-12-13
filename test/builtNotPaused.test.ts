@@ -68,4 +68,22 @@ describe("a goal whose steps are all done", () => {
     expect(agent.roadmap().goal("quiet")!.status).toBe("testing");
     expect(agent.roadmap().goals).toHaveLength(before);
   });
+
+  it("follows the plan file when it changes after the roadmap was read once", () => {
+    const g = agent.addGoal("Again", [{ title: "One" }]);
+    agent.claimGoal(g.id);
+    agent.completeTask("t1");
+    agent.addHandTest("Look");
+    agent.releaseGoal();
+    expect(agent.roadmap().goal("again")!.status).toBe("testing");
+    expect(agent.roadmap().goal("again")!.status).toBe("testing"); // read from what was kept
+    agent.claimGoal("again");
+    agent.addTasks([{ title: "Two" }]);
+    agent.releaseGoal();
+    expect(agent.roadmap().goal("again")!.status).toBe("paused");
+    agent.claimGoal("again");
+    agent.completeTask("t2");
+    agent.releaseGoal();
+    expect(agent.roadmap().goal("again")!.status).toBe("testing");
+  });
 });

@@ -15,6 +15,31 @@ export interface SearchableProject {
   }[];
 }
 
+/**
+ * A copy of a string that holds no part of a bigger one. A piece cut from a Plan File's text can keep
+ * the whole file alive in V8, and the kept search text would then hold every plan file in memory (rule s11).
+ */
+export function ownCopy(text: string | undefined): string | undefined {
+  return text === undefined || text.length < 13 ? text : Buffer.from(text, "utf8").toString("utf8");
+}
+
+/** The searchable project with every string its own copy (ownCopy). */
+export function compactProject(p: SearchableProject): SearchableProject {
+  const own = (t: string) => ownCopy(t)!;
+  return {
+    id: own(p.id),
+    name: own(p.name),
+    root: own(p.root),
+    goals: p.goals.map((g) => ({
+      id: own(g.id),
+      title: own(g.title),
+      status: own(g.status),
+      outcome: ownCopy(g.outcome),
+      tasks: g.tasks.map((t) => ({ id: own(t.id), title: own(t.title), status: own(t.status), summary: ownCopy(t.summary) })),
+    })),
+  };
+}
+
 export type SearchKind = "project" | "goal" | "task";
 
 export interface SearchHit {

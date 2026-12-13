@@ -430,6 +430,14 @@ let keptChars = 0;
  */
 export const TEXT_KEEP_CHARS = 1_000_000;
 
+/**
+ * Whether a paused Goal reads as built (see settleBuilt), kept per Plan File until the file changes:
+ * every read of a Roadmap used to parse every paused Goal's whole Plan File again (9 MB of garbage
+ * for a project with 90 of them), which the shared process then held on to (memory rule s11).
+ */
+const settledVerdicts = new Map<string, { mtimeMs: number; size: number; verdict: "testing" | "done" | null }>();
+const SETTLED_KEEP = 5000;
+
 function forget(path: string): void {
   const kept = keptTexts.get(path);
   if (!kept) return;
@@ -918,11 +926,23 @@ export class Project {
     for (const g of roadmap.goals) {
       if (g.status !== "paused") continue;
       try {
-        const text = this.readText(this.path("goals", `${g.id}.md`)) ?? this.archivedEntry(g.id)?.goal.text;
-        if (text === undefined) continue;
-        const plan = new PlanFile(g.id, parseMarkdown(text));
-        if (plan.tasks.length === 0 || plan.openDetour || !plan.tasks.every((t) => FINISHED.includes(t.status))) continue;
-        roadmap.settle(g.id, plan.handTests.some((h) => h.result === "pending") ? "testing" : "done");
+        const file = this.path("goals", `${g.id}.md`);
+        const st = statSync(file, { throwIfNoEntry: false });
+        const kept = st?.isFile() ? settledVerdicts.get(file) : undefined;
+        let verdict: "testing" | "done" | null;
+        if (kept && kept.mtimeMs === st!.mtimeMs && kept.size === st!.size) verdict = kept.verdict;
+        else {
+          const text = this.readText(file) ?? this.archivedEntry(g.id)?.goal.text;
+          if (text === undefined) continue;
+          const plan = new PlanFile(g.id, parseMarkdown(text));
+          verdict = plan.tasks.length === 0 || plan.openDetour || !plan.tasks.every((t) => FINISHED.includes(t.status)) ? null : plan.handTests.some((h) => h.result === "pending") ? "testing" : "done";
+          // only what a file said is kept (not what an archive said), until the file changes
+          if (st?.isFile()) {
+            if (settledVerdicts.size >= SETTLED_KEEP) settledVerdicts.clear();
+            settledVerdicts.set(file, { mtimeMs: st.mtimeMs, size: st.size, verdict });
+          }
+        }
+        if (verdict) roadmap.settle(g.id, verdict);
       } catch {
         // an unreadable plan file keeps the Goal as the roadmap says
       }
