@@ -1,6 +1,7 @@
 // Cost per goal on the dashboard (cost.ts): each goal's and task's tokens, and what they cost when a
 // price is set in Settings. Reads only: the hooks count the tokens.
 //   GET /api/projects/:id/cost   { priced, goals: { <id>: { tokens, money?, tasks: { <task>: { tokens, money? } } } }, other }
+import { catchUpCost } from "../../costCatchUp.js";
 import { type CostBook, type Prices, type Usage, goalCost, money, totalTokens } from "../../cost.js";
 import type { Project } from "../../project.js";
 import { readSettings } from "../../settings.js";
@@ -51,6 +52,7 @@ export const costRoutes: FeatureRoute[] = [
     handle(ctx) {
       const project = ctx.project(ctx.match[1]!);
       if (!project) throw new Error("No such project on the dashboard.");
+      catchUpCost(project); // chats no hook counted (costCatchUp.ts)
       ctx.json(200, costView(project.costBook(), costPrices(project, ctx.settingsFile)));
     },
   },

@@ -259,6 +259,9 @@ const EVENTS: Record<string, "session-start" | "prompt" | "stop"> = {
   UserPromptSubmit: "prompt",
   stop: "stop",
   Stop: "stop",
+  // a chat ending counts like the end of a reply: what it used since the last message is read (cost.ts)
+  "session-end": "stop",
+  SessionEnd: "stop",
 };
 
 export interface HookRun {

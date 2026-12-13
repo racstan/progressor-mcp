@@ -221,8 +221,8 @@ const LOCAL_SETTINGS_FILE = join(".claude", "settings.local.json");
 // Claude Code reads CLAUDE.md; most other apps (Cursor, Copilot, Windsurf, Codex) read AGENTS.md.
 const NOTE_FILES = ["CLAUDE.md", "AGENTS.md"];
 const SERVER_NAME = "progressor";
-const HOOKS = { SessionStart: "session-start", UserPromptSubmit: "prompt", Stop: "stop" } as const;
-/** The hooks a setup needs; the Stop hook only counts a chat's last reply sooner (cost.ts), so an older setup without it is fine. */
+const HOOKS = { SessionStart: "session-start", UserPromptSubmit: "prompt", Stop: "stop", SessionEnd: "session-end" } as const;
+/** The hooks that bring the plan to the Agent; a setup without them has no hooks at all (hooksMissing). */
 const NEEDED_HOOKS = { SessionStart: HOOKS.SessionStart, UserPromptSubmit: HOOKS.UserPromptSubmit };
 const NOTE_START = "<!-- progressor:start -->";
 const NOTE_END = "<!-- progressor:end -->";
@@ -395,7 +395,23 @@ export function hooksAdvice(root: string, home: string, launch: Launch): string 
     { name: display(LOCAL_SETTINGS_FILE), has: hasHooks(root, LOCAL_SETTINGS_FILE) },
     { name: "your own ~/.claude/settings.json", has: hasHooks(home, SETTINGS_FILE) },
   ];
-  if (found.some((f) => f.has === true)) return slowHooksAdvice(root, launch) ?? oldSetupAdvice(root, launch);
+  if (found.some((f) => f.has === true)) {
+    // The prompt and session-start hooks are there; the ones that count a chat's tokens (Stop, SessionEnd) may not be.
+    const gaps = Object.entries(HOOKS).filter(([event, name]) => !hookAnywhere(root, home, event, name)).map(([event]) => event);
+    if (gaps.length > 0) {
+      let inMcp = false;
+      try {
+        inMcp = readJson(root, MCP_FILE)?.mcpServers?.[SERVER_NAME] !== undefined;
+      } catch {
+        // a broken .mcp.json: the init without the server is the safe advice
+      }
+      return (
+        `The ${gaps.join(" and ")} hook${gaps.length > 1 ? "s are" : " is"} missing here, so what a chat uses after its last message, or in a chat that ends after one message, is never counted for its Goal. ` +
+        `Offer to run \`${launch.hook.replace(/ hook$/, "")} init${inMcp ? "" : " --no-server"}\` in this folder, which adds just ${gaps.length > 1 ? "those" : "that one"}.`
+      );
+    }
+    return slowHooksAdvice(root, launch) ?? oldSetupAdvice(root, launch);
+  }
   const unreadable = found.filter((f) => f.has === "unreadable").map((f) => f.name);
   if (unreadable.length > 0)
     return `Progressor couldn't read ${unreadable.join(" or ")}, so it can't tell whether its hooks are set up. If Claude Code reads that file fine, ignore this; otherwise fix the file.`;
@@ -484,8 +500,8 @@ export function planInit(root: string, launch: Launch, { server = true, missing 
   const hooks: Json = { ...(settings.hooks ?? {}) };
   const edits: string[] = [];
   const touched: string[] = [];
-  // Only what is missing: the Stop hook is added along with the others, never alone (older setups lack it).
-  const needsHooks = !missing || Object.entries(NEEDED_HOOKS).some(([event, name]) => !hookAnywhere(root, missing.home, event, name));
+  // Only what is missing: an older setup without the Stop and SessionEnd hooks (they count a chat's tokens, cost.ts) gets just those.
+  const needsHooks = !missing || Object.entries(HOOKS).some(([event, name]) => !hookAnywhere(root, missing.home, event, name));
   for (const [event, name] of Object.entries(HOOKS)) {
     if (!needsHooks) break;
     const wanted = hookEntry(launch, event as keyof typeof HOOKS);

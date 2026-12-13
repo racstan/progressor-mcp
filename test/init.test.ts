@@ -173,6 +173,7 @@ describe("init", () => {
         SessionStart: [{ hooks: [{ type: "command", command: "progressor-mcp hook session-start || exit 0" }] }],
         UserPromptSubmit: [{ hooks: [{ type: "command", command: "progressor-mcp hook prompt || exit 0" }] }],
         Stop: [{ hooks: [{ type: "command", command: "progressor-mcp hook stop || exit 0" }] }],
+        SessionEnd: [{ hooks: [{ type: "command", command: "progressor-mcp hook session-end || exit 0" }] }],
       },
     });
     expect(read("CLAUDE.md")).toMatch(/^<!-- progressor:start -->\n## Progressor\n[\s\S]*get_status[\s\S]*<!-- progressor:end -->\n$/);
@@ -381,6 +382,8 @@ describe("the hooks check", () => {
     hooks: {
       SessionStart: [{ hooks: [{ type: "command", command: "progressor-mcp hook session-start" }] }],
       UserPromptSubmit: [{ hooks: [{ type: "command", command: "npx -y progressor-mcp@1.1.0 hook prompt" }] }],
+      Stop: [{ hooks: [{ type: "command", command: "progressor-mcp hook stop" }] }],
+      SessionEnd: [{ hooks: [{ type: "command", command: "progressor-mcp hook session-end" }] }],
     },
   });
 
@@ -429,6 +432,25 @@ describe("the hooks check", () => {
     expect(hooksAdvice(root, home, global)).toMatch(/couldn't read .claude\/settings.json/);
   });
 
+  it("asks for the Stop and SessionEnd hooks an older setup lacks, and setup adds just those", () => {
+    const home = tempDir("progressor-home-");
+    const old = JSON.parse(hooksJson);
+    delete old.hooks.Stop;
+    delete old.hooks.SessionEnd;
+    write(".claude/settings.json", JSON.stringify(old));
+    expect(hooksAdvice(root, home, global)).toMatch(/Stop and SessionEnd hooks are missing[\s\S]*init --no-server/);
+    old.hooks.Stop = JSON.parse(hooksJson).hooks.Stop;
+    write(".claude/settings.json", JSON.stringify(old));
+    expect(hooksAdvice(root, home, global)).toMatch(/The SessionEnd hook is missing/);
+    // the setup of what is missing writes the new hooks and leaves the old ones as they were
+    const changes = planInit(root, global, { missing: { home, config: undefined } });
+    applyChanges(changes);
+    const hooks = json(".claude/settings.json").hooks;
+    expect(hooks.SessionEnd).toEqual([{ hooks: [{ type: "command", command: "progressor-mcp hook session-end || exit 0" }] }]);
+    expect(hooks.UserPromptSubmit).toEqual(old.hooks.UserPromptSubmit);
+    expect(hooksAdvice(root, home, global)).toBeUndefined();
+  });
+
   it("reads a settings file with comments and trailing commas, as Claude Code does", () => {
     const home = tempDir("progressor-home-");
     const withComments = [
@@ -437,6 +459,8 @@ describe("the hooks check", () => {
       '  "hooks": {',
       '    /* start */ "SessionStart": [{ "hooks": [{ "type": "command", "command": "progressor-mcp hook session-start" }] }],',
       '    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "progressor-mcp hook prompt", }] }],',
+      '    "Stop": [{ "hooks": [{ "type": "command", "command": "progressor-mcp hook stop" }] }],',
+      '    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "progressor-mcp hook session-end" }] }],',
       "  },",
       '  "note": "a // inside a string is not a comment",',
       "}",

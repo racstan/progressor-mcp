@@ -57,6 +57,7 @@ import { WorkspaceScans, allProjects } from "./workspace.js";
 import { calibration, combineStats, projectStats } from "../stats.js";
 import type { Prices } from "../cost.js";
 import { costPrices, costView } from "./routes/cost.js";
+import { catchUpCost } from "../costCatchUp.js";
 import { type StatsRange, insights as rangeInsights, parseRange } from "../statsInsights.js";
 import { type RevealRunner, insideProject, revealCommand, runReveal } from "./reveal.js";
 import { CLI_PATH, VERSION } from "../paths.js";
@@ -345,6 +346,7 @@ export function dashboardApi(
     item: (ref: string) => project.getItem(ref),
     /** Statistics over every goal's Tasks and Detours (stats.ts); a goal whose plan cannot be read counts as empty. */
     stats: (range: StatsRange = 30) => {
+      catchUpCost(project); // chats no hook counted (costCatchUp.ts)
       const goals = project.roadmap().goals.map((g) => {
         try {
           const plan = project.plan(g.id);
@@ -394,7 +396,7 @@ const MAX_TALK_BODY = 16_384;
 /** A hook's JSON from Claude Code: the prompt is in it, which can be long. */
 const MAX_HOOK_BODY = 4 * 1_048_576;
 /** The hooks Claude Code may post (init.ts), by the name in the address, with the event name its answer gives. */
-const HOOK_EVENTS: Record<string, string> = { "session-start": "SessionStart", prompt: "UserPromptSubmit", stop: "Stop" };
+const HOOK_EVENTS: Record<string, string> = { "session-start": "SessionStart", prompt: "UserPromptSubmit", stop: "Stop", "session-end": "SessionEnd" };
 /** An idea has no length limit, so what is sent for one may be large (this is only a guard against runaway requests). */
 const MAX_WISH_BODY = 8 * 1024 * 1024;
 /** How much of a long idea is quoted to the AI in the message that tells it of the idea. */
@@ -1586,7 +1588,7 @@ class Hub {
       if (input === undefined) return json(res, 200, {});
       const { runHook } = await import("../hooks.js");
       const text = runHook({ event, input, env: { PROGRESSOR_REGISTRY: this.registryFile }, shared: true, sessionOf: (pid) => sessionOfProcess(this.serversDir, pid) });
-      return json(res, 200, text && name !== "Stop" ? { hookSpecificOutput: { hookEventName: name, additionalContext: text } } : {});
+      return json(res, 200, text && name !== "Stop" && name !== "SessionEnd" ? { hookSpecificOutput: { hookEventName: name, additionalContext: text } } : {});
     } catch {
       // a hook never gets in the way of the chat
       if (!res.headersSent) json(res, 200, {});
