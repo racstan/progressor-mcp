@@ -937,6 +937,8 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .help-menu hr { border: none; border-top: 1px solid var(--line); margin: var(--s1) 0; }
 .menu-theme { display: grid; gap: var(--s1); padding: 4px var(--s3) var(--s1); font-size: var(--t-s); color: var(--muted); }
 .menu-theme .choice button { flex: 1; }
+.network-away { margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.network-away h4 { margin: 0 0 var(--s2); }
 .help-version { padding: 4px var(--s3); color: var(--muted); font-size: var(--t-s); }
 .settings-menu button[aria-current="true"] { border-left-color: var(--ink); font-weight: 700; }
 [data-theme="light"] .settings-menu button[aria-current="true"] { border-left-color: var(--accent); }

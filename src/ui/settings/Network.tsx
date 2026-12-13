@@ -73,7 +73,6 @@ function Network({ ctx }: { ctx: SettingsContext }) {
               </ul>
             </div>
           )}
-          {view.tailscale && <TailscaleNames ts={view.tailscale} />}
           {here && view.code && (
             <div className="network-pair">
               {qr && (
@@ -107,7 +106,32 @@ function Network({ ctx }: { ctx: SettingsContext }) {
           )}
         </>
       )}
+      <AwayFromHome enabled={!!enabled} view={view} />
     </div>
+  );
+}
+
+/**
+ * Away from home (Tailscale): always shown, so the way to open the dashboard from anywhere can be found
+ * whether or not Tailscale is on this computer yet; what it says follows where things stand.
+ */
+function AwayFromHome({ enabled, view }: { enabled: boolean; view: NetworkView | undefined }) {
+  return (
+    <section className="network-away" aria-labelledby="network-away-title">
+      <h4 id="network-away-title">Away from home (Tailscale)</h4>
+      {!enabled ? (
+        <p className="muted">
+          With <a href="https://tailscale.com/download" target="_blank" rel="noopener noreferrer">Tailscale</a> on this computer and your phone, you can open the dashboard from anywhere, not just on your home network. Turn on the option above first.
+        </p>
+      ) : !view ? null : view.tailscale ? (
+        <TailscaleNames ts={view.tailscale} />
+      ) : (
+        <p className="muted">
+          Tailscale isn't running on this computer. To open the dashboard from anywhere, install{" "}
+          <a href="https://tailscale.com/download" target="_blank" rel="noopener noreferrer">Tailscale</a> here and on your phone and sign in to the same account on both. Its address, name and QR code then show here by themselves.
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -116,7 +140,7 @@ function TailscaleNames({ ts }: { ts: NonNullable<NetworkView["tailscale"]> }) {
   const port = new URL(ts.url).port || "80";
   return (
     <div className="network-addresses network-tailscale">
-      <p>On Tailscale, a device on your tailnet can also open it by this computer's name, at home or away:</p>
+      <p>Tailscale is on. A device signed in to your Tailscale account can open the dashboard at the Tailscale address above, or by this computer's name, at home or away:</p>
       <ul>
         <li><code>{ts.url}</code> <span className="network-kind">Tailscale name</span></li>
         {ts.https && <li><code>{ts.https}</code> <span className="network-kind">Tailscale HTTPS (tailscale serve)</span></li>}
