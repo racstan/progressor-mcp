@@ -3327,8 +3327,9 @@ export class Project {
       }
       const times = tasks.flatMap((t) => (t.finishedAt ? [t.finishedAt] : [])).sort();
       const finishedAt = g.status === "done" || g.status === "testing" ? (times.at(-1) ?? g.updated?.at) : undefined;
-      const left = finishIn.get(g.id);
-      return { id: g.id, title: g.title, status: g.status, sideTrips, ...(finishedAt ? { finishedAt } : {}), ...(left !== undefined ? { finishIn: left } : {}) };
+      // no date for a Goal that is paused, or has nothing scheduled (a finish of 0 would read as "now")
+      const left = g.status === "paused" ? undefined : finishIn.get(g.id);
+      return { id: g.id, title: g.title, status: g.status, sideTrips, ...(finishedAt ? { finishedAt } : {}), ...(left !== undefined && left > 0 ? { finishIn: left } : {}) };
     });
     return actualRoadmap(milestones, facts, this.now());
   }

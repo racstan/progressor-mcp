@@ -387,6 +387,7 @@ interface MilestoneLike {
   reached: boolean;
   target?: string | undefined;
   expected?: string | undefined;
+  paused?: boolean | undefined;
   finished: number;
   total: number;
 }

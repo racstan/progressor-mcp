@@ -202,8 +202,10 @@ export interface ActualMilestone {
   /** Every goal still in it is built; reachedAt is when the last one finished. */
   reached: boolean;
   reachedAt?: string;
-  /** When it should be reached, from the schedule, while it is not yet. */
+  /** When it should be reached, from the schedule, while it is not yet; none while a goal in it is paused, or has nothing to schedule. */
   expected?: string;
+  /** A goal still to build in it is paused, so no date is given. */
+  paused?: boolean;
   /** Days late (positive) or early (negative) against the planned target: reached or expected. */
   driftDays?: number;
   changes: MilestoneChange[];
@@ -232,7 +234,9 @@ export function actualRoadmap(milestones: Milestone[], goals: MilestoneGoalFacts
     const finishedTimes = built.flatMap(({ f }) => (f?.finishedAt ? [f.finishedAt] : [])).sort();
     const reachedAt = reached ? finishedTimes.at(-1) : undefined;
     const left = live.filter(({ f }) => !f || !BUILT.includes(f.status));
-    const known = left.every(({ f }) => f?.finishIn !== undefined);
+    // A paused goal is not being worked on, so no date is promised for it; a goal with nothing scheduled is unknown, not done now.
+    const paused = left.some(({ f }) => f?.status === "paused");
+    const known = !paused && left.every(({ f }) => f?.finishIn !== undefined);
     const expected = !reached && left.length > 0 && known ? new Date(now.getTime() + Math.max(...left.map(({ f }) => f!.finishIn!)) * MINUTE).toISOString() : undefined;
     const when = reachedAt ?? expected;
     const driftDays = m.planned.target && when ? Math.round((utcDay(when) - utcDay(m.planned.target)) / DAY) : undefined;
@@ -258,6 +262,7 @@ export function actualRoadmap(milestones: Milestone[], goals: MilestoneGoalFacts
       reached,
       ...(reachedAt ? { reachedAt } : {}),
       ...(expected ? { expected } : {}),
+      ...(paused && !reached ? { paused: true } : {}),
       ...(driftDays !== undefined ? { driftDays } : {}),
       changes: m.changes,
     };

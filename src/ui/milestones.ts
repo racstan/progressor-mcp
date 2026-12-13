@@ -39,8 +39,9 @@ export function milestoneStateWords(m: { status: string; reached: boolean; reach
 }
 
 /** When it should be reached, or why that can't be said. */
-export function expectedWords(m: { reached: boolean; expected?: string; total: number; status: string }): string | undefined {
+export function expectedWords(m: { reached: boolean; expected?: string; total: number; status: string; paused?: boolean }): string | undefined {
   if (m.reached || m.status === "dropped") return undefined;
   if (m.expected) return `Expected ${dayWords(m.expected)}`;
+  if (m.paused) return "Paused, no date";
   return m.total === 0 ? undefined : "Not enough estimates to say when";
 }

@@ -30,5 +30,6 @@ describe("the Milestones page", () => {
     expect(milestoneStateWords({ status: "open", reached: true, reachedAt: "2026-12-10", finished: 1, total: 1 })).toBe("Reached 10 Dec 2026");
     expect(expectedWords({ status: "open", reached: false, total: 2 })).toBe("Not enough estimates to say when");
     expect(expectedWords({ status: "open", reached: false, total: 2, expected: "2026-12-15" })).toBe("Expected 15 Dec 2026");
+    expect(expectedWords({ status: "open", reached: false, total: 2, paused: true })).toBe("Paused, no date");
   });
 });

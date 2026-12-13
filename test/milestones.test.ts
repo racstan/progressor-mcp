@@ -55,6 +55,21 @@ describe("the actual roadmap", () => {
     expect(m1!.driftDays).toBe(14);
   });
 
+  it("gives no expected date while a goal in it is paused, whatever the schedule says, and says so", () => {
+    const paused = [facts[0]!, { ...facts[1]!, status: "paused", finishIn: 0 }];
+    const [m] = actualRoadmap(sample, paused, day("2026-12-12"));
+    expect(m).toMatchObject({ reached: false, paused: true });
+    expect(m!.expected).toBeUndefined();
+    expect(m!.driftDays).toBeUndefined();
+    expect(actualRoadmap(sample, facts, day("2026-12-12"))[0]!.paused).toBeUndefined();
+  });
+
+  it("counts a goal with no tasks that is not built as unknown, not as finished now", () => {
+    const empty = [facts[0]!, { id: "docs", title: "Docs", status: "active", sideTrips: 0 }];
+    const [m] = actualRoadmap(sample, empty, day("2026-12-12"));
+    expect(m!.expected).toBeUndefined();
+  });
+
   it("counts a milestone reached when every goal still in it is built, on the day the last one finished", () => {
     const [m1] = actualRoadmap([{ ...sample[0]!, goals: ["login"] }], facts, day("2026-12-12"));
     expect(m1).toMatchObject({ reached: true, reachedAt: "2026-12-10T09:00:00Z", driftDays: 9 });
