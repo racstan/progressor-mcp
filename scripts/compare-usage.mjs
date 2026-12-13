@@ -46,7 +46,43 @@ if (args.includes("--prices")) {
   const theirs = {};
   for (const d of runCcusage({ CLAUDE_CONFIG_DIR: cfg }).daily) for (const b of d.modelBreakdowns) (theirs[b.modelName] ??= {})[kinds[Number(d.date.slice(-2)) - 1]] = b.cost * 10; // dollars per million
   rmSync(cfg, { recursive: true, force: true });
+  // the other apps' models: replies of each through ccusage's OpenCode reader (it reports all four kinds of token), on one Saturday,
+  // one session each, so no price that changes with the date or the hour is in play
+  const others = ["gpt-6.1-sol","gpt-6.1-terra","gpt-6-astra","gpt-6-sol","gpt-6-luna","gpt-5.6-sol","gpt-5.6-terra","gpt-5.6-luna","gpt-5.5","gpt-5.4-mini","gpt-5.4","gpt-5.3-codex","gpt-5.2","gpt-5.1-codex-mini","gpt-5.1-codex","gpt-5.1","gpt-5-mini","gpt-5-nano","gpt-5","gpt-4.1-mini","gpt-4.1-nano","gpt-4.1","gpt-4o-mini","gpt-4o","o4-mini","o3-mini","o3","codex-mini-latest","gemini-3.5-flash","gemini-3.1-pro-preview","gemini-3-pro-preview","gemini-3-flash-preview","gemini-2.5-flash-lite","gemini-2.5-flash","gemini-2.5-pro","deepseek-v4.1-flash","deepseek-chat","deepseek-reasoner","kimi-k2.6","kimi-k2.5","kimi-k2-thinking","kimi-k2","glm-5","glm-4.7","glm-4.6","qwen3-coder-plus","qwen3-coder-flash","qwen3-coder-480b-a35b-instruct","qwen3-max","grok-code-fast-1","grok-4","grok-4-fast","minimax-m2","deepseek-v4-flash","deepseek-v4-pro"];
+  const ocHome = mkdtempSync(join(tmpdir(), "compare-prices-opencode-"));
+  const okinds = { input: { input: 1e5, output: 0, cache: { read: 0, write: 0 } }, output: { input: 0, output: 1e5, cache: { read: 0, write: 0 } }, cacheRead: { input: 0, output: 0, cache: { read: 1e5, write: 0 } }, cacheWrite: { input: 0, output: 0, cache: { read: 0, write: 1e5 } } };
+  const at = {};
+  let on = 0;
+  for (const model of others)
+    for (const [kind, tokens] of Object.entries(okinds)) {
+      on++;
+      const ses = `ses${on}`;
+      at[ses] = [model, kind];
+      mkdirSync(join(ocHome, "storage", "message", ses), { recursive: true });
+      writeFileSync(join(ocHome, "storage", "message", ses, `m${on}.json`), JSON.stringify({ id: `m${on}`, sessionID: ses, role: "assistant", modelID: model, providerID: "openai", time: { created: Date.UTC(2026, 11, 12, 10) }, tokens: { ...tokens, reasoning: 0, total: 1e5 }, cost: 0 }));
+    }
+  const ocOut = JSON.parse(execFileSync(ccusageBin, ["opencode", "session", "--json", "--offline"], { env: { ...process.env, OPENCODE_DATA_DIR: ocHome }, maxBuffer: 1 << 29, encoding: "utf8" }));
+  rmSync(ocHome, { recursive: true, force: true });
+  const others2 = {};
+  for (const d of ocOut.sessions) {
+    const [model, kind] = at[d.sessionId];
+    (others2[model] ??= {})[kind] = d.totalCost * 10;
+  }
   let bad = 0;
+  for (const model of others) {
+    const ours = modelPrice(model);
+    const them = others2[model];
+    const priced = them && (them.input > 0 || them.output > 0);
+    if (!priced || !ours) {
+      console.log(`${model}: ${!ours ? "no price here" : "no price in ccusage"}`);
+      continue;
+    }
+    const off = [["input", ours.input, them.input], ["output", ours.output, them.output], ["cache read", ours.cacheRead, them.cacheRead], ["cache write", ours.write5m, them.cacheWrite]].filter(([, a, b]) => Math.abs(a - b) > 1e-6);
+    if (off.length) {
+      bad++;
+      console.log(`${model}: differs in ${off.map(([k, a, b]) => `${k} ${a} vs ccusage ${b}`).join(", ")}`);
+    }
+  }
   for (const model of probes) {
     const ours = modelPrice(model);
     const them = theirs[model];

@@ -38,14 +38,44 @@ describe("the price table", () => {
     expect(pin("claude-3-haiku-20240307")).toEqual([0.25, 1.25, 0.03, 0.3, 0.5]);
   });
 
-  it("does not know a model it has no price for, and holds every price in one table", () => {
+  it("prices the models the other AI apps use (input, output, cache read and cache write)", () => {
+    expect(pin("gpt-5.6-luna")).toEqual([0.2, 1.2, 0.02, 0.25, 0.25]);
+    expect(pin("gpt-5.5")).toEqual([5, 30, 0.5, 5, 5]);
+    expect(pin("gpt-5.4-mini")).toEqual([0.75, 4.5, 0.075, 0.75, 0.75]);
+    expect(pin("gpt-5.1-codex-mini")).toEqual([0.25, 2, 0.025, 0.25, 0.25]);
+    expect(pin("gpt-5-codex")).toEqual([1.25, 10, 0.125, 1.25, 1.25]);
+    expect(pin("openai/gpt-6-luna")).toEqual([0.1, 0.5, 0.01, 0.125, 0.125]);
+    expect(pin("o3")).toEqual([2, 8, 0.5, 2, 2]);
+    expect(pin("o3-mini")).toEqual([1.1, 4.4, 0.55, 1.1, 1.1]);
+    expect(pin("gemini-3-pro-preview")).toEqual([2, 12, 0.2, 2, 2]);
+    expect(pin("gemini-2.5-flash-lite")).toEqual([0.1, 0.4, 0.01, 0.1, 0.1]);
+    expect(pin("gemini-2.5-flash")).toEqual([0.3, 2.5, 0.03, 0.3, 0.3]);
+    expect(pin("deepseek-v4.1-flash")).toEqual([0.0868, 0.21, 0.007, 0.0868, 0.0868]);
+    expect(pin("kimi-k2.6")).toEqual([0.95, 4, 0.16, 1.1875, 1.1875]);
+    expect(pin("glm-5")).toEqual([0.89637, 3.2, 0.22409, 0, 0]);
+    expect(pin("qwen3-coder-plus")).toEqual([1, 5, 0.2, 1, 1]);
+    expect(pin("grok-4")).toEqual([3, 15, 0.75, 3, 3]);
+  });
+
+  it("does not know a model it has no price for (nothing is guessed), and holds every price in one table", () => {
     expect(modelPrice("mystery-1")).toBeUndefined();
-    expect(modelPrice("gpt-5")).toBeUndefined();
-    expect(MODEL_PRICES.length).toBe(14);
+    expect(modelPrice("big-pickle")).toBeUndefined();
+    expect(modelPrice("mimo-v2.5-free")).toBeUndefined();
+    expect(modelPrice("deepseek-v4.1-flash-free")).toBeUndefined(); // a free model has no price, though its paid sibling has
+    expect(modelPrice("grok-4-fast")).toBeUndefined(); // ccusage has no price for it
+    for (const m of ["deepseek-v4-flash", "deepseek-v4-pro", "gemini-2.5-pro", "grok-code-fast-1"]) expect(modelPrice(m), m).toBeUndefined(); // their price changes with the date or the hour
+    expect(MODEL_PRICES.length).toBe(58);
   });
 });
 
 describe("pricing tokens", () => {
+  it("uses the cost an app recorded as it is, and prices only the tokens it did not record", () => {
+    const p = modelPrice("gpt-5")!;
+    const recorded = { input: 100, output: 10, cacheWrite: 0, cacheRead: 0, paid: { cost: 0.5, input: 100, output: 10, cacheWrite: 0, cacheRead: 0 } };
+    expect(priceUsage(recorded, p)).toBeCloseTo(0.5);
+    expect(priceUsage({ ...recorded, input: 1_000_100, output: 10 }, p)).toBeCloseTo(0.5 + 1.25);
+  });
+
   const million = { input: 1_000_000, output: 1_000_000, cacheWrite: 1_000_000, cacheRead: 1_000_000 };
   it("charges the 1-hour part of the cache writes at its own price", () => {
     const p = modelPrice("claude-opus-5-5")!;
