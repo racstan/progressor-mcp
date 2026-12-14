@@ -21,7 +21,13 @@ function Install() {
         <li><b>Safari on a Mac:</b> <Path>File › Add to Dock</Path>.</li>
         <li><b>Phone or tablet:</b> open the dashboard at its Tailscale HTTPS address (see <i>Away from home</i> above), then <Path>Share › Add to Home Screen</Path> on iPhone and iPad, or <Path>⋮ › Add to Home screen</Path> on Android. Phones install only from an HTTPS address.</li>
       </ul>
-      <p className="muted">Desktop and mobile apps of their own are coming.</p>
+      <p>
+        <b>Desktop app (optional):</b> Windows, macOS and Linux installers are on the{" "}
+        <a href="https://github.com/racstan/progressor-mcp/releases/latest" target="_blank" rel="noreferrer">GitHub Releases page</a>.
+        It shows this dashboard in its own window, with a tray icon, an optional start at login and system notifications. It is not
+        code-signed, and it uses more memory than a browser tab. Progressor works fully without it.
+      </p>
+      <p className="muted">A mobile app is coming.</p>
     </div>
   );
 }
