@@ -47,7 +47,10 @@ pub fn ensure_running(wait: Duration) -> bool {
         return true;
     }
     for args in start_commands() {
-        run(&args);
+        // A command that fails (say, progressor-mcp isn't installed) is not waited for.
+        if !run(&args) {
+            continue;
+        }
         let end = Instant::now() + wait;
         while Instant::now() < end {
             if dashboard_is_up() {

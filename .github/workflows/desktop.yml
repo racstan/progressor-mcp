@@ -53,7 +53,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
           projectPath: apps/desktop
-          tagName: ${{ github.ref_name }}
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: "Progressor ${{ github.ref_name }}"
           releaseBody: "Progressor's npm package, Docker image and Python package are in the notes above; the files below are the optional desktop app (not code-signed)."
           releaseDraft: false
