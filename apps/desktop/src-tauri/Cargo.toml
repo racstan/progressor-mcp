@@ -1,0 +1,25 @@
+[package]
+name = "progressor-desktop"
+version = "1.6.1"
+description = "The optional Progressor desktop app: the dashboard in its own window."
+authors = ["Rachit Asthana"]
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "progressor_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-window-state = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
