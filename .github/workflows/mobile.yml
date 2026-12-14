@@ -1,0 +1,138 @@
+# Builds the optional phone app (apps/desktop, the same Tauri project as the desktop app) when a version tag
+# (v1.7.0) is pushed, and attaches it to that GitHub Release: a signed Android APK, and an unsigned iPhone
+# app (.ipa) to install with AltStore or SideStore. Not in the Play Store or the App Store (saved decision).
+#
+# Secrets for Android (Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_BASE64    the release keystore file, base64 (base64 -w0 progressor-release.keystore)
+#   ANDROID_KEYSTORE_PASSWORD  its password (the key uses the same one)
+#   ANDROID_KEY_ALIAS          optional, "progressor" by default
+# Keep the keystore: an APK signed with another key cannot update the one already installed.
+#
+# The iOS job has not been run on a Mac yet (it was written on Windows). It runs on its own, so if it fails the
+# Android file and the desktop installers are still released.
+name: Phone app
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # the Release these files go to: the tag, or none for a manual run (which only builds)
+  TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+
+jobs:
+  android:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Android NDK
+        run: sdkmanager "ndk;27.0.12077973" "platforms;android-37" "build-tools;36.0.0"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: Install the Tauri CLI
+        run: npm ci || npm install
+        working-directory: apps/desktop
+      - name: Keystore
+        if: ${{ env.TAG != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "The secret ANDROID_KEYSTORE_BASE64 is missing"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/progressor-release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/progressor-release.keystore" >> "$GITHUB_ENV"
+      - name: Build the APK
+        working-directory: apps/desktop
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: npx tauri android build --apk
+      - name: Name the file
+        run: |
+          version=$(node -p "require('./package.json').version")
+          apk=$(find apps/desktop/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -n1)
+          test -n "$apk" || { echo "No APK was built"; exit 1; }
+          mkdir -p out
+          cp "$apk" "out/Progressor_${version}_android.apk"
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: progressor-android
+          path: out/*.apk
+      - name: Attach to the Release
+        if: ${{ env.TAG != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # the desktop workflow makes the Release; wait for it (up to 30 minutes), else make it
+          for i in $(seq 1 60); do gh release view "$TAG" && break; sleep 30; done
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Progressor $TAG" --notes "Progressor $TAG"
+          gh release upload "$TAG" out/*.apk --clobber
+
+  ios:
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: Install the Tauri CLI
+        run: npm ci || npm install
+        working-directory: apps/desktop
+      - name: Make the Xcode project
+        run: npx tauri ios init --ci
+        working-directory: apps/desktop
+      - name: Build without signing
+        working-directory: apps/desktop
+        run: |
+          # AltStore and SideStore sign the app with the person's own Apple ID when they install it, so
+          # Xcode is told not to sign. The export step (which needs a signing identity) may fail; the
+          # archive it follows is what is used.
+          printf 'CODE_SIGNING_ALLOWED = NO\nCODE_SIGNING_REQUIRED = NO\nCODE_SIGN_IDENTITY =\nDEVELOPMENT_TEAM =\n' > "$RUNNER_TEMP/unsigned.xcconfig"
+          export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/unsigned.xcconfig"
+          npx tauri ios build --ci --export-method debugging || true
+      - name: Make the .ipa
+        run: |
+          version=$(node -p "require('./package.json').version")
+          archive=$(find apps/desktop/src-tauri/gen/apple -name '*.xcarchive' | head -n1)
+          test -n "$archive" || { echo "No archive was built"; exit 1; }
+          app=$(find "$archive/Products/Applications" -maxdepth 1 -name '*.app' | head -n1)
+          mkdir -p out/Payload
+          cp -R "$app" out/Payload/
+          (cd out && zip -qry "Progressor_${version}_ios_unsigned.ipa" Payload && rm -rf Payload)
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: progressor-ios
+          path: out/*.ipa
+      - name: Attach to the Release
+        if: ${{ env.TAG != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do gh release view "$TAG" && break; sleep 30; done
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Progressor $TAG" --notes "Progressor $TAG"
+          gh release upload "$TAG" out/*.ipa --clobber

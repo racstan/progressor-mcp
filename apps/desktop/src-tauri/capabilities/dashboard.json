@@ -2,7 +2,21 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "dashboard",
   "description": "The dashboard in the window may show native notifications and nothing else",
-  "remote": { "urls": ["http://localhost:4747/*", "http://127.0.0.1:4747/*"] },
-  "windows": ["main"],
-  "permissions": ["notification:allow-notify"]
+  "remote": {
+    "urls": [
+      "http://localhost:4747/*",
+      "http://127.0.0.1:4747/*"
+    ]
+  },
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "notification:allow-notify"
+  ],
+  "platforms": [
+    "macOS",
+    "windows",
+    "linux"
+  ]
 }

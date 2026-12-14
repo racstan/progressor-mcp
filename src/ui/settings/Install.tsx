@@ -27,7 +27,12 @@ function Install() {
         It shows this dashboard in its own window, with a tray icon, an optional start at login and system notifications. It is not
         code-signed, and it uses more memory than a browser tab. Progressor works fully without it.
       </p>
-      <p className="muted">A mobile app is coming.</p>
+      <p>
+        <b>Phone app (optional):</b> an Android app (<Path>.apk</Path>) and an iPhone app (<Path>.ipa</Path>, installed with AltStore or SideStore) are on the same{" "}
+        <a href="https://github.com/racstan/progressor-mcp/releases/latest" target="_blank" rel="noreferrer">GitHub Releases page</a>.
+        It does not keep a plan itself: scan the QR code above to pair it with this computer, and it shows this dashboard over your home
+        network or Tailscale. The steps are in <Path>docs/mobile-app.md</Path>. It is not in the Play Store or the App Store. Progressor works fully without it.
+      </p>
     </div>
   );
 }
