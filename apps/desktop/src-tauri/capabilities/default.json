@@ -1,7 +1,17 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The app's own pages",
-  "windows": ["main"],
-  "permissions": ["core:default", "window-state:default"]
+  "description": "The app's own pages (desktop)",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "window-state:default"
+  ],
+  "platforms": [
+    "macOS",
+    "windows",
+    "linux"
+  ]
 }
