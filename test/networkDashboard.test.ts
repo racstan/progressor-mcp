@@ -89,8 +89,11 @@ beforeEach(async () => {
   const dir = tempDir("progressor-network-");
   settingsFile = join(dir, "settings.json");
   const ui = tempDir("progressor-ui-");
-  const { writeFileSync } = await import("node:fs");
+  const { mkdirSync, writeFileSync } = await import("node:fs");
   writeFileSync(join(ui, "index.html"), "<!doctype html><html><head><title>Progressor</title></head><body></body></html>");
+  writeFileSync(join(ui, "manifest.webmanifest"), '{"name":"Progressor"}');
+  mkdirSync(join(ui, "icons"));
+  writeFileSync(join(ui, "icons", "icon-192.png"), "png");
   const project = new Project({ root: tempDir("progressor-network-project-"), session: { id: "s-a", pid: process.pid } });
   project.addGoal("Dark mode", [{ title: "Add the switch" }]);
   port = 20000 + Math.floor(Math.random() * 20000);
@@ -135,6 +138,22 @@ describe.skipIf(!lanWorks)("the dashboard on your network", () => {
       expect((await raw(LAN, "/api/projects")).status).toBe(401);
       expect((await raw(LAN, "/api/events")).status).toBe(401);
       expect((await raw(LAN, "/api/info")).status).toBe(401);
+    });
+
+    it("gives a device that is not signed in the manifest and icons, which browsers fetch without the sign-in cookie", async () => {
+      const m = await raw(LAN, "/manifest.webmanifest");
+      expect(m.status).toBe(200);
+      expect(m.headers["content-type"]).toBe("application/manifest+json; charset=utf-8");
+      expect(m.body).toBe('{"name":"Progressor"}');
+      const icon = await raw(LAN, "/icons/icon-192.png");
+      expect(icon.status).toBe(200);
+      expect(icon.headers["content-type"]).toBe("image/png");
+      // only those files: a missing icon or a way round to the page gets the sign-in page, never the page and its token
+      for (const path of ["/icons/missing.png", "/icons/../index.html", "/icons/%2e%2e/index.html", "/manifest.webmanifest/x"]) {
+        const res = await raw(LAN, path);
+        expect(res.status, path).toBe(401);
+        expect(res.body).not.toContain(dashboardToken);
+      }
     });
 
     it("does not let a device skip signing in by naming localhost as the host", async () => {

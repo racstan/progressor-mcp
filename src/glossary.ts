@@ -124,6 +124,7 @@ export const SETTING_TEXT: Record<string, string> = {
   webhooks: "Web addresses that get a signed message when a goal finishes, a Task starts, a question or manual test waits, or CI checks fail, for Slack, n8n, Zapier or your own script. Nothing is sent until you add one.",
   updates: "Whether Progressor tells you when a newer version is out.",
   network: "Open this dashboard on your phone, tablet or another computer on your network or over Tailscale, with a pairing code.",
+  install: "How to install this dashboard from your browser as its own app window, on a computer or a phone.",
   estimates: "How your AI guesses how long tasks take and learns from how long they really took.",
   evidence: "Whether your AI attaches commits and test results to a task as proof it is done.",
   dependencies: "Goals that must wait until another goal is finished.",
@@ -237,7 +238,7 @@ export function glossaryEntries(): GlossaryEntry[] {
 /** Settings section names, as the Settings pages show them (the test compares the ids with the real sections). */
 const SETTING_NAMES: Record<string, string> = {
   theme: "Theme", motion: "Motion", "pop-ups": "Pop-ups", "home-page": "Home page", finished: "Finished goals and tasks", tour: "The walkthrough", features: "Features", "ai-apps": "Connected apps", insights: "Usage insights",
-  phone: "Phone notifications", webhooks: "Webhooks", updates: "New versions", network: "Phone, tablet and other computers", estimates: "Estimates", evidence: "Commits and tests",
+  phone: "Phone notifications", webhooks: "Webhooks", updates: "New versions", network: "Phone, tablet and other computers", install: "Install as an app", estimates: "Estimates", evidence: "Commits and tests",
   dependencies: "Goals that wait", checkup: "Health check", history: "History", release: "Releases", handoffs: "Handoffs", routines: "Goals that come back",
   alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Manual tests", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks",
   "any-folder": "Other projects", "folder-setup": "Folder setup", sync: "Sync", sharing: "Share with your team", "where-dashboard": "Where the dashboard runs", advanced: "Editor and servers",

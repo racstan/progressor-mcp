@@ -37,6 +37,11 @@ describe("one Settings page per group", () => {
       expect(pages.find((p) => p.id === page)!.sections.map((s) => s.id), page).toEqual([section]);
   });
 
+  it("tells people on Phone and network that the dashboard installs as an app", () => {
+    expect(groupSections(SETTINGS_SECTIONS).find((p) => p.id === "network")!.sections.map((s) => s.id)).toEqual(["network", "install"]);
+    expect(SETTINGS_SECTIONS.find((s) => s.id === "install")!.resettable).toBe(false);
+  });
+
   it("keeps every page short enough to scan", () => {
     for (const p of groupSections(SETTINGS_SECTIONS)) expect(p.sections.length, p.id).toBeLessThanOrEqual(6);
   });

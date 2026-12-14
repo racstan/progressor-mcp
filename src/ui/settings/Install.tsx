@@ -1,0 +1,36 @@
+// "Install as an app" on the Phone and network page of Settings: the dashboard installs from the
+// browser as its own app window (manifest.webmanifest and icons/ in src/ui). Words only, no setting.
+import type { SettingsSection } from "./types.js";
+
+/** Whether this page is open in the installed app's own window rather than a browser tab. */
+const installed = () => typeof matchMedia === "function" && matchMedia("(display-mode: standalone)").matches;
+
+const Path = ({ children }: { children: string }) => <span className="hl hl-path">{children}</span>;
+
+function Install() {
+  return (
+    <div className="install-app">
+      <p>
+        {installed()
+          ? "You are using the installed app. "
+          : "Your browser can install this dashboard as its own app, in its own window with Progressor's icon. "}
+        Nothing extra is downloaded: it is the same dashboard.
+      </p>
+      <ul>
+        <li><b>Chrome or Edge:</b> click the install icon at the right of the address bar, or <Path>⋮ › Cast, save, and share › Install page as app</Path> (Edge: <Path>… › Apps › Install this site as an app</Path>).</li>
+        <li><b>Safari on a Mac:</b> <Path>File › Add to Dock</Path>.</li>
+        <li><b>Phone or tablet:</b> open the dashboard at its Tailscale HTTPS address (see <i>Away from home</i> above), then <Path>Share › Add to Home Screen</Path> on iPhone and iPad, or <Path>⋮ › Add to Home screen</Path> on Android. Phones install only from an HTTPS address.</li>
+      </ul>
+      <p className="muted">Desktop and mobile apps of their own are coming.</p>
+    </div>
+  );
+}
+
+export const installSection: SettingsSection = {
+  id: "install",
+  group: "network",
+  title: "Install as an app",
+  Component: Install,
+  reset: () => undefined,
+  resettable: false,
+};

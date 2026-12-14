@@ -159,7 +159,14 @@ const MIME: Record<string, string> = {
   ".png": "image/png",
   ".ico": "image/x-icon",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
 };
+
+/**
+ * What a device that is not signed in may still read: the manifest and its icons, which browsers fetch
+ * without the sign-in cookie. Exact paths only, since a file not found falls back to the page and its token.
+ */
+const OPEN_FILES = new Set(["/manifest.webmanifest", "/favicon.png", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/icons/apple-touch-icon.png"]);
 
 export { VERSION };
 /** This Progressor's command line program, so an older background dashboard can move to it (daemon.ts). */
@@ -1455,6 +1462,8 @@ class Hub {
     if (url.pathname === "/pair")
       return void this.pair(req, res, url, key).catch(() => (res.headersSent ? res.destroy() : json(res, 500, { error: "Something went wrong with that request." })));
     if (!isPaired(req, key)) {
+      if ((req.method === "GET" || req.method === "HEAD") && OPEN_FILES.has(url.pathname) && this.uiDir && existsSync(join(this.uiDir, url.pathname)))
+        return serveStatic(res, this.uiDir, url.pathname);
       if (url.pathname.startsWith("/api/")) return json(res, 401, { error: "Sign in on this device first.", signIn: true });
       return signIn(res, 401);
     }

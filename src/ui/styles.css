@@ -1701,6 +1701,8 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 
 /* Settings > Phone and network: the dashboard on the network (settings/Network.tsx) */
 .network-addresses ul { list-style: none; margin: var(--s1) 0 var(--s2); padding: 0; display: grid; gap: var(--s1); }
+.install-app p { margin: 0 0 var(--s2); max-width: 70ch; }
+.install-app ul { margin: 0 0 var(--s2); padding-left: var(--s5); display: grid; gap: var(--s1); max-width: 70ch; }
 .network-addresses code { font-weight: 700; overflow-wrap: anywhere; padding: 4px var(--s2); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel2); }
 .network-kind { font-size: var(--t-s); color: var(--muted); margin-left: var(--s1); }
 .network-tailscale { margin-top: var(--s2); }

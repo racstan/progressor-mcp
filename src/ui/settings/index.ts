@@ -6,6 +6,7 @@ import { motionSection } from "./Motion.js";
 import { appsSection } from "./Apps.js";
 import { phoneSection } from "./Phone.js";
 import { networkSection } from "./Network.js";
+import { installSection } from "./Install.js";
 import { estimatesSection } from "./Estimates.js";
 import { evidenceSection } from "./Evidence.js";
 import { dependenciesSection } from "./Dependencies.js";
@@ -45,6 +46,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   webhooksSection,
   updatesSection,
   networkSection,
+  installSection,
   estimatesSection,
   evidenceSection,
   dependenciesSection,

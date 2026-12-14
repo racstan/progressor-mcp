@@ -1,11 +1,13 @@
 // Bundles the dashboard page (src/ui) into dist/ui, which the MCP server serves. React is bundled in,
 // so the published package needs nothing extra at runtime. `--watch` rebuilds on change.
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
 import * as esbuild from "esbuild";
 
 const watch = process.argv.includes("--watch");
-mkdirSync("dist/ui", { recursive: true });
-for (const f of ["index.html", "styles.css", "favicon.png", "logo.png"]) copyFileSync(`src/ui/${f}`, `dist/ui/${f}`);
+mkdirSync("dist/ui/icons", { recursive: true });
+// manifest.webmanifest and icons/ let the browser install the dashboard as its own app window.
+for (const f of ["index.html", "styles.css", "favicon.png", "logo.png", "manifest.webmanifest"]) copyFileSync(`src/ui/${f}`, `dist/ui/${f}`);
+for (const f of readdirSync("src/ui/icons")) copyFileSync(`src/ui/icons/${f}`, `dist/ui/icons/${f}`);
 
 const options = {
   entryPoints: ["src/ui/main.tsx"],
