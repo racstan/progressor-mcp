@@ -62,7 +62,7 @@ import { goalState, resourceWords } from "./words.js";
 import { Loading, busyClass } from "./Loading.js";
 
 /** The Settings pages the gear's menu lists by name; the rest are one click away under All settings. */
-const QUICK_SETTINGS = ["features", "notifications", "network"];
+const QUICK_SETTINGS = ["features", "apps", "notifications", "network"];
 
 type Goal = RoadmapView["goals"][number];
 

@@ -130,3 +130,24 @@ describe("the Set up endpoints", () => {
     expect(existsSync(join(rootA, "CLAUDE.md"))).toBe(false);
   });
 });
+
+describe("Settings › AI apps", () => {
+  it("lists the apps init knows for a project, and Connect needs the dashboard's own header", async () => {
+    const r = await get(`/api/projects/${idA}/apps`);
+    expect(r.apps.map((a: any) => a.app)).toEqual(["claude-code", "claude-desktop", "vscode", "cursor", "windsurf", "codex"]);
+    expect((await post(`/api/projects/${idA}/apps/vscode/connect`, {})).status).toBe(403);
+    expect((await post(`/api/projects/${idA}/apps/notepad/connect`)).status).toBe(404);
+  });
+
+  it("Connect writes the app's entry, the same as init, and the list then says connected", async () => {
+    mkdirSync(join(rootA, ".vscode"));
+    expect((await get(`/api/projects/${idA}/apps`)).apps.find((a: any) => a.app === "vscode").state).toBe("not connected");
+    const res = await post(`/api/projects/${idA}/apps/vscode/connect`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.applied[0].what).toContain("VS Code");
+    expect(body.failed).toEqual([]);
+    expect(JSON.parse(readFileSync(join(rootA, ".vscode", "mcp.json"), "utf8")).servers.progressor.type).toBe("http");
+    expect((await get(`/api/projects/${idA}/apps`)).apps.find((a: any) => a.app === "vscode").state).toBe("connected");
+  });
+});

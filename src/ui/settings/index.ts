@@ -3,6 +3,7 @@
 // and "Reset all settings to defaults" resets it too.
 import { advancedSection, finishedSection, popUpsSection, themeSection, tourSection } from "./Look.js";
 import { motionSection } from "./Motion.js";
+import { appsSection } from "./Apps.js";
 import { phoneSection } from "./Phone.js";
 import { networkSection } from "./Network.js";
 import { estimatesSection } from "./Estimates.js";
@@ -37,6 +38,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   finishedSection,
   tourSection,
   featuresSection,
+  appsSection,
   insightsSection,
   // Features' sections go here, one line each.
   phoneSection,

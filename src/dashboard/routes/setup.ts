@@ -6,6 +6,9 @@
 //   POST /api/setup                    sets every such project up: { applied: [{ id, name, changes }] }
 //   POST /api/projects/:id/setup/ignore    the Developer's Ignore: the project is no longer offered Set up
 //   POST /api/projects/:id/setup/unignore  Show again (Settings)
+//   GET  /api/projects/:id/apps        { apps: [{ app, name, state, canConnect, note }] }  Settings › AI apps: each app init
+//                                      knows, as connected, older setup (old), not connected, not found, or elsewhere
+//   POST /api/projects/:id/apps/:app/connect   Connect: the changes init makes for that app: { applied, failed }
 // Set up is optional (the AI reads the plan through Progressor either way), so ignored projects, kept in
 // setup-ignored.json beside projects.json, leave the list and Set up all, and GET /api/setup names them in ignored.
 // Only what is missing is added (never a rewrite of a working hook or entry), except that an old setup starting
@@ -16,8 +19,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { listProjects } from "../registry.js";
-import { applySetup, missingChanges, missingSteps, notAProject, planSetup, readClaudeConfig, type SetupPlan, stepLine, unsharedPlanChange } from "../../setupFolder.js";
-import { currentLaunch } from "../../init.js";
+import { applySetup, missingChanges, missingSteps, notAProject, planSetup, readClaudeConfig, runClaudeStep, type SetupPlan, stepLine, unsharedPlanChange } from "../../setupFolder.js";
+import { applyChanges, currentLaunch } from "../../init.js";
+import { type AppOptions, CONNECTED_APPS, type ConnectedApp, appStatuses, connectPlan } from "../../connectedApps.js";
 import { PROGRESSOR_DIR } from "../../project.js";
 import type { Project } from "../../project.js";
 import type { FeatureRoute, RouteContext } from "../routes.js";
@@ -132,7 +136,41 @@ function planFor(ctx: RouteContext, project: Project): SetupPlan | undefined {
   }
 }
 
+function appOptions(ctx: RouteContext): AppOptions {
+  const home = ctx.claudeHome ?? homedir();
+  return { home, config: readClaudeConfig(home), env: process.env, platform: process.platform };
+}
+
 export const setupRoutes: FeatureRoute[] = [
+  {
+    method: "GET",
+    pattern: /^\/api\/projects\/([^/]+)\/apps$/,
+    handle(ctx) {
+      ctx.json(200, { apps: appStatuses(projectOf(ctx).root, currentLaunch(), appOptions(ctx)) });
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/projects\/([^/]+)\/apps\/([a-z-]+)\/connect$/,
+    header: "setup",
+    handle(ctx) {
+      const project = projectOf(ctx);
+      const app = ctx.match[2] as ConnectedApp;
+      if (!CONNECTED_APPS.includes(app)) throw new Error("No such app.");
+      const plan = connectPlan(project.root, currentLaunch(), app, appOptions(ctx));
+      applyChanges(plan.changes);
+      const failed = [
+        ...plan.problems,
+        ...plan.steps
+          .filter((step) => !runClaudeStep(project.root, step))
+          .map((step) => `Couldn't run claude to ${step.what}. In ${project.root}, run: ${step.commands.map((a) => `claude ${a.join(" ")}`).join(" && ")}`),
+      ];
+      generation++;
+      cache.delete(ctx.registryFile);
+      ctx.refresh();
+      ctx.json(200, { applied: [...lines(plan.changes), ...plan.steps.map(stepLine)], failed });
+    },
+  },
   {
     method: "GET",
     pattern: /^\/api\/setup$/,

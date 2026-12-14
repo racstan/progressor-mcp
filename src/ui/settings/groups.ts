@@ -1,13 +1,14 @@
 // The groups the Settings page shows its sections in, each with a link in the page's own menu.
 
 export type SettingsGroupId =
-  | "look" | "notifications" | "webhooks" | "network" | "features" | "insights" | "goals" | "estimates" | "checks"
+  | "look" | "apps" | "notifications" | "webhooks" | "network" | "features" | "insights" | "goals" | "estimates" | "checks"
   | "manual-tests" | "sync" | "sharing" | "history" | "advanced";
 
 // Small pages, each quick to scan: a feature with settings of its own (Sync, Sharing, Manual tests,
 // Usage insights) gets a page to itself.
 export const SETTINGS_GROUPS: { id: SettingsGroupId; title: string; blurb: string }[] = [
   { id: "look", title: "Look", blurb: "How this page looks, kept in this browser." },
+  { id: "apps", title: "AI apps", blurb: "Which AI apps on this computer are connected to Progressor for this project." },
   { id: "notifications", title: "Notifications", blurb: "Being told when something happens, on this computer or your phone." },
   { id: "webhooks", title: "Webhooks", blurb: "A signed message to Slack, n8n, Zapier or your own script when something happens." },
   { id: "network", title: "Phone and network", blurb: "Opening this dashboard on your phone, tablet or another computer on your network." },

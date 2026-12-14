@@ -1978,4 +1978,13 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .page-enter:has(> .page.wide) > .setup-hint { max-width: calc(1040px - 2 * var(--s5)); }
 .setup-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .setup-changes { margin: var(--s2) 0; padding-left: var(--s4); }
+.app-list { list-style: none; margin: var(--s2) 0; padding: 0; display: grid; gap: var(--s1); }
+.app-row { display: grid; grid-template-columns: 1fr auto 9rem; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-s); }
+.app-row .btn { justify-self: end; }
+.app-name { min-width: 0; }
+.app-name small { display: block; color: var(--muted); font-size: var(--t-s); overflow-wrap: anywhere; }
+.app-state { font-size: var(--t-s); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.app-connected .app-state { background: var(--done-soft); border-color: var(--done); color: var(--done); font-weight: 600; }
+.app-old .app-state, .app-elsewhere .app-state { background: var(--you-soft); border: 2px solid var(--you-line); color: var(--you-ink); font-weight: 600; }
+.app-not-found { opacity: .6; }
 .setup-changes ul { margin: 2px 0; padding-left: var(--s4); }

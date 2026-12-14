@@ -139,7 +139,7 @@ export interface LocalStep {
 }
 
 /** Claude Code's ~/.claude.json keeps local servers per folder; on Windows it may write the folder with forward slashes. */
-function localServer(root: string, config: Json | undefined): Json | undefined {
+export function localServer(root: string, config: Json | undefined): Json | undefined {
   const projects = config?.projects;
   if (!projects || typeof projects !== "object") return undefined;
   return (projects[root] ?? projects[root.split("\\").join("/")])?.mcpServers?.[SERVER_NAME];
@@ -710,7 +710,7 @@ export function desktopConfigs({ env, platform, home }: { env: Record<string, st
   return existsSync(folder) ? [join(folder, file)] : [];
 }
 
-function readDesktop(path: string): Json {
+export function readDesktop(path: string): Json {
   if (!existsSync(path)) return {};
   const raw = readFileSync(path, "utf8");
   if (!raw.trim()) return {};
@@ -830,12 +830,12 @@ function readAppJson(path: string): Json {
   throw new Error(`${display(path)} is not plain JSON (it may have comments), so init leaves it alone. Add Progressor to it by hand: see docs/apps.md.`);
 }
 
-const TOML_TABLE = `mcp_servers.${SERVER_NAME}`;
+export const TOML_TABLE = `mcp_servers.${SERVER_NAME}`;
 const tomlHeader = (line: string) => /^\s*\[\s*([^\]]+?)\s*\]\s*(#.*)?$/.exec(line)?.[1];
 const ownTable = (name: string | undefined, table: string) => name === table || !!name?.startsWith(`${table}.`);
 
 /** Where a TOML table and its sub-tables sit, as line numbers [start, end); undefined when it isn't there. */
-function findTomlTable(lines: string[], table: string): [number, number] | undefined {
+export function findTomlTable(lines: string[], table: string): [number, number] | undefined {
   const start = lines.findIndex((l) => tomlHeader(l) === table);
   if (start < 0) return undefined;
   let end = start + 1;

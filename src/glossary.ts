@@ -118,6 +118,7 @@ export const SETTING_TEXT: Record<string, string> = {
   finished: "Whether finished goals and tasks stay in view or fold away.",
   tour: "Whether the short walkthrough opens each time, and a button to play it again.",
   features: "Switch whole features on or off, or pick Lite, Standard or Full. A feature that is off hides its pages and its AI tools; nothing is deleted.",
+  "ai-apps": "Each AI app Progressor can set up (Claude Code, Claude Desktop, VS Code, Cursor, Windsurf, Codex), shown as connected, an older setup or not connected for this project. Connect makes the same change progressor-mcp init makes; Upgrade switches an older setup, which starts a Progressor process for every chat, to Progressor's address.",
   insights: "Off unless you turn it on: an anonymous weekly count of which features you use, shown in full before anything is sent; never project names, paths or text.",
   phone: "Get a message on your phone when your AI needs you or finishes something.",
   webhooks: "Web addresses that get a signed message when a goal finishes, a Task starts, a question or manual test waits, or CI checks fail, for Slack, n8n, Zapier or your own script. Nothing is sent until you add one.",
@@ -235,7 +236,7 @@ export function glossaryEntries(): GlossaryEntry[] {
 
 /** Settings section names, as the Settings pages show them (the test compares the ids with the real sections). */
 const SETTING_NAMES: Record<string, string> = {
-  theme: "Theme", motion: "Motion", "pop-ups": "Pop-ups", "home-page": "Home page", finished: "Finished goals and tasks", tour: "The walkthrough", features: "Features", insights: "Usage insights",
+  theme: "Theme", motion: "Motion", "pop-ups": "Pop-ups", "home-page": "Home page", finished: "Finished goals and tasks", tour: "The walkthrough", features: "Features", "ai-apps": "Connected apps", insights: "Usage insights",
   phone: "Phone notifications", webhooks: "Webhooks", updates: "New versions", network: "Phone, tablet and other computers", estimates: "Estimates", evidence: "Commits and tests",
   dependencies: "Goals that wait", checkup: "Health check", history: "History", release: "Releases", handoffs: "Handoffs", routines: "Goals that come back",
   alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Manual tests", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks",

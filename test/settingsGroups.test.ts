@@ -27,7 +27,7 @@ describe("one Settings page per group", () => {
   it("has a Features page and an About page after the groups, each with its own address", async () => {
     const { settingsPages, SETTINGS_ABOUT } = await import("../src/ui/settings/groups.js");
     const ids = settingsPages(SETTINGS_SECTIONS).map((p) => p.id);
-    expect(ids).toEqual(["look", "notifications", "webhooks", "network", "features", "insights", "goals", "estimates", "checks", "manual-tests", "sync", "sharing", "history", "advanced", SETTINGS_ABOUT.id]);
+    expect(ids).toEqual(["look", "apps", "notifications", "webhooks", "network", "features", "insights", "goals", "estimates", "checks", "manual-tests", "sync", "sharing", "history", "advanced", SETTINGS_ABOUT.id]);
     expect(SETTINGS_SECTIONS.find((s) => s.id === "features")!.group).toBe("features");
   });
 
