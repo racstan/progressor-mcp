@@ -254,13 +254,14 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
       respondIn(undefined, () => {
         requireAnyFolder();
         const plan = planSetup(project, folder.trim(), currentLaunch(), { home: options.claudeHome, registryFile });
-        applySetup(project, plan);
+        const failed = applySetup(project, plan);
         const entry = registerProject(plan.root, registryFile);
         const lines = changeLines(plan);
         const done = plan.starting ? "Started a Progressor plan" : lines.length > 0 ? "Repaired the Progressor setup" : "Progressor is already set up";
         return [
           `${done} in ${entry.root} (project ${entry.name}). Add Goals to it from here with project: "${entry.name}".`,
           ...(lines.length > 0 ? ["Changed:", ...lines.map((l) => `- ${l}`)] : []),
+          ...failed,
         ].join("\n");
       }),
   );

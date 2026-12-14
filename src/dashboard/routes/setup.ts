@@ -8,14 +8,15 @@
 //   POST /api/projects/:id/setup/unignore  Show again (Settings)
 // Set up is optional (the AI reads the plan through Progressor either way), so ignored projects, kept in
 // setup-ignored.json beside projects.json, leave the list and Set up all, and GET /api/setup names them in ignored.
-// Only what is missing is added (never a rewrite of a working hook or entry). Plan-sync copies in the central
+// Only what is missing is added (never a rewrite of a working hook or entry), except that an old setup starting
+// a Progressor process for every chat or message is upgraded to the shared process's address. Plan-sync copies in the central
 // folder and registered folders with no plan are not projects and are skipped. The list is kept for a few
 // seconds, because the dashboard asks for it often and the check reads files for every project.
 import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { listProjects } from "../registry.js";
-import { applySetup, missingChanges, notAProject, planSetup, readClaudeConfig, type SetupPlan, unsharedPlanChange } from "../../setupFolder.js";
+import { applySetup, missingChanges, missingSteps, notAProject, planSetup, readClaudeConfig, type SetupPlan, stepLine, unsharedPlanChange } from "../../setupFolder.js";
 import { currentLaunch } from "../../init.js";
 import { PROGRESSOR_DIR } from "../../project.js";
 import type { Project } from "../../project.js";
@@ -29,6 +30,7 @@ interface Item {
 }
 
 const lines = (changes: { file: string; what: string }[]) => changes.map((c) => ({ file: c.file, what: c.what }));
+const planLines = (plan: SetupPlan) => [...lines(plan.changes), ...plan.steps.map(stepLine)];
 /** How long a list stays good; a Set up, or a longer wait, makes the next call read the folders again. */
 const KEEP_MS = 10_000;
 const cache = new Map<string, { at: number; items: Item[] }>();
@@ -46,7 +48,8 @@ function scanner(ctx: RouteContext) {
       const changes = missingChanges(entry.root, launch, { home, config }).filter((c) => !c.path.startsWith(join(entry.root, PROGRESSOR_DIR)));
       const keepPrivate = unsharedPlanChange(entry.root);
       if (keepPrivate) changes.push(keepPrivate);
-      if (changes.length > 0) items.push({ id: entry.id, name: entry.name, root: entry.root, changes: lines(changes) });
+      const all = [...lines(changes), ...missingSteps(entry.root, launch, { home, config }).map(stepLine)];
+      if (all.length > 0) items.push({ id: entry.id, name: entry.name, root: entry.root, changes: all });
     } catch {
       // a file Progressor can't read: not something Set up can safely fix
     }
@@ -123,7 +126,7 @@ function projectOf(ctx: RouteContext): Project {
 function planFor(ctx: RouteContext, project: Project): SetupPlan | undefined {
   try {
     const plan = planSetup(project, project.root, currentLaunch(), { home: ctx.claudeHome, existingOnly: true, registryFile: ctx.registryFile });
-    return plan.changes.length > 0 ? plan : undefined;
+    return plan.changes.length > 0 || plan.steps.length > 0 ? plan : undefined;
   } catch {
     return undefined;
   }
@@ -142,7 +145,7 @@ export const setupRoutes: FeatureRoute[] = [
     pattern: /^\/api\/projects\/([^/]+)\/setup$/,
     handle(ctx) {
       const plan = planFor(ctx, projectOf(ctx));
-      ctx.json(200, { incomplete: !!plan, ignored: readIgnored(ctx.registryFile).includes(ctx.match[1]!), changes: plan ? lines(plan.changes) : [] });
+      ctx.json(200, { incomplete: !!plan, ignored: readIgnored(ctx.registryFile).includes(ctx.match[1]!), changes: plan ? planLines(plan) : [] });
     },
   },
   {
@@ -152,12 +155,12 @@ export const setupRoutes: FeatureRoute[] = [
     handle(ctx) {
       const project = projectOf(ctx);
       const plan = planFor(ctx, project);
-      if (plan) applySetup(project, plan);
+      const failed = plan ? applySetup(project, plan) : [];
       generation++;
       cache.delete(ctx.registryFile);
       ctx.send("plan", { project: ctx.match[1] });
       ctx.refresh();
-      ctx.json(200, { applied: plan ? lines(plan.changes) : [] });
+      ctx.json(200, { applied: plan ? planLines(plan) : [], failed });
     },
   },
   {
@@ -174,7 +177,7 @@ export const setupRoutes: FeatureRoute[] = [
         const plan = project && planFor(ctx, project);
         if (project && plan) {
           applySetup(project, plan);
-          done.push({ ...item, changes: lines(plan.changes) });
+          done.push({ ...item, changes: planLines(plan) });
         }
       }
       generation++;

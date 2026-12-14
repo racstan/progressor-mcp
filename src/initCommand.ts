@@ -21,6 +21,7 @@ import {
   planAppRemove,
   planDesktop,
   planDesktopRemove,
+  planGlobal,
   planInit,
   planLocal,
   planLocalRemove,
@@ -50,7 +51,12 @@ project parameter. When it is done, init starts Progressor once to check that it
 
 .mcp.json gets a command that works on Windows, macOS and Linux alike, so it can be shared. On
 Windows, init also asks Claude Code to start Progressor through cmd /c in this folder on this
-computer only (claude mcp add --scope local).`;
+computer only (claude mcp add --scope local).
+
+Where the shared background process runs, an older setup that starts a Progressor process for every
+chat or message is switched to its address: .mcp.json, Claude Code's entry for this folder (Windows'
+cmd /c one too) and its prompt hook, and also Claude Code's server and prompt hook for every folder
+and Cursor's and Codex's settings for every project, where they start Progressor with a command.`;
 
 /** Claude Code's own settings, only read: init changes them through the claude command. */
 export function claudeConfig(): Record<string, any> | undefined {
@@ -184,17 +190,24 @@ export async function runInitCommand(args: string[]): Promise<number> {
     return 1;
   }
   const local = !targets.code ? undefined : remove ? planLocalRemove(root, claudeConfig()) : noServer ? undefined : planLocal(root, launch, claudeConfig());
+  // Old entries outside the project (for every folder or project) are upgraded too, never added.
+  const global =
+    remove || (!targets.code && !targets.apps)
+      ? { changes: [], steps: [], problems: [] }
+      : planGlobal(launch, { home: homedir(), config: claudeConfig(), only: targets.code && targets.apps ? undefined : targets.code ? "code" : "apps" });
+  for (const problem of global.problems) console.log(`${problem}\n`);
   if (wantsDesktop && !args.includes("--desktop") && found.length === 0) console.log("Claude Desktop doesn't seem to be installed here, so only Claude Code is set up.\n");
 
-  if (changes.length === 0 && desktopChanges.length === 0 && appChanges.length === 0 && !local) {
+  if (changes.length === 0 && desktopChanges.length === 0 && appChanges.length === 0 && !local && global.changes.length === 0 && global.steps.length === 0) {
     console.log(remove ? `Progressor is not set up in ${root}; nothing to remove.` : `Progressor is already set up in ${root}; nothing to change.`);
     if (!remove) reportCheck(launch);
     return 0;
   }
   console.log(`${remove ? "Removing Progressor from" : "Setting up Progressor in"} ${root}:\n`);
-  for (const c of [...changes, ...desktopChanges, ...appChanges])
+  for (const c of [...changes, ...desktopChanges, ...appChanges, ...global.changes])
     console.log(`  ${c.contents === null ? "delete" : existsSync(c.path) ? "change" : "create"} ${c.file}: ${c.what}`);
   if (local) console.log(`  run claude: ${local.what}`);
+  for (const step of global.steps) console.log(`  run claude: ${step.what}`);
   console.log("");
 
   if (!args.includes("--yes") && !args.includes("-y")) {
@@ -207,8 +220,9 @@ export async function runInitCommand(args: string[]): Promise<number> {
       return 0;
     }
   }
-  applyChanges([...changes, ...desktopChanges, ...appChanges]);
+  applyChanges([...changes, ...desktopChanges, ...appChanges, ...global.changes]);
   if (local && !runLocal(root, local)) return 1;
+  for (const step of global.steps) if (!runLocal(root, step)) return 1;
 
   if (remove) {
     console.log("Done. The progress record in .progressor/ is still there; delete it yourself if you no longer want it.");
@@ -218,10 +232,12 @@ export async function runInitCommand(args: string[]): Promise<number> {
   if (changes.length > 0 || local) done.push("Claude Code is set up in this folder");
   if (desktopChanges.length > 0) done.push("Claude Desktop is set up to use this folder as its project");
   if (appChanges.length > 0) done.push(`${appNames.join(", ")} ${appNames.length > 1 ? "connect" : "connects"} to the shared background process`);
+  if (global.changes.length > 0 || global.steps.length > 0) done.push("older settings for every folder now connect to the shared background process");
   console.log(`Done: ${done.join(", and ")}.`);
   reportCheck(launch);
   // Apps other than Claude Code have no hook that starts the shared process, so it starts at login.
-  if (launch.shared && appChanges.length > 0) console.log(await readySharedProcess(true));
+  const otherApps = appChanges.length > 0 || global.changes.some((c) => /[\\/]\.(cursor|codex)[\\/]/.test(c.path));
+  if (launch.shared && otherApps) console.log(await readySharedProcess(true));
   else if (launch.shared && targets.code) console.log(await readySharedProcess());
   if (appChanges.length > 0) console.log(`Restart ${appNames.join(", ")} (or reload its MCP servers) to connect.`);
   if (desktopChanges.length > 0)

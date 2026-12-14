@@ -2,11 +2,13 @@
 // (AI app connection, hooks, the note to the Agent, the private plan folder), worked out first so they
 // can be shown before anything is written. Only what is MISSING is added: a hook, MCP entry or note that
 // works is never rewritten, wherever it lives (project, local or user settings; CLAUDE.md or AGENTS.md).
+// The exception is an old setup that starts a Progressor process for every chat or message (a command
+// server, Windows' cmd /c entry, a command prompt hook): with a shared process it is upgraded to the address.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { type Change, type Launch, applyChanges, planInit } from "./init.js";
+import { type Change, type Launch, type LocalStep, applyChanges, oldServer, planInit, planLocal } from "./init.js";
 import { PRIVATE_GITIGNORE, PROGRESSOR_DIR, type Project } from "./project.js";
 import { unsafeRoot } from "./root.js";
 
@@ -17,6 +19,8 @@ export interface SetupPlan {
   starting: boolean;
   /** What would change, in init's words; empty when the folder is fully set up. */
   changes: Change[];
+  /** `claude` commands for Claude Code's entry for this folder on this computer (an old cmd /c one upgraded). */
+  steps: LocalStep[];
 }
 
 export interface SetupOptions {
@@ -61,6 +65,25 @@ export function notAProject(root: string, registryFile?: string, home = homedir(
 /** The changes that would add what a folder lacks, without reading anything but small files (no folder checks). */
 export function missingChanges(root: string, launch: Launch, { home = homedir(), config }: SetupOptions = {}): Change[] {
   return planInit(root, launch, { missing: { home, config: config === null ? undefined : (config ?? readClaudeConfig(home)) } });
+}
+
+/** Claude Code's old entry for this folder on this computer (a command, such as Windows' cmd /c) switched to the address, with a shared process. */
+export function missingSteps(root: string, launch: Launch, { home = homedir(), config }: SetupOptions = {}): LocalStep[] {
+  if (!launch.shared) return [];
+  const claude = config === null ? undefined : (config ?? readClaudeConfig(home));
+  const projects = claude?.projects;
+  const entry = projects && typeof projects === "object" ? (projects[root] ?? projects[root.split("\\").join("/")])?.mcpServers?.progressor : undefined;
+  if (!oldServer(entry)) return [];
+  const step = planLocal(root, launch, claude);
+  return step ? [step] : [];
+}
+
+/** Runs a step's claude commands without a terminal (Windows needs a shell to find claude.cmd); false when one fails. */
+export function runClaudeStep(root: string, step: LocalStep): boolean {
+  return step.commands.every((args) => {
+    const r = spawnSync("claude", args, { cwd: root, encoding: "utf8", windowsHide: true, timeout: 30_000, shell: process.platform === "win32" });
+    return !r.error && r.status === 0;
+  });
 }
 
 /**
@@ -116,16 +139,22 @@ export function planSetup(project: Project, folder: string, launch: Launch, opti
   const changes = missingChanges(root, launch, options).filter((c) => starting || !c.path.startsWith(dir));
   const keepPrivate = starting ? undefined : unsharedPlanChange(root);
   if (keepPrivate) changes.push(keepPrivate);
-  return { root, starting, changes };
+  return { root, starting, changes, steps: missingSteps(root, launch, options) };
 }
 
-/** Writes a SetupPlan: the plan itself through Project (its history and format file), the rest as init does. */
-export function applySetup(project: Project, plan: SetupPlan): void {
+/** Writes a SetupPlan (the plan itself through Project, its history and format file; the rest as init does); a SetupPlan; returns what couldn't be done (a claude step that failed), with what to run by hand. */
+export function applySetup(project: Project, plan: SetupPlan, run: (step: LocalStep) => boolean = (step) => runClaudeStep(plan.root, step)): string[] {
   if (plan.starting) project.startPlanIn(plan.root);
   const dir = join(plan.root, PROGRESSOR_DIR);
   // the plan's files go through Project; its private .gitignore is not plan content, so it is written here
   applyChanges(plan.changes.filter((c) => !c.path.startsWith(dir) || c.path === join(dir, ".gitignore")));
+  return plan.steps
+    .filter((step) => !run(step))
+    .map((step) => `Couldn't run claude to ${step.what}. In ${plan.root}, run: ${step.commands.map((a) => `claude ${a.join(" ")}`).join(" && ")}`);
 }
 
+/** A claude step as a line of the list of changes. */
+export const stepLine = (step: LocalStep): { file: string; what: string } => ({ file: "Claude Code (this computer)", what: step.what });
+
 /** The plan's changes as lines, for a reply: "file: what". */
-export const changeLines = (plan: SetupPlan): string[] => plan.changes.map((c) => `${c.file}: ${c.what}`);
+export const changeLines = (plan: SetupPlan): string[] => [...plan.changes, ...plan.steps.map(stepLine)].map((c) => `${c.file}: ${c.what}`);

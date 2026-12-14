@@ -424,8 +424,8 @@ export function hooksAdvice(root: string, home: string, launch: Launch): string 
  */
 const NL = String.fromCharCode(10);
 
-function editSettings(root: string, next: Json, touched: { event: string; value: unknown }[], dropHooks = false): string | null {
-  const path = join(root, SETTINGS_FILE);
+function editSettings(root: string, next: Json, touched: { event: string; value: unknown }[], dropHooks = false, file = SETTINGS_FILE): string | null {
+  const path = join(root, file);
   const raw = existsSync(path) ? readFileSync(path, "utf8") : "";
   let out = raw;
   for (const t of touched) out = jsoncSet(out, ["hooks", t.event], t.value);
@@ -468,6 +468,96 @@ function hookAnywhere(root: string, home: string, event: string, name: string): 
   });
 }
 
+/** A Progressor MCP entry that starts a process for every chat (a command, Windows' cmd /c too) instead of the shared process's address. */
+export const oldServer = (entry: unknown): boolean => typeof (entry as Json | undefined)?.command === "string";
+
+/** The Progressor prompt hooks in a settings object that start a process for every message (a command), not posting to the shared process. */
+function oldPromptHooks(settings: Json | undefined | "unreadable"): Json[] {
+  if (!settings || settings === "unreadable" || !Array.isArray(settings.hooks?.UserPromptSubmit)) return [];
+  return settings.hooks.UserPromptSubmit.flatMap((e: any) => (Array.isArray(e?.hooks) ? e.hooks : [])).filter(
+    (h: any) => isProgressorHook(h, HOOKS.UserPromptSubmit) && typeof h.command === "string",
+  );
+}
+
+/**
+ * A settings file's old prompt hooks switched to posting to the shared process, its other text kept
+ * (comments too); undefined when it has none, or there is no shared process.
+ */
+function upgradeHooks(dir: string, file: string, launch: Launch): { what: string; contents: string | null } | undefined {
+  if (!launch.shared) return undefined;
+  const settings = readSettings(dir, file);
+  if (oldPromptHooks(settings).length === 0 || !settings || settings === "unreadable") return undefined;
+  const wanted = hookEntry(launch, "UserPromptSubmit");
+  const kept = (settings.hooks.UserPromptSubmit as any[])
+    .map((e) => (Array.isArray(e?.hooks) ? { ...e, hooks: e.hooks.filter((h: any) => !(isProgressorHook(h, HOOKS.UserPromptSubmit) && typeof h.command === "string")) } : e))
+    .filter((e) => !Array.isArray(e?.hooks) || e.hooks.length > 0);
+  const hasNew = kept.some((e) => Array.isArray(e?.hooks) && e.hooks.some((h: any) => isProgressorHook(h, HOOKS.UserPromptSubmit)));
+  const value = hasNew ? kept : [...kept, { hooks: [wanted] }];
+  const hooks = { ...settings.hooks, UserPromptSubmit: value };
+  return {
+    what: `update the UserPromptSubmit hook (${hookSaid(wanted)}), instead of starting Progressor for every message`,
+    contents: editSettings(dir, { ...settings, hooks }, [{ event: "UserPromptSubmit", value }], false, file),
+  };
+}
+
+/** What planGlobal found: file changes, `claude` commands, and files it couldn't read. */
+export interface GlobalPlan {
+  changes: Change[];
+  steps: LocalStep[];
+  problems: string[];
+}
+
+/**
+ * Old entries outside any project, upgraded to the shared process's address: Claude Code's user-wide
+ * server (through the claude command) and prompt hook, and Cursor's and Codex's settings for every
+ * project. An entry is only replaced, never added: an app with none is set up per project. `only`
+ * picks Claude Code's ("code") or the other apps' ("apps"). Nothing without a shared process.
+ */
+export function planGlobal(launch: Launch, { home, config, only }: { home: string; config: Json | undefined; only?: "code" | "apps" }): GlobalPlan {
+  const out: GlobalPlan = { changes: [], steps: [], problems: [] };
+  if (!launch.shared) return out;
+  const address = `${launch.hub}/mcp`;
+  if (only !== "apps") {
+    if (oldServer(config?.mcpServers?.[SERVER_NAME]))
+      out.steps.push({
+        what: `update the "${SERVER_NAME}" MCP server Claude Code uses in every folder, connecting to the shared background process`,
+        commands: [
+          ["mcp", "remove", "--scope", "user", SERVER_NAME],
+          ["mcp", "add", "--scope", "user", "--transport", "http", SERVER_NAME, address],
+        ],
+      });
+    const hooks = upgradeHooks(home, SETTINGS_FILE, launch);
+    if (hooks) out.changes.push({ file: display(join(home, SETTINGS_FILE)), what: hooks.what, contents: hooks.contents, path: join(home, SETTINGS_FILE) });
+  }
+  if (only !== "code") {
+    const cursor = join(home, ".cursor", "mcp.json");
+    try {
+      const data = readAppJson(cursor);
+      if (oldServer(data.mcpServers?.[SERVER_NAME]))
+        out.changes.push({
+          file: display(cursor),
+          what: `update the "${SERVER_NAME}" server Cursor uses in every project, connecting to the shared background process`,
+          contents: text({ ...data, mcpServers: { ...data.mcpServers, [SERVER_NAME]: { url: address } } }),
+          path: cursor,
+        });
+    } catch (e) {
+      out.problems.push(`Cursor: ${(e as Error).message}`);
+    }
+    const codex = join(home, ".codex", "config.toml");
+    const toml = existsSync(codex) ? readFileSync(codex, "utf8") : "";
+    const lines = toml.split(/\r?\n/);
+    const at = findTomlTable(lines, TOML_TABLE);
+    if (at && lines.slice(at[0], at[1]).some((l) => /^\s*command\s*=/.test(l)))
+      out.changes.push({
+        file: display(codex),
+        what: `update the "${SERVER_NAME}" server Codex uses in every project, connecting to the shared background process`,
+        contents: setTomlTable(toml, TOML_TABLE, `url = "${address}"`),
+        path: codex,
+      });
+  }
+  return out;
+}
+
 /**
  * The changes that set a project up. Without the server (`server: false`), .mcp.json is left alone:
  * that is for an app that already runs Progressor in this folder, say from the user's own MCP
@@ -478,7 +568,9 @@ export function planInit(root: string, launch: Launch, { server = true, missing 
 
   const mcp = server ? (readJson(root, MCP_FILE) ?? {}) : {};
   const current = mcp.mcpServers?.[SERVER_NAME];
-  const serverWanted = missing ? !serverEntryAnywhere(root, missing) : JSON.stringify(current) !== JSON.stringify(launch.mcp);
+  const serverWanted = missing
+    ? !serverEntryAnywhere(root, missing) || (launch.shared && oldServer(current))
+    : JSON.stringify(current) !== JSON.stringify(launch.mcp);
   if (server && serverWanted) {
     const next = { ...mcp, mcpServers: { ...(mcp.mcpServers ?? {}), [SERVER_NAME]: launch.mcp } };
     const how = launch.shared ? `connecting to the shared background process at ${launch.mcp.url}` : [launch.server.command, ...launch.server.args].join(" ");
@@ -490,7 +582,8 @@ export function planInit(root: string, launch: Launch, { server = true, missing 
   const edits: string[] = [];
   const touched: string[] = [];
   // Only the hooks that bring the plan to the Agent: chats are counted from the logs (costCatchUp.ts), with no hook.
-  const needsHooks = !missing || Object.entries(NEEDED_HOOKS).some(([event, name]) => !hookAnywhere(root, missing.home, event, name));
+  const oldHere = (event: string) => launch.shared && event === "UserPromptSubmit" && oldPromptHooks(settings).length > 0;
+  const needsHooks = !missing || Object.entries(NEEDED_HOOKS).some(([event, name]) => !hookAnywhere(root, missing.home, event, name) || oldHere(event));
   for (const [event, name] of Object.entries(NEEDED_HOOKS)) {
     if (!needsHooks) break;
     const wanted = hookEntry(launch, event as keyof typeof HOOKS);
@@ -498,7 +591,8 @@ export function planInit(root: string, launch: Launch, { server = true, missing 
     const ours = entries.flatMap((e) => (Array.isArray(e?.hooks) ? e.hooks : [])).filter((h: any) => isProgressorHook(h, name));
     if (ours.length === 1 && JSON.stringify(ours[0]) === JSON.stringify(wanted)) continue;
     // Only what is missing: a hook that works, whichever way it starts Progressor, is never rewritten.
-    if (missing && hookAnywhere(root, missing.home, event, name)) continue;
+    // An old prompt hook (a Node process for every message) is upgraded in place, though it works.
+    if (missing && hookAnywhere(root, missing.home, event, name) && !oldHere(event)) continue;
     // Drop any older Progressor hook (say, an npx one) and add the current one.
     const kept = entries
       .map((e) => (Array.isArray(e?.hooks) ? { ...e, hooks: e.hooks.filter((h: any) => !isProgressorHook(h, name)) } : e))
@@ -508,6 +602,9 @@ export function planInit(root: string, launch: Launch, { server = true, missing 
     edits.push(`${ours.length > 0 ? "update" : "add"} the ${event} hook (${hookSaid(wanted)})`);
   }
   if (edits.length > 0) changes.push(change(root, SETTINGS_FILE, edits.join("; "), editSettings(root, { ...settings, hooks }, touched.map((event) => ({ event, value: hooks[event] })))));
+  // An old prompt hook in Claude Code's local settings for this folder runs as well as the project's: upgraded where it is.
+  const local = upgradeHooks(root, LOCAL_SETTINGS_FILE, launch);
+  if (local) changes.push(change(root, LOCAL_SETTINGS_FILE, local.what, local.contents));
 
   // Only what is missing: the note in either file is enough.
   const noteAnywhere = missing && NOTE_FILES.some((f) => existsSync(join(root, f)) && findNote(readFileSync(join(root, f), "utf8"), f));

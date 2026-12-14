@@ -7,8 +7,8 @@ import { insideCentral, missingChanges, notAProject, planSetup } from "../src/se
 import { tempDir } from "./tmp.js";
 
 const launch = launchFor({ viaNpx: false, platform: "linux" });
-// A project set up by an older or different install: npx hooks and a command server, not this computer's launch.
-const other = launchFor({ viaNpx: true, platform: "linux", shared: false });
+// A project set up by a different install: npx hooks, not this computer's launch (old command-style setups are upgraded: upgradeOld.test.ts).
+const other = launchFor({ viaNpx: true, platform: "linux" });
 
 function plan(): string {
   const root = tempDir("progressor-missing-");
