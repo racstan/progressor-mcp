@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Progressor</title>
+<meta name="color-scheme" content="light dark">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; background: Canvas; color: CanvasText; }
+  main { max-width: 34rem; padding: 2rem; text-align: center; }
+  h1 { font-size: 1.3rem; margin: 0 0 .5rem; }
+  code { display: block; margin: .5rem 0; padding: .6rem .8rem; border: 2px solid currentColor; border-radius: 8px; user-select: all; }
+  button { font: inherit; padding: .5rem 1.1rem; border: 2px solid currentColor; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+  .bar { height: 4px; margin: 1.2rem auto 0; width: 8rem; background: currentColor; opacity: .25; animation: p 1.2s ease-in-out infinite alternate; }
+  @keyframes p { to { opacity: .8; } }
+  [hidden] { display: none; }
+</style>
+<main>
+  <section id="starting">
+    <h1>Starting Progressor…</h1>
+    <p>Opening the dashboard. This takes a few seconds.</p>
+    <div class="bar"></div>
+  </section>
+  <section id="failed" hidden>
+    <h1>Progressor could not be started</h1>
+    <p>Open a terminal and run this, then try again:</p>
+    <code>npx -y progressor-mcp start</code>
+    <p><button id="retry">Try again</button></p>
+  </section>
+</main>
+<script>
+  function show(state) {
+    document.getElementById("starting").hidden = state !== "starting";
+    document.getElementById("failed").hidden = state !== "failed";
+  }
+  document.getElementById("retry").onclick = () => {
+    show("starting");
+    window.__TAURI__.core.invoke("retry");
+  };
+</script>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "progressor-desktop",
+  "version": "1.6.1",
+  "private": true,
+  "description": "The optional Progressor desktop app: the dashboard in its own window.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
