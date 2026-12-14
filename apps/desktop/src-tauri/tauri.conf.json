@@ -15,6 +15,7 @@
         "minHeight": 520
       }
     ],
+    "withGlobalTauri": true,
     "security": { "csp": null }
   },
   "bundle": {
