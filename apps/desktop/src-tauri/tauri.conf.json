@@ -8,6 +8,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Progressor",
         "width": 1280,
         "height": 820,
