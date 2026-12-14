@@ -3,7 +3,9 @@
   "productName": "Progressor",
   "version": "1.6.1",
   "identifier": "com.racstan.progressor",
-  "build": { "frontendDist": "../ui" },
+  "build": {
+    "frontendDist": "../ui"
+  },
   "app": {
     "windows": [
       {
@@ -17,11 +19,28 @@
       }
     ],
     "withGlobalTauri": true,
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNDN0I1RjhBREU4NjkwMzAKUldRd2tJYmVpbDk3UEViaHM5dWsyRTNiRWdkOEZ6MWNpdUxtTVRPZW5IRWtZd2tqZVV4N283c0sK",
+      "endpoints": [
+        "https://github.com/racstan/progressor-mcp/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

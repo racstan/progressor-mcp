@@ -7,6 +7,7 @@ use std::time::Duration;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Url, WindowEvent};
+use tauri_plugin_updater::UpdaterExt;
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 /// Where the dashboard is served.
@@ -32,6 +33,18 @@ fn retry(app: AppHandle) {
     open_dashboard(app);
 }
 
+/// Installs a newer app from the latest GitHub Release, if there is one, and restarts.
+fn check_for_update(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let Ok(updater) = app.updater() else { return };
+        if let Ok(Some(update)) = updater.check().await {
+            if update.download_and_install(|_, _| {}, || {}).await.is_ok() {
+                app.restart();
+            }
+        }
+    });
+}
+
 fn show_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
@@ -44,6 +57,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .invoke_handler(tauri::generate_handler![retry])
         .on_window_event(|window, event| {
@@ -60,8 +74,9 @@ pub fn run() {
             let on_login = app.autolaunch().is_enabled().unwrap_or(false);
             let open = MenuItem::with_id(app, "open", "Open Progressor", true, None::<&str>)?;
             let login = CheckMenuItem::with_id(app, "login", "Start at login", true, on_login, None::<&str>)?;
+            let update = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &login, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &login, &update, &quit])?;
             let login_item = login.clone();
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().expect("window icon").clone())
@@ -70,6 +85,7 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, event| match event.id().as_ref() {
                     "open" => show_window(app),
+                    "update" => check_for_update(app.clone()),
                     "quit" => app.exit(0),
                     "login" => {
                         let manager = app.autolaunch();
