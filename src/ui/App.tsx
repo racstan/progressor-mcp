@@ -497,6 +497,7 @@ export function App() {
   const showSample = useCallback((show: TourShow) => {
     const at = `${location.pathname}?project=${SAMPLE_ID}`;
     if (show === "home") goTo(location.pathname);
+    else if (show === "apps") goTo(`${location.pathname}${settingsHash("apps")}`);
     else if (show === "goal" || show === "needs") goTo(`${at}#/goal/${encodeURIComponent(SAMPLE_GOALS[show === "goal" ? "active" : "needs"])}`);
     else goTo(`${at}${PAGE_HASH[show]}`);
     closeAll();

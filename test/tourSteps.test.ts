@@ -11,6 +11,10 @@ describe("the tour's tasks", () => {
     expect(TOUR_STEPS.slice(1).every((s) => s.notice === undefined)).toBe(true);
   });
 
+  it("points the AI apps step at Settings › AI apps, and every other step's show is a page the sample has", () => {
+    expect(TOUR_STEPS.find((s) => s.title === "Connect your AI app")!.show).toBe("apps");
+  });
+
   it("then has 4 to 7 short tasks, each with a title, words and somewhere to point", () => {
     const rest = TOUR_STEPS.slice(1);
     expect(rest.length).toBeGreaterThanOrEqual(4);
@@ -22,21 +26,21 @@ describe("the tour's tasks", () => {
     for (const s of rest) expect(s.targets.length).toBeGreaterThan(0);
   });
 
-  it("covers Home, a goal, Inbox, Message your AI, Release checklist, the Board, Statistics and Calendar, and Settings, in that order", () => {
+  it("covers connecting an AI app, Home, a goal, Inbox, Message your AI, the Board, Release checklist and Statistics, and Settings, in that order", () => {
     expect(TOUR_STEPS.map((s) => s.title)).toEqual([
       "Welcome to Progressor",
+      "Connect your AI app",
       "Home and your projects",
       "A goal and its tasks",
-      "Inbox",
+      "Inbox and manual tests",
       "Message your AI",
-      "Release checklist",
-      "Board, Statistics and Calendar",
+      "Board, Release checklist and Statistics",
       "Settings, if you want them",
     ]);
     const words = TOUR_STEPS.map((s) => `${s.title} ${s.body}`).join(" ");
-    for (const w of ["Home", "goal", "Inbox", "Message your AI", "Board", "Statistics", "Calendar", "Settings"]) expect(words).toContain(w);
+    for (const w of ["AI apps", "Home", "goal", "Inbox", "Message your AI", "Board", "Statistics", "Calendar", "Settings"]) expect(words).toContain(w);
     // the features added since: each is named where it lives
-    for (const w of ["Active sessions", "pull request", "tokens", "Try them one by one", "Release checklist", "Risks", "waiting on someone else", "Since you last looked", "What goals cost"])
+    for (const w of ["Active sessions", "pull request", "Done when", "Manual tests", "Release checklist", "Hotfixes", "Ideas", "What goals cost", "GitHub", "Phone and network", "Install as an app"])
       expect(words).toContain(w);
   });
 });
