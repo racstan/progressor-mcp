@@ -101,7 +101,7 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
 ### Your project is in it for the long run
 
 - **Working on a project with long-term goals?**<br>
-  Goals can wait on other goals, even in another project. Every task gets an estimate, every goal a rough finish, and the **Calendar** shows what comes next and when. The estimates learn from how long tasks really took, so they get better as you go.
+  Goals can wait on other goals, even in another project. Every task gets an estimate, every goal a rough finish, and the **Calendar** shows what comes next and when. Switch on learning in Settings and the estimates learn from how long tasks really took, so they get better as you go.
 - **Release notes and weekly chores eating your evenings?**<br>
   Your AI writes the changelog and the next version number from the goals it finished, and asks you before publishing anything. Chores like a weekly dependency check become **goals that come back** by themselves.
 - **Handing the project to someone else, or to yourself next week?**<br>
