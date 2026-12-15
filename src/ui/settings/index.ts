@@ -24,6 +24,7 @@ import { insightsSection } from "./Insights.js";
 import { webhooksSection } from "./Webhooks.js";
 import { archiveSection } from "./Archive.js";
 import { costSection } from "./Cost.js";
+import { githubSection } from "./Github.js";
 import { syncSection } from "./Sync.js";
 import { sharingSection } from "./Sharing.js";
 import { anyFolderSection, checksSection, folderSetupSection, homePageSection, updatesSection } from "./Home.js";
@@ -61,6 +62,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   archiveSection,
   costSection,
   checksSection,
+  githubSection,
   anyFolderSection,
   syncSection,
   sharingSection,

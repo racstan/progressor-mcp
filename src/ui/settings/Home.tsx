@@ -51,6 +51,7 @@ function Checks({ ctx }: { ctx: SettingsContext }) {
           </small>
         </span>
       </label>
+      <p className="hint">Not working? <a href="#/settings/github">See if GitHub is connected</a>.</p>
     </>
   );
 }

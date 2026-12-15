@@ -39,6 +39,7 @@ import { restoreRoutes } from "./routes/restore.js";
 import { webhookRoutes } from "./routes/webhooks.js";
 import { importRoutes } from "./routes/import.js";
 import { setupRoutes } from "./routes/setup.js";
+import { githubRoutes } from "./routes/github.js";
 import type { CiDeps } from "../ci.js";
 import type { TailscaleSelf } from "./tailscale.js";
 
@@ -119,6 +120,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...readinessRoutes,
   ...costRoutes,
   ...ciRoutes,
+  ...githubRoutes,
   ...reportRoutes,
   ...restoreRoutes,
 ];
