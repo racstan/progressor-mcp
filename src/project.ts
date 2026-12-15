@@ -3528,10 +3528,7 @@ export class Project {
     };
   }
 
-  /**
-   * Every started Goal, split into the ones a running Session holds and the ones left part-way, for
-   * readers that are not a Session themselves, such as the Claude Code hooks.
-   */
+  /** Every open Goal (done and dropped left out), by state then roadmap order, with the Task it is at or comes next: get_status's overview for a Session holding none. */
   openGoals(): OpenGoal[] {
     const roadmap = this.tidyRoadmap();
     const order: OpenGoal["state"][] = ["in progress elsewhere", "paused", "waiting on manual tests", "planned"];
@@ -3553,6 +3550,10 @@ export class Project {
     return out.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
   }
 
+  /**
+   * Every started Goal, split into the ones a running Session holds and the ones left part-way, for
+   * readers that are not a Session themselves, such as the Claude Code hooks.
+   */
   overview(): ProjectOverview {
     const roadmap = this.tidyRoadmap();
     const held = (g: Goal) => g.status === "active" && g.claim !== undefined && this.claimMayBeLive(g.claim, g);
