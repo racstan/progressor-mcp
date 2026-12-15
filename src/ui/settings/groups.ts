@@ -2,7 +2,7 @@
 
 export type SettingsGroupId =
   | "look" | "apps" | "notifications" | "webhooks" | "network" | "features" | "insights" | "goals" | "estimates" | "checks"
-  | "manual-tests" | "sync" | "sharing" | "history" | "advanced";
+  | "github" | "manual-tests" | "sync" | "sharing" | "history" | "advanced";
 
 // Small pages, each quick to scan: a feature with settings of its own (Sync, Sharing, Manual tests,
 // Usage insights) gets a page to itself.
@@ -17,6 +17,7 @@ export const SETTINGS_GROUPS: { id: SettingsGroupId; title: string; blurb: strin
   { id: "goals", title: "Goals", blurb: "How your AI plans goals: ones that wait or come back, alternatives, handoffs and other projects." },
   { id: "estimates", title: "Estimates & cost", blurb: "How long tasks take against their estimates, and what goals cost." },
   { id: "checks", title: "Checks", blurb: "Commits and tests on finished tasks, the Health check, and pull requests." },
+  { id: "github", title: "GitHub", blurb: "Whether Progressor can reach your GitHub, and how to connect it. Optional." },
   { id: "manual-tests", title: "Manual tests", blurb: "Your AI tries the manual tests itself; only what truly needs you waits for you." },
   { id: "sync", title: "Sync", blurb: "Keeping the plan the same on your computers through a private GitHub repository." },
   { id: "sharing", title: "Sharing", blurb: "Putting the plan in git so everyone working on the project sees it." },

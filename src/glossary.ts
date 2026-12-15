@@ -72,7 +72,7 @@ export const BUTTONS: GlossaryEntry[] = [
   { id: "button:menu", kind: "button", name: "Menu", icon: "menu", text: "On a narrow screen, opens the sidebar with your projects and pages." },
   { id: "button:search", kind: "button", name: "Search", icon: "search", text: "Finds a goal, task or project by any word in it." },
   { id: "button:help", kind: "button", name: "Help", icon: "help", text: "Opens Help: what is new, the walkthrough, what the marks on a task mean, this Glossary, and where to report a problem. A dot on it means a new version has news." },
-  { id: "button:settings", kind: "button", name: "Settings", icon: "settings", text: "Opens a menu of Settings pages: how the page looks, notifications, webhooks, phone and network, features, usage insights, goals, estimates and cost, checks, manual tests, sync, sharing, history and advanced options." },
+  { id: "button:settings", kind: "button", name: "Settings", icon: "settings", text: "Opens a menu of Settings pages: how the page looks, notifications, webhooks, phone and network, features, usage insights, goals, estimates and cost, checks, GitHub, manual tests, sync, sharing, history and advanced options." },
   { id: "button:refresh", kind: "button", name: "Refresh", icon: "refresh", text: "Loads the newest version of this page. It appears when Progressor has been updated while the page was open." },
   { id: "button:home", kind: "button", name: "Home", icon: "home", text: "Back to the list of every project, with what each is working on." },
   { id: "button:coffee", kind: "button", name: "Coffee", icon: "coffee", text: "Ways to support Progressor if it helps you. Nothing is locked behind it." },
@@ -141,6 +141,7 @@ export const SETTING_TEXT: Record<string, string> = {
   ci: "Whether the dashboard shows the state of pull requests and automatic checks beside a task.",
   "any-folder": "Whether the dashboard also shows plans from folders your AI used without setting up Progressor there.",
   "folder-setup": "The projects whose optional Set up hint you chose to ignore, each with Show again. Set up adds the hooks and a short note to a project's folder so your AI gets the plan and your messages a little sooner.",
+  github: "Shows whether the GitHub tool (gh) is installed and signed in on this computer and whether the project is on GitHub, with the steps to connect it. Optional.",
   sync: "Keep your plans in one private online repository so every computer you use has them.",
   sharing: "Keep a project's plan on this computer, or put it in git so your team shares it; each person's messages, pictures, cost and history stay their own.",
   "where-dashboard": "Whether the dashboard runs in the background all the time, and where to find it.",
@@ -240,7 +241,7 @@ const SETTING_NAMES: Record<string, string> = {
   theme: "Theme", motion: "Motion", "pop-ups": "Pop-ups", "home-page": "Home page", finished: "Finished goals and tasks", tour: "The walkthrough", features: "Features", "ai-apps": "Connected apps", insights: "Usage insights",
   phone: "Phone notifications", webhooks: "Webhooks", updates: "New versions", network: "Phone, tablet and other computers", install: "Install as an app", estimates: "Estimates", evidence: "Commits and tests",
   dependencies: "Goals that wait", checkup: "Health check", history: "History", release: "Releases", handoffs: "Handoffs", routines: "Goals that come back",
-  alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Manual tests", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks",
+  alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Manual tests", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks", github: "GitHub",
   "any-folder": "Other projects", "folder-setup": "Folder setup", sync: "Sync", sharing: "Share with your team", "where-dashboard": "Where the dashboard runs", advanced: "Editor and servers",
 };
 

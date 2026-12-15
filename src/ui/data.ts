@@ -19,6 +19,14 @@ import { type Staleness, pageStaleness } from "./stale.js";
 import { PASS, onSampleSwitch, sampleAnswer, sampleOn } from "./sample.js";
 
 export type { NetworkView, SettingsView };
+export type { GithubView } from "../githubStatus.js";
+/** Looks at gh and the project's git remote now (Settings › GitHub). */
+export async function checkGithub(project: string | undefined): Promise<import("../githubStatus.js").GithubView> {
+  const res = await fetch("/api/github/check", { method: "POST", headers: { "x-progressor": "github", "content-type": "application/json" }, body: JSON.stringify({ project }) });
+  const answer = (await res.json().catch(() => ({}))) as import("../githubStatus.js").GithubView & { error?: string };
+  if (!res.ok) throw new Error(answer.error ?? "GitHub could not be checked.");
+  return answer;
+}
 
 /** A new sign-in code for the dashboard on the network, which signs every other device out. */
 export async function newNetworkCode(): Promise<NetworkView> {

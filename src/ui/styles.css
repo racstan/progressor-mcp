@@ -1990,3 +1990,10 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .app-old .app-state, .app-elsewhere .app-state { background: var(--you-soft); border: 2px solid var(--you-line); color: var(--you-ink); font-weight: 600; }
 .app-not-found { opacity: .6; }
 .setup-changes ul { margin: 2px 0; padding-left: var(--s4); }
+
+.github-status { list-style: none; margin: var(--s3) 0; padding: 0; display: grid; gap: var(--s2); }
+.github-row { display: grid; gap: 2px; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-s); }
+.github-row small { color: var(--muted); }
+.github-command { margin: var(--s1) 0 var(--s2); }
+.github-command small { display: block; color: var(--muted); }
+.github-command code { font-weight: 700; overflow-wrap: anywhere; padding: 4px var(--s2); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel2); }
