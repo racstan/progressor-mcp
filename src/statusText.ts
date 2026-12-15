@@ -6,7 +6,7 @@ import { stepWaitLine, stepWaits, waitLine, waitTotals } from "./waits.js";
 import { appFor } from "./apps.js";
 import { roughDuration, sayDuration, timeText } from "./estimate.js";
 import { type Decision, type Detour, type HelperInfo, type Note, type Task, TIMED, timeSpent } from "./planFile.js";
-import { type FoundItem, Project, type SessionStatus, type Status } from "./project.js";
+import { type FoundItem, type OpenGoal, Project, type SessionStatus, type Status } from "./project.js";
 import { handTestLines, handTestWord } from "./handTestText.js";
 import { talkLines } from "./talkText.js";
 import { type ResourceLock, resourceLine } from "./resources.js";
@@ -190,12 +190,20 @@ export function closedGoalLines(goals: Goal[]): string[] {
   ];
 }
 
+/** Where an open Goal stands, after its line: the Task it is at, or the one coming next. */
+function openTask(g: OpenGoal | undefined): string {
+  if (!g) return "";
+  const t = g.state === "paused" ? (g.current ? `paused at ${taskLine(g.current)}` : g.next ? `next ${taskLine(g.next)}` : "") : g.current ? `at ${taskLine(g.current)}` : g.next ? `next ${taskLine(g.next)}` : "";
+  return t ? `; ${t}` : "";
+}
+
 /** The Goals to pick from, with the finished and cancelled ones only counted. */
-export function goalListLines(goals: Goal[], waits?: Map<string, string>): string[] {
+export function goalListLines(goals: Goal[], waits?: Map<string, string>, details?: OpenGoal[]): string[] {
   if (goals.length === 0) return ["The Roadmap has no Goals yet."];
   const { shown: open, hidden } = collapseWaiting(goals.filter((g) => !isClosed(g)));
+  const by = new Map((details ?? []).map((d) => [d.id, d]));
   return [
-    ...(open.length > 0 ? ["Goals:", ...open.map((g) => goalLine(g, waits?.get(g.id)))] : []),
+    ...(open.length > 0 ? ["Goals:", ...open.map((g) => goalLine(g, waits?.get(g.id)) + openTask(by.get(g.id)))] : []),
     ...(hidden > 0 ? [hiddenWaitingLine(hidden)] : []),
     ...closedGoalLines(goals),
   ];
@@ -258,6 +266,7 @@ export function formatStatus(
   waits?: Map<string, string>,
   global?: GlobalNotes,
   shownInstructions?: string[],
+  open?: OpenGoal[],
 ): string {
   const instructions = shownInstructions ?? instructionLines(session, global);
   const timing = [...(schedule ? scheduleLines(schedule, session.held.map((s) => s.goal!.id)) : []), ...warnings];
@@ -278,7 +287,7 @@ export function formatStatus(
       paused.length === 1
         ? `No Goal is claimed by this Session. Goal ${paused[0]!.id} ("${paused[0]!.title}") is paused: claim it with claim_goal and carry on.`
         : "No Goal is claimed by this Session. Claim one with claim_goal, or plan one and add it with add_goal (claim: true).",
-      ...goalListLines(session.goals, waits),
+      ...goalListLines(session.goals, waits, open),
       ...timing,
       ...instructions,
     ].join("\n");

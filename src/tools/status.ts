@@ -18,7 +18,7 @@ import { otherProject, flag } from "./inputs.js";
 import { noPlanText } from "../sharing.js";
 import { elsewhere, helperWarning, formatItem, isClaudeCode, formatOtherProject } from "../statusText.js";
 import type { ToolContext } from "./index.js";
-import { heldData, itemData, itemsOutput, statusOutput } from "./outputs.js";
+import { heldData, itemData, openGoalsData, itemsOutput, statusOutput } from "./outputs.js";
 
 export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
   const { project, options, dashboard, registryFile, settingsFile, globalFile, status, respondData, nameOf, estimatesOf, routineLines, chatsHere, untriedReminder, overdueReminder, riskReminder, milestoneReminder, updateLine, syncLine } = ctx;
@@ -55,12 +55,14 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
       // The structured answer beside the text: the plan's folder and the Goals this Session holds there.
       const data = (p: Project) => {
         let held: ReturnType<typeof heldData> = [];
+        let open: ReturnType<typeof openGoalsData> = [];
         try {
           held = heldData(p.sessionStatus().held);
+          if (held.length === 0 && p === project) open = openGoalsData(p.openGoals());
         } catch {
           // an unreadable plan says why in the text
         }
-        return { project_folder: p.root, ...(p === project && dashboard?.url ? { dashboard: dashboard.url } : {}), held };
+        return { project_folder: p.root, ...(p === project && dashboard?.url ? { dashboard: dashboard.url } : {}), held, ...(open.length > 0 ? { open_goals: open } : {}) };
       };
       if (for_helper) return respondData(undefined, (p) => ({ text: formatRules(project.roadmap().standingInstructions, readGlobal(globalFile)), data: data(p) }));
       // The Session serving the dashboard may have ended; if so, this one takes over.

@@ -246,6 +246,17 @@ export interface SessionStatus {
   goals: Goal[];
 }
 
+/** One open Goal as get_status's overview lists it (the Goals done or dropped are left out). */
+export interface OpenGoal {
+  id: string;
+  title: string;
+  state: "in progress elsewhere" | "paused" | "waiting on manual tests" | "planned";
+  hotfix: boolean;
+  /** The Task under way (or, for a paused Goal, the one it stopped at). */
+  current?: Task | undefined;
+  next?: Task | undefined;
+}
+
 export interface ProjectOverview {
   /** Goals held by a running Session. */
   active: Status[];
@@ -3521,6 +3532,27 @@ export class Project {
    * Every started Goal, split into the ones a running Session holds and the ones left part-way, for
    * readers that are not a Session themselves, such as the Claude Code hooks.
    */
+  openGoals(): OpenGoal[] {
+    const roadmap = this.tidyRoadmap();
+    const order: OpenGoal["state"][] = ["in progress elsewhere", "paused", "waiting on manual tests", "planned"];
+    const out: OpenGoal[] = [];
+    for (const g of roadmap.goals) {
+      const state: OpenGoal["state"] | undefined =
+        g.status === "testing" ? "waiting on manual tests" : g.status === "planned" ? "planned" : g.status === "paused" ? "paused" : g.status === "active" ? (this.heldElsewhere(g) ? "in progress elsewhere" : "paused") : undefined;
+      if (!state) continue;
+      let s: Status | undefined;
+      if (state !== "waiting on manual tests") {
+        try {
+          s = this.goalStatus(g, roadmap);
+        } catch {
+          // a Goal whose Plan File cannot be read still shows
+        }
+      }
+      out.push({ id: g.id, title: g.title, state, hotfix: g.hotfix === true, current: s?.currentTask, next: s?.nextTask });
+    }
+    return out.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
+  }
+
   overview(): ProjectOverview {
     const roadmap = this.tidyRoadmap();
     const held = (g: Goal) => g.status === "active" && g.claim !== undefined && this.claimMayBeLive(g.claim, g);

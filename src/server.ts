@@ -361,6 +361,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         goalWaits(session.goals),
         global,
         shown,
+        session.held.length === 0 ? project.openGoals() : undefined,
       ),
       ...session.held.filter((h) => h.goal!.release !== undefined && h.goal!.status !== "done").map((h) => `\n${releaseFor(project, h.goal!).text}`),
     ].join("\n");

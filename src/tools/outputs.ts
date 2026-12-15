@@ -3,7 +3,7 @@
 // output schemas to the AI too.
 import * as z from "zod";
 import type { Task } from "../planFile.js";
-import type { FoundItem, Status } from "../project.js";
+import type { FoundItem, OpenGoal, Status } from "../project.js";
 
 const taskOut = z.object({
   ref: z.string(),
@@ -43,7 +43,28 @@ export const statusOutput = {
       detour: z.string().optional(),
     }),
   ),
+  /** Only while this Session holds no Goal: every open Goal by state (done ones left out). */
+  open_goals: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        state: z.string(),
+        current_task: taskBrief,
+        next_task: taskBrief,
+      }),
+    )
+    .optional(),
 };
+
+export const openGoalsData = (open: OpenGoal[]) =>
+  open.map((g) => ({
+    id: g.id,
+    title: g.title,
+    state: g.state,
+    ...(g.current ? { current_task: brief(g.current) } : {}),
+    ...(g.next ? { next_task: brief(g.next) } : {}),
+  }));
 
 export const heldData = (held: Status[]) =>
   held.flatMap((s) =>
