@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { type Change, type Launch, type LocalStep, applyChanges, oldServer, planInit, planLocal } from "./init.js";
+import { type Change, type Launch, type LocalStep, applyChanges, localServer, oldServer, planInit, planLocal } from "./init.js";
 import { PRIVATE_GITIGNORE, PROGRESSOR_DIR, type Project } from "./project.js";
 import { unsafeRoot } from "./root.js";
 
@@ -71,8 +71,7 @@ export function missingChanges(root: string, launch: Launch, { home = homedir(),
 export function missingSteps(root: string, launch: Launch, { home = homedir(), config }: SetupOptions = {}): LocalStep[] {
   if (!launch.shared) return [];
   const claude = config === null ? undefined : (config ?? readClaudeConfig(home));
-  const projects = claude?.projects;
-  const entry = projects && typeof projects === "object" ? (projects[root] ?? projects[root.split("\\").join("/")])?.mcpServers?.progressor : undefined;
+  const entry = localServer(root, claude);
   if (!oldServer(entry)) return [];
   const step = planLocal(root, launch, claude);
   return step ? [step] : [];

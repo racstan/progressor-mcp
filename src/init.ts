@@ -3,9 +3,9 @@
 // CLAUDE.md and AGENTS.md and creates the Roadmap. Every change is worked out first, so the Developer sees the
 // list before anything is written; running it again changes nothing, and --remove undoes it all
 // except the progress record.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { jsoncSet, stripJsonComments } from "./jsonc.js";
-import { delimiter, dirname, isAbsolute, join } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
 import { PRIVATE_GITIGNORE, PROGRESSOR_DIR, ROADMAP_FILE } from "./project.js";
 
 /** How the Agent's app starts Progressor, and the command the hooks run. */
@@ -138,11 +138,33 @@ export interface LocalStep {
   commands: string[][];
 }
 
-/** Claude Code's ~/.claude.json keeps local servers per folder; on Windows it may write the folder with forward slashes. */
-export function localServer(root: string, config: Json | undefined): Json | undefined {
+const realPath = (p: string): string => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return p;
+  }
+};
+
+/**
+ * Claude Code's ~/.claude.json keeps settings per folder. On Windows it may write the folder with forward
+ * slashes, and on macOS a folder may be named by another path to it (/var is /private/var).
+ */
+export function projectEntry(root: string, config: Json | undefined): Json | undefined {
   const projects = config?.projects;
   if (!projects || typeof projects !== "object") return undefined;
-  return (projects[root] ?? projects[root.split("\\").join("/")])?.mcpServers?.[SERVER_NAME];
+  const direct = projects[root] ?? projects[root.split("\\").join("/")];
+  if (direct) return direct;
+  // only folders with the same last name can be the same folder, so few are looked up on disk
+  const name = basename(root);
+  const real = realPath(root);
+  const key = Object.keys(projects).find((k) => basename(k) === name && realPath(k) === real);
+  return key === undefined ? undefined : projects[key];
+}
+
+/** This folder's local Progressor server in Claude Code's ~/.claude.json, if any. */
+export function localServer(root: string, config: Json | undefined): Json | undefined {
+  return projectEntry(root, config)?.mcpServers?.[SERVER_NAME];
 }
 
 const removeLocal = () => ["mcp", "remove", "--scope", "local", SERVER_NAME];
