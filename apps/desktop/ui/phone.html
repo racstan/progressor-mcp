@@ -71,7 +71,7 @@
   </section>
 </main>
 <script type="module">
-  import { addComputer, emptyStore, loadStore, markWorking, networkKind, orderedLinks, parseLink, removeComputer, renameComputer, saveStore, shownAddress } from "./computers.js";
+  import { addComputer, cameraState, emptyStore, loadStore, markWorking, networkKind, orderedLinks, parseLink, removeComputer, renameComputer, saveStore, shownAddress } from "./computers.js";
 
   const SAVED = "progressor.computers";
   const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
@@ -212,8 +212,8 @@
     };
     note("");
     try {
-      let permission = await invoke("plugin:barcode-scanner|check_permissions");
-      if (permission !== "granted") permission = await invoke("plugin:barcode-scanner|request_permissions");
+      let permission = cameraState(await invoke("plugin:barcode-scanner|check_permissions"));
+      if (permission !== "granted") permission = cameraState(await invoke("plugin:barcode-scanner|request_permissions"));
       if (permission !== "granted") return note("Progressor needs the camera to scan the QR code. Allow it in the phone's settings, or paste the link below.");
       const result = await invoke("plugin:barcode-scanner|scan", { formats: ["QR_CODE"], windowed: false });
       addFrom(result.content);

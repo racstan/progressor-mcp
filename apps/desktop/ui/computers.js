@@ -93,3 +93,9 @@ export function loadStore(text) {
     return emptyStore();
   }
 }
+
+/** The camera's state from the scanner plugin's check_permissions / request_permissions reply ({ camera: "granted" }). */
+export function cameraState(reply) {
+  const state = typeof reply === "string" ? reply : reply?.camera;
+  return typeof state === "string" ? state : "denied";
+}

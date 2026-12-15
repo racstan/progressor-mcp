@@ -96,3 +96,12 @@ describe("saving", () => {
     expect(m.loadStore(JSON.stringify({ computers: [{ nonsense: 1 }, { id: "a", name: "Desk", links: ["file:///x", home] }], last: "zzz" })).computers[0].links).toEqual([home]);
   });
 });
+
+describe("cameraState", () => {
+  it("reads the camera's state from the scanner plugin's reply", () => {
+    expect(m.cameraState({ camera: "granted" })).toBe("granted");
+    expect(m.cameraState({ camera: "prompt" })).toBe("prompt");
+    expect(m.cameraState("denied")).toBe("denied");
+    expect(m.cameraState(undefined)).toBe("denied");
+  });
+});
