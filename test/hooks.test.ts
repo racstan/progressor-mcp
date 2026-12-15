@@ -239,6 +239,33 @@ describe("runHook", () => {
     expect(run("prompt", anon, env)).toContain("Task: t3");
   });
 
+  it("says the untried manual tests once per chat, again only when that list changes, whatever else changes", () => {
+    const a = oauthInProgress();
+    a.addHandTest("Try the login page");
+    a.addHandTest("Try the logout page");
+    const env = { PROGRESSOR_REGISTRY: join(tempDir("progressor-reg-"), "registry.json") };
+    const chat = (id: string) => JSON.stringify({ session_id: id, cwd: root, hook_event_name: "UserPromptSubmit", prompt: "go" });
+    // Seven days later the tests are overdue (after 3 days).
+    const later = new Date(NOW.getTime() + 7 * 86_400_000);
+    const at = (input: string) => runHook({ event: "prompt", input, env, isAlive: (p) => alive.has(p), now: () => later });
+    expect(at(chat("abc"))).toContain("Manual tests untried");
+    // The plan moves on (a new Task starts): the status shows, the reminder does not come back.
+    a.completeTask("t2");
+    a.startTask("t3");
+    const second = at(chat("abc"));
+    expect(second).toContain("Task: t3");
+    expect(second).not.toContain("Manual tests untried");
+    expect(at(chat("abc"))).toBe("");
+    // Another chat has not been told yet.
+    expect(at(chat("def"))).toContain("Manual tests untried");
+    // One of the tests is tried: the list changed, so it is said again, with just the one left.
+    a.markHandTest("ship-oauth-login", "h1", "works");
+    const changed = at(chat("abc"));
+    expect(changed).toContain("Manual tests untried");
+    expect(changed).not.toContain("login page");
+    expect(at(chat("abc"))).toBe("");
+  });
+
   it("warns at session start when .mcp.json starts Progressor with a command this computer doesn't have", () => {
     oauthInProgress();
     mcp("cmd");

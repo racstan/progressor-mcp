@@ -336,6 +336,8 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
     // Changes an AI chat in another project made to this plan, told once (elsewhere.ts).
     const elsewhere = takeElsewhereLine(project, env.PROGRESSOR_REGISTRY ? seenFile(env.PROGRESSOR_REGISTRY) : seenFile());
     let status: string | undefined;
+    let overdue: string | undefined;
+    let overdueIds = "";
     if (kind === "session-start") {
       // The status gets what the other lines leave of the budget, so it is fitted, not cut (sessionParts.ts).
       const others = [warning, elsewhere].reduce((n, l) => n + (l ? PREFIX.length + l.length + 2 : 0), 0);
@@ -346,16 +348,20 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
       if (start?.rulesInFull) markStartTold(told, root, rulesFingerprint(overview.standingInstructions, overview.context, global), now());
       else clearStartTold(told, root);
     } else {
-      // The overdue manual tests, while that setting is on (settings.ts "handTests").
-      let overdue: string | undefined;
+      // The overdue manual tests, while that setting is on (settings.ts "handTests"). Said apart from the
+      // status below: the status changes with every Task, and the reminder must not come back with it.
       try {
         const settingsFile = env.PROGRESSOR_REGISTRY ? settingsFileFor(env.PROGRESSOR_REGISTRY) : defaultSettingsFile();
         const { autoTry, afterDays } = readSettings(settingsFile, root).handTests;
-        if (autoTry) overdue = overdueLine(project.overdueHandTests(afterDays), afterDays, now());
+        if (autoTry) {
+          const list = project.overdueHandTests(afterDays);
+          overdue = overdueLine(list, afterDays, now());
+          overdueIds = list.map((t) => `${t.goal}/${t.id}`).join(",");
+        }
       } catch {
         // the reminder never fails the message
       }
-      status = promptReminder(overview, now(), overdue);
+      status = promptReminder(overview, now());
     }
     // More subagents at work than the project allows: said on every message until one comes back.
     let overLimit: string | undefined;
@@ -376,9 +382,15 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
     if (kind === "prompt" && status && typeof data.session_id === "string" && data.session_id) {
       if (!toldChanged(promptToldFile(env.PROGRESSOR_REGISTRY), data.session_id, status, now())) shownStatus = undefined;
     }
+    // The untried manual tests: once per chat, and again only when the list of them changes (their ages passing doesn't count).
+    let shownOverdue = overdue ? `${PREFIX} ${overdue}` : undefined;
+    if (shownOverdue && typeof data.session_id === "string" && data.session_id) {
+      if (!toldChanged(promptToldFile(env.PROGRESSOR_REGISTRY), `${data.session_id}#untried`, overdueIds, now())) shownOverdue = undefined;
+    }
     const text = [
       ...(warning ? [`${PREFIX} ${warning}`] : []),
       ...(shownStatus ? [shownStatus] : []),
+      ...(shownOverdue ? [shownOverdue] : []),
       ...(ruleNotice ? [`${PREFIX} ${ruleNotice}`] : []),
       ...(overLimit ? [`${PREFIX} ${overLimit}`] : []),
       ...(elsewhere ? [`${PREFIX} ${elsewhere}`] : []),
