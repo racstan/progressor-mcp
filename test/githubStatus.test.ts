@@ -56,6 +56,12 @@ describe("checking GitHub for a project", () => {
     expect(v).toMatchObject({ installed: true, signedIn: false, ready: false });
   });
 
+  it("shows origin's repo when another GitHub remote is listed first", async () => {
+    const both = "copy\thttps://github.com/me/app-private.git (fetch)\norigin\thttps://github.com/me/app.git (fetch)\n";
+    const v = await checkGithub("/p", deps({ "gh --version": "gh version 2.62.0\n", "git remote -v": both }), "linux");
+    expect(v.remote).toEqual({ state: "github", repo: "me/app" });
+  });
+
   it("remote on another host, or none", async () => {
     const ok = { "gh --version": "gh version 2.1.0\n", "gh auth status": "x\n" };
     const other = await checkGithub("/p", deps({ ...ok, "git remote -v": "origin\thttps://git.example.org/me/app.git (fetch)\n" }), "linux");

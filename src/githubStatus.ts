@@ -63,7 +63,9 @@ export async function checkGithub(root: string, deps: CiDeps, platform: string):
   const version = parseGhVersion(await deps.run("gh", ["--version"], root));
   const installed = version !== undefined;
   const auth = installed ? parseAuthStatus(await deps.run("gh", ["auth", "status"], root)) : undefined;
-  const repo = parseRemotes((await deps.run("git", ["remote", "-v"], root)) ?? "");
+  // origin first: git lists remotes by name, so another remote (a private copy) could otherwise come first
+  const lines = ((await deps.run("git", ["remote", "-v"], root)) ?? "").split(/\r?\n/);
+  const repo = parseRemotes([...lines.filter((l) => l.startsWith("origin")), ...lines.filter((l) => !l.startsWith("origin"))].join("\n"));
   const gh = repo.find((r) => r.kind === "github");
   const remote: GithubView["remote"] = gh ? { state: "github", repo: `${gh.owner}/${gh.repo}` } : { state: repo.length ? "other" : "none" };
   // a remote that is not on GitHub (or a Gitea host) shows as "other"; parseRemotes only lists GitHub and Gitea ones
