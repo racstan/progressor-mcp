@@ -97,7 +97,7 @@ export type Settings = { [K in SettingsSection]: z.infer<(typeof SCHEMA)[K]> };
 export const SETTINGS_DEFAULTS: Settings = {
   history: { enabled: true, keepDays: 30, maxEntries: 500, maxMB: 20 },
   evidence: { record: true, warnUncommitted: true },
-  estimates: { learn: true, window: 20 },
+  estimates: { learn: false, window: 20 },
   checkup: { autoRepair: true, onStatus: true },
   release: { files: ["package.json", "server.json"], changelog: "CHANGELOG.md" },
   dependencies: { warnOnClaim: true },
@@ -194,8 +194,9 @@ function load(file: string): { data: Json; problem?: SettingsProblem } {
 /**
  * Settings files carry `settingsVersion`. Version 1 is when Handoffs, Milestones, Release checklist,
  * Hotfixes, Shared things and Recurring goals began starting off: a file from before has every switch
- * written as "on" by default, never chosen, so the first load switches those six off, once. After that
- * a feature the Developer turns back on stays on. Plan data is never touched.
+ * written as "on" by default, never chosen, so the first load switched those six off, once. Since
+ * 2026-12-15 every feature starts on (DEFAULT_OFF is empty), so this now only stamps the version; a
+ * feature already switched off stays off until the Developer turns it on or resets to defaults. Plan data is never touched.
  */
 export const SETTINGS_VERSION = 1;
 

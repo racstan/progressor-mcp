@@ -17,8 +17,8 @@ import {
 } from "../src/settings.js";
 import { tempDir } from "./tmp.js";
 
-/** The defaults as read: the features that start off turn the settings they own off too (settings.ts withFeatures). */
-const IN_EFFECT = { ...SETTINGS_DEFAULTS, routines: { ...SETTINGS_DEFAULTS.routines, enabled: false }, handoffs: { ...SETTINGS_DEFAULTS.handoffs, afterRelease: false } };
+/** The defaults as read: every feature starts on, so nothing turns its settings off. */
+const IN_EFFECT = SETTINGS_DEFAULTS;
 const fresh = () => join(tempDir("progressor-settings-"), "settings.json");
 const raw = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 
@@ -27,11 +27,11 @@ describe("settings defaults", () => {
     const s = readSettings(fresh());
     expect(s.history).toEqual({ enabled: true, keepDays: 30, maxEntries: 500, maxMB: 20 });
     expect(s.evidence).toEqual({ record: true, warnUncommitted: true });
-    expect(s.estimates).toEqual({ learn: true, window: 20 });
+    expect(s.estimates).toEqual({ learn: false, window: 20 });
     expect(s.checkup).toEqual({ autoRepair: true, onStatus: true });
     expect(s.release).toEqual({ files: ["package.json", "server.json"], changelog: "CHANGELOG.md" });
     expect(s.dependencies).toEqual({ warnOnClaim: true });
-    expect(s.routines).toEqual({ enabled: false, createFromDashboard: true });
+    expect(s.routines).toEqual({ enabled: true, createFromDashboard: true });
     expect(readStoredSettings(fresh()).routines.enabled).toBe(true);
     expect(s.ntfy).toEqual({
       enabled: false,
@@ -42,7 +42,7 @@ describe("settings defaults", () => {
       includeTitles: true,
     });
     expect(s.alternatives).toEqual({ wait: "0m", offer: "big choices" });
-    expect(s.handoffs).toEqual({ afterRelease: false, keep: 50 });
+    expect(s.handoffs).toEqual({ afterRelease: true, keep: 50 });
     expect(SETTINGS_SECTIONS).toEqual(Object.keys(SETTINGS_DEFAULTS));
   });
 
@@ -200,33 +200,21 @@ describe("where settings are kept", () => {
 
 describe("the settings version (quieter defaults)", () => {
   const allOld = () => Object.fromEntries(FEATURE_IDS.map((id) => [id, true]));
-  const six = ["handoffs", "milestones", "readiness", "hotfixes", "resources", "routines"] as const;
-
-  it("switches the six rarely used features off once for a file from before, and saves that", () => {
+  it("stamps the version on a file from before, now that every feature starts on, and switches nothing off", () => {
     const file = join(tempDir("progressor-set-"), "settings.json");
     writeFileSync(file, JSON.stringify({ features: allOld(), history: { keepDays: 9 } }));
     const s = readSettings(file);
-    for (const id of six) expect(s.features[id], id).toBe(false);
-    expect(s.features.risks).toBe(true);
+    for (const id of FEATURE_IDS) expect(s.features[id], id).toBe(true);
     expect(s.history.keepDays).toBe(9);
     const saved = JSON.parse(readFileSync(file, "utf8"));
     expect(saved.settingsVersion).toBe(1);
-    expect(saved.features.handoffs).toBe(false);
+    expect(saved.features.handoffs).toBe(true);
   });
 
-  it("keeps a feature the Developer turns back on afterwards", () => {
+  it("keeps a feature the Developer switched off", () => {
     const file = join(tempDir("progressor-set-"), "settings.json");
-    writeFileSync(file, JSON.stringify({ features: allOld() }));
+    writeSettings(file, "features", { milestones: false });
     expect(readSettings(file).features.milestones).toBe(false);
-    writeSettings(file, "features", { milestones: true });
-    expect(readSettings(file).features.milestones).toBe(true);
-    expect(readSettings(file).features.hotfixes).toBe(false);
-  });
-
-  it("does not undo a first write into a file that had no version", () => {
-    const file = join(tempDir("progressor-set-"), "settings.json");
-    expect(readSettings(file).features.hotfixes).toBe(false);
-    writeSettings(file, "features", { hotfixes: true });
     expect(readSettings(file).features.hotfixes).toBe(true);
     expect(JSON.parse(readFileSync(file, "utf8")).settingsVersion).toBe(1);
   });

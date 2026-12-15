@@ -20,8 +20,8 @@ async function connect() {
 }
 
 describe("the feature list", () => {
-  it("has a switch in the settings for every feature, all on by default except the six rarely used ones", () => {
-    expect([...DEFAULT_OFF].sort()).toEqual(["handoffs", "hotfixes", "milestones", "readiness", "resources", "routines"]);
+  it("has a switch in the settings for every feature, every one on by default", () => {
+    expect(DEFAULT_OFF).toEqual([]);
     for (const f of FEATURES) expect(SETTINGS_DEFAULTS.features[f.id]).toBe(!DEFAULT_OFF.includes(f.id));
     expect(Object.keys(SETTINGS_DEFAULTS.features).sort()).toEqual(FEATURES.map((f) => f.id).sort());
   });
@@ -29,14 +29,14 @@ describe("the feature list", () => {
   it("reads a missing switch as the feature's default, and a whole missing list as on", () => {
     expect(featureOn({}, "risks")).toBe(true);
     for (const id of DEFAULT_OFF) expect(featureOn({}, id), id).toBe(false);
-    expect(featureOn({ hotfixes: true }, "hotfixes")).toBe(true);
+    expect(featureOn({ hotfixes: false }, "hotfixes")).toBe(false);
     expect(featureOn(undefined, "hotfixes")).toBe(true);
-    expect(offTools({}).has("add_hotfix")).toBe(true);
+    expect(offTools({}).has("add_hotfix")).toBe(false);
     expect(offTools({}).has("save_risk")).toBe(false);
   });
 
-  it("keeps the Standard preset the same as the defaults", () => {
-    expect(currentPreset({ ...SETTINGS_DEFAULTS.features })).toBe("standard");
+  it("keeps the Full preset the same as the defaults", () => {
+    expect(currentPreset({ ...SETTINGS_DEFAULTS.features })).toBe("full");
     expect(presetSwitches("full").hotfixes).toBe(true);
   });
 
@@ -49,7 +49,7 @@ describe("the feature list", () => {
   it("names the tools and pages of switched-off features only", () => {
     const allOn = Object.fromEntries(FEATURES.map((f) => [f.id, true]));
     expect([...offTools(allOn)]).toEqual([]);
-    expect(offTools({ ...SETTINGS_DEFAULTS.features }).has("add_hotfix")).toBe(true);
+    expect(offTools({ ...SETTINGS_DEFAULTS.features }).size).toBe(0);
     expect(offTools({ ...SETTINGS_DEFAULTS.features, risks: false }).has("save_risk")).toBe(true);
     expect(pagesOff({ ...SETTINGS_DEFAULTS.features, risks: false })).toContain("risks");
   });
@@ -64,7 +64,7 @@ describe("the feature list", () => {
 });
 
 describe("tools of switched-off features", () => {
-  it("are listed by default, except those of the six features that start off", async () => {
+  it("are listed by default, every feature being on", async () => {
     const { names } = await connect();
     const list = await names();
     for (const f of FEATURES) for (const t of f.tools) expect(list.includes(t), t).toBe(!DEFAULT_OFF.includes(f.id));
@@ -125,25 +125,19 @@ describe("a feature switched off", () => {
 });
 
 describe("presets", () => {
-  it("Full is everything on, Standard is the default, and Lite leaves only the core tools", () => {
+  it("Full is everything on and the default, and Lite leaves only the core tools", () => {
     expect(Object.values(presetSwitches("full")).every((v) => v === true)).toBe(true);
-    expect(presetSwitches("standard")).toEqual(SETTINGS_DEFAULTS.features);
+    expect(presetSwitches("full")).toEqual(SETTINGS_DEFAULTS.features);
     expect(Object.values(presetSwitches("lite")).every((v) => v === false)).toBe(true);
     expect(offTools(presetSwitches("lite")).size).toBe(FEATURES.flatMap((f) => f.tools).length);
   });
 
-  it("Standard sits between: some off, some on", () => {
-    const on = Object.values(presetSwitches("standard"));
-    expect(on).toContain(true);
-    expect(on).toContain(false);
-  });
-
   it("names the preset the switches match, and Custom after any single change", () => {
-    expect(currentPreset(SETTINGS_DEFAULTS.features)).toBe("standard");
-    expect(currentPreset({})).toBe("standard");
+    expect(currentPreset(SETTINGS_DEFAULTS.features)).toBe("full");
+    expect(currentPreset({})).toBe("full");
     for (const p of PRESETS) expect(currentPreset(presetSwitches(p.id))).toBe(p.id);
     expect(currentPreset({ ...presetSwitches("lite"), history: true })).toBe("custom");
-    expect(currentPreset({ ...presetSwitches("standard"), risks: false })).toBe("custom");
+    expect(currentPreset({ ...presetSwitches("full"), risks: false })).toBe("custom");
   });
 
   it("saves a whole preset to the settings file in one go", () => {

@@ -240,6 +240,8 @@ describe("learning from how long tasks took", { timeout: 30_000 }, () => {
   let settings: string;
   beforeEach(async () => {
     settings = join(root, "settings.json");
+    // learning starts off by default, so these tests switch it on
+    writeFileSync(settings, JSON.stringify({ estimates: { learn: true } }));
     const server = createServer(agent(), { settingsFile: settings });
     const [c, s] = InMemoryTransport.createLinkedPair();
     client = new Client({ name: "test", version: "0" });

@@ -147,8 +147,8 @@ describe("presets", () => {
     expect(Object.values(presetSwitches("full")).every((v) => v === true)).toBe(true);
   });
 
-  it("Standard keeps the everyday background work on", () => {
-    const s = presetSwitches("standard");
+  it("Full, the default, keeps the everyday background work on", () => {
+    const s = presetSwitches("full");
     for (const id of ["sync", "notifications", "checkup", "statistics", "archive", "updates", "autoTry"] as FeatureId[]) expect(s[id]).toBe(true);
   });
 });

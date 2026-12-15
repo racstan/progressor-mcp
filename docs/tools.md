@@ -4,7 +4,7 @@ Every tool Progressor gives your AI, by what it is for, in one line each. You ne
 
 Words: the tools use the same words as the dashboard (Goal, Task, Detour, Project rule, manual test), but a few names keep older ones: `save_standing_instruction` saves a Project rule, `save_hand_test` a manual test, `launch_readiness` the Release checklist, and `for_helper` and `outcome` are subagent and Done when. A `save_` tool adds something when given no ID, and changes it (or removes it, with an empty text) when given one.
 
-Tools of a feature that is switched off (Settings › Features) are not offered to your AI. `add_hotfix`, `handoff`, `launch_readiness`, `resource` and `save_milestone` start off; switch their features on to use them.
+Tools of a feature that is switched off (Settings › Features) are not offered to your AI. Every feature starts on.
 
 ## Where things stand
 

@@ -51,7 +51,7 @@ Any folder Progressor is pointed at, together with every Project found inside it
 _Avoid_: Root, parent folder, monorepo, directory
 
 **Feature switch**:
-The on/off switch for one optional part of Progressor under Settings › Features (its pages, its AI tools, its background work and reminders), with the presets Lite, Standard (the default: Handoffs, Milestones, Release checklist, Hotfixes, Shared things and Recurring goals start off) and Full. Everything outside the core plan (Goals, Tasks, notes, Manual tests, rules) has one; off hides and stops it without deleting anything.
+The on/off switch for one optional part of Progressor under Settings › Features (its pages, its AI tools, its background work and reminders), with the presets Lite and Full (the default: every feature on). Everything outside the core plan (Goals, Tasks, notes, Manual tests, rules) has one; off hides and stops it without deleting anything.
 _Avoid_: Plugin, module, toggle, flag
 
 **Settings page**:
