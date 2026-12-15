@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHECKS_WHY, olderLine, RISK_WHY, inboxParts, NEEDS_BOX_DEFAULT, NEEDS_BOX_PX, homeSections, isNeedsBox, projectInitials, sidebarFacts, HOME_PARTS, hiddenParts, showPart, needsWords, progressWords, projectFacts, sidebarSections, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "../src/ui/home.js";
+import { CHECKS_WHY, olderLine, RISK_WHY, inboxParts, NEEDS_BOX_PX, homeSections, projectInitials, sidebarFacts, HOME_PARTS, hiddenParts, showPart, needsWords, progressWords, projectFacts, sidebarSections, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "../src/ui/home.js";
 
 const g = (id: string, status: string, extra: Partial<{ oldestUntried: string; done: number; total: number; waitingOnYou: boolean; openQuestions: number; untriedTests: number; waitingSteps: number; updatedAt: number }> = {}) => ({
   id,
@@ -179,13 +179,8 @@ describe("the sidebar", () => {
 
 describe("Inbox box", () => {
 
-  it("sits in a box of a fixed height, medium unless chosen, that scrolls inside", () => {
-    expect(NEEDS_BOX_DEFAULT).toBe("medium");
-    expect(NEEDS_BOX_PX.short).toBeLessThan(NEEDS_BOX_PX.medium);
-    expect(NEEDS_BOX_PX.medium).toBeLessThan(NEEDS_BOX_PX.tall);
-    expect(isNeedsBox("tall")).toBe(true);
-    expect(isNeedsBox("huge")).toBe(false);
-    expect(isNeedsBox(undefined)).toBe(false);
+  it("sits in a box of one fixed height (about 8 rows) that scrolls inside, with no setting for it", () => {
+    expect(NEEDS_BOX_PX).toBe(440);
   });
 });
 

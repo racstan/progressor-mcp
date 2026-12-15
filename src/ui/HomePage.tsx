@@ -1,7 +1,7 @@
 import { type ProjectLayout, arrange } from "../projectLayout.js";
 import { useState } from "react";
 import { type OverviewView, type SearchView, type WorkspaceEntry, useAllMilestones, useAllStats, useReadiness, useStored } from "./data.js";
-import { NEEDS_BOX_DEFAULT, NEEDS_BOX_KEY, NEEDS_BOX_PX, type NeedsBox, type PutOff, HOME_HIDDEN_KEY, hiddenParts, homeSections, inboxParts, isNeedsBox, needsWhy, olderLine, projectFacts, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "./home.js";
+import { NEEDS_BOX_PX, type PutOff, HOME_HIDDEN_KEY, hiddenParts, homeSections, inboxParts, needsWhy, olderLine, projectFacts, triesBacklog, untriedAcross, upcomingMilestones, weekProgress, workingWords } from "./home.js";
 import { TryOneByOne, Walkthrough } from "./TryOneByOne.js";
 import { dashboardLine } from "../untried.js";
 import { Icon, Ring } from "./Icon.js";
@@ -49,8 +49,6 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
   // Whether the folded line of manual tests from older projects is open.
   const [olderOpen, setOlderOpen] = useState(false);
   const toggle = (id: string) => setOpened((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const [boxChoice] = useStored<NeedsBox>(NEEDS_BOX_KEY, undefined);
-  const needsBox = isNeedsBox(boxChoice) ? boxChoice : NEEDS_BOX_DEFAULT;
   const [hiddenKept] = useStored<string>(HOME_HIDDEN_KEY, undefined);
   const hidden = hiddenParts(hiddenKept);
   const workspace = only ? workspaces.find((w) => w.id === only) : undefined;
@@ -93,7 +91,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
               {inbox.urgent.length === 0 && inbox.tests.length === 0 ? (
                 <p className="quiet">Nothing needs you right now. Anything your AI asks you, or wants you to check, shows up here.</p>
               ) : (
-                <div className="needs-box" style={{ maxHeight: NEEDS_BOX_PX[needsBox] }} tabIndex={0} aria-label="Everything that needs you; scroll for more">
+                <div className="needs-box" style={{ maxHeight: NEEDS_BOX_PX }} tabIndex={0} aria-label="Everything that needs you; scroll for more">
                   {inbox.urgent.map(({ project, items }) => (
                     <div key={project.id} className="needs-project">
                       {inbox.urgent.length > 1 || inbox.tests.length > 0 || inWorkspace.length > 1 ? (

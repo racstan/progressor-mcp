@@ -1,29 +1,16 @@
-// The "Home page" section of Settings (kept in this browser): how tall the Inbox box is, which
-// parts Home shows, and bringing back things put off. And "Pull requests and checks" (settings.ts,
+// The "Home page" section of Settings (kept in this browser): which parts Home shows, and bringing back things put off. And "Pull requests and checks" (settings.ts,
 // "ci", kept on this computer): whether goals and tasks look up their pull requests and CI checks.
 import { IgnoredSetups, showAllSetups } from "../SetupNeeds.js";
-import { Choice } from "../Menus.js";
 import { clearStored, useStored } from "../data.js";
-import { HOME_HIDDEN_KEY, HOME_PARTS, NEEDS_BOX_DEFAULT, NEEDS_BOX_KEY, type NeedsBox, hiddenParts, isNeedsBox, showPart } from "../home.js";
+import { HOME_HIDDEN_KEY, HOME_PARTS, hiddenParts, showPart } from "../home.js";
 import type { SettingsContext, SettingsSection } from "./types.js";
 
 function HomePage({ ctx }: { ctx: SettingsContext }) {
-  const [box, setBox] = useStored<NeedsBox>(NEEDS_BOX_KEY, undefined);
   const [kept, setKept] = useStored<string>(HOME_HIDDEN_KEY, undefined);
   const hidden = hiddenParts(kept);
   const putOff = Object.keys(ctx.putOff).length;
   return (
     <>
-      <section>
-        <h3>How tall Inbox is</h3>
-        <p className="hint">Inbox keeps a fixed height and scrolls inside, so the rest of Home is always close by.</p>
-        <Choice value={isNeedsBox(box) ? box : NEEDS_BOX_DEFAULT} onChange={(v) => setBox(v === NEEDS_BOX_DEFAULT ? undefined : v)}
-          options={[
-            { value: "short", label: "Short", hint: "About 5 rows" },
-            { value: "medium", label: "Medium", hint: "About 8 rows. The usual choice" },
-            { value: "tall", label: "Tall", hint: "About 12 rows" },
-          ]} />
-      </section>
       <section>
         <h3>What Home shows</h3>
         <p className="hint">Inbox always shows. Turn off the parts you don't look at.</p>
@@ -124,7 +111,7 @@ export const homePageSection: SettingsSection = {
   title: "Home page",
   Component: HomePage,
   reset: (ctx) => {
-    clearStored(NEEDS_BOX_KEY);
+    clearStored("progressor.needs-box"); // the old Inbox height choice, now removed
     clearStored(HOME_HIDDEN_KEY);
     ctx.setPutOff({});
   },

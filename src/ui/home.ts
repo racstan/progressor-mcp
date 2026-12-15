@@ -214,13 +214,8 @@ export function sidebarSections<G extends GoalLike>(goals: G[], putOff: PutOff =
   ].filter((s) => s.goals.length > 0);
 }
 
-/** How tall Home's Inbox box is before it scrolls inside (Settings › Home page). */
-export type NeedsBox = "short" | "medium" | "tall";
-export const NEEDS_BOX_PX: Record<NeedsBox, number> = { short: 280, medium: 440, tall: 680 };
-export const NEEDS_BOX_DEFAULT: NeedsBox = "medium";
-/** Where this browser keeps the choice. */
-export const NEEDS_BOX_KEY = "progressor.needs-box";
-export const isNeedsBox = (v: unknown): v is NeedsBox => typeof v === "string" && v in NEEDS_BOX_PX;
+/** How tall Home's Inbox box is before it scrolls inside: about 8 rows, so the rest of Home stays close. */
+export const NEEDS_BOX_PX = 440;
 
 /** One thing in Inbox: a goal (with why), a goal whose checks failed, or a serious risk. */
 export interface NeedsItem {
