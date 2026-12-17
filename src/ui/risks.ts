@@ -2,8 +2,12 @@
 
 import type { Level } from "../risks.js";
 
-export const RISKS_INTRO = "What could go wrong with this project, and what is being done about it. Your AI keeps this list up to date as it works; you only read it.";
+export const RISKS_INTRO = "What could go wrong with this project, and what is being done about it. Your AI keeps this list up to date as it works.";
+/** How the Developer adds a risk they noticed: say it to their AI, or add it on the page. */
+export const RISKS_TELL = "Noticed a risk? Tell your AI “Add this risk to Progressor:” and what could go wrong, or add it here yourself.";
 export const RISKS_EMPTY = "No risks yet. Your AI adds risks it notices as it works, and they show up here by itself.";
+/** The levels in the order the form offers them. */
+export const RISK_LEVELS = ["low", "medium", "high"] as const;
 export const RISK_NOT_REDUCING = "Nothing is reducing this yet.";
 
 /** "low", "medium" or "high" as a word for how likely a risk is. */

@@ -1,9 +1,12 @@
 // The Risks page: what could go wrong in the project, how likely and how bad, what would reduce it and
-// the goals that do. Your AI keeps the list (save_risk); this page only reads it.
-import { type RiskView, type RoadmapView, useRisks } from "./data.js";
+// the goals that do. Your AI keeps the list (save_risk); the Developer may add one here too, and the AI
+// hears of it.
+import { useState } from "react";
+import { type RiskView, type RoadmapView, addRisk, useRisks } from "./data.js";
+import { Choice } from "./Menus.js";
 import { RISK_WHY } from "./home.js";
 import { Loading } from "./Loading.js";
-import { RISKS_EMPTY, RISKS_INTRO, RISK_NOT_REDUCING, goalStateWords, gridCell, impactWords, likelihoodWords, riskStatusWords, scoreWords, splitRisks } from "./risks.js";
+import { RISKS_EMPTY, RISKS_INTRO, RISKS_TELL, RISK_LEVELS, RISK_NOT_REDUCING, goalStateWords, gridCell, impactWords, likelihoodWords, riskStatusWords, scoreWords, splitRisks } from "./risks.js";
 
 /** A 3 by 3 grid with this risk's square filled: likely to the right, severe at the top. Works in greys. */
 function Grid({ risk }: { risk: RiskView }) {
@@ -52,13 +55,69 @@ function RiskCard({ risk, onOpenGoal }: { risk: RiskView; onOpenGoal: (id: strin
   );
 }
 
+type Level = (typeof RISK_LEVELS)[number];
+
+/** Add a risk by hand: what could go wrong, how likely, how bad and, if known, what would reduce it. */
+function AddRisk({ projectId, onAdded, onClose }: { projectId: string; onAdded: () => void; onClose: () => void }) {
+  const [title, setTitle] = useState("");
+  const [likelihood, setLikelihood] = useState<Level>("medium");
+  const [impact, setImpact] = useState<Level>("medium");
+  const [mitigation, setMitigation] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const submit = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await addRisk(projectId, { title, likelihood, impact, ...(mitigation.trim() ? { mitigation } : {}) });
+      onAdded();
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="section hotfix-form risk-add" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <label className="field">What could go wrong
+        <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Such as: Prices feed goes down during market hours" />
+      </label>
+      <div className="risk-add-levels">
+        <div className="field">How likely
+          <Choice value={likelihood} onChange={(v) => setLikelihood(v)} options={RISK_LEVELS.map((l) => ({ value: l, label: likelihoodWords(l) }))} />
+        </div>
+        <div className="field">How bad
+          <Choice value={impact} onChange={(v) => setImpact(v)} options={RISK_LEVELS.map((l) => ({ value: l, label: impactWords(l) }))} />
+        </div>
+      </div>
+      <label className="field"><span>What would reduce it <span className="muted">(optional)</span></span>
+        <input value={mitigation} onChange={(e) => setMitigation(e.target.value)} />
+      </label>
+      <div className="buttons">
+        {error && <span className="error" role="alert">{error}</span>}
+        <button type="submit" className="btn" disabled={busy || !title.trim()}>Add risk</button>
+        <button type="button" className="btn ghost" disabled={busy} onClick={onClose}>Cancel</button>
+      </div>
+      <p className="quiet">Your AI is told about it, and links or plans a goal that reduces it if it needs one.</p>
+    </form>
+  );
+}
+
 export function RisksPage({ heading, projectId, roadmap, onOpenGoal }: { heading: string; projectId: string; roadmap: RoadmapView; onOpenGoal: (id: string) => void }) {
-  const risks = useRisks(projectId, roadmap);
+  const [added, setAdded] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const risks = useRisks(projectId, roadmap, added);
   const { open, quiet } = splitRisks(risks ?? []);
   return (
     <div className="page risks">
       <h1 className="page-title">{heading}</h1>
       <p className="page-sub">{RISKS_INTRO}</p>
+      <div className="risk-tell">
+        <p>{RISKS_TELL}</p>
+        {!adding && <button type="button" className="btn ghost small" onClick={() => setAdding(true)}>Add a risk</button>}
+      </div>
+      {adding && <AddRisk projectId={projectId} onAdded={() => setAdded((n) => n + 1)} onClose={() => setAdding(false)} />}
       {risks === undefined ? (
         <Loading />
       ) : risks === null ? (

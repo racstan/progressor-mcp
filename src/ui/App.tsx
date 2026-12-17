@@ -860,7 +860,7 @@ export function App() {
                   </button>
                 )}
                 {shown("risks") && (
-                  <button className="side-link" aria-current={page === "risks"} onClick={() => openPage("risks")} title="What could go wrong in this project, how likely and how bad, and what is being done about it. Your AI keeps the list; you only read it">
+                  <button className="side-link" aria-current={page === "risks"} onClick={() => openPage("risks")} title="What could go wrong in this project, how likely and how bad, and what is being done about it. Your AI keeps the list, and you can add a risk too">
                     <Icon name={PAGE_ICON.risks} /> Risks
                   </button>
                 )}
