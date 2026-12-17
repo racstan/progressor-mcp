@@ -2028,14 +2028,15 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .github-command code { font-weight: 700; overflow-wrap: anywhere; padding: 4px var(--s2); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel2); }
 /* A goal's page fills the window like the board: the heading and the Inbox stay put, the Inbox is a
    fixed-size box whose items scroll inside it, and the tab below takes the rest of the height and
-   scrolls on its own. Phones scroll the page as a whole. */
+   scrolls on its own. The Inbox is kept big, so on a short window the page scrolls a little to
+   reach the tab. Phones scroll the page as a whole. */
 @media (min-width: 761px) {
   .main:has(> .page-enter > .goal-page) { display: flex; flex-direction: column; }
   .main > .page-enter:has(> .goal-page) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .page.goal-page { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-top: var(--s4); padding-bottom: var(--s4); }
   .goal-page > * { flex: none; }
-  .goal-page > .needs-panel { flex: 0 1 auto; max-height: min(55vh, 600px); min-height: min(260px, 34vh); }
+  .goal-page > .needs-panel { flex: none; max-height: min(62vh, 560px); }
   .goal-page > .needs-panel > h2, .goal-page > .needs-panel > .try-card { flex: none; }
   .goal-page > .needs-panel > .hand-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 2px; margin: -2px; }
-  .goal-page > .tab-body { flex: 1 1 0; min-height: 160px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 2px var(--s1) 2px 2px; }
+  .goal-page > .tab-body { flex: 1 1 0; min-height: 280px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 2px var(--s1) 2px 2px; }
 }

@@ -224,7 +224,7 @@ A **Waiting on others** section lists these tasks grouped by person, with the pe
 
 ## What goals cost
 
-Each goal's page shows how many tokens your AI used on it, such as *Used 2.4M tokens*, and each task shows its own share when you open it. Your AI's hooks count them by themselves as it works: they read the chat's own record of each reply and add it to the goal and task the chat was working on. The project's **Dashboard** page has a **What goals cost** section with the goals that used most, and what a finished task cost on average. To see money too, put your AI's prices in **Settings**, under **What goals cost** (dollars per million tokens it reads and writes); reading what it read before is cheaper, so it counts at a tenth. The counts stay on this computer, in `.progressor/cost/`, which git ignores. The hook that counts the end of each reply comes with `progressor-mcp init`; without it, a reply is counted at your next message.
+How many tokens your AI used on each goal shows on the project's **Statistics** page, not on the goal's own page. Your AI's hooks count them by themselves as it works: they read the chat's own record of each reply and add it to the goal and task the chat was working on. Its **What goals cost** section lists the goals that used most, and what a finished task cost on average. To see money too, put your AI's prices in **Settings**, under **What goals cost** (dollars per million tokens it reads and writes); reading what it read before is cheaper, so it counts at a tenth. The counts stay on this computer, in `.progressor/cost/`, which git ignores. The hook that counts the end of each reply comes with `progressor-mcp init`; without it, a reply is counted at your next message.
 
 ## AI usage
 

@@ -1,8 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { type DetourNode, type GoalGraph, type TaskNode, withoutDropped } from "../dashboard/graph.js";
 import type { GoalSchedule } from "../schedule.js";
-import { type GoalView, type RoadmapView, getReport, useCi, useCost, useReports, useStored } from "./data.js";
-import { costWords } from "../costWords.js";
+import { type GoalView, type RoadmapView, getReport, useCi, useReports, useStored } from "./data.js";
 import { GoalCiRow } from "./CiBadges.js";
 import { waitLine, waitTotals } from "../waits.js";
 import { GoalNotes } from "./GoalNotes.js";
@@ -60,7 +59,6 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
   const [across, setAcross] = useStored<"down">("progressor.map", undefined);
   const [walking, setWalking] = useState(false);
   // How many tokens the goal used (cost.ts), counted by the hooks; nothing shows until there is some.
-  const cost = useCost(projectId, view)?.goals[goal.id];
   const [selected, setSelected] = useState<{ key: string; at: { x: number; y: number } }>();
   const tasks = tasksOf(graph);
   const live = tasks.filter((t) => t.status !== "dropped");
@@ -143,11 +141,6 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
         )}
         <GoalCiRow prs={ci.prs} checks={ci.checks} />
         {waited && <p className="goal-waited quiet" title={WAITED_HINT}>{waited}</p>}
-        {cost && cost.tokens > 0 && (
-          <p className="goal-cost quiet" title="Tokens your AI used on this goal, counted by itself as it works. Set prices in Settings, What goals cost, to see money too">
-            {costWords(cost)}
-          </p>
-        )}
       </header>
 
       {(finished || goal.status === "testing") && goal.check && goal.check.length > 0 && (
@@ -200,7 +193,7 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
         <TabButton id="notes" tab={tab} setTab={setTab}>Notes {notes > 0 && <span className="n">{notes}</span>}</TabButton>
       </div>
       <div className="tab-body" role="tabpanel">
-        {tab === "steps" && <Steps view={view} cost={cost?.steps} ci={ci.steps} reports={reports} readReport={readReport} fileLink={fileLink} onCopy={onCopy} onReveal={() => onReveal(goal.planFile)} />}
+        {tab === "steps" && <Steps view={view} ci={ci.steps} reports={reports} readReport={readReport} fileLink={fileLink} onCopy={onCopy} onReveal={() => onReveal(goal.planFile)} />}
         {tab === "map" && (
           mapGraph.nodes.length === 0 ? <p className="quiet">No tasks yet, so nothing to draw.</p> : (
             <>
