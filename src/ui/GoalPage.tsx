@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
 import { type DetourNode, type GoalGraph, type TaskNode, withoutDropped } from "../dashboard/graph.js";
-import { copyAsPrompt } from "../dashboard/prompt.js";
 import type { GoalSchedule } from "../schedule.js";
 import { type GoalView, type RoadmapView, getReport, useCi, useCost, useReports, useStored } from "./data.js";
 import { costWords } from "../costWords.js";
@@ -89,7 +88,7 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
   const readReport = useCallback((id: string) => getReport(projectId, goal.id, id), [projectId, goal.id]);
 
   return (
-    <div className="page">
+    <div className="page goal-page">
       <header className="goal-head">
         <div className="top">
           <span className={`state ${now.state}`} title={now.hint}>{now.state === "working" ? <span className="working-dot" /> : <span className="dot" />}{now.label}</span>
@@ -112,10 +111,6 @@ export function GoalPage({ projectId, view, goals, state, schedule, fileLink, on
           )}
           {goal.fromRoutine && <RoutineChip projectId={projectId} routineId={goal.fromRoutine} version={view} />}
           <span className="sp" />
-          <button className="btn ghost small" title="Copies a description of this goal to paste into your AI chat"
-            onClick={() => onCopy(copyAsPrompt({ kind: "goal", goal, graph }))}>
-            <Icon name="copy" size={14} /> Copy for your AI
-          </button>
           <button className="btn ghost small" title={`Opens the folder this goal's plan is saved in: ${goal.planFile}`} onClick={() => onReveal(goal.planFile)}>
             <Icon name="folder" size={14} /> Show in folder
           </button>
