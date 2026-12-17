@@ -437,6 +437,22 @@ button.list-row:hover { background: var(--hover); }
 .hand .by-ai { font-size: var(--t-s); color: var(--muted); border: 1px solid var(--border, currentColor); border-radius: 999px; padding: 0 var(--s2); }
 .hand .added { font-size: var(--t-s); color: var(--muted); }
 .hand .undo { margin-left: auto; }
+/* priority and "try now" (HandTests.tsx, BacklogPage.tsx, TryOneByOne.tsx): told apart by weight, border and fill, not colour in Dark */
+.hand-tags { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s1); }
+.try-now-tag, .prio-tag { display: inline-block; font-size: var(--t-s); font-weight: 700; padding: 0 var(--s2); border-radius: 999px; border: 1px solid var(--line-strong); margin-right: var(--s2); vertical-align: baseline; }
+.try-now-tag { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.prio-tag.high { border: 2px solid var(--ink); }
+.prio-tag.low { font-weight: 500; color: var(--muted); border-style: dashed; }
+.hand.try-now { border: var(--heavy); }
+.hand-tags .try-now-tag, .hand-tags .prio-tag { margin-right: 0; }
+.hand-rank { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-top: var(--s2); font-size: var(--t-s); color: var(--muted); }
+.hand-rank select { font: inherit; padding: 2px var(--s2); border-radius: var(--r-s); border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); }
+.hand-rank .btn[aria-pressed="true"] { border: var(--heavy); font-weight: 700; }
+.backlog-now { margin: var(--s4) 0; padding: var(--s3) var(--s4); border: var(--heavy); border-radius: var(--r); background: var(--panel); }
+.backlog-now h2 { margin: 0 0 var(--s2); font-size: var(--t-l); display: flex; align-items: baseline; gap: var(--s2); }
+.backlog-tests li.try-now { font-weight: 600; }
+[data-theme="light"] .try-now-tag { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+[data-theme="light"] .hand.try-now, [data-theme="light"] .backlog-now { border: 2px solid var(--accent); }
 .hand .ask { margin-top: var(--s3); display: flex; flex-direction: column; gap: var(--s2); }
 .hand .ask label { font-size: var(--t-s); color: var(--muted); }
 /* A note for the AI beside "Add a screenshot": it goes with whichever mark is pressed. */
@@ -761,7 +777,7 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 [data-theme="light"] .progress.finished .bar i { background: var(--done); }
 [data-theme="light"] .progress.moving .bar i { background-image: repeating-linear-gradient(-45deg, var(--accent) 0 8px, #7b84e3 8px 16px); }
 [data-theme="light"] .step-icon { border-color: var(--line-strong); }
-[data-theme="light"] .step-icon.done, [data-theme="light"] .step-icon.released { background: var(--done); border-color: var(--done); color: #fff; }
+[data-theme="light"] .step-icon.done, [data-theme="light"] .step-icon.released { background: var(--done); border-color: var(--done); color: var(--on-accent); }
 [data-theme="light"] .step-icon.checked { border-color: var(--done); color: var(--done); }
 [data-theme="light"] .step-icon.in-progress { border-color: var(--accent); }
 [data-theme="light"] .step.now .step-row, [data-theme="light"] .step.with-a-helper .step-row { background: var(--accent); color: var(--on-accent); }

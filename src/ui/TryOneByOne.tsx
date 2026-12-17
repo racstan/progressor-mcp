@@ -39,7 +39,7 @@ async function load(goals: readonly WalkGoal[]): Promise<Loaded[]> {
       if (test.result !== "pending" || !test.id) continue;
       const task = test.task ? view.graph.nodes.find((n) => n.kind === "task" && n.id === test.task) : undefined;
       all.push({
-        item: { key: keyOf(g, test.id), projectId: g.projectId, goalId: g.goalId, goalTitle: g.goalTitle, projectName: g.projectName, testId: test.id, ...(test.added?.at ? { added: test.added.at } : {}) },
+        item: { key: keyOf(g, test.id), projectId: g.projectId, goalId: g.goalId, goalTitle: g.goalTitle, projectName: g.projectName, testId: test.id, ...(test.added?.at ? { added: test.added.at } : {}), ...(test.priority ? { priority: test.priority } : {}), ...(test.tryNow ? { tryNow: true } : {}) },
         test,
         about: task?.title,
         pictures: view.pictures.filter((p) => p.handTest === test.id),
@@ -51,7 +51,7 @@ async function load(goals: readonly WalkGoal[]): Promise<Loaded[]> {
 }
 
 /**
- * "Try them one by one": one untried manual test at a time, oldest first across the given goals.
+ * "Try them one by one": one untried manual test at a time, try-now and high priority first, then oldest first across the given goals.
  * Marking uses the same call as the goal's own list, so a failure still adds a task. Esc closes it.
  * Everything here is optional: the things stay on their goals whether or not this is used.
  */
@@ -164,6 +164,13 @@ export function Walkthrough({ goals, showProject, onClose, onChanged }: { goals:
               {showProject && <span>{current.projectName} › </span>}
               <span>{current.goalTitle}</span>
             </div>
+            {(shown.test.tryNow || (shown.test.priority && shown.test.priority !== "normal")) && (
+              <div className="hand-tags">
+                {shown.test.tryNow && <span className="try-now-tag">Try now</span>}
+                {shown.test.priority === "high" && <span className="prio-tag high">High priority</span>}
+                {shown.test.priority === "low" && <span className="prio-tag low">Low priority</span>}
+              </div>
+            )}
             {shown.about && <div className="about">About the task: {shown.about}</div>}
             <RichText className="text walk-text" text={shown.test.text} />
             <Pictures pictures={shown.pictures} />
@@ -203,7 +210,7 @@ export function Walkthrough({ goals, showProject, onClose, onChanged }: { goals:
 export function TryOneByOne({ count, onClick }: { count: number; onClick: () => void }) {
   if (count <= 0) return null;
   return (
-    <button type="button" className="btn small try-one" title="Shows one untried thing at a time, oldest first, so you can mark each quickly" onClick={onClick}>
+    <button type="button" className="btn small try-one" title="Shows one untried thing at a time, the ones to try now and high priority first, so you can mark each quickly" onClick={onClick}>
       <Icon name="play" size={14} /> Try them one by one
     </button>
   );

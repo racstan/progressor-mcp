@@ -10,7 +10,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { type Origin, latestOrigin } from "../origin.js";
-import type { Decision, HandResult, HandTest, Message, Note, Question, TaskStatus } from "../planFile.js";
+import { HAND_PRIORITIES, type Decision, type HandPriority, type HandResult, type HandTest, Message, Note, Question, TaskStatus } from "../planFile.js";
 import type { Roadmap } from "../roadmap.js";
 import type { McpSessions, McpTimings } from "./mcpSessions.js";
 import { blockedOnTitles } from "../stuck.js";
@@ -1113,11 +1113,24 @@ class Hub {
     if (!project) return json(res, 404, { error: "No such project on the dashboard." });
     const text = await readBody(req, MAX_MARK_BODY);
     if (text === undefined) return answerTooBig(req, res, "That mark is too big.");
-    let body: { mark?: unknown; note?: unknown };
+    let body: { mark?: unknown; note?: unknown; priority?: unknown; tryNow?: unknown };
     try {
       body = JSON.parse(text) as typeof body;
     } catch {
       return json(res, 400, { error: "The mark is not valid JSON." });
+    }
+    // No mark, only a priority and/or the try-now highlight: change how the test ranks.
+    if (body.mark === undefined && (body.priority !== undefined || body.tryNow !== undefined)) {
+      if (body.priority !== undefined && !(typeof body.priority === "string" && (HAND_PRIORITIES as readonly string[]).includes(body.priority))) return json(res, 400, { error: "The priority must be high, normal or low." });
+      if (body.tryNow !== undefined && typeof body.tryNow !== "boolean") return json(res, 400, { error: "Try now must be true or false." });
+      try {
+        const rank = { ...(body.priority !== undefined ? { priority: body.priority as HandPriority } : {}), ...(body.tryNow !== undefined ? { tryNow: body.tryNow } : {}) };
+        const test = await project.transactionAsync("Ranked a manual test", () => project.setHandTestRank(goalId, itemId, rank));
+        return json(res, 200, test);
+      } catch (e) {
+        const message = (e as Error).message;
+        return json(res, /^No (Goal|manual test)/.test(message) ? 404 : 400, { error: message });
+      }
     }
     const result = typeof body.mark === "string" ? MARKS[body.mark] : undefined;
     if (!result) return json(res, 400, { error: `The mark must be one of: ${Object.keys(MARKS).join(", ")}.` });

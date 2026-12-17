@@ -11,6 +11,8 @@ export interface WalkItem {
   testId: string;
   /** When it was added (an ISO time), if the plan says. */
   added?: string;
+  priority?: "high" | "normal" | "low";
+  tryNow?: boolean;
 }
 
 /** What the person has done so far, by item key: marked ones, and skipped ones in the order skipped. */
@@ -19,14 +21,16 @@ export interface WalkState {
   skipped: string[];
 }
 
+import { compareRank } from "../handRank.js";
+
 const time = (i: WalkItem) => (i.added ? Date.parse(i.added) : NaN);
 
-/** Oldest first across goals; ones with no known date come last, in the order given. */
+/** The ones to try now first, then high, normal and low priority; within each, oldest first across goals, and ones with no known date last, in the order given. */
 export function orderItems(items: readonly WalkItem[]): WalkItem[] {
   const dated = (i: WalkItem) => !Number.isNaN(time(i));
   return items
     .map((item, at) => ({ item, at }))
-    .sort((a, b) => Number(!dated(a.item)) - Number(!dated(b.item)) || (dated(a.item) ? time(a.item) - time(b.item) : 0) || a.at - b.at)
+    .sort((a, b) => compareRank(a.item, b.item) || Number(!dated(a.item)) - Number(!dated(b.item)) || (dated(a.item) ? time(a.item) - time(b.item) : 0) || a.at - b.at)
     .map((x) => x.item);
 }
 

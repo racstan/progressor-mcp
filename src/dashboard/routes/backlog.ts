@@ -4,6 +4,8 @@
 // The POST is only for the dashboard's own page (header `mark`) and goes through the Project API under
 // the plan's lock, so it is in the history and can be undone.
 import { CLOSE_OLD_DAYS, backlogNudge } from "../../backlog.js";
+import { byRank, compareRank } from "../../handRank.js";
+import type { HandPriority } from "../../planFile.js";
 import { summarizeUntried } from "../../untried.js";
 import type { Project } from "../../project.js";
 import type { FeatureRoute } from "../routes.js";
@@ -14,11 +16,24 @@ export interface BacklogGoal {
   status: string;
   count: number;
   oldestAt?: string;
-  tests: { id: string; text: string; at?: string }[];
+  /** In rank order: the ones to try now, then high, normal and low priority. */
+  tests: { id: string; text: string; at?: string; priority: HandPriority; tryNow: boolean }[];
+}
+
+/** An untried test that is highlighted to try now, from any goal. */
+export interface TryNowTest {
+  goal: string;
+  goalTitle: string;
+  id: string;
+  text: string;
+  at?: string;
+  priority: HandPriority;
 }
 
 export interface BacklogView {
   goals: BacklogGoal[];
+  /** What to try now across every goal, high priority first. */
+  tryNow: TryNowTest[];
   total: number;
   oldestAt?: string;
   /** A line to show when the backlog is big or has waited long. */
@@ -33,16 +48,17 @@ export function backlogView(project: Project): BacklogView {
   const now = project.now();
   const goals: BacklogGoal[] = project.untriedBacklog().map((g) => {
     const oldestAt = summarizeUntried(g.tests.map((t) => ({ goal: g.id, at: t.at }))).oldestAt;
-    return { ...g, count: g.tests.length, ...(oldestAt ? { oldestAt } : {}) };
+    return { ...g, tests: byRank(g.tests), count: g.tests.length, ...(oldestAt ? { oldestAt } : {}) };
   });
-  // The oldest goal first: that is where the long waits are.
-  goals.sort((a, b) => (a.oldestAt ?? "").localeCompare(b.oldestAt ?? "") || a.title.localeCompare(b.title));
+  const tryNow: TryNowTest[] = byRank(goals.flatMap((g) => g.tests.filter((t) => t.tryNow).map((t) => ({ goal: g.id, goalTitle: g.title, id: t.id, text: t.text, priority: t.priority, tryNow: true, ...(t.at ? { at: t.at } : {}) })))).map(({ tryNow: _on, ...t }) => t);
+  // The goal with the most pressing test first (try now, then high priority), then the oldest: that is where the long waits are.
+  goals.sort((a, b) => compareRank(a.tests[0]!, b.tests[0]!) || (a.oldestAt ?? "").localeCompare(b.oldestAt ?? "") || a.title.localeCompare(b.title));
   const all = goals.flatMap((g) => g.tests.map((t) => ({ goal: g.id, at: t.at })));
   const { oldestAt } = summarizeUntried(all);
   const nudge = backlogNudge(all, now);
   const cutoff = now.getTime() - CLOSE_OLD_DAYS * 86_400_000;
   const oldCount = all.filter((t) => !t.at || Date.parse(t.at) < cutoff).length;
-  return { goals, total: all.length, ...(oldestAt ? { oldestAt } : {}), ...(nudge ? { nudge } : {}), closeOldDays: CLOSE_OLD_DAYS, oldCount };
+  return { goals, tryNow, total: all.length, ...(oldestAt ? { oldestAt } : {}), ...(nudge ? { nudge } : {}), closeOldDays: CLOSE_OLD_DAYS, oldCount };
 }
 
 export const backlogRoutes: FeatureRoute[] = [

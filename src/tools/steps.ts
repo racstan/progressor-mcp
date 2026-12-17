@@ -5,7 +5,7 @@ import { sayDuration } from "../estimate.js";
 import { type Detour, type Task } from "../planFile.js";
 import { type TaskOperation } from "../project.js";
 import { type Goal } from "../roadmap.js";
-import { estimateText, readEstimate, newTasks, taskInput, handTestsInput, decisionsInput, filled, addTaskInput, goalId, otherProject, heldGoal, helperBranch, helperFolder, helperLabel, evidence, taskId, states, personInput, needInput, commitsInput, testsInput } from "./inputs.js";
+import { estimateText, readEstimate, newTasks, taskInput, handTestsInput, handTestSpec, decisionsInput, filled, addTaskInput, goalId, otherProject, heldGoal, helperBranch, helperFolder, helperLabel, evidence, taskId, states, personInput, needInput, commitsInput, testsInput } from "./inputs.js";
 import { taskLine, helperWarning, tookLine, formatItem, helperOf } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 import { taskData, tasksOutput } from "./outputs.js";
@@ -26,7 +26,10 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         for (const t of tasks) filled(t.hand_tests, "hand test");
         const said = filled(decisions, "decision");
         const added = p.addTasks(newTasks(tasks.map(({ hand_test, hand_tests, ...t }) => t)), goal);
-        const tests = tasks.flatMap((t, i) => [t.hand_test, ...(t.hand_tests ?? [])].flatMap((text) => (text?.trim() ? [p.addHandTest(text, goal, added[i]!.id)] : [])));
+        const tests = tasks.flatMap((t, i) => [t.hand_test, ...(t.hand_tests ?? [])].flatMap((item) => {
+          const spec = item === undefined ? undefined : handTestSpec(item);
+          return spec?.text.trim() ? [p.addHandTest(spec.text, goal, added[i]!.id, spec.rank)] : [];
+        }));
         // Decisions given with one Task belong to it; with several, to the Task in progress.
         for (const text of said) p.addDecision(text, goal, added.length === 1 ? added[0]!.id : undefined);
         const warnings = recordEvidence(p, added.map((task) => ({ task, goal })));
@@ -158,8 +161,9 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         changed.forEach((c, i) => {
           const op = operations[i]!;
           if (op.action !== "complete") return;
-          for (const text of op.hand_tests ?? []) {
-            p.addHandTest(text, c.goal, c.task.id);
+          for (const item of op.hand_tests ?? []) {
+            const { text, rank } = handTestSpec(item);
+            p.addHandTest(text, c.goal, c.task.id, rank);
             handTests++;
           }
           for (const text of op.decisions ?? []) {

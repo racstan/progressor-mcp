@@ -4,6 +4,7 @@ import * as z from "zod";
 import { type Task } from "../planFile.js";
 import { type Goal } from "../roadmap.js";
 import { goalId, otherProject, heldGoal, flag } from "./inputs.js";
+import { rankWords } from "../handRank.js";
 import { goalNow } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 
@@ -14,7 +15,7 @@ export function registerHandTestsTools(server: McpServer, ctx: ToolContext): voi
     {
       title: "Save manual test",
       description:
-        "Add a manual test to a claimed Goal (such as 'Allow OpenCode to read the attached file and check the reply'), then TRY IT YOURSELF (the dashboard in the browser pane, the tools, the CLI) and mark it with id, result and note. Only what truly needs the Developer (their real accounts, another computer) waits for them: needs_developer marks one (any Goal), never listed for you. A failure adds a Task (reopening a finished Goal); a Goal waiting on its tests finishes when the last is marked. With id and no result: reword it, change its Task, or remove it with an empty text (its mark stays). With id and result: mark it on any Goal (claimed or not, or with project); give goal unless only one is held. picture: a screenshot as proof.",
+        "Add a manual test to a claimed Goal, then TRY IT YOURSELF (the dashboard in the browser pane, the tools, the CLI) and mark it with id, result and note. Only what truly needs the Developer (their real accounts, another computer) waits for them: needs_developer marks one (any Goal), never listed for you. A failure adds a Task. With id and no result: reword it, change its Task, or remove it with an empty text (its mark stays). With id and result: mark it on any Goal (claimed or not, or with project). With id and priority or try_now: rank it. In hand_tests lists, [high], [low] or [now] before a text ranks it. picture: a screenshot as proof.",
       inputSchema: {
         goal: heldGoal,
         project: otherProject,
@@ -25,10 +26,21 @@ export function registerHandTestsTools(server: McpServer, ctx: ToolContext): voi
         note: z.string().optional().describe("With result: what you did and saw, in a line or two."),
         picture: z.string().optional().describe("With result: a screenshot path (.png .jpg .jpeg .webp .gif) as proof."),
         needs_developer: flag().optional().describe("true: only the Developer can try it (their accounts, another computer, a phone)."),
+        priority: z.enum(["high", "normal", "low"]).optional(),
+        try_now: flag().optional(),
       },
     },
-    ({ goal, project: wanted, id, text, task, result, note, picture, needs_developer }) =>
+    ({ goal, project: wanted, id, text, task, result, note, picture, needs_developer, priority, try_now }) =>
       respondIn(wanted, (p) => {
+        const rank = { priority, tryNow: try_now };
+        const ranking = priority !== undefined || try_now !== undefined;
+        // Only the rank (and maybe needs_developer): like a mark, it needs no claim and works on any Goal.
+        if (id && !result && ranking && text === undefined && task === undefined) {
+          const goalId = goal ?? p.goalIdFor(undefined);
+          let h = p.setHandTestRank(goalId, id, rank);
+          if (needs_developer !== undefined) h = p.setHandTestNeedsDeveloper(goalId, id, needs_developer);
+          return withNow(`Manual test ${h.id} is ${rankWords(h) || "normal priority"}.`);
+        }
         if (id && !result && needs_developer !== undefined && text === undefined && task === undefined) {
           const goalId = goal ?? p.goalIdFor(undefined);
           const h = p.setHandTestNeedsDeveloper(goalId, id, needs_developer);
@@ -54,11 +66,12 @@ export function registerHandTestsTools(server: McpServer, ctx: ToolContext): voi
         }
         if (id) {
           let h = p.updateHandTest(id, { text, task }, goal);
+          if (h && ranking) h = p.setHandTestRank(goal ?? p.goalIdFor(undefined), id, rank);
           if (h && needs_developer !== undefined) h = p.setHandTestNeedsDeveloper(goal ?? p.goalIdFor(undefined), id, needs_developer);
           return withNow(h ? `Changed manual test ${h.id}: ${h.text}${h?.needsDeveloper ? " (needs the Developer)" : ""}` : `Removed manual test ${id}.`);
         }
         if (!text?.trim()) throw new Error("Say what to try first.");
-        let h = p.addHandTest(text, goal, task || undefined);
+        let h = p.addHandTest(text, goal, task || undefined, rank);
         if (needs_developer) {
           h = p.setHandTestNeedsDeveloper(goal ?? p.goalIdFor(undefined), h.id!, true);
           return withNow(`Saved manual test ${h.id}: ${h.text}

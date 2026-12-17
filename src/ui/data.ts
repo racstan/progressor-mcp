@@ -348,6 +348,13 @@ export async function markHandTest(projectId: string, goalId: string, itemId: st
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `The server answered ${res.status}.`);
 }
 
+/** Sets a manual test's priority and/or its "try now" highlight; what is left out stays. */
+export async function rankHandTest(projectId: string, goalId: string, itemId: string, rank: { priority?: "high" | "normal" | "low"; tryNow?: boolean }): Promise<void> {
+  const path = `/api/projects/${encodeURIComponent(projectId)}/goals/${encodeURIComponent(goalId)}/hand-tests/${encodeURIComponent(itemId)}`;
+  const res = await fetch(path, { method: "POST", headers: { "x-progressor": "mark", "content-type": "application/json" }, body: JSON.stringify(rank) });
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `The server answered ${res.status}.`);
+}
+
 /** Adds a screenshot (picked or pasted) to a manual test; the AI is told where it is. */
 export async function uploadHandTestPicture(projectId: string, goalId: string, testId: string, file: File): Promise<void> {
   const path = `/api/projects/${encodeURIComponent(projectId)}/goals/${encodeURIComponent(goalId)}/hand-tests/${encodeURIComponent(testId)}/pictures`;
