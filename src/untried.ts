@@ -2,6 +2,9 @@
 // oldest is, in plain words. Pure, so it is tested; the AI's reminder (server.ts) and the dashboard's
 // Inbox card (ui/home.ts) both read it.
 
+import { compareRank } from "./handRank.js";
+import type { HandPriority } from "./planFile.js";
+
 const DAY = 86_400_000;
 
 /** One untried thing to try, with the goal it is in and when it was added (an ISO time, if known). */
@@ -72,6 +75,8 @@ export interface WaitingTest {
   at?: string | undefined;
   /** Marked as needing the Developer: never handed to the AI. */
   needsDeveloper?: boolean | undefined;
+  priority?: HandPriority | undefined;
+  tryNow?: boolean | undefined;
 }
 
 /** How many overdue tests the line names; the rest are counted. */
@@ -89,7 +94,8 @@ export function overdueForAI<T extends WaitingTest>(tests: readonly T[], afterDa
       const at = time(t);
       return Number.isNaN(at) || now.getTime() - at > afterDays * DAY;
     })
-    .sort((a, b) => (time(a) || 0) - (time(b) || 0));
+    // The ones to try now and the high priority first, then the oldest.
+    .sort((a, b) => compareRank(a, b) || (time(a) || 0) - (time(b) || 0));
 }
 
 const short = (text: string) => (text.length > 90 ? `${text.slice(0, 89)}…` : text);

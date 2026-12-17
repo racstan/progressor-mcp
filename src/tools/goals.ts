@@ -14,7 +14,7 @@ import { readSettings } from "../settings.js";
 import { featureOn } from "../features.js";
 import { headCommit, inGit } from "../restorePoints.js";
 import { everyWords, parseEvery } from "../routines.js";
-import { estimateText, readEstimate, newTasks, newTaskInput, filled, goalId, otherProject, heldGoal, outcome, waitsOnInput, flag, checkInput, checkLines } from "./inputs.js";
+import { estimateText, readEstimate, newTasks, newTaskInput, filled, goalId, otherProject, heldGoal, outcome, waitsOnInput, flag, checkInput, checkLines, handTestsInput, handTestSpec } from "./inputs.js";
 import { goalLine, taskLine, elsewhere, formatItem } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 
@@ -304,7 +304,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
         "Mark the claimed Goal done and release it, once its Done when is true and its Tasks are done, released or dropped. While manual tests are unmarked it is released as built and finishes when the last is marked (a failure reopens it with a new Task); unmarked_hand_tests_ok finishes it now, only when the Developer says to. claim_goal reopens it later.",
       inputSchema: {
         goal: heldGoal,
-        hand_tests: z.array(z.string()).optional().describe("Things only the Developer can try by hand, saved as manual tests first."),
+        hand_tests: handTestsInput.describe("Things only the Developer can try by hand, saved as manual tests first."),
         next: z.string().optional().describe("The Goal to claim right after; the completion stands even if that fails."),
         check: checkInput.describe("2 or 3 things the Developer could look at or click to see the change."),
         unmarked_hand_tests_ok: z
@@ -319,7 +319,10 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
         const tests = filled(hand_tests, "hand test");
         const checks = checkLines(check);
         if (next && p !== project) throw new Error("A Goal on another project's plan cannot be claimed from here; leave out next.");
-        for (const text of tests) p.addHandTest(text, id);
+        for (const item of tests) {
+          const { text, rank } = handTestSpec(item);
+          p.addHandTest(text, id, undefined, rank);
+        }
         const options = { unmarkedHandTests: unmarked_hand_tests_ok, check: checks };
         const settings = readSettings(settingsFile, p.root);
         const ev = settings.evidence;

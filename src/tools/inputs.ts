@@ -1,7 +1,7 @@
 // The input fields many tools share, as zod schemas, and the small readers for them.
 import * as z from "zod";
 import { parseDuration } from "../estimate.js";
-import { type NewTask, type Task, type TaskStatus } from "../planFile.js";
+import { type HandPriority, type HandRank, type NewTask, type Task, type TaskStatus } from "../planFile.js";
 import { type Goal } from "../roadmap.js";
 
 /**
@@ -54,11 +54,23 @@ export const newTaskInput = taskInput.extend({
 });
 
 export const handTestsInput = z.array(z.string()).optional().describe("Manual tests to try by hand, saved on this Task.");
+/** A manual test given to a tool: its text, and the rank its leading [high] / [low] / [now] tags give (any order). */
+export function handTestSpec(item: string): { text: string; rank: HandRank } {
+  const rank: HandRank = {};
+  let text = item.trim();
+  for (let m = /^\[(high|low|normal|now)\]\s*/i.exec(text); m; m = /^\[(high|low|normal|now)\]\s*/i.exec(text)) {
+    const tag = m[1]!.toLowerCase();
+    if (tag === "now") rank.tryNow = true;
+    else rank.priority = tag as HandPriority;
+    text = text.slice(m[0].length);
+  }
+  return { text, rank };
+}
 export const decisionsInput = z.array(z.string()).optional().describe("Choices a later session would not expect, saved as decisions.");
 /** The non-empty texts of a list, or an error naming what is empty: checked before anything is changed. */
 export function filled(texts: string[] | undefined, what: string): string[] {
   const list = texts ?? [];
-  if (list.some((t) => !t.trim())) throw new Error(`Say what each ${what} is; one was empty.`);
+  if (list.some((t) => !handTestSpec(t).text.trim())) throw new Error(`Say what each ${what} is; one was empty.`);
   return list;
 }
 

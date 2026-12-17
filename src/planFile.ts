@@ -152,6 +152,22 @@ export interface Note {
 /** What the Developer found when they tried something by hand. */
 export type HandResult = "pending" | "works" | "doesn't work" | "won't test";
 
+/** A manual test's rank as given: either part may be left out. */
+export interface HandRank {
+  priority?: HandPriority | undefined;
+  tryNow?: boolean | undefined;
+}
+
+/** Reads a plan's priority line; anything but high or low is normal. */
+export function readPriority(text: string | undefined): HandPriority {
+  const v = text?.trim().toLowerCase();
+  return v === "high" || v === "low" ? v : "normal";
+}
+
+/** How soon a manual test should be tried: high first, low last. A test with none is normal. */
+export type HandPriority = "high" | "normal" | "low";
+export const HAND_PRIORITIES: readonly HandPriority[] = ["high", "normal", "low"];
+
 /** Something only the Developer can try by hand, such as allowing a permission prompt and checking the reply. */
 export interface HandTest {
   id: string | undefined;
@@ -165,6 +181,10 @@ export interface HandTest {
   by?: "AI" | undefined;
   /** It truly needs the Developer (their real accounts, another computer, a phone): never handed to the AI to try. */
   needsDeveloper?: boolean | undefined;
+  /** How soon it should be tried; normal when the plan says nothing (plans from before priorities). */
+  priority?: HandPriority;
+  /** Highlighted as one to try now, ahead of the rest. */
+  tryNow?: boolean;
   /** The ID of the Task this test is about, if the Agent said. */
   task: string | undefined;
   /** The ID of the Task a failed result added to the Goal. */
@@ -278,7 +298,7 @@ export const TASK_MARKER: Record<TaskStatus, Marker> = {
 /** The checkbox of each hand-test result: older readers see a tried test as done, a failed one as started. */
 const HAND_MARKER: Record<HandResult, Marker> = { pending: " ", works: "x", "doesn't work": "/", "won't test": "-" };
 const HAND_RESULT: Record<Marker, HandResult> = { " ": "pending", x: "works", "/": "doesn't work", "-": "won't test" };
-const HAND_ORDER = ["task", "needs", "note", "by", "marked", "task added", "seen", ORIGIN_KEY, ADDED, UPDATED];
+const HAND_ORDER = ["task", "priority", "try now", "needs", "note", "by", "marked", "task added", "seen", ORIGIN_KEY, ADDED, UPDATED];
 const MESSAGE_MARKER: Record<MessageState, Marker> = { new: " ", seen: "/", replied: "x" };
 const MESSAGE_STATE: Record<Marker, MessageState> = { " ": "new", "/": "seen", x: "replied", "-": "seen" };
 const MESSAGE_ORDER = ["sent", "seen", "reply", "replied"];
@@ -906,6 +926,8 @@ export class PlanFile {
       note: getDetail(b, "note"),
       by: getDetail(b, "by") === "AI" ? "AI" : undefined,
       needsDeveloper: getDetail(b, "needs") !== undefined,
+      priority: readPriority(getDetail(b, "priority")),
+      tryNow: getDetail(b, "try now") !== undefined,
       task: stripRef(getDetail(b, "task")),
       taskAdded: stripRef(getDetail(b, "task added")),
       markedAt: getDetail(b, "marked"),
@@ -926,12 +948,15 @@ export class PlanFile {
   }
 
   /** Adds a hand test nobody has tried yet, optionally about one of the Tasks. */
-  addHandTest(text: string, task?: string): HandTest {
+  addHandTest(text: string, task?: string, rank: HandRank = {}): HandTest {
     this.assignMissingIds();
     if (task) this.taskBlock(task);
     const id = nextId(this.allIds(), "h");
     const b = newItem({ marker: " ", text: oneLine(text), id });
     if (task) addDetail(b, "task", `^${task}`);
+    if (rank.priority && rank.priority !== "normal") addDetail(b, "priority", rank.priority);
+    if (rank.tryNow) addDetail(b, "try now", "yes");
+    sortDetails(b, HAND_ORDER);
     this.addToSection(HAND_TESTS, b);
     return this.handTest(id)!;
   }
@@ -966,6 +991,15 @@ export class PlanFile {
     setDetail(b, "marked", result === "pending" ? undefined : at.toISOString());
     // The AI made its own mark, so it has nothing new to be shown.
     setDetail(b, "seen", by === "AI" && result !== "pending" ? "yes" : undefined);
+    sortDetails(b, HAND_ORDER);
+    return this.handTest(id)!;
+  }
+
+  /** Sets how soon a hand test should be tried and whether it is highlighted to try now; what is left out stays. */
+  setHandTestRank(id: string, rank: HandRank): HandTest {
+    const b = this.handBlock(id);
+    if (rank.priority !== undefined) setDetail(b, "priority", rank.priority === "normal" ? undefined : rank.priority);
+    if (rank.tryNow !== undefined) setDetail(b, "try now", rank.tryNow ? "yes" : undefined);
     sortDetails(b, HAND_ORDER);
     return this.handTest(id)!;
   }

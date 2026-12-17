@@ -8,7 +8,7 @@ import { Loading, busyClass } from "./Loading.js";
 import { ageWords } from "../untried.js";
 
 const INTRO =
-  "Everything your AI left for you to try by hand, across all goals, the goal that has waited longest first. Your AI can try these itself; mark the ones you will not test as Won't test, and a goal that was only waiting on them finishes.";
+  "Everything your AI left for you to try by hand, across all goals, the ones to try now first, then the goal that has waited longest first. Your AI can try these itself; mark the ones you will not test as Won't test, and a goal that was only waiting on them finishes.";
 
 export function BacklogPage({ heading, projectId, roadmap, onOpenGoal, onChanged, toast }: {
   heading: string;
@@ -73,6 +73,21 @@ export function BacklogPage({ heading, projectId, roadmap, onOpenGoal, onChanged
               ))}
           </div>
           {error && <div className="error" role="alert">{error}</div>}
+          {view.tryNow.length > 0 && (
+            <section className="backlog-now" aria-label="Try now">
+              <h2>Try now <span className="n">{view.tryNow.length}</span></h2>
+              <ul className="backlog-tests">
+                {view.tryNow.map((t) => (
+                  <li key={`${t.goal}/${t.id}`}>
+                    {t.priority === "high" && <span className="prio-tag high">High priority</span>}
+                    {t.priority === "low" && <span className="prio-tag low">Low priority</span>}
+                    {t.text}
+                    <span className="muted small"> · <button type="button" className="linkbtn" onClick={() => onOpenGoal(t.goal)} title="Open this goal to mark it">{t.goalTitle}</button></span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <ul className="backlog-goals">
             {view.goals.map((g) => (
               <li key={g.id} className="backlog-goal">
@@ -91,7 +106,11 @@ export function BacklogPage({ heading, projectId, roadmap, onOpenGoal, onChanged
                 </div>
                 <ul className="backlog-tests">
                   {g.tests.map((t) => (
-                    <li key={t.id}>{t.text}{t.at && <span className="muted small"> · added {ageWords(t.at, now)}</span>}</li>
+                    <li key={t.id} className={t.tryNow ? "try-now" : ""}>
+                      {t.tryNow && <span className="try-now-tag">Try now</span>}
+                      {t.priority === "high" && <span className="prio-tag high">High priority</span>}
+                      {t.priority === "low" && <span className="prio-tag low">Low priority</span>}
+                      {t.text}{t.at && <span className="muted small"> · added {ageWords(t.at, now)}</span>}</li>
                   ))}
                 </ul>
               </li>

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { type GoalView, type HandMark, markHandTest } from "./data.js";
+import { type GoalView, type HandMark, markHandTest, rankHandTest } from "./data.js";
+import { byRank } from "../handRank.js";
 import { Dates } from "./Dates.js";
 import { Icon } from "./Icon.js";
 import { type PictureItem, Pictures } from "./Pictures.js";
@@ -18,6 +19,9 @@ interface Props {
   onChanged: () => void;
 }
 
+/** The ones still to try first, to try now and high priority at the top; the marked ones after, as they came. */
+const inOrder = (tests: Test[]): Test[] => [...byRank(tests.filter((t) => t.result === "pending")), ...tests.filter((t) => t.result !== "pending")];
+
 /** The title of a task, for "About: ...". */
 function stepTitle(view: Props["view"], id: string | undefined): string | undefined {
   const node = id ? view.graph.nodes.find((n) => n.kind === "task" && n.id === id) : undefined;
@@ -31,7 +35,7 @@ const picturesOf = (view: Props["view"], id: string | undefined): PictureItem[] 
 export function UntriedTests({ projectId, goalId, view, onChanged }: Props) {
   return (
     <>
-      {view.handTests.filter((t) => t.result === "pending").map((t) => (
+      {byRank(view.handTests.filter((t) => t.result === "pending")).map((t) => (
         <Item key={t.id} test={t} about={stepTitle(view, t.task)} added={undefined} pictures={picturesOf(view, t.id)} projectId={projectId} goalId={goalId} onChanged={onChanged} needs />
       ))}
     </>
@@ -50,7 +54,7 @@ export function HandTests({ projectId, goalId, view, onChanged }: Props) {
     <section className="notes-block">
       <h3>Manual tests <span className="quiet">· {handTestsLine(tests)}</span></h3>
       <ul className="hand-list">
-        {tests.map((t) => (
+        {inOrder(tests).map((t) => (
           <Item key={t.id} test={t} about={stepTitle(view, t.task)} added={stepTitle(view, t.taskAdded)} pictures={picturesOf(view, t.id)} projectId={projectId} goalId={goalId} onChanged={onChanged} />
         ))}
       </ul>
@@ -80,10 +84,31 @@ function Item({ test, about, added, pictures, projectId, goalId, onChanged, need
     }
   };
 
+  const rank = async (change: { priority?: "high" | "normal" | "low"; tryNow?: boolean }) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await rankHandTest(projectId, goalId, test.id!, change);
+      onChanged();
+    } catch (e) {
+      setError(`That did not save: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const marked = test.result !== "pending";
+  const now = test.tryNow === true && !marked;
+  const priority = test.priority ?? "normal";
   return (
-    <li className={`hand ${test.result.replace(/[' ]/g, "-")} ${needs ? "needs-item" : ""}`}>
+    <li className={`hand ${test.result.replace(/[' ]/g, "-")} ${needs ? "needs-item" : ""} ${now ? "try-now" : ""}`}>
       {needs && <div className="kind">Try this by hand</div>}
+      {!marked && (now || priority !== "normal") && (
+        <div className="hand-tags">
+          {now && <span className="try-now-tag">Try now</span>}
+          {priority !== "normal" && <span className={`prio-tag ${priority}`}>{priority === "high" ? "High priority" : "Low priority"}</span>}
+        </div>
+      )}
       <RichText className="text" text={test.text} />
       {about && <div className="about">About the task: {about}</div>}
       {test.needsDeveloper && !marked && <div className="needs-you"><span className="by-ai">Only you can try this</span> <span className="quiet">your AI leaves it to you</span></div>}
@@ -116,6 +141,19 @@ function Item({ test, about, added, pictures, projectId, goalId, onChanged, need
             <button type="button" disabled={busy} className="btn ghost"
               onClick={() => (note.trim() ? void mark("doesn't work", note.trim()) : setAsking(true))}><Icon name="close" /> Doesn't work</button>
             <button type="button" disabled={busy} className="btn ghost" onClick={() => void mark("won't test", note.trim())}><Icon name="skip" /> Won't test</button>
+          </div>
+          <div className="hand-rank">
+            <label>
+              Priority{" "}
+              <select value={priority} disabled={busy} aria-label="Priority" onChange={(e) => void rank({ priority: e.target.value as "high" | "normal" | "low" })}>
+                <option value="high">High</option>
+                <option value="normal">Normal</option>
+                <option value="low">Low</option>
+              </select>
+            </label>
+            <button type="button" className="btn ghost small" disabled={busy} aria-pressed={now} title="Highlights it at the top of every list, as the one to try now" onClick={() => void rank({ tryNow: !now })}>
+              {now ? "Clear try now" : "Try now"}
+            </button>
           </div>
           <div className="hand-note">
             <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} onPaste={shot.onPaste}

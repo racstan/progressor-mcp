@@ -8,6 +8,8 @@ import {
   type HelperInfo,
   type StateExtras,
   type HandResult,
+  type HandRank,
+  type HandPriority,
   type HandTest,
   type Message,
   type Question,
@@ -65,6 +67,16 @@ import { RISKS_FILE, type Risk, type RiskChanges, type Level, formatRisks, nextR
 import { WISHLIST_FILE, type Attachment, type Wish, formatWishlist, isWishId, nextWishId, parseWishlist, wishText } from "./wishlist.js";
 
 /** The estimates settings the schedule needs (settings.ts); without them estimates are taken as written. */
+/** One untried manual test, as the backlog and the AI's reminder list it. */
+export interface UntriedTest {
+  id: string;
+  text: string;
+  at?: string;
+  needsDeveloper: boolean;
+  priority: HandPriority;
+  tryNow: boolean;
+}
+
 export interface EstimateSettings {
   learn: boolean;
   window: number;
@@ -2543,9 +2555,9 @@ export class Project {
   // --- manual tests -------------------------------------------------------------
 
   /** Adds something for the Developer to try by hand to a claimed Goal. */
-  addHandTest(text: string, goalId?: string, task?: string): HandTest {
+  addHandTest(text: string, goalId?: string, task?: string, rank?: HandRank): HandTest {
     const { plan } = this.requireClaim(goalId);
-    const test = plan.addHandTest(text, task);
+    const test = plan.addHandTest(text, task, rank);
     this.markItems(plan, [test.id]);
     this.savePlan(plan);
     return plan.handTest(test.id!)!;
@@ -2625,15 +2637,29 @@ export class Project {
     return plan.handTest(id)!;
   }
 
+  /** Sets a manual test's priority and its try-now highlight (what is left out stays). Like a mark, it needs no Claim. */
+  setHandTestRank(goalId: string, id: string, rank: HandRank): HandTest {
+    const goal = this.roadmap().goal(goalId);
+    if (!goal) throw new Error(`No Goal ${goalId} on the Roadmap.`);
+    if (goal.status === "dropped") throw new Error(`Goal ${goalId} is dropped; its manual tests cannot be changed.`);
+    const plan = this.plan(goalId);
+    plan.assignMissingIds();
+    if (!plan.handTest(id)) throw new Error(`No manual test ${id} in Goal ${goalId}.`);
+    plan.setHandTestRank(id, rank);
+    this.markItems(plan, [id]);
+    this.savePlan(plan);
+    return plan.handTest(id)!;
+  }
+
   /** Untried manual tests the AI should try itself: waiting more than `afterDays`, not needing the Developer, oldest first. */
-  overdueHandTests(afterDays: number): { goal: string; id: string; text: string; at?: string; needsDeveloper: boolean }[] {
+  overdueHandTests(afterDays: number): ({ goal: string } & UntriedTest)[] {
     const flat = this.untriedBacklog().flatMap((g) => g.tests.map((t) => ({ goal: g.id, ...t })));
     return overdueForAI(flat, afterDays, this.now());
   }
 
   /** Every goal that still has things to try by hand, with each untried thing, for the backlog view. Dropped goals are left out. */
-  untriedBacklog(): { id: string; title: string; status: string; tests: { id: string; text: string; at?: string; needsDeveloper: boolean }[] }[] {
-    const out: { id: string; title: string; status: string; tests: { id: string; text: string; at?: string; needsDeveloper: boolean }[] }[] = [];
+  untriedBacklog(): { id: string; title: string; status: string; tests: UntriedTest[] }[] {
+    const out: { id: string; title: string; status: string; tests: UntriedTest[] }[] = [];
     for (const g of this.roadmap().goals) {
       if (g.status === "dropped") continue;
       let plan: PlanFile;
@@ -2642,7 +2668,7 @@ export class Project {
       } catch {
         continue;
       }
-      const tests = plan.handTests.filter((h) => h.result === "pending" && h.id).map((h) => ({ id: h.id!, text: h.text, ...(h.added?.at ? { at: h.added.at } : {}), needsDeveloper: h.needsDeveloper === true }));
+      const tests = plan.handTests.filter((h) => h.result === "pending" && h.id).map((h) => ({ id: h.id!, text: h.text, ...(h.added?.at ? { at: h.added.at } : {}), needsDeveloper: h.needsDeveloper === true, priority: h.priority ?? "normal", tryNow: h.tryNow === true }));
       if (tests.length > 0) out.push({ id: g.id, title: g.title, status: g.status, tests });
     }
     return out;
