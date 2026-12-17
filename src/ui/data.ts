@@ -9,6 +9,7 @@ import type { SettingsView } from "../dashboard/routes/settings.js";
 import type { NetworkView } from "../dashboard/routes/network.js";
 import type { RiskView } from "../dashboard/routes/risks.js";
 import type { BacklogView } from "../dashboard/routes/backlog.js";
+import { backlogFromHub } from "./backlogView.js";
 import type { MilestoneView } from "../dashboard/routes/milestones.js";
 import type { Readiness } from "../readiness.js";
 import { EMPTY_LAYOUT, type ProjectLayout, cleanLayout } from "../projectLayout.js";
@@ -750,7 +751,18 @@ export function useMilestones(projectId: string, version: unknown): MilestoneVie
  * A project's risks (GET /api/projects/:id/risks), fetched again whenever `version` changes (the page
  * passes the roadmap it shows); undefined while loading, null when it failed.
  */
-export function useRisks(projectId: string, version: unknown): RiskView[] | null | undefined {
+/** Adds a risk from the Risks page; the server also tells the AI. */
+export async function addRisk(projectId: string, risk: { title: string; likelihood: string; impact: string; mitigation?: string }): Promise<void> {
+  const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/risks`, {
+    method: "POST",
+    headers: { "x-progressor": "risks", "content-type": "application/json" },
+    body: JSON.stringify(risk),
+  });
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `The server answered ${res.status}.`);
+}
+
+/** `again` reads the list again when it changes, such as after adding a risk. */
+export function useRisks(projectId: string, version: unknown, again = 0): RiskView[] | null | undefined {
   const path = `/api/projects/${encodeURIComponent(projectId)}/risks`;
   const [state, setState] = useState<{ path: string; risks: RiskView[] | null }>();
   useEffect(() => {
@@ -762,7 +774,7 @@ export function useRisks(projectId: string, version: unknown): RiskView[] | null
     return () => {
       alive = false;
     };
-  }, [path, version]);
+  }, [path, version, again]);
   return state?.path === path ? state.risks : undefined;
 }
 
@@ -1063,7 +1075,7 @@ export function useBacklog(projectId: string, version: unknown): [BacklogView | 
   useEffect(() => {
     let alive = true;
     getJson<BacklogView>(path)
-      .then((v) => alive && setState({ path, view: v ?? null }))
+      .then((v) => alive && setState({ path, view: v ? backlogFromHub(v) : null }))
       .catch(() => alive && setState({ path, view: null }));
     return () => {
       alive = false;
