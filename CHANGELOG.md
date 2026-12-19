@@ -55,7 +55,7 @@ The words on the dashboard and in what your AI is told now follow the words most
 ### Settings, made simple
 
 - **Settings is one small page per group**, from a gear menu that also has a Light / Dark / System switch. Help is a short menu too.
-- **Turn every feature on or off** in Settings › Features, or pick **Lite**, **Standard** or **Full**. A feature switched off leaves your AI's tools and the dashboard. Six rarely used features start off: Handoffs, Milestones, Release checklist, Hotfixes, Shared things and Recurring goals.
+- **Turn every feature on or off** in Settings › Features, or pick **Lite** (just the plan itself, so your AI reads the least) or **Full** (every feature on, as Progressor starts). A feature switched off leaves your AI's tools and the dashboard.
 - **The colourful theme is now Light**, beside Dark and System.
 - **A Glossary** explains every page, setting, button, AI tool and command in plain English, and you can search it.
 - **Set up is a quiet hint** on a project that lacks it, instead of a banner.

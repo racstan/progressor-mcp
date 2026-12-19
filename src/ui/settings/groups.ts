@@ -12,7 +12,7 @@ export const SETTINGS_GROUPS: { id: SettingsGroupId; title: string; blurb: strin
   { id: "notifications", title: "Notifications", blurb: "Being told when something happens, on this computer or your phone." },
   { id: "webhooks", title: "Webhooks", blurb: "A signed message to Slack, n8n, Zapier or your own script when something happens." },
   { id: "network", title: "Phone and network", blurb: "Opening this dashboard on your phone, tablet or another computer on your network." },
-  { id: "features", title: "Features", blurb: "Switch whole features on or off, or pick Lite, Standard or Full." },
+  { id: "features", title: "Features", blurb: "Switch whole features on or off, or pick Lite or Full." },
   { id: "insights", title: "Usage insights", blurb: "An anonymous weekly count that helps make Progressor better; off until you turn it on." },
   { id: "goals", title: "Goals", blurb: "How your AI plans goals: ones that wait or come back, alternatives, handoffs and other projects." },
   { id: "estimates", title: "Estimates & cost", blurb: "How long tasks take against their estimates, and what goals cost." },

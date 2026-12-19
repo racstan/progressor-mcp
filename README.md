@@ -62,7 +62,7 @@ Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this pro
 - **A Board for every project**, a calm **Inbox**, and manual tests with a priority that your AI tries itself.
 - **One small process** for the dashboard and every AI chat, about 50 MB in all, that runs on its own.
 - **Lighter for your AI:** shorter tool descriptions, warnings said once, and no claiming a goal just to add a note or a manual test.
-- Optional **desktop and phone apps**, an **AI usage** page, **restore points**, **What's stuck**, a **Glossary**, and Lite, Standard and Full **feature presets**. See the [changelog](CHANGELOG.md).
+- Optional **desktop and phone apps**, an **AI usage** page, **restore points**, **What's stuck**, a **Glossary**, and **Lite or Full** in one click. See the [changelog](CHANGELOG.md).
 
 It works with any app that supports [MCP](https://modelcontextprotocol.io) (the standard way AI apps add tools): Claude Code, Claude Desktop, VS Code with Copilot, Cursor, Windsurf, Codex and others.
 
