@@ -148,3 +148,40 @@ describe("release_goal with to", () => {
     expect(text).toContain("claimed by this Session");
   });
 });
+
+describe("naming the chat, idle holders and reserved Goals", () => {
+  it("hands a Goal to a running chat by a unique prefix of its Session ID", () => {
+    const a = session("s-a", 100);
+    a.claimGoal("login");
+    const goal = a.handGoal("login", "s-bee", [{ session: "s-beef01", pid: 200 }, { session: "s-cafe02", pid: 300 }]);
+    expect(goal.claim?.session).toBe("s-beef01");
+  });
+
+  it("refuses a prefix that fits two chats, naming them", () => {
+    const a = session("s-a", 100);
+    a.claimGoal("login");
+    expect(() => a.handGoal("login", "s-b", [{ session: "s-beef01", pid: 200 }, { session: "s-bad02", pid: 300 }])).toThrow(/more than one.*s-beef01.*s-bad02/);
+  });
+
+  it("treats a running holder as gone after it makes no change for the idle time", () => {
+    const a = session("s-a", 100);
+    a.claimGoal("login");
+    const real = Date.now();
+    const b = new Project({ root, session: { id: "s-b", pid: 200 }, isAlive: () => true, now: () => new Date(real + 60_000), sessionOf: () => ["s-a"] });
+    expect(() => b.addTasks([{ title: "x" }], "login")).toThrow(/still running/);
+    const later = new Project({ root, session: { id: "s-b", pid: 200 }, isAlive: () => true, now: () => new Date(real + 3 * 3_600_000), sessionOf: () => ["s-a"] });
+    later.addTasks([{ title: "x" }], "login");
+    expect(later.roadmap().goal("login")!.claim?.session).toBe("s-b");
+  });
+
+  it("reserves a Goal for a chat that claims it by ID: get_status of other chats does not take it", () => {
+    const a = session("s-a", 100);
+    a.claimGoal("login");
+    const handed = a.handGoal("login", "new", []);
+    expect(handed.claim?.session).toBe("new");
+    expect(a.claimedGoals()).toEqual([]);
+    expect(session("s-b", 200).takeHandedGoals()).toEqual([]);
+    const c = session("s-c", 300);
+    expect(c.claimGoal("login").claim?.session).toBe("s-c");
+  });
+});

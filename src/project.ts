@@ -422,15 +422,17 @@ export function claimMayBeLive(
   if (claim.host !== undefined && claim.host !== (options.host ?? hostName())) {
     return !(options.lastActive !== undefined && options.now !== undefined && options.now - options.lastActive > (options.idleMs ?? CLAIM_IDLE_MS));
   }
+  // Another chat that is running, but has changed nothing for a while, does not block anyone.
+  const quiet = options.lastActive !== undefined && options.now !== undefined && options.now - options.lastActive > HOLDER_IDLE_MS;
   if (options.self && claim.pid === options.self.pid) {
     if (claim.session === options.self.id) return true;
     // a process that serves several chats over HTTP (mcpSessions.ts) says which of its Sessions are live
     const here = options.sessionOf?.(claim.pid);
-    return Array.isArray(here) && here.includes(claim.session);
+    return Array.isArray(here) && here.includes(claim.session) && !quiet;
   }
   if (!options.isAlive(claim.pid)) return false;
   const running = options.sessionOf?.(claim.pid);
-  if (running !== undefined) return Array.isArray(running) ? running.includes(claim.session) : running === claim.session;
+  if (running !== undefined) return (Array.isArray(running) ? running.includes(claim.session) : running === claim.session) && !quiet;
   // Some process has that number, but nothing says it is this Session: the number may have been
   // reused after the chat closed. A claim on a plan nobody has changed for a day is taken as ended.
   if (options.lastActive !== undefined && options.now !== undefined && options.now - options.lastActive > (options.idleMs ?? CLAIM_IDLE_MS)) return false;
@@ -503,9 +505,15 @@ export type SessionOf = (pid: number) => string | readonly string[] | undefined;
 
 /** The claim's session for a Goal handed to whichever chat starts next (Project.handGoal). */
 export const HANDED_TO_NEXT = "next";
+/** A Goal reserved for a chat that is not running yet: it takes it by claiming it by ID; get_status never does. */
+export const HANDED_BY_ID = "new";
+const isHanded = (session: string): boolean => session === HANDED_TO_NEXT || session === HANDED_BY_ID;
 
 /** How long a claim whose process can't be told apart from a reused one stays held with no change to its plan. */
 export const CLAIM_IDLE_MS = 24 * 3_600_000;
+
+/** A chat that is running but has changed nothing on its Goal for this long no longer holds it against another chat. */
+export const HOLDER_IDLE_MS = 2 * 3_600_000;
 
 export function processIsAlive(pid: number): boolean {
   try {
@@ -1552,7 +1560,7 @@ export class Project {
   /** The unfinished Goals held by another Session that has ended. */
   private endedClaims(roadmap: Roadmap): Goal[] {
     return roadmap.goals.filter(
-      (g) => g.claim && g.status === "active" && g.claim.session !== this.session.id && g.claim.session !== HANDED_TO_NEXT && !this.claimMayBeLive(g.claim, g),
+      (g) => g.claim && g.status === "active" && g.claim.session !== this.session.id && !isHanded(g.claim.session) && !this.claimMayBeLive(g.claim, g),
     );
   }
 
@@ -1580,7 +1588,7 @@ export class Project {
   private notHeldText(goal: Goal): string {
     const claim = goal.claim;
     if (!claim) return `Goal ${goal.id} is not held by any chat; claim it first (claim_goal).`;
-    if (claim.session === HANDED_TO_NEXT) return `Goal ${goal.id} was handed to the next chat; claim it (claim_goal) to take it here.`;
+    if (isHanded(claim.session)) return `Goal ${goal.id} was handed on to a chat that has not taken it yet; claim it (claim_goal) to take it here.`;
     const live = this.claimIsLive(goal);
     return (
       `Goal ${goal.id} is held by another chat, Session ${claim.session} (${live ? "still running" : "ended"}); this chat is Session ${this.session.id}. ` +
@@ -1594,7 +1602,7 @@ export class Project {
   /** Whether a Claim's Session may still be running (see claimMayBeLive). */
   private claimMayBeLive(claim: Claim, goal?: Goal): boolean {
     // A Goal handed to the next chat waits for one, but not for ever.
-    if (claim.session === HANDED_TO_NEXT) {
+    if (isHanded(claim.session)) {
       const since = claim.since ? Date.parse(claim.since) : NaN;
       return !Number.isFinite(since) || this.now().getTime() - since <= this.idleMs();
     }
@@ -1650,7 +1658,7 @@ export class Project {
   /** Whether a Goal is held by another Session that may still be running. A Claim whose Session has ended is stale. */
   private claimIsLive(goal: Goal): boolean {
     const claim = goal.claim;
-    if (!claim || claim.session === this.session.id || claim.session === HANDED_TO_NEXT) return false;
+    if (!claim || claim.session === this.session.id || isHanded(claim.session)) return false;
     return this.claimMayBeLive(claim, goal);
   }
 
@@ -1752,14 +1760,19 @@ export class Project {
     const { goal } = this.requireClaim(goalId, undefined, false);
     if (target === this.session.id) throw new Error(`This chat (Session ${target}) already holds Goal ${goal.id}.`);
     let claim: Claim;
-    if (target === HANDED_TO_NEXT) claim = { session: HANDED_TO_NEXT, pid: undefined, since: this.now().toISOString() };
+    if (target === HANDED_TO_NEXT || target === HANDED_BY_ID) claim = { session: target, pid: undefined, since: this.now().toISOString() };
     else {
-      const found = live.find((r) => r.session === target);
+      const others = live.filter((r) => r.session !== this.session.id);
+      const exact = live.find((r) => r.session === target);
+      const byPrefix = others.filter((r) => r.session.toLowerCase().startsWith(target.toLowerCase()));
+      if (!exact && byPrefix.length > 1)
+        throw new Error(`"${target}" fits more than one chat running here: ${byPrefix.map((r) => r.session).join(", ")}. Give more of the Session ID.`);
+      const found = exact ?? byPrefix[0];
       if (!found) {
         const others = live.filter((r) => r.session !== this.session.id).map((r) => r.session);
         throw new Error(
           `No chat running in this project is Session ${target}. ${others.length > 0 ? `Running here: ${others.join(", ")}.` : "No other chat is running here."} ` +
-            `Give one of those, or "${HANDED_TO_NEXT}" for the next chat that starts.`,
+            `Give one of those (or the start of its ID), "${HANDED_BY_ID}" to reserve it for a chat you start for it, or "${HANDED_TO_NEXT}" for the next chat that starts.`,
         );
       }
       claim = { session: found.session, pid: found.pid, since: this.now().toISOString(), host: this.host };
