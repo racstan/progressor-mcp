@@ -2,6 +2,73 @@
 
 All notable changes to progressor-mcp. Each release is a Goal on Progressor's own plan, which is kept on the maintainer's computer; from 0.2.0 on, one release bundles several finished Goals.
 
+## 1.6.2 · A Board for every project, one light process, and apps for your desktop and phone
+
+Plans made with earlier versions keep working as they are. Run `npx progressor-mcp init` once in each project (or press **Set up** on the dashboard) so your AI apps move to the one shared process, then restart your AI's app.
+
+The words on the dashboard and in what your AI is told now follow the words most tools use: **Task** (was step), **Detour** (was side trip), **Done when**, **Inbox** (was Needs you), **Manual tests** (was things to try), **Project context**, **Project rules** and **Global rules**, **Subagent** (was helper), **Release checklist** (was Ready to launch?) and **Ideas**. The Glossary lists each old word.
+
+### Where the work is
+
+- **A project opens on its Board.** Its Tasks sit in columns, with an **Inbox** column for what waits on you, and its numbers move to **Statistics**. Each column keeps its size and scrolls on its own.
+- **A calm Inbox.** Questions come first, and manual tests are folded by project, with older projects under their own heading. A goal's page keeps a big Inbox at the top.
+- **Manual tests get a priority.** Mark one high or low, or **Try now** to bring it to the top. Your AI tries waiting manual tests by itself after a few days (Settings › Manual tests, on by default, 3 days), and leaves only what truly needs you.
+- **What's stuck.** One page lists every project's waits: your Tasks, questions, manual tests, other people, blocked goals, failed checks and chats that ended holding a goal.
+- **What to check.** A finished goal says where to look to see the change, and decisions show on their Task.
+- **Restore points.** Go back to when it worked, and forward again. Saving before going back keeps every file.
+- **Archive finished goals.** Old finished goals move to a yearly archive file by themselves, are still found, and come back when changed.
+- **Risks.** Tell your AI *Add this risk to Progressor*, or add one by hand. When a goal is finished and a project has no milestones or risks yet, your AI drafts some.
+
+### Your AI uses fewer tokens and fewer calls
+
+- **Lighter tools.** Tool descriptions are about a third shorter with nothing lost, and hooks no longer start a program on every message.
+- **Edit a goal without claiming it first.** Manual tests, decisions, notes and pictures can go on any goal, finished or not. Starting work on a goal nobody holds claims it quietly. Only a goal held by another chat that is still running is refused.
+- **Hand a goal to another chat cleanly.** Name the chat (the start of its ID is enough), or reserve the goal for a chat you are about to start, which takes it by its ID. A chat that has been quiet for two hours no longer blocks others, while a chat that keeps using Progressor keeps its goals.
+- **Quieter warnings.** Dropped and finished goals never warn, each warning and hint shows once per chat, and moving a goal replies with just its new neighbours.
+- **A true subagent count.** Only subagents really at work count against the subagent limit: Tasks marked as with a subagent, and subagent chats working in their own git worktree. Other open chats never do, and the warning names each subagent.
+- **Fewer calls.** Recording a finished goal takes its manual tests and what to check in the same call, and every tool that takes manual tests calls them `hand_tests`.
+- **The hard rules always reach your AI**, first, whatever else is cut to fit.
+- **Changing a Global rule tells every running AI**, once.
+
+### One light process
+
+- **One process for every chat.** The dashboard serves every AI chat at one address, so Progressor as a whole uses about 50 MB however many chats are open. Hooks post to it instead of starting Node each time.
+- **Runs on its own.** `progressor-mcp start` starts it in the background (and at login if you like), `status` says how it is doing, and `stop` stops it. `progressor-mcp uninstall` removes it cleanly.
+- **Fewer dropped connections.** Idle connections stay open longer, so a call no longer fails now and then with ECONNRESET, and the older relay retries once by itself.
+- **Project folders stay free.** Only projects in use are watched live, so Windows lets you rename, move or delete the others while Progressor runs.
+- **Safe settings and plans.** A damaged settings or plan file is kept aside and never reset, and older plans are upgraded.
+
+### Apps and devices
+
+- **A desktop app.** An optional app for Windows, macOS and Linux opens the dashboard in its own window, with a tray icon, start at login and native notifications. It starts Progressor if it isn't running.
+- **A phone app.** An optional app for Android and iOS pairs with your computer by QR code or link, and remembers several computers.
+- **Install the dashboard from your browser** as its own app window, with no app at all.
+- **Over Tailscale.** The dashboard works on your other devices away from home, through Tailscale.
+- **Every page fits a phone**, and is easy to tap.
+- **Connect your AI apps from the dashboard.** Settings › AI apps shows which apps are connected to a project, and Settings › GitHub shows whether `gh` is installed and signed in, with the steps to connect.
+
+### AI usage
+
+- **An AI usage page.** It shows what your AI apps spent by day, project, model and app, read from the apps' own logs on this computer, with a monthly limit warning. It reads Claude Code, Codex, OpenCode, Gemini CLI, Kilo, GitHub Copilot CLI, Amp, Droid, Cline, Qwen and pi-agent, with prices for their models.
+- **Tokens go to the goal** the chat was working on.
+
+### Settings, made simple
+
+- **Settings is one small page per group**, from a gear menu that also has a Light / Dark / System switch. Help is a short menu too.
+- **Turn every feature on or off** in Settings › Features, or pick **Lite**, **Standard** or **Full**. A feature switched off leaves your AI's tools and the dashboard. Six rarely used features start off: Handoffs, Milestones, Release checklist, Hotfixes, Shared things and Recurring goals.
+- **The colourful theme is now Light**, beside Dark and System.
+- **A Glossary** explains every page, setting, button, AI tool and command in plain English, and you can search it.
+- **Set up is a quiet hint** on a project that lacks it, instead of a banner.
+
+### More
+
+- **Share the plan with a team**, or keep it private.
+- **Import a plan** from Spec Kit, Taskmaster or a tasks.md, and send **webhooks** (signed JSON) when the plan changes.
+- **Opt-in usage insights**, off by default, with an exact preview and nothing sent until you choose where.
+- **Longer Ideas** keep their line breaks, and you can paste pictures into them.
+- **A new walkthrough** starts with connecting your AI app.
+- **Free for personal use**, with a commercial licence for companies. GitHub Sponsors sits beside Buy Me a Coffee.
+
 ## 1.6.1 · Your plans, the same on every computer
 
 Plans made with earlier versions keep working as they are. Plan sync is off until you turn it on. Restart your AI's app after updating so it picks up the new version.

@@ -58,11 +58,11 @@ Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this pro
   <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/demo.gif" alt="An AI works through &quot;Shopping list from recipes&quot;: the task it is on is highlighted, tasks tick off, a detour opens and comes back" width="900">
 </p>
 
-**New in 1.5.0: less ceremony.**
-- Your AI now **tries the manual tests itself**, and writes down what it saw. They show as "Tried by the AI"; only what truly needs you waits for you.
-- A **merged pull request ticks off its task** by itself, and each task shows its pull request and whether its checks passed.
-- **Subagents show on their task**, so you can see who is working on what.
-- Shorter answers from Progressor, and a **Buy me a coffee** button in the top bar if it helps you.
+**New in 1.6.2:**
+- **A Board for every project**, a calm **Inbox**, and manual tests with a priority that your AI tries itself.
+- **One small process** for the dashboard and every AI chat, about 50 MB in all, that runs on its own.
+- **Lighter for your AI:** shorter tool descriptions, warnings said once, and no claiming a goal just to add a note or a manual test.
+- Optional **desktop and phone apps**, an **AI usage** page, **restore points**, **What's stuck**, a **Glossary**, and Lite, Standard and Full **feature presets**. See the [changelog](CHANGELOG.md).
 
 It works with any app that supports [MCP](https://modelcontextprotocol.io) (the standard way AI apps add tools): Claude Code, Claude Desktop, VS Code with Copilot, Cursor, Windsurf, Codex and others.
 
@@ -318,7 +318,7 @@ Open **http://localhost:4747** (your AI gives you the link). Everything on it is
 - **Desktop app (optional):** a small app for Windows, macOS and Linux that shows the dashboard in its own window, with a tray icon, an optional start at login and system notifications, and starts Progressor if it is not running. Download it from the [GitHub Releases page](https://github.com/racstan/progressor-mcp/releases/latest) ([details](docs/desktop-app.md)); it is not code-signed and uses more memory than a browser tab. Progressor works the same without it.
 - **Phone app (optional):** an Android app and an iPhone app (installed from a file, with AltStore or SideStore) that pair with your computer by scanning the QR code in Settings › Phone and network, then show its dashboard over your home network or Tailscale, with a clear screen when the computer can't be reached. Download it from the [GitHub Releases page](https://github.com/racstan/progressor-mcp/releases/latest) ([steps](docs/mobile-app.md)); it is not in any app store or code-signed. Progressor works the same without it.
 - **Connect GitHub (optional):** Progressor uses GitHub for pull requests and checks on your goals, and for Plan sync, which keeps your plans in a private GitHub repository. Both go through GitHub's own tool, `gh`, and its sign-in, so Progressor never sees a password or token. **Settings › GitHub** shows whether `gh` is installed, whether you are signed in (and as whom), and whether the project's git remote is on GitHub. If something is missing it gives the steps with a Copy button: install it (`winget install --id GitHub.cli` on Windows, `brew install gh` on a Mac, `sudo apt install gh` on Debian or Ubuntu), then run `gh auth login` in a terminal and press **Check again**. It looks only when you open the page. Everything else works without GitHub.
-- **Settings** has its own page, from the gear at the top or the sidebar, split into small pages (Look, Notifications, Phone and network, Features, Usage insights, Goals, Estimates & cost, Checks, GitHub, Manual tests, Sync, Sharing, History & releases, Advanced and About), with a list of pages that folds away. Among them: how tall **Inbox** is and which parts **Home** shows, **Motion**, **What goals cost** and **Pull requests and checks**. Nothing there is required: Progressor works fully with the defaults.
+- **Settings** has its own page, from the gear at the top or the sidebar, split into small pages (Look, Notifications, Phone and network, Features, Usage insights, Goals, Estimates & cost, Checks, GitHub, Manual tests, Sync, Sharing, History & releases, Advanced and About), with a list of pages that folds away. Among them: which parts **Home** shows, **Motion**, **What goals cost** and **Pull requests and checks**. Nothing there is required: Progressor works fully with the defaults.
 - **A short walkthrough** the first time you open the dashboard: a welcome that says Progressor is free (anyone selling it is not us), then the main parts of the page. Close it with Skip or ×, tick Don't show again, or take it again from ❓ Help or Settings › Look, where **Show the walkthrough when the page opens** turns it on or off. If you're updating from an earlier Progressor, you get What's new instead.
 - **Light, Dark or System.** Light, the colourful one with black text, is the default; Dark keeps to black, white and greys; System follows your computer.
 
