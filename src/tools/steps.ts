@@ -49,13 +49,16 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         summary: taskInput.shape.summary,
         code: taskInput.shape.code,
         hand_test: addTaskInput.shape.hand_test,
+        hand_tests: handTestsInput,
         project: otherProject,
       },
       outputSchema: tasksOutput,
     },
-    ({ title, summary, code, hand_test, project: wanted }) =>
+    ({ title, summary, code, hand_test, hand_tests, project: wanted }) =>
       respondData(wanted, (p) => {
-        const { goal, task, handTest } = p.addSmallFix({ title, summary, code, handTest: hand_test });
+        const items = [hand_test, ...(hand_tests ?? [])].filter((t): t is string => !!t?.trim());
+        const { goal, task, handTest } = p.addSmallFix({ title, summary, code, handTest: items[0] });
+        for (const more of items.slice(1)) p.addHandTest(more, goal.id, task.id);
         const text = doneIn(
           p,
           [`Recorded ${goal.id}/${taskLine(task)} as done under ${goal.title}.`, ...(handTest ? [`Saved manual test ${handTest.id} about ${handTest.task}: ${handTest.text}`] : [])].join("\n"),

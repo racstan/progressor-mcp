@@ -53,7 +53,7 @@ export const newTaskInput = taskInput.extend({
   done: flag().optional().describe("Add it already done, for finished work."),
 });
 
-export const handTestsInput = z.array(z.string()).optional().describe("Manual tests to try by hand, saved on this Task.");
+export const handTestsInput = z.array(z.string()).optional().describe("Manual tests to try.");
 /** A manual test given to a tool: its text, and the rank its leading [high] / [low] / [now] tags give (any order). */
 export function handTestSpec(item: string): { text: string; rank: HandRank } {
   const rank: HandRank = {};
@@ -66,7 +66,7 @@ export function handTestSpec(item: string): { text: string; rank: HandRank } {
   }
   return { text, rank };
 }
-export const decisionsInput = z.array(z.string()).optional().describe("Choices a later session would not expect, saved as decisions.");
+export const decisionsInput = z.array(z.string()).optional().describe("Unexpected choices, saved as decisions.");
 /** The non-empty texts of a list, or an error naming what is empty: checked before anything is changed. */
 export function filled(texts: string[] | undefined, what: string): string[] {
   const list = texts ?? [];
@@ -80,7 +80,7 @@ export const addTaskInput = newTaskInput.extend({
   hand_test: z
     .string()
     .optional()
-    .describe("One thing only the Developer can try by hand for this Task, saved as a manual test."),
+    .describe("Same as one item of hand_tests."),
 });
 
 export const goalId = z.string().describe("The Goal ID, such as 'ship-oauth-login'.");

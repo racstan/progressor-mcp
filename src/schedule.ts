@@ -84,12 +84,20 @@ const OPEN_GOAL = (s: string) => s === "planned" || s === "active" || s === "pau
  * How many subagents are at work on these goals: tasks with a helper that share a branch (or, without
  * one, a folder) are one subagent; a task with neither counts on its own.
  */
-export function helperCount(roadmap: readonly PlannedGoal[]): number {
-  const keys = new Set<string>();
+export function helperKeys(roadmap: readonly PlannedGoal[]): Map<string, string> {
+  const keys = new Map<string, string>();
   for (const { goal, tasks } of roadmap)
     for (const t of tasks)
-      if (t.status === "with a helper") keys.add(t.helper?.branch ? `b:${t.helper.branch}` : t.helper?.folder ? `f:${t.helper.folder}` : `t:${goal.id}/${t.id}`);
-  return keys.size;
+      if (t.status === "with a helper")
+        keys.set(
+          t.helper?.branch ? `b:${t.helper.branch}` : t.helper?.folder ? `f:${t.helper.folder}` : `t:${goal.id}/${t.id}`,
+          t.helper?.branch ? `branch ${t.helper.branch}` : t.helper?.folder ? `folder ${t.helper.folder}` : `Task ${t.id} in ${goal.id}`,
+        );
+  return keys;
+}
+
+export function helperCount(roadmap: readonly PlannedGoal[]): number {
+  return helperKeys(roadmap).size;
 }
 
 export function computeSchedule(roadmap: PlannedGoal[], limit: number | undefined, now: Date, factor?: number): Schedule {

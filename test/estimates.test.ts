@@ -89,7 +89,7 @@ describe("estimates in the plan files", () => {
     const schedule = p.schedule();
     expect(schedule.estimated).toBe(false);
     expect(schedule.unknown).toBe(2);
-    expect(p.helperLoad()).toEqual({ busy: 1, limit: undefined, rule: undefined });
+    expect(p.helperLoad()).toMatchObject({ busy: 1, limit: undefined, rule: undefined });
     expect(scheduleLines(schedule, ["login"])).toEqual([]);
     p.overview();
     expect(read("roadmap.md")).toBe(old);
@@ -185,7 +185,7 @@ describe("estimates through the tools", () => {
     expect(two.text).not.toMatch(/Warning/);
     const three = await call("set_task_state", { task: "t3", state: "with a helper" });
     expect(three.isError).toBe(false);
-    expect(three.text).toContain('Warning: 3 subagents are at work, over the subagent limit of 2 at once (s1: "At most 2 subagents in parallel")');
+    expect(three.text).toContain('Warning: 3 subagents are at work (Task t1 in login; Task t2 in login; Task t3 in login), over the subagent limit of 2 at once (s1: "At most 2 subagents in parallel")');
     expect(read("goals/login.md")).toContain("- [/] C ^t3\n  - state: with a helper");
   });
 

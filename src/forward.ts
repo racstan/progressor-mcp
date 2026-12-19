@@ -90,8 +90,9 @@ export async function runForwarder(options: ForwardOptions): Promise<"ended" | "
   const write = (m: unknown) => output.write(`${typeof m === "string" ? m : JSON.stringify(m)}\n`);
 
   /** Posts one message; answers go to the app (unless `quiet`). Resolves with the HTTP status (0 when unreachable). */
-  const post = (message: Json, quiet = false): Promise<number> =>
+  const post = (message: Json, quiet = false, retried = false): Promise<number> =>
     new Promise((done) => {
+      let responded = false;
       const body = JSON.stringify(message);
       const headers: Record<string, string> = {
         "content-type": "application/json",
@@ -101,6 +102,7 @@ export async function runForwarder(options: ForwardOptions): Promise<"ended" | "
       if (session && message.method !== "initialize") headers["mcp-session-id"] = session;
       if (protocol) headers["mcp-protocol-version"] = protocol;
       const req = request({ host, port, path, method: "POST", headers }, (res) => {
+        responded = true;
         const sid = res.headers["mcp-session-id"];
         if (typeof sid === "string") session = sid;
         const status = res.statusCode ?? 0;
@@ -138,7 +140,11 @@ export async function runForwarder(options: ForwardOptions): Promise<"ended" | "
           done(status);
         });
       });
-      req.on("error", () => done(0));
+      req.on("error", (e: NodeJS.ErrnoException) => {
+        // A connection reset before any answer came: try the message once more on a fresh connection.
+        if (!responded && !retried && (e.code === "ECONNRESET" || /socket hang up/i.test(e.message))) return void post(message, quiet, true).then(done);
+        done(0);
+      });
       req.end(body);
     });
 

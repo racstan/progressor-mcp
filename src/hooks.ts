@@ -369,9 +369,9 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
       try {
         const registry = env.PROGRESSOR_REGISTRY;
         const records = listServers(registry ? defaultServersDir(registry) : defaultServersDir(), { ...(isAlive ? { isAlive } : {}), now });
-        const { busy, limit, rule, chats } = project.helperLoad({ chats: liveSessions(project, records), global: global.rules });
+        const { busy, which, limit, rule } = project.helperLoad({ chats: liveSessions(project, records), global: global.rules });
         if (limit !== undefined && busy > limit)
-          overLimit = `${busy} subagents are at work${chats ? ` (${chats} chats in this project)` : ""}, over the subagent limit of ${limit} (${rule!.id}): hand out no more until one comes back.`;
+          overLimit = `${busy} subagents are at work (${which.join("; ")}), over the subagent limit of ${limit} (${rule!.id}): hand out no more until one comes back.`;
       } catch {
         // the reminder never fails the message
       }
