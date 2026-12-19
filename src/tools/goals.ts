@@ -40,6 +40,8 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
         tasks: z.array(newTaskInput).optional(),
         allow_duplicate: flag().optional().describe("Add it even if another Goal has the same title."),
         done: flag().optional().describe("Record a finished Goal; every Task then needs done: true."),
+        hand_tests: handTestsInput.describe("With done: manual tests; it then waits on them."),
+        check: checkInput.describe("With done: where to look to see the change."),
         claim: flag().optional().describe("Claim it now to start work. With project, only while Settings' 'Work on other projects from any folder' is on."),
         waits_on: waitsOnInput,
         release: z
@@ -54,11 +56,18 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
         project: otherProject,
       },
     },
-    ({ title, id, outcome, estimate, tasks, allow_duplicate, done, claim, waits_on, release, bundles, repeat, project: wanted }) =>
+    ({ title, id, outcome, estimate, tasks, allow_duplicate, done, hand_tests, check, claim, waits_on, release, bundles, repeat, project: wanted }) =>
       respondIn(wanted, (p) => {
         if (p !== project && claim && !done) requireAnyFolder();
         if (repeat !== undefined && !parseEvery(repeat)) throw new Error(`Say how often it comes back: 1d, 1w, 2w, 1mo or a weekday such as monday (not "${repeat}").`);
-        const goal = p.addGoal(title, newTasks(tasks), { id, outcome, estimate: readEstimate(estimate) ?? undefined, allowDuplicate: allow_duplicate, done });
+        const goal = p.addGoal(title, newTasks(tasks), {
+          id,
+          outcome,
+          estimate: readEstimate(estimate) ?? undefined,
+          allowDuplicate: allow_duplicate,
+          done,
+          ...(done ? { handTests: filled(hand_tests, "hand test").map(handTestSpec), check: checkLines(check) } : {}),
+        });
         if (waits_on?.length) p.setWaitsOn(goal.id, waits_on);
         let facts = "";
         if (release || bundles?.length) {
@@ -309,9 +318,9 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
         "Mark the claimed Goal done and release it, once its Done when is true and its Tasks are done, released or dropped. While manual tests are unmarked it is released as built and finishes when the last is marked (a failure reopens it with a new Task); unmarked_hand_tests_ok finishes it now, only when the Developer says to. claim_goal reopens it later.",
       inputSchema: {
         goal: heldGoal,
-        hand_tests: handTestsInput.describe("Things only the Developer can try by hand, saved as manual tests first."),
+        hand_tests: handTestsInput.describe("Manual tests to try and mark; saved first."),
         next: z.string().optional().describe("The Goal to claim right after; the completion stands even if that fails."),
-        check: checkInput.describe("2 or 3 things the Developer could look at or click to see the change."),
+        check: checkInput.describe("Where to look to see the change (pages, commands); not tests."),
         unmarked_hand_tests_ok: z
           .boolean()
           .optional()

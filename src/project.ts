@@ -179,6 +179,10 @@ export interface NewGoalOptions {
   done?: boolean;
   /** How long the Goal is expected to take, in minutes, when its Tasks are not estimated one by one. */
   estimate?: number;
+  /** Manual tests for the Goal; a finished Goal with some is recorded as waiting on them. */
+  handTests?: { text: string; rank?: HandRank }[];
+  /** What to check: a short reading guide for the finished Goal. */
+  check?: string[];
 }
 
 /**
@@ -1878,11 +1882,17 @@ export class Project {
     if (unfinished) throw new Error(`Task "${unfinished.title}" is not done, so the Goal cannot be recorded as done.`);
     const goal = roadmap.addGoal(title, { id: options.id, outcome: options.outcome, estimate: options.estimate });
     if (options.done) roadmap.setGoalStatus(goal.id, "done");
+    if (options.check?.length) roadmap.setGoalDetail(goal.id, GOAL_CHECK, options.check);
     this.markGoal(roadmap, goal.id);
     const plan = newPlanFile(goal.id, title);
     plan.now = this.now;
     plan.workedMinutes = this.workedMinutes;
     if (tasks.length > 0) this.markItems(plan, plan.addTasks(tasks).map((t) => t.id));
+    for (const t of options.handTests ?? []) this.markItems(plan, [plan.addHandTest(t.text, undefined, t.rank).id]);
+    if (options.done && (options.handTests?.length ?? 0) > 0) {
+      roadmap.setGoalStatus(goal.id, "started");
+      roadmap.setWaitingOnTests(goal.id, true);
+    }
     this.saveNewGoal(roadmap, plan);
     return roadmap.goal(goal.id)!;
   }
