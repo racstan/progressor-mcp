@@ -68,7 +68,21 @@ import { collectWhenQuiet, growthGuard } from "../gcTrim.js";
 
 // Not `import ... from "node:http"`: an ES import builds the module's whole namespace, which loads Node's
 // fetch and WebSocket code, about 7 MB more in the one shared process (memory rule s11, test/mcpTransport.test.ts).
-const { createServer } = createRequire(import.meta.url)("node:http") as typeof import("node:http");
+const { createServer: plainServer } = createRequire(import.meta.url)("node:http") as typeof import("node:http");
+
+/**
+ * Idle connections stay open this long. Node's default (5 s) is shorter than the keep-alive of AI apps'
+ * HTTP clients, which then reuse a socket the server is just closing and fail the call with ECONNRESET.
+ */
+export const KEEP_ALIVE_MS = 65_000;
+
+/** An HTTP server that keeps idle connections open long enough for AI apps' clients (KEEP_ALIVE_MS). */
+export function createServer(): Server {
+  const s = plainServer();
+  s.keepAliveTimeout = KEEP_ALIVE_MS;
+  s.headersTimeout = KEEP_ALIVE_MS + 1_000;
+  return s;
+}
 
 export const DEFAULT_PORT = 4747;
 /** The loopback address this process uses to reach a dashboard (its own or another Progressor's). */
