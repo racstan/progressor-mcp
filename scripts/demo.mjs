@@ -26,12 +26,14 @@ import { projectEntry, registerProject } from "../dist/dashboard/registry.js";
 import { ciCacheFile } from "../dist/ci.js";
 import { addGlobalRule, globalFileFor } from "../dist/globalRules.js";
 import { Project } from "../dist/project.js";
+import { settingsFileFor, writeSettings } from "../dist/settings.js";
 
 const out = resolve(process.argv[2] ?? "docs/media");
 mkdirSync(out, { recursive: true });
 const pw = process.env.PLAYWRIGHT_CORE ? pathToFileURL(process.env.PLAYWRIGHT_CORE).href : "playwright-core";
 const { chromium } = await import(pw);
-const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// DEMO_FAST=1 runs the whole script about 15 times faster (nothing is filmed properly), to find what a change broke.
+const pause = (ms) => new Promise((r) => setTimeout(r, process.env.DEMO_FAST ? Math.min(ms, 400) / 8 : ms));
 
 // --- the sample projects, with history ----------------------------------------------------------
 
@@ -43,6 +45,25 @@ for (const r of [root, root2]) {
   rmSync(r, { recursive: true, force: true });
   mkdirSync(r, { recursive: true });
 }
+// The AI usage page reads AI apps' logs: point it at made-up Claude Code logs (which also keeps it from
+// reading the other apps' real ones), so the numbers are the demo's own and nothing of this computer shows.
+const fakeHome = join(base, "home");
+rmSync(fakeHome, { recursive: true, force: true });
+process.env.PROGRESSOR_USAGE_LOGS = join(fakeHome, ".claude", "projects");
+// Recipe box is a git project, so each finished goal can keep a restore point.
+const gitEnv = { ...process.env, GIT_AUTHOR_NAME: "Sam", GIT_AUTHOR_EMAIL: "sam@example.com", GIT_COMMITTER_NAME: "Sam", GIT_COMMITTER_EMAIL: "sam@example.com" };
+const git = (...a) => execFileSync("git", a, { cwd: root, env: gitEnv, stdio: "pipe" }).toString().trim();
+git("init", "-q", "-b", "main");
+/** Saves the code of a finished goal as a commit, and gives its id for the goal's restore point. */
+const saveCode = (message, files) => {
+  for (const f of files) {
+    mkdirSync(dirname(join(root, f)), { recursive: true });
+    writeFileSync(join(root, f), `// ${message}\n`);
+  }
+  git("add", "-A");
+  git("commit", "-q", "--allow-empty", "-m", message);
+  return git("rev-parse", "HEAD");
+};
 const day = 24 * 60 * 60_000;
 let clock;
 const later = (minutes) => (clock = new Date(clock.getTime() + minutes * 60_000));
@@ -91,7 +112,10 @@ const signIn = add(ai, "Sign in with Google", "People can sign in with their Goo
   { title: "Tests for sign-in", estimate: 40, code: ["test/auth.test.ts"] },
 ]);
 work(ai, signIn.id, signIn.steps);
-ai.completeGoal(signIn.id);
+ai.completeGoal(signIn.id, {
+  restorePoint: saveCode("Sign in with Google", ["src/auth/GoogleButton.tsx", "src/auth/session.ts", "src/menu/Menu.tsx"]),
+  check: ["Press Sign in with Google and pick an account.", "Close the tab and open the app again: you should still be signed in.", "Use Sign out in the menu."],
+});
 
 at(7, 10);
 const favourites = add(ai, "Save favourite recipes", "A heart on each recipe saves it, and Favourites lists them, also offline.", [
@@ -106,7 +130,10 @@ work(ai, favourites.id, favourites.steps.slice(0, 2), {
 });
 at(6, 9);
 work(ai, favourites.id, favourites.steps.slice(2));
-ai.completeGoal(favourites.id);
+ai.completeGoal(favourites.id, {
+  restorePoint: saveCode("Save favourite recipes", ["src/recipe/Heart.tsx", "src/db/favourites.ts", "src/pages/Favourites.tsx"]),
+  check: ["Tap the heart on a recipe, then open Favourites.", "Switch your phone to flight mode: Favourites should still open."],
+});
 
 at(4, 11);
 const search = add(ai, "Search by ingredient", "Typing an ingredient lists every recipe that uses it, fastest first.", [
@@ -125,7 +152,10 @@ work(ai, search.id, search.steps.slice(0, 1), {
 });
 at(3, 10);
 work(ai, search.id, ai.plan(search.id).tasks.filter((t) => t.status === "pending"));
-ai.completeGoal(search.id);
+ai.completeGoal(search.id, {
+  restorePoint: saveCode("Search by ingredient", ["src/db/index.ts", "src/search/SearchBox.tsx", "src/pages/Results.tsx", "src/search/stem.ts"]),
+  check: ["Search for \"tomatoes\": recipes that say \"tomato\" should show too."],
+});
 
 at(0, 7, 40);
 const dark = add(ai, "Dark mode", "The app follows the phone's dark setting, and every screen reads well in it.", [
@@ -164,6 +194,39 @@ const blog = add(ai2, "Blog section", "Posts written in Markdown show on the sit
 work(ai2, blog.id, blog.steps.slice(0, 2));
 ai2.releaseGoal(blog.id);
 
+at(1, 9);
+ai.addMilestone({ title: "First release to friends", why: "Four friends have asked to try it.", target: new Date(Date.now() + 12 * day).toISOString().slice(0, 10), goals: [signIn.id, favourites.id, search.id, dark.id] });
+ai.addRisk({ title: "Old phones may be too slow to search offline", likelihood: "medium", impact: "high", mitigation: "Index ingredients once, when a recipe is saved.", goals: [search.id] });
+ai.addRisk({ title: "Google sign-in needs a verified app name", likelihood: "low", impact: "medium", owner: "Sam" });
+
+// Fake AI app logs for the AI usage page: two weeks across both projects, three models.
+{
+  const logDir = (folder) => {
+    const d = join(process.env.PROGRESSOR_USAGE_LOGS, folder);
+    mkdirSync(d, { recursive: true });
+    return join(d, "chat.jsonl");
+  };
+  const lines = { recipe: [], site: [] };
+  let n = 0;
+  for (let back = 13; back >= 0; back--) {
+    for (const [who, folder, cwd, models] of [
+      ["recipe", "recipe-box", root, ["claude-opus-4-5", "claude-sonnet-4-5"]],
+      ["site", "portfolio-site", root2, ["claude-sonnet-4-5", "claude-haiku-4-5"]],
+    ]) {
+      if (who === "site" && back % 3 === 1) continue;
+      models.forEach((model, k) => {
+        const when = new Date(Date.now() - back * day);
+        when.setHours(10 + k * 3, 5 + ((back * 7) % 40), 0, 0);
+        const size = (who === "recipe" ? 1.4 : 0.7) * (0.5 + ((back * 5 + k * 3) % 7) / 6) * (k === 0 ? 1 : 0.6);
+        lines[who].push(JSON.stringify({ type: "assistant", timestamp: when.toISOString(), cwd,
+          message: { id: `demo-${n++}`, model, usage: { input_tokens: Math.round(60_000 * size), output_tokens: Math.round(70_000 * size), cache_read_input_tokens: Math.round(2_400_000 * size), cache_creation_input_tokens: Math.round(190_000 * size) } } }));
+      });
+    }
+  }
+  writeFileSync(logDir("C--code-recipe-box"), lines.recipe.join("\n") + "\n");
+  writeFileSync(logDir("C--code-portfolio-site"), lines.site.join("\n") + "\n");
+}
+
 // From here on the plan changes in real time, while the video runs.
 clock = undefined;
 ai.claimGoal(dark.id);
@@ -178,6 +241,10 @@ registerProject(root2, registryFile);
 rmSync(globalFileFor(registryFile), { force: true });
 rmSync(join(tmpdir(), "project-layout.json"), { force: true });
 addGlobalRule(globalFileFor(registryFile), "Explain every change in plain English", false);
+rmSync(settingsFileFor(registryFile), { force: true });
+// The Full preset leaves six rarely used features off; the scenes show them, so they are switched on here.
+const allFeatures = () => writeSettings(settingsFileFor(registryFile), "features", { handoffs: true, milestones: true, readiness: true, hotfixes: true, resources: true, routines: true });
+allFeatures();
 const dashboard = await startDashboard({
   project: ai,
   registryFile,
@@ -185,6 +252,10 @@ const dashboard = await startDashboard({
   uiDir: fileURLToPath(new URL("../dist/ui/", import.meta.url)),
 });
 const id = projectEntry(root).id;
+if (process.env.DEMO_SERVE) {
+  console.log(`Serving the sample at ${dashboard.url}?project=${id} (Ctrl+C to stop)`);
+  await new Promise(() => {});
+}
 const origin = new URL(dashboard.url).origin;
 const url = (hash = "") => `${origin}/?project=${id}${hash}`;
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", args: ["--headless=new"] });
@@ -198,6 +269,7 @@ await ctx.addInitScript(() => {
   localStorage.setItem("progressor.whats-new-auto", "off");
 });
 const page = await ctx.newPage();
+page.setDefaultTimeout(15_000);
 
 // Every frame Chrome paints, with its time, written to disk as it comes.
 const framesDir = join(tmpdir(), "progressor-demo-frames");
@@ -242,6 +314,13 @@ const shot = async (name) => {
   await demo("hide", false);
 };
 const goalRow = (title) => page.locator(".goal-row", { hasText: title });
+/** A link in the sidebar, by the words on it. */
+const side = (label) => page.locator(".sidebar .side-link", { hasText: label }).first();
+/** Opens a page by its address, for the ones the sidebar only shows when they have something in them. */
+const open = async (hash) => {
+  await page.evaluate((h) => (location.hash = h), hash);
+  await pause(800);
+};
 /** The plan folder as a tree of names, for the file view. */
 function folderTree(dir, indent = "") {
   return readdirSync(dir, { withFileTypes: true })
@@ -259,12 +338,12 @@ await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: 
 
 // The idea.
 mark("start");
-await pause(4500);
+await pause(4000);
 await page.screenshot({ path: join(out, "youtube-thumbnail-full.png") });
-await card("Vibe coding a big project?", "It starts easy. Then come dozens of features, half-finished ideas and fixes for the fixes. Soon it gets hard to plan, and hard to remember what was being done.", "The problem, for you", 8000);
-await card("Your AI forgets too.", "When a long chat gets compacted, the AI loses the details. A new chat starts from nothing. And with no plan to check, an AI can guess, and tell you something is done when it isn't.", "The problem, for your AI", 9000);
-await card("Progressor keeps the plan.", "Your AI plans the work as goals and steps, and writes them into your project as it works. You watch it live in your browser. After compaction, or in a new chat, say \"use Progressor\" and your AI reads the plan and carries on.", "The idea", 9000);
-await card("Any app. Any AI.", "Claude Code, Antigravity, opencode, pi, Cursor, VS Code, Codex, Windsurf… anything that supports MCP. The plan belongs to your project, not to the chat, so you can switch whenever you like.", "Use what you like", 8000);
+await card("Vibe coding a big project?", "It starts easy. Then come dozens of features, half-finished ideas and fixes for the fixes. Soon it gets hard to plan, and hard to remember what was being done.", "The problem, for you", 7000);
+await card("Your AI forgets too.", "When a long chat gets compacted, the AI loses the details. A new chat starts from nothing. And with no plan to check, an AI can guess, and tell you something is done when it isn't.", "The problem, for your AI", 8000);
+await card("Progressor keeps the plan.", "Your AI plans the work as Goals and Tasks, and writes them into your project as it works. You watch it live in your browser. After compaction, or in a new chat, say \"use Progressor\" and your AI reads the plan and carries on.", "The idea", 8000);
+await card("Any app. Any AI.", "Claude Code, Antigravity, opencode, pi, Cursor, VS Code, Codex, Windsurf… anything that supports MCP. The plan belongs to your project, not to the chat, so you can switch whenever you like.", "Use what you like", 7000);
 
 // 1. You ask, your AI plans.
 await card("You ask. Your AI plans.", "", "1", 2200);
@@ -274,7 +353,7 @@ await demo("chat", "In your AI chat");
 await pause(500);
 await demo("say", "you", "Let's make a shopping list from the week's recipes.");
 await pause(1800);
-await demo("say", "ai", "I'll plan it as a goal with 5 steps. You can follow along on the dashboard.");
+await demo("say", "ai", "I'll plan it as a Goal with 5 Tasks. You can follow along on the dashboard.");
 await pause(1000);
 const list = add(ai, "Shopping list from recipes", "Pick recipes for the week and get one shopping list, with the same ingredients added up.", [
   { title: "List items in the database", estimate: 30, code: ["src/db/list.ts"] },
@@ -284,21 +363,19 @@ const list = add(ai, "Shopping list from recipes", "Pick recipes for the week an
   { title: "Share the list by link", estimate: 60, code: ["src/list/share.ts"] },
 ]);
 ai.claimGoal(list.id);
-await caption("The new goal shows up on the dashboard by itself.", "You ask, your AI plans");
-await pause(3000);
+await caption("The new Goal shows up on the dashboard by itself.", "You ask, your AI plans");
+await pause(2500);
 await demo("hideChat");
 await click(goalRow("Shopping list from recipes"));
-await caption("A goal has steps, and a finish line: what done looks like.", "You ask, your AI plans");
-await pause(4500);
-await caption("Each step has an estimate, so you can see roughly when it will be done.", "You ask, your AI plans");
-await pause(4500);
+await caption("A Goal has Tasks, and a Done when: what finished looks like. Each Task has an estimate.", "You ask, your AI plans");
+await pause(5000);
 
 // 2. Watch it work.
 await card("Watch it work, live.", "", "2", 2200);
 await demo("hideCard");
 mark("gif-start");
 ai.startTask(list.steps[0].id, list.id);
-await caption("The step your AI is on is highlighted. The page updates by itself.", "Watch it work");
+await caption("The Task your AI is on is highlighted. The page updates by itself.", "Watch it work");
 await pause(3000);
 ai.completeTask(list.steps[0].id, list.steps[0].code, undefined, list.id);
 await pause(900);
@@ -307,15 +384,14 @@ await pause(2500);
 ai.completeTask(list.steps[1].id, list.steps[1].code, undefined, list.id);
 await pause(900);
 ai.startTask(list.steps[2].id, list.id);
-await caption("Finished steps say when they were done, and the bar shows how far along it is.", "Watch it work");
+await caption("Finished Tasks say when they were done, and the bar shows how far along the Goal is.", "Watch it work");
 await pause(3500);
-
-// 3. Side trips.
+// Detours.
 ai.startDetour("Units that don't match", "\"1 cup\" and \"200 g\" of the same flour could not be added up", list.id);
-await caption("Something unexpected? Your AI takes a side trip, and says why.", "Side trips");
-await pause(4500);
+await caption("Something unexpected? Your AI takes a Detour, and says why.", "Detours");
+await pause(4000);
 ai.endDetour("return", [{ title: "Convert cups and spoons to grams", estimate: 30, code: ["src/list/units.ts"] }], list.id);
-await caption("Then it comes back, and adds what it found to the plan.", "Side trips");
+await caption("Then it comes back, and adds what it found to the plan.", "Detours");
 await pause(3000);
 ai.completeTask(list.steps[2].id, list.steps[2].code, undefined, list.id);
 ai.addDecision("Ingredients are added up by name and unit, ignoring case: 200 g flour + 100 g Flour = 300 g flour.", list.id);
@@ -325,40 +401,51 @@ await pause(2000);
 mark("gif-end");
 await shot("goal");
 await click(page.getByRole("tab", { name: /Map/ }));
-await caption("The whole plan as a map: side trips branch off and join back in.", "The map");
-await pause(4500);
+await caption("The whole plan as a map: Detours branch off and join back in.", "The map");
+await pause(4000);
 await shot("map");
-await click(page.getByRole("tab", { name: /Steps/ }));
+await click(page.getByRole("tab", { name: /^Tasks/ }));
 
-// 3. It asks when it needs you.
-await card("It tells you when it needs you.", "", "3", 2200);
+// 3. The Board.
+await card("Every project opens on its Board.", "", "3", 2200);
+await demo("hideCard");
+await click(side("Board"));
+await caption("Goals in columns: Planned, Under way, Inbox and Done. The Inbox column holds what waits for you.", "The Board");
+await pause(5500);
+await shot("board");
+await click(page.locator(".board-card", { hasText: "Shopping list from recipes" }));
+await caption("Click a card to open the Goal. A finished one lists what to check, and keeps a restore point.", "The Board");
+await pause(3500);
+
+// 4. It asks when it needs you.
+await card("It tells you when it needs you.", "", "4", 2200);
 await demo("hideCard");
 mark("answer-start");
 ai.askDeveloper("Should ticked-off items stay on the list, or disappear?", ["Stay, greyed out", "Disappear"], { goal: list.id, task: list.steps[3].id });
 await pause(1200);
-await caption("A question for you waits right on the page. Answer with a click.", "Needs you");
+await caption("A question for you waits in the Inbox, right on the page. Answer with a click.", "Inbox");
 await pause(3500);
 await click(page.getByRole("button", { name: "Stay, greyed out" }));
-await caption("Your AI reads your answer at its next step, and keeps it as a decision.", "Needs you");
+await caption("Your AI reads your answer at its next Task, and keeps it as a decision.", "Inbox");
 await pause(3000);
 mark("answer-end");
 await click(goalRow("Dark mode"));
-await caption("Things only you can try, like checking on your phone, are listed too.", "Needs you");
+await caption("Things only you can try, like checking on your phone, wait in the Inbox too.", "Inbox");
 await pause(3500);
 await shot("needs-you");
-// Lift the thing to try above the caption, so the note being typed shows.
+// Lift the manual test above the caption, so the note being typed shows.
 await page.getByLabel("A note for your AI").first().evaluate((el) => el.scrollIntoView({ block: "center" }));
 await pause(600);
 mark("try-start");
 await type(page.getByLabel("A note for your AI").first(), "Looks right on my phone");
-await caption("Mark each one works, doesn't work or won't test, with a note or a screenshot if you like.", "Needs you");
+await caption("Mark each one Works, Doesn't work or Won't test, with a note or a screenshot if you like.", "Inbox");
 await pause(2500);
 await click(page.getByRole("button", { name: "Works" }).first());
 await pause(2500);
 mark("try-end");
 
-// 4. Your AI tries things itself. (The numbers of the cards after this one count on from here.)
-await card("Your AI tries things itself.", "", "4", 2200);
+// 5. Your AI tries manual tests itself.
+await card("Your AI tries Manual tests itself.", "", "5", 2200);
 await demo("hideCard");
 await click(goalRow("Shopping list from recipes"));
 const tries = [
@@ -366,27 +453,29 @@ const tries = [
   ai.addHandTest("Tick an item off. It should stay on the list, greyed out.", list.id, list.steps[3].id),
   ai.addHandTest("Open the shared link on your partner's phone. The same list should show.", list.id, list.steps[4].id),
 ];
-await caption("Things to try by hand are for your AI first. It tries them itself and writes down what it saw.", "Your AI tries things itself");
+await caption("Manual tests are for your AI first. It tries them itself and writes down what it saw.", "Manual tests");
 await pause(4000);
 ai.markHandTest(list.id, tries[0].id, "works", "Added two pasta recipes: flour showed once, as 300 g.", "AI");
 await pause(1800);
 ai.markHandTest(list.id, tries[1].id, "works", "Ticked off the milk: it stayed on the list, greyed out.", "AI");
 await pause(800);
 await click(page.getByRole("tab", { name: /Notes/ }));
-await page.locator(".hand-list").first().evaluate((el) => {
-  el.closest("section").scrollIntoView({ block: "start" });
-  window.scrollBy(0, -100);
-});
+await page.locator(".by-ai").first().evaluate((el) => el.scrollIntoView({ block: "center" }));
 await pause(500);
-await caption("Each one says \"Tried by the AI\", with its note. You can still mark any of them yourself.", "Your AI tries things itself");
+await caption("Each one says \"Tried by the AI\", with its note. You can still mark any of them yourself.", "Manual tests");
 await pause(5000);
-await caption("Only what needs you, like a second phone, waits for you.", "Your AI tries things itself");
-await pause(4000);
 await shot("tried-by-the-ai");
-await click(page.getByRole("tab", { name: /Steps/ }));
+ai.addHandTest("Open the dark recipe page on an old phone. The photos should not flash white.", dark.id, undefined, { priority: "high" });
+ai.addHandTest("Rotate the phone on the meal planner. The week should stay on screen.", dark.id, undefined, { tryNow: true });
+await open("#/manual-tests");
+await caption("The Manual tests page: every untried test across all Goals, \"try now\" first, then by priority.", "Manual tests");
+await pause(5500);
+await shot("manual-tests");
+await caption("Only what truly needs you, like a second phone, waits for you.", "Manual tests");
+await pause(3500);
 
-// 5. Less bookkeeping.
-await card("Less bookkeeping.", "", "5", 2200);
+// 6. Less bookkeeping.
+await card("Less bookkeeping.", "", "6", 2200);
 await demo("hideCard");
 const week = mealSteps[0];
 const branch = `${week.id}-week-view`;
@@ -406,60 +495,75 @@ const keepPull = (p) => {
 };
 keepPull(pull("open", "running"));
 ai.claimGoal(meal.id);
-ai.setTaskState(week.id, "with a helper", meal.id, { helper: { branch, label: "helper chat" } });
+ai.setTaskState(week.id, "with a helper", meal.id, { helper: { branch, label: "subagent chat" } });
 await click(goalRow("Meal planner"));
-await caption("A helper chat is working on a step. The step shows its pull request, and whether its checks are passing.", "Less bookkeeping");
-await pause(5500);
+await caption("A subagent is working on a Task. The Task shows its pull request, and whether its checks are passing.", "Less bookkeeping");
+await pause(5000);
 keepPull(pull("open", "passed"));
 await page.reload();
 await goalRow("Meal planner").waitFor();
 await caption("The checks pass. You don't have to ask your AI where things stand.", "Less bookkeeping");
-await pause(4500);
+await pause(4000);
 keepPull(pull("merged", "passed", { mergedAt: new Date().toISOString() }));
 ai.completeTask(week.id, ["src/planner/WeekView.tsx"], undefined, meal.id);
 await page.reload();
 await goalRow("Meal planner").waitFor();
-await caption("Once the pull request is merged, its step is ticked off by itself.", "Less bookkeeping");
-await pause(5500);
+await caption("Once the pull request is merged, its Task is ticked off by itself.", "Less bookkeeping");
+await pause(5000);
 await shot("less-bookkeeping");
 ai.releaseGoal(meal.id);
-await caption("Less for your AI to write down, and less for you to check.", "Less bookkeeping");
-await pause(3500);
 
-// 6. Talk to your AI.
-await card("Talk to your AI from the page.", "", "6", 2200);
+// 7. Restore points.
+await card("Go back to when it worked.", "", "7", 2200);
+await demo("hideCard");
+await open(`#/goal/${signIn.id}`);
+await page.locator(".restore-point").waitFor();
+await caption("A finished Goal lists what to check, and keeps a restore point: the commit your code was at.", "Restore points");
+await pause(5000);
+await shot("restore-point");
+await click(page.getByRole("button", { name: "Go back to here" }));
+await caption("Going back says in one sentence what will happen. Nothing is deleted.", "Restore points");
+await pause(4500);
+await click(page.getByRole("button", { name: "Go back", exact: true }));
+await page.locator(".restore-done").waitFor();
+await caption("Your code is back as it was, and what you had is saved on a branch.", "Restore points");
+await pause(4500);
+await click(page.getByRole("button", { name: "Come forward again" }));
+await click(page.getByRole("button", { name: "Come forward", exact: true }));
+await page.locator(".restore-done").getByText("forward again").waitFor();
+await caption("And forward again whenever you like. Your AI is told each time.", "Restore points");
+await pause(4000);
+
+// 8. Talk to your AI.
+await card("Talk to your AI from the page.", "", "8", 2200);
 await demo("hideCard");
 await click(goalRow("Shopping list from recipes"));
 await click(page.getByRole("tab", { name: /Conversation/ }));
-await caption("Write to your AI about a goal, or about the whole project.", "Talk to your AI");
+await caption("Write to your AI about a Goal, or about the whole project.", "Talk to your AI");
 await type(page.getByLabel("Write to your AI about this goal"), "Can the shared list update live when my partner ticks something off?");
 await click(page.getByRole("button", { name: "Send" }));
 await pause(2500);
 ai.takeNewFromDeveloper(list.id);
 ai.replyToDeveloper("m1", "Yes: the shared list syncs when either phone is online. I added it to \"Share the list by link\".", list.id);
 await caption("Its reply shows up under your message. What you write stays on your computer.", "Talk to your AI");
-await pause(4500);
+await pause(4000);
 await shot("conversation");
 
-// 7. Nothing is forgotten.
-await card("Nothing is forgotten.", "The chat's memory gets compacted, the chat closes, or you switch to another app. The plan stays.", "7", 5000);
+// 9. Nothing is forgotten.
+await card("Nothing is forgotten.", "The chat's memory gets compacted, the chat closes, or you switch to another app. The plan stays.", "9", 4500);
 await demo("hideCard");
-await click(page.getByRole("tab", { name: /Steps/ }));
+await click(page.getByRole("tab", { name: /^Tasks/ }));
 await demo("chat", "Your AI chat, an hour later");
 await pause(400);
 await demo("say", "sys", "Conversation compacted: older messages were summarised to save space.");
-await pause(2000);
+await pause(1800);
 await demo("say", "you", "use Progressor");
-await pause(1500);
-await demo("say", "ai", "Let me check the plan before I go on… We're on step 4 of 6, \"Tick items off in the shop\". Ticked items stay greyed out, as you decided.");
+await pause(1400);
+await demo("say", "ai", "Let me check the plan before I go on… We're on Task 4 of 6, \"Tick items off in the shop\". Ticked items stay greyed out, as you decided.");
 await caption("After compaction, say \"use Progressor\": your AI reads the plan instead of guessing from a summary.", "Nothing is forgotten");
-await pause(6500);
-await caption("No made-up progress: what's done is what the plan says is done.", "Nothing is forgotten");
-await pause(4500);
+await pause(6000);
 await demo("hideChat");
 ai.releaseGoal(list.id);
-await caption("Then the chat ends. The goal waits, exactly where it was.", "Nothing is forgotten");
-await pause(4000);
 const planFile = readFileSync(join(root, ".progressor", "goals", `${list.id}.md`), "utf8")
   .split("\n")
   .filter((l) => !/^\s+- (added|updated|time spent|timing since|started|finished|code|estimate):/.test(l))
@@ -472,87 +576,160 @@ await demo("hideFile");
 await demo("chat", "Next day: a new chat, in a different app");
 await pause(400);
 await demo("say", "you", "use Progressor and carry on");
-await pause(1500);
+await pause(1400);
 const next = new Project({ root, session: { id: "demo-ai-2", pid: process.pid } });
 next.claimGoal(list.id);
 next.startTask(list.steps[3].id, list.id);
-await demo("say", "ai", "Picking up \"Shopping list from recipes\" at step 4 of 6: Tick items off in the shop. Ticked items stay greyed out, as you decided.");
+await demo("say", "ai", "Picking up \"Shopping list from recipes\" at Task 4 of 6: Tick items off in the shop. Ticked items stay greyed out, as you decided.");
 await caption("In a new chat, even in another app or with another AI, it carries on where the last one stopped.", "Nothing is forgotten");
-await pause(6500);
+await pause(6000);
 await demo("hideChat");
 
-// 8. Private, and yours.
-await card("Private, and yours.", "Your plan is plain markdown files in your project, on your computer. Nothing is sent anywhere.", "8", 5500);
+// 10. Private, and yours.
+await card("Private, and yours.", "Your plan is plain markdown files in your project, on your computer. Nothing is sent anywhere.", "10", 5000);
 await demo("hideCard");
 await demo("file", "recipe-box/.progressor/", folderTree(join(root, ".progressor")));
 await caption("A folder of markdown files you can open and read in any editor.", "Private, and yours");
-await pause(6000);
+await pause(5500);
 await demo("file", ".progressor/.gitignore", readFileSync(join(root, ".progressor", ".gitignore"), "utf8").trim());
 await caption("Kept out of git by default. Want it in git, to share with your team? Just ask your AI.", "Private, and yours");
-await pause(7000);
+await pause(6000);
 await demo("hideFile");
 await caption("No account, no cloud, no tracking. Delete the folder and it's gone.", "Private, and yours");
-await pause(4500);
+await pause(4000);
 
-// 9. Rules.
-await card("Rules your AI keeps.", "", "9", 2200);
+// 11. Rules.
+await card("Rules your AI keeps.", "", "11", 2200);
 await demo("hideCard");
-await click(page.getByRole("button", { name: /Project notes/ }));
-await caption("Lasting rules and the project's background, read by every chat.", "Project notes");
+await click(side("Project context"));
+await caption("Project rules and the project's background, read by every chat.", "Project context");
 await pause(3000);
 await click(page.getByRole("button", { name: "+ Add a rule" }));
 await type(page.getByLabel("The rule"), "Keep the app working offline");
 await click(page.getByLabel("Must never be broken"));
 await click(page.getByRole("button", { name: "Add rule" }));
-await caption("Add, change or remove them here, and your AI is told.", "Project notes");
+await caption("Add, change or remove them here, and your AI is told.", "Project context");
 await pause(1500);
-next.replyToProjectMessage("m1", "Noted: the app must keep working offline, and I'll check that in every step.");
+next.replyToProjectMessage("m1", "Noted: the app must keep working offline, and I'll check that in every Task.");
 await pause(2000);
 await shot("notes");
-await click(page.getByRole("button", { name: /Copy from Rules and context for everything/ }));
-await caption("Rules for every project live on Home. Copy one in to keep it with this project.", "Project notes");
+await click(page.getByRole("button", { name: /Copy from Global rules and context/ }));
+await caption("Global rules for every project live on Home. Copy one in to keep it with this project.", "Project context");
 await pause(1500);
 await click(page.getByLabel(/Explain every change in plain English/));
 await click(page.getByRole("button", { name: /Copy 1 into this project/ }));
-await pause(3000);
+await pause(2500);
 
-// 10. The project's Dashboard, Calendar and Settings, then Home.
-await card("See how it's going.", "", "10", 2200);
+// 12. See how it's going.
+await card("See how it's going.", "", "12", 2200);
 await demo("hideCard");
-await click(page.getByRole("button", { name: /^Dashboard$/ }).first());
-await caption("Each project's Dashboard: how long steps take against their estimates, and what got done each day.", "Dashboard");
+await click(side("Statistics"));
+await caption("The project's Statistics: how long Tasks take against their estimates, and what got done each day.", "Statistics");
 await pause(4000);
 await shot("dashboard");
 await page.mouse.wheel(0, 500);
-await caption("How often the work stepped off the plan, and every goal, sorted the way you like.", "Dashboard");
-await pause(3500);
-await click(page.getByRole("button", { name: /^Calendar$/ }).first());
+await caption("How often the work stepped off the plan, and every Goal, sorted the way you like.", "Statistics");
+await pause(3000);
+await click(side("Calendar"));
 await caption("The Calendar: what your AI did each day, and what comes next.", "Calendar");
-await pause(4000);
+await pause(3500);
 await shot("calendar");
-await click(page.locator(".sidebar").getByRole("button", { name: "Ready to launch?" }));
-await caption("Ready to launch? What's left before you can ship: for your AI, for you, and for others.", "Ready to launch?");
-await pause(5000);
-await shot("readiness");
-await click(page.getByRole("button", { name: "Settings", exact: true }).first());
-await caption("Settings has its own page. Everything there is optional: your AI runs the plan either way.", "Settings");
+await click(side("Milestones"));
+await caption("Milestones: where the project was meant to go, beside where it really went.", "Milestones and Risks");
 await pause(4000);
-await shot("settings");
-await click(page.locator("[data-tour=home]"));
-await caption("Home: what your AI is working on now, what needs you, and how each project is doing.", "Every project on one page");
+await click(side("Risks"));
+await caption("Risks: what could go wrong, how likely and how bad. Your AI keeps the list.", "Milestones and Risks");
+await pause(4000);
+await click(side("Release checklist"));
+await caption("The Release checklist: what's left before you can ship, for your AI, for you, and for others.", "Release checklist");
 await pause(4500);
+await shot("readiness");
+
+// 13. AI usage.
+await card("See what your AI costs.", "", "13", 2200);
+await demo("hideCard");
+await click(page.locator("[data-tour=home]"));
+await click(page.locator(".sidebar .side-link", { hasText: "AI usage" }));
+await page.getByText("This month").first().waitFor();
+await pause(1500);
+await caption("AI usage: what you spend by day, from your AI apps' own logs on this computer. Nothing leaves it.", "AI usage");
+await pause(5000);
+await shot("ai-usage");
+await page.mouse.wheel(0, 650);
+await caption("By app, by project and by model: Claude Code, Codex, opencode, Cursor and more.", "AI usage");
+await pause(5000);
+await page.mouse.wheel(0, 650);
+await pause(2500);
+
+// 14. What's stuck.
+await card("What's stuck?", "", "14", 2200);
+await demo("hideCard");
+ai2.claimGoal(blog.id);
+ai2.askDeveloper("Which feed format should the blog use: RSS or Atom?", ["RSS", "Atom"], { goal: blog.id, task: blog.steps[3].id });
+ai2.releaseGoal(blog.id);
+await click(page.locator(".sidebar .side-link", { hasText: "What's stuck" }));
+await pause(2500);
+await caption("Every project's waits on one page, oldest first: questions, manual tests, Tasks waiting on you.", "What's stuck");
+await pause(5500);
+await shot("whats-stuck");
+
+// 15. Features, the Glossary and your phone.
+await card("Only what you use.", "", "15", 2200);
+await demo("hideCard");
+await click(page.locator(".side-project", { hasText: "recipe-box" }).first());
+await pause(800);
+await click(page.locator("[data-tour=settings]"));
+await caption("The Settings menu: Light, Dark or System, your features, notifications, your phone, and every setting.", "Settings");
+await pause(4000);
+await click(page.getByRole("menuitem", { name: "All settings" }));
+await page.getByRole("heading", { name: /^Settings/ }).first().waitFor();
+await caption("Settings has a page for each group. Everything there is optional: your AI runs the plan either way.", "Settings");
+await pause(3500);
+await shot("settings");
+await click(page.locator(".settings-nav").getByRole("button", { name: "Features" }).or(page.locator(".settings-nav a", { hasText: "Features" })).first());
+await caption("Features: pick Lite or Full, or switch each one. Off, its page and its AI tools go away.", "Features");
+await pause(4000);
+await click(page.getByLabel(/^Lite/));
+await caption("Lite is just the plan itself: Goals, Tasks, notes, manual tests and rules. Your AI reads the least.", "Features");
+await pause(4500);
+await shot("features");
+await click(page.getByLabel(/^Full/));
+allFeatures();
+await pause(1500);
+await pause(2000);
+await click(page.locator(".settings-nav").getByRole("button", { name: /Phone and network/ }).or(page.locator(".settings-nav a", { hasText: "Phone and network" })).first());
+await caption("Install the dashboard as an app, open it on your phone over your network or Tailscale. There are optional desktop and phone apps too.", "Phone and network");
+await pause(2000);
+await page.getByText("Install as an app").first().scrollIntoViewIfNeeded();
+await pause(5000);
+await shot("phone-and-network");
+await click(page.getByRole("button", { name: "Help" }));
+await click(page.getByRole("menuitem", { name: "Glossary" }));
+await page.locator(".glossary-search").waitFor();
+await caption("The Glossary: every word, button and page in plain English. Search for any of them.", "Glossary");
+await pause(2000);
+await type(page.getByLabel("Search the glossary"), "detour");
+await pause(4500);
+await shot("glossary");
+
+// 16. Every project on one page.
+await card("Every project on one page.", "", "16", 2200);
+await demo("hideCard");
+await click(page.locator("[data-tour=home]"));
+await caption("Home: what your AI is working on now, what needs you, and how each project is doing.", "Home");
+await pause(4000);
 await shot("home");
 ai2.claimGoal(blog.id);
 ai2.startTask(blog.steps[2].id, blog.id);
-await caption("Another chat starts on the portfolio site. Several projects and goals at once, all live.", "Every project on one page");
-await pause(5500);
-await click(page.locator(".project-card", { hasText: "portfolio-site" }).first());
-await caption("Each project keeps its own plan. Switch between them with a click.", "Every project on one page");
+await caption("Another chat starts on the portfolio site. Several projects and Goals at once, all live.", "Home");
 await pause(5000);
+await click(page.locator(".project-card", { hasText: "portfolio-site" }).first());
+await caption("Each project keeps its own plan. Switch between them with a click.", "Home");
+await pause(4000);
 await click(page.locator("[data-tour=home]"));
 await pause(800);
 mark("home-start");
-await caption("Put projects in groups, and drag them into any order.", "Every project on one page");
+await caption("Put projects in groups, and drag them into any order.", "Home");
 await click(page.locator(".side-add-group"));
 await page.locator(".side-group-name").pressSequentially("Side projects", { delay: 45 });
 await page.keyboard.press("Enter");
@@ -569,31 +746,31 @@ await pause(800);
 }
 await pause(4000);
 await page.mouse.wheel(0, 700);
-await caption("…with the numbers for all of them.", "Every project on one page");
-await pause(3500);
+await caption("…with the numbers for all of them.", "Home");
+await pause(3000);
 mark("home-end");
 
-// 11. Themes.
-await card("Your look.", "", "11", 2000);
+// 17. Themes.
+await card("Your look.", "", "17", 2000);
+await demo("hideCard");
+await click(page.locator(".project-card", { hasText: "recipe-box" }).first());
+await click(page.locator("[data-tour=settings]"));
 for (const [theme, words] of [
-  ["dark", "Dark…"],
-  ["light", "…or Light, if you like colour."],
+  ["Dark", "Dark…"],
+  ["Light", "…or Light, if you like colour. System follows your computer."],
 ]) {
-  await page.evaluate((t) => {
-    localStorage.setItem("progressor.theme", t);
-    localStorage.removeItem("progressor.tab");
-  }, theme);
-  // The same address twice does not reload the page, so reload it for the theme to be read again.
-  await page.goto(url(`#/goal/${list.id}`));
-  await page.reload();
-  await page.getByRole("tab", { name: /Steps/ }).waitFor();
-  await caption(words, "Light or Dark");
-  await pause(3500);
-  await shot(theme);
+  await click(page.locator(".menu-theme").getByRole("radio", { name: theme }));
+  await pause(600);
+  await caption(words, "Light, Dark or System");
+  await pause(3000);
+  await page.mouse.click(300, 700);
+  await pause(300);
+  await shot(theme.toLowerCase());
+  if (theme === "Dark") await click(page.locator("[data-tour=settings]"));
 }
 await page.evaluate(() => localStorage.removeItem("progressor.theme"));
 await page.reload();
-await page.getByRole("tab", { name: /Steps/ }).waitFor();
+await pause(800);
 
 // The coffee button, then the end.
 {
@@ -603,6 +780,7 @@ await page.getByRole("tab", { name: /Steps/ }).waitFor();
   await caption("Free for personal use. If it helps, there's a coffee button up top.", "Free to use");
   await pause(5000);
 }
+await card("Also an app.", "Install the dashboard from your browser, open it on your phone over your network or Tailscale, or use the optional desktop and phone apps.", "Optional", 6000);
 await card("Never lose track again.", "You and your AI always know what was planned, what's done and what's next, across every chat, every app and every project.", "Progressor", 7000);
 await card("Set it up in two minutes.", "Free for personal use. Works with Claude Code, Antigravity, opencode, pi, Cursor, VS Code, Codex, Windsurf and any app that supports MCP.", "github.com/racstan/progressor-mcp", 3500);
 await demo("cardCode", "npm install -g progressor-mcp");
