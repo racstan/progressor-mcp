@@ -87,8 +87,10 @@ describe("changing a Goal another chat holds", () => {
     );
   });
 
-  it("says when a Goal is held by nobody", () => {
-    expect(() => session("s-me", 100).releaseGoal("login")).toThrow(/Goal login is not held by any chat; claim it first \(claim_goal\)/);
+  it("has nothing to release when a Goal is held by nobody, and does not claim it", () => {
+    const me = session("s-me", 100);
+    expect(me.releaseGoal("login")).toBeUndefined();
+    expect(me.claimedGoals()).toEqual([]);
   });
 });
 

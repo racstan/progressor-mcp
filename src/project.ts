@@ -1282,7 +1282,7 @@ export class Project {
 
   /** The ID of the Goal a tool means: the one named, or the only one this Session holds. */
   goalIdFor(goalId?: string): string {
-    return this.requireClaim(goalId).goal.id;
+    return this.requireClaim(goalId, undefined, false).goal.id;
   }
 
   /**
@@ -1479,7 +1479,7 @@ export class Project {
    * The claimed Goal a change is for: the one named, which this Session must hold, or else the only
    * one it holds.
    */
-  private requireClaim(goalId?: string, loaded?: Map<string, PlanFile>): { goal: Goal; plan: PlanFile } {
+  private requireClaim(goalId?: string, loaded?: Map<string, PlanFile>, claimFree = true): { goal: Goal; plan: PlanFile } {
     if (this.from) {
       const goal = this.changeable(goalId);
       return { goal, plan: loaded?.get(goal.id) ?? this.plan(goal.id) };
@@ -1496,6 +1496,17 @@ export class Project {
       if (goal) return { goal, plan: planOf(goal) };
       const named = roadmap.goal(goalId);
       if (!named) throw new Error(`No Goal ${goalId} on the Roadmap.`);
+      if (named.status === "dropped") throw new Error(`Goal ${goalId} is dropped; add a new Goal instead.`);
+      // Work on a Goal nobody running holds claims it, quietly; only a running holder refuses.
+      if (claimFree && !this.claimIsLive(named)) {
+        roadmap.setClaim(goalId, { session: this.session.id, pid: this.session.pid, since: this.now().toISOString(), host: this.host });
+        roadmap.setGoalStatus(goalId, "started");
+        roadmap.setWaitingOnTests(goalId, false);
+        this.markGoal(roadmap, goalId);
+        this.saveRoadmap(roadmap);
+        this.notices.push(`Claimed Goal ${goalId} for this chat.`);
+        return { goal: roadmap.goal(goalId)!, plan: planOf(named) };
+      }
       throw new Error(this.notHeldText(named));
     }
     if (held.length === 0) {
@@ -1570,7 +1581,7 @@ export class Project {
     const claim = goal.claim;
     if (!claim) return `Goal ${goal.id} is not held by any chat; claim it first (claim_goal).`;
     if (claim.session === HANDED_TO_NEXT) return `Goal ${goal.id} was handed to the next chat; claim it (claim_goal) to take it here.`;
-    const live = this.claimMayBeLive(claim, goal);
+    const live = this.claimIsLive(goal);
     return (
       `Goal ${goal.id} is held by another chat, Session ${claim.session} (${live ? "still running" : "ended"}); this chat is Session ${this.session.id}. ` +
       "The per-message status lists every Goal in progress in this project, not only this chat's. " +
@@ -1719,7 +1730,12 @@ export class Project {
   /** Releases this Session's Claim on a Goal, leaving it paused. Returns the released Goal, if any. */
   releaseGoal(goalId?: string): Goal | undefined {
     if (goalId === undefined && this.claimedGoals().length === 0) return undefined;
-    const { goal } = this.requireClaim(goalId);
+    // A Goal this Session does not hold and no running chat holds: nothing to release, and nothing is claimed.
+    if (goalId !== undefined && !this.from) {
+      const named = this.roadmap().goal(goalId);
+      if (named && named.claim?.session !== this.session.id && !this.claimIsLive(named)) return undefined;
+    }
+    const { goal } = this.requireClaim(goalId, undefined, false);
     const roadmap = this.roadmap();
     roadmap.setClaim(goal.id, undefined);
     this.saveRoadmap(roadmap);
@@ -1733,7 +1749,7 @@ export class Project {
    */
   handGoal(goalId: string | undefined, to: string, live: readonly { session: string; pid: number }[]): Goal {
     const target = to.trim();
-    const { goal } = this.requireClaim(goalId);
+    const { goal } = this.requireClaim(goalId, undefined, false);
     if (target === this.session.id) throw new Error(`This chat (Session ${target}) already holds Goal ${goal.id}.`);
     let claim: Claim;
     if (target === HANDED_TO_NEXT) claim = { session: HANDED_TO_NEXT, pid: undefined, since: this.now().toISOString() };
@@ -2290,7 +2306,7 @@ export class Project {
 
   /** A claimed Goal's Task's status, without changing anything. */
   taskStatus(id: string, goalId?: string): Task["status"] {
-    return this.taskIn(this.requireClaim(goalId).plan, id).status;
+    return this.taskIn(this.requireClaim(goalId, undefined, false).plan, id).status;
   }
 
   /**

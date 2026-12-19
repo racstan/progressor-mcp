@@ -88,3 +88,59 @@ describe("annotating a Goal without claiming it", () => {
     expect(() => b.addHandTest("x")).toThrow(/no Goal/i);
   });
 });
+
+describe("claiming silently when work starts", () => {
+  it("claims an unheld Goal for this chat when a Task is started, and says so once", () => {
+    const g = a.addGoal("Alpha", [{ title: "One" }]);
+    b.addTasks([{ title: "Two" }], g.id);
+    const goal = b.roadmap().goal(g.id)!;
+    expect(goal.claim?.session).toBe("s-b");
+    expect(goal.status).toBe("active");
+    expect(b.takeNotices()).toContain(`Claimed Goal ${g.id} for this chat.`);
+    expect(b.takeNotices()).toEqual([]);
+  });
+
+  it("reopens a done Goal it claims", () => {
+    const g = a.addGoal("Alpha", [{ title: "One", done: true }], { done: true });
+    b.addTasks([{ title: "Two" }], g.id);
+    expect(b.roadmap().goal(g.id)!.claim?.session).toBe("s-b");
+    expect(b.roadmap().goal(g.id)!.status).toBe("active");
+  });
+
+  it("claims a Goal handed to the next chat", () => {
+    const g = a.addGoal("Alpha", [{ title: "One" }]);
+    a.claimGoal(g.id);
+    a.handGoal(g.id, "next", []);
+    b.addTasks([{ title: "Two" }], g.id);
+    expect(b.roadmap().goal(g.id)!.claim?.session).toBe("s-b");
+  });
+
+  it("refuses a Goal held by another running chat, naming it and how to get it handed over", () => {
+    const g = a.addGoal("Alpha", [{ title: "One" }]);
+    a.claimGoal(g.id);
+    expect(() => b.addTasks([{ title: "Two" }], g.id)).toThrow(/Session s-a \(still running\).*release_goal/);
+    expect(b.roadmap().goal(g.id)!.claim?.session).toBe("s-a");
+  });
+
+  it("does not block on a chat that has ended", () => {
+    const g = a.addGoal("Alpha", [{ title: "One" }]);
+    a.claimGoal(g.id);
+    const dead = new Project({ root, session: { id: "s-c", pid: 4243 }, now: () => NOW, isAlive: (p) => p === 4243 });
+    dead.addTasks([{ title: "Two" }], g.id);
+    expect(dead.roadmap().goal(g.id)!.claim?.session).toBe("s-c");
+  });
+
+  it("releasing a Goal it does not hold claims nothing", () => {
+    const g = a.addGoal("Alpha", [{ title: "One" }]);
+    expect(b.releaseGoal(g.id)).toBeUndefined();
+    expect(b.roadmap().goal(g.id)!.claim).toBeUndefined();
+  });
+
+  it("refuses a dropped Goal", () => {
+    const g = a.addGoal("Alpha", [{ title: "One" }]);
+    const r = a.roadmap();
+    r.setGoalStatus(g.id, "dropped");
+    (a as unknown as { saveRoadmap(r: unknown): void }).saveRoadmap(r);
+    expect(() => b.addTasks([{ title: "Two" }], g.id)).toThrow(/dropped/);
+  });
+});
