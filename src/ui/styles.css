@@ -939,6 +939,13 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .update-current { font-weight: 400; color: var(--muted); }
 .update-command { font-weight: 700; word-break: break-all; }
 .update-actions { display: flex; align-items: center; gap: var(--s2); }
+/* the install banner: phone-size screens in a browser tab only (InstallPrompt.tsx) */
+.install-banner { display: flex; align-items: flex-start; gap: var(--s2); margin: var(--s3) 0; padding: var(--s2) var(--s3); padding-top: calc(var(--s2) + env(safe-area-inset-top)); border: 2px solid var(--ink); border-radius: var(--r-s); background: var(--panel); }
+.install-banner-text { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); font-size: var(--t-s); }
+.install-banner-text b { font-size: var(--t-m); font-weight: 800; }
+.install-banner-text ol { margin: 0; padding-left: 1.2em; }
+.install-banner-note { color: var(--muted); }
+.install-banner-close { flex: none; border: 0; background: none; color: var(--ink); font-size: 24px; line-height: 1; padding: 0 var(--s1); cursor: pointer; }
 /* the Settings page: a menu of its groups on the left on a wide window, everything stacked on a phone */
 .settings-menu-wrap { position: relative; }
 .settings-menu-shield { position: fixed; inset: 0; z-index: 39; }

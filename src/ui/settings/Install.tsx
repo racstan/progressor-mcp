@@ -19,19 +19,13 @@ function Install() {
       <ul>
         <li><b>Chrome or Edge:</b> click the install icon at the right of the address bar, or <Path>⋮ › Cast, save, and share › Install page as app</Path> (Edge: <Path>… › Apps › Install this site as an app</Path>).</li>
         <li><b>Safari on a Mac:</b> <Path>File › Add to Dock</Path>.</li>
-        <li><b>Phone or tablet:</b> open the dashboard at its Tailscale HTTPS address (see <i>Away from home</i> above), then <Path>Share › Add to Home Screen</Path> on iPhone and iPad, or <Path>⋮ › Add to Home screen</Path> on Android. Phones install only from an HTTPS address.</li>
+        <li><b>Phone or tablet:</b> on iPhone and iPad Safari, <Path>Share › Add to Home Screen</Path>. On Android Chrome, <Path>⋮ › Install app</Path> or <Path>Add to Home screen</Path>. Over a plain <code>http://</code> address Android adds a home-screen shortcut; over the Tailscale HTTPS address (see <i>Away from home</i> above) it installs fully.</li>
       </ul>
       <p>
         <b>Desktop app (optional):</b> Windows, macOS and Linux installers are on the{" "}
         <a href="https://github.com/racstan/progressor-mcp/releases/latest" target="_blank" rel="noreferrer">GitHub Releases page</a>.
         It shows this dashboard in its own window, with a tray icon, an optional start at login and system notifications. It is not
         code-signed, and it uses more memory than a browser tab. Progressor works fully without it.
-      </p>
-      <p>
-        <b>Phone app (optional):</b> an Android app (<Path>.apk</Path>) and an iPhone app (<Path>.ipa</Path>, installed with AltStore or SideStore) are on the same{" "}
-        <a href="https://github.com/racstan/progressor-mcp/releases/latest" target="_blank" rel="noreferrer">GitHub Releases page</a>.
-        It does not keep a plan itself: scan the QR code above to pair it with this computer, and it shows this dashboard over your home
-        network or Tailscale. The steps are in <Path>docs/mobile-app.md</Path>. It is not in the Play Store or the App Store. Progressor works fully without it.
       </p>
     </div>
   );
