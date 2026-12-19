@@ -49,9 +49,9 @@ Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this pro
 <p align="center"><b>Free for personal use.</b> Using it in a business, or selling, hosting or building a product on it, needs a license from the author, which may come with a fee that we agree on together: <a href="https://github.com/racstan/progressor-mcp/issues/new?template=commercial_license.yml">ask for one</a>.</p>
 
 <p align="center">
-  <a href="https://youtu.be/NwP0ZsM-MVI"><img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/youtube-thumbnail.png" alt="Watch the 6-minute video on YouTube" width="640"></a>
+  <a href="https://youtu.be/ECR2DRRb4Uw"><img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/youtube-thumbnail.png" alt="Watch the 7-minute video on YouTube" width="640"></a>
   <br>
-  <sub><a href="https://youtu.be/NwP0ZsM-MVI">▶ Watch the 6-minute video on YouTube</a></sub>
+  <sub><a href="https://youtu.be/ECR2DRRb4Uw">▶ Watch the 7-minute video on YouTube</a></sub>
 </p>
 
 <p align="center">
@@ -114,7 +114,7 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
   Every project opens on a board of its goals; every task as a list or a map, Statistics with the numbers, a Calendar, search across all your projects, and three themes: a colourful Light, a calm black-and-white Dark, and System, which follows your computer.
 
 <p align="center">
-  <a href="https://youtu.be/NwP0ZsM-MVI"><img src="https://img.shields.io/badge/video-watch_on_YouTube-111111?style=for-the-badge" alt="Watch the video"></a>
+  <a href="https://youtu.be/ECR2DRRb4Uw"><img src="https://img.shields.io/badge/video-watch_on_YouTube-111111?style=for-the-badge" alt="Watch the video"></a>
   &nbsp;
   <a href="#paste-this"><img src="https://img.shields.io/badge/set_it_up-2_minutes-111111?style=for-the-badge" alt="Set it up"></a>
 </p>

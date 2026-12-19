@@ -8,7 +8,7 @@ Progressor is an MCP server for AI coding apps (Claude Code, Claude Desktop, Cur
 
 - Website: https://progressor-mcp.racstan.workers.dev
 - Source and full docs: https://github.com/racstan/progressor-mcp
-- Video: https://youtu.be/NwP0ZsM-MVI
+- Video: https://youtu.be/ECR2DRRb4Uw
 
 ## Use it
 
