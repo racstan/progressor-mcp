@@ -340,10 +340,10 @@ export const limitText = (s: StandingInstruction) => (s.helpersAtOnce ? ` (the s
  * change is made all the same: the Agent may have a reason.
  */
 export function helperWarning(p: Pick<Project, "helperLoad">, options: Parameters<Project["helperLoad"]>[0] = {}): string[] {
-  const { busy, limit, rule, chats } = p.helperLoad(options);
+  const { busy, which, limit, rule } = p.helperLoad(options);
   if (limit === undefined || busy <= limit) return [];
   return [
-    `Warning: ${busy} subagents are at work${chats ? ` (${chats} chats in this project)` : ""}, over the subagent limit of ${limit} at once (${rule!.id}: "${rule!.text}"). ` +
+    `Warning: ${busy} subagents are at work (${which.join("; ")}), over the subagent limit of ${limit} at once (${rule!.id}: "${rule!.text}"). ` +
       "The change is made. Unless you have a good reason, wait for a subagent to come back before handing out another, and say why if you keep going.",
   ];
 }

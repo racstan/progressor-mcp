@@ -59,7 +59,7 @@ import { type Readiness, readiness } from "./readiness.js";
 import { COST_DIR, COST_FILE, type CostBook, type CostFallback, chatHasNews, collectChat, pastActivity, pastDaily, pruneBook, readBook, writeBook } from "./cost.js";
 import { type Claim, type Goal, GOAL_BUNDLES, GOAL_CHECK, GOAL_FOR_LAUNCH, GOAL_FROM_ROUTINE, GOAL_RESTORE_POINT, GOAL_RELEASE, GOAL_WAITS_ON, GOALS, IDEAS, type Idea, ROADMAP_REF, STANDING_INSTRUCTIONS, Roadmap, type StandingInstruction, helperLimit, ruleLimit } from "./roadmap.js";
 import { type Actor, type DateScope, stampDates } from "./dates.js";
-import { type Schedule, computeSchedule, helperCount } from "./schedule.js";
+import { type Schedule, computeSchedule, helperKeys } from "./schedule.js";
 import { type Calibration, IDLE_MS, activeMinutes, calibration } from "./stats.js";
 import { PEOPLE_FILE, type Person, findPerson, formatPeople, nextPersonId, parsePeople, personName } from "./people.js";
 import { type ActualMilestone, MILESTONES_FILE, type Milestone, actualRoadmap, changeWords, dayOf, formatMilestones, isDay, milestoneLine, nextMilestoneId, parseMilestones } from "./milestones.js";
@@ -3127,29 +3127,39 @@ export class Project {
   }
 
   /**
-   * How many subagents are at work, against the subagent limit and the rule that sets it (none when there
-   * is no limit). Given the chats running in the project (liveSessions.ts), every chat but one is a
-   * subagent; subagents marked on Tasks still count when there are more of them, since a subagent chat that
-   * does not run Progressor is not seen. The limit is the lowest of the project's rules and the rules
-   * for everything (`global`).
+   * How many subagents are at work now, against the subagent limit and the rule that sets it (none when there
+   * is no limit). A subagent is a Task marked "with a helper" in a Goal that is not done or dropped, or a fresh
+   * chat (liveSessions.ts) that is a subagent chat (in a git worktree, or `helper`); one whose branch or folder
+   * matches a marked Task counts once. Chats outside a worktree never count, however many are open. The limit is
+   * the lowest of the project's rules and the rules for everything (`global`). The hook, get_status and the
+   * dashboard all ask this.
    */
-  helperLoad(options: { chats?: readonly { session: string; worktree?: string }[]; global?: readonly GlobalRule[] } = {}): {
+  helperLoad(options: { chats?: readonly { session: string; worktree?: string; branch?: string; helper?: boolean; seen?: string }[]; global?: readonly GlobalRule[] } = {}): {
     busy: number;
+    which: string[];
     limit: number | undefined;
     rule: { id: string; text: string } | undefined;
     chats: number | undefined;
   } {
     const roadmap = this.roadmap();
-    const marked = helperCount(this.plannedGoals(roadmap));
+    const keys = helperKeys(this.plannedGoals(roadmap));
     const chats = options.chats?.length;
-    const busy = Math.max(marked, chats ? chats - 1 : 0);
+    const nowMs = this.now().getTime();
+    for (const c of options.chats ?? []) {
+      if (!c.worktree && !c.helper) continue;
+      const seen = c.seen ? Date.parse(c.seen) : NaN;
+      if (Number.isFinite(seen) && nowMs - seen > 5 * 60_000) continue;
+      const key = c.branch ? `b:${c.branch}` : c.worktree ? `f:${c.worktree}` : `s:${c.session}`;
+      if (!keys.has(key)) keys.set(key, c.branch ? `branch ${c.branch}` : c.worktree ? `folder ${c.worktree}` : `chat ${c.session}`);
+    }
+    const busy = keys.size;
     const own = helperLimit(roadmap.standingInstructions);
     let found: { limit: number; rule: { id: string; text: string } } | undefined = own ? { limit: own.limit, rule: { id: own.rule.id ?? "", text: own.rule.text } } : undefined;
     for (const g of options.global ?? []) {
       const limit = ruleLimit(g);
       if (limit && (!found || limit < found.limit)) found = { limit, rule: g };
     }
-    return { busy, limit: found?.limit, rule: found?.rule, chats };
+    return { busy, which: [...keys.values()], limit: found?.limit, rule: found?.rule, chats };
   }
 
   /**

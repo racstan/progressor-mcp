@@ -7,7 +7,9 @@ import { addGlobalRule, globalFileFor, readGlobal, updateGlobalRule } from "../s
 import { runHook } from "../src/hooks.js";
 import { Project } from "../src/project.js";
 import { helperLimit, limitFromWords } from "../src/roadmap.js";
-import { defaultServersDir, type ServerRecord } from "../src/servers.js";
+import { defaultServersDir, listServers, type ServerRecord } from "../src/servers.js";
+import { liveSessions } from "../src/liveSessions.js";
+import { helperWarning } from "../src/statusText.js";
 import { tempDir } from "./tmp.js";
 
 const NOW = new Date("2026-11-27T10:00:00Z");
@@ -31,25 +33,62 @@ beforeEach(() => {
   registry = join(tempDir("progressor-reg-"), "projects.json");
 });
 
-describe("counting helpers from the chats at work", () => {
-  it("counts every chat but one as a helper, even with no step marked", () => {
-    const p = new Project({ root, session: { id: "s-a", pid: process.pid } });
-    p.addGoal("Login", [{ title: "A" }]);
-    expect(p.helperLoad({ chats: [{ session: "s-a" }] }).busy).toBe(0);
-    expect(p.helperLoad({ chats: [{ session: "s-a" }, { session: "s-h", worktree: "/w/t1" }] }).busy).toBe(1);
-    expect(p.helperLoad({ chats: [{ session: "s-a" }, { session: "s-h" }, { session: "s-i" }] }).busy).toBe(2);
-  });
-
-  it("still counts helpers marked on steps when they are not chats Progressor can see", () => {
-    const p = new Project({ root, session: { id: "s-a", pid: process.pid } });
+describe("counting the subagents at work now", () => {
+  const make = () => {
+    const p = new Project({ root, session: { id: "s-a", pid: process.pid }, now: () => NOW });
     p.addGoal("Login", [{ title: "A" }, { title: "B" }]);
     p.claimGoal("login");
-    p.setTaskState("t1", "with a helper", "login", { helper: { branch: "a" } });
-    p.setTaskState("t2", "with a helper", "login", { helper: { branch: "b" } });
-    expect(p.helperLoad({ chats: [{ session: "s-a" }, { session: "s-h" }] }).busy).toBe(2);
-    expect(p.helperLoad().busy).toBe(2);
+    return p;
+  };
+
+  it("never counts chats that are not subagent chats, however many are open", () => {
+    const p = make();
+    expect(p.helperLoad({ chats: [{ session: "s-a" }, { session: "s-b" }, { session: "s-c" }] }).busy).toBe(0);
+    expect(p.helperLoad({ chats: [{ session: "s-a" }, { session: "s-h", worktree: "/w/t1", branch: "t1" }] }).busy).toBe(1);
   });
 
+  it("counts a worktree chat once with the Task marked for the same branch", () => {
+    const p = make();
+    p.setTaskState("t1", "with a helper", "login", { helper: { branch: "a" } });
+    p.setTaskState("t2", "with a helper", "login", { helper: { branch: "b" } });
+    expect(p.helperLoad().busy).toBe(2);
+    const load = p.helperLoad({ chats: [{ session: "s-h", worktree: "/w/a", branch: "a" }, { session: "s-i", helper: true, branch: "c" }] });
+    expect(load.busy).toBe(3);
+    expect(load.which).toEqual(["branch a", "branch b", "branch c"]);
+  });
+
+  it("leaves out a chat not seen for minutes and Tasks of Goals that are done", () => {
+    const p = make();
+    expect(p.helperLoad({ chats: [{ session: "s-h", worktree: "/w", seen: "2026-11-27T09:30:00Z" }] }).busy).toBe(0);
+    p.setTaskState("t1", "with a helper", "login", { helper: { branch: "a" } });
+    expect(p.helperLoad().busy).toBe(1);
+    const roadmap = p.roadmap();
+    roadmap.setGoalStatus("login", "done");
+    (p as unknown as { saveRoadmap(r: unknown): void }).saveRoadmap(roadmap);
+    expect(p.helperLoad().busy).toBe(0);
+  });
+
+  it("gives the same count to the hook, get_status and the dashboard (they all ask helperLoad with the live chats)", async () => {
+    const p = make();
+    addGlobalRule(globalFileFor(registry), "Only one helper session may work at a time", true, 1);
+    const dir = defaultServersDir(registry);
+    mkdirSync(dir, { recursive: true });
+    const put = (r: ServerRecord) => writeFileSync(join(dir, `${r.pid}.json`), JSON.stringify(r));
+    put(record(11, "s-a"));
+    put(record(12, "s-b"));
+    put(record(13, "s-h", { worktree: join(dirname(root), "w1"), branch: "t1-x" }));
+    put(record(14, "s-i", { worktree: join(dirname(root), "w2"), branch: "t2-y" }));
+    const hook = runHook({ event: "prompt", input: JSON.stringify({ cwd: root, hook_event_name: "UserPromptSubmit" }), env: { PROGRESSOR_REGISTRY: registry }, isAlive: () => true, now: () => NOW });
+    const sessions = liveSessions(p, listServers(dir, { isAlive: () => true, now: () => NOW }));
+    const rules = readGlobal(globalFileFor(registry)).rules;
+    const text = helperWarning(p, { chats: sessions, global: rules })[0]!;
+    expect(hook).toMatch(/2 subagents are at work \(branch t1-x; branch t2-y\), over the subagent limit of 1/);
+    expect(text).toMatch(/2 subagents are at work \(branch t1-x; branch t2-y\)/);
+    expect(p.helperLoad({ chats: sessions }).busy).toBe(2);
+  });
+});
+
+describe("the limit", () => {
   it("takes the limit from a rule for every project, the lowest one winning", () => {
     const file = globalFileFor(registry);
     const g = addGlobalRule(file, "Only one helper session may work at a time", true, 1);
@@ -117,6 +156,6 @@ describe("the per-message warning", () => {
     put(record(12, "s-h", { worktree: join(dirname(root), "w1"), branch: "t1-x" }));
     expect(prompt()).not.toMatch(/helper limit/);
     put(record(13, "s-i", { worktree: join(dirname(root), "w2"), branch: "t2-y" }));
-    expect(prompt()).toMatch(/2 subagents are at work \(3 chats in this project\), over the subagent limit of 1 \(g1\): hand out no more until one comes back\./);
+    expect(prompt()).toMatch(/2 subagents are at work \(branch t1-x; branch t2-y\), over the subagent limit of 1 \(g1\): hand out no more until one comes back\./);
   });
 });
