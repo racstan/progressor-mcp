@@ -46,7 +46,7 @@ jobs:
           # the default also asks for the old "tools" package, which newer command-line tools no longer have
           packages: platform-tools
       - name: Android NDK
-        run: sdkmanager "ndk;27.0.12077973" "platforms;android-37" "build-tools;36.0.0"
+        run: sdkmanager "ndk;27.0.12077973" "platforms;android-36" "build-tools;36.0.0"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
@@ -117,20 +117,13 @@ jobs:
         working-directory: apps/desktop
         run: |
           # AltStore and SideStore sign the app with the person's own Apple ID when they install it, so
-          # Xcode is told not to sign. The export step (which needs a signing identity) may fail; the
-          # archive it follows is what is used.
-          printf 'CODE_SIGNING_ALLOWED = NO\nCODE_SIGNING_REQUIRED = NO\nCODE_SIGN_IDENTITY =\nDEVELOPMENT_TEAM =\n' > "$RUNNER_TEMP/unsigned.xcconfig"
-          export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/unsigned.xcconfig"
+          # signing is switched off in the generated Xcode project itself (Xcode ignores an xcconfig here and
+          # Tauri's build script must be running, so plain xcodebuild cannot be used). The export step
+          # (which needs a signing identity) may fail; the archive it follows is what is used.
+          pbx=$(find src-tauri/gen/apple -name project.pbxproj | head -n1)
+          sed -i '' -e 's/buildSettings = {/buildSettings = { CODE_SIGNING_ALLOWED = NO; CODE_SIGNING_REQUIRED = NO; CODE_SIGN_IDENTITY = ""; DEVELOPMENT_TEAM = "";/' "$pbx"
+          echo "signing switched off in $(grep -c 'CODE_SIGNING_ALLOWED = NO' "$pbx") build configurations"
           npx tauri ios build --ci --export-method debugging || true
-          # Tauri's build asks Xcode for a signing team even so; when it made no archive, archive with
-          # xcodebuild directly, signing switched off on the command line (which beats the project's settings).
-          if [ -z "$(find src-tauri/gen/apple -name '*.xcarchive' | head -n1)" ]; then
-            project=$(find src-tauri/gen/apple -maxdepth 1 -name '*.xcodeproj' | head -n1)
-            scheme=$(basename "$project" .xcodeproj)_iOS
-            xcodebuild -project "$project" -scheme "$scheme" -configuration release -sdk iphoneos \
-              -destination 'generic/platform=iOS' -archivePath src-tauri/gen/apple/build/Progressor.xcarchive archive \
-              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM=
-          fi
       - name: Make the .ipa
         run: |
           version=$(node -p "require('./package.json').version")

@@ -15,14 +15,14 @@ val tauriProperties = Properties().apply {
 }
 
 android {
-    compileSdk = 37
+    compileSdk = 36
     namespace = "com.racstan.progressor"
     defaultConfig {
         // The computer is reached over the home network (http://192.168.x.x), so plain http must work.
         manifestPlaceholders["usesCleartextTraffic"] = "true"
         applicationId = "com.racstan.progressor"
         minSdk = 24
-        targetSdk = 37
+        targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
