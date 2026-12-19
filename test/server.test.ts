@@ -602,11 +602,10 @@ describe("several Goals in one Session", () => {
     expect((await call("get_status")).text).toContain("Goal: Voice (progressor://voice), claimed by this Session");
   });
 
-  it("refuses a Goal the Session has not claimed", async () => {
+  it("saves a decision on a Goal the Session has not claimed, without claiming it", async () => {
     await call("add_goal", { title: "Billing" });
     const r = await call("save_decision", { goal: "billing", text: "x" });
-    expect(r.isError).toBe(true);
-    expect(r.text).toMatch(/not held by any chat/);
+    expect(r.isError).toBeFalsy();
   });
 });
 

@@ -1242,7 +1242,7 @@ export class Project {
    * absolute or from the project root.
    */
   attachPicture(source: string, caption: string, about: { task?: string; handTest?: string } = {}, goalId?: string, anyGoal = false): Picture {
-    const { goal, plan } = anyGoal && goalId ? this.goalAndPlan(goalId) : this.requireClaim(goalId);
+    const { goal, plan } = anyGoal ? this.goalAndPlan(goalId ?? this.requireClaim().goal.id) : this.annotatable(goalId);
     const words = cutText(caption, MAX_CAPTION);
     if (!words) throw new Error("A picture needs a caption: say in a few words what it shows.");
     if (about.task && !plan.task(about.task)) throw new Error(`No Task ${about.task} in Goal ${goal.id}.`);
@@ -1282,7 +1282,17 @@ export class Project {
 
   /** The ID of the Goal a tool means: the one named, or the only one this Session holds. */
   goalIdFor(goalId?: string): string {
-    return this.requireClaim(goalId).goal.id;
+    return this.requireClaim(goalId, undefined, false).goal.id;
+  }
+
+  /**
+   * The Goal an annotation (manual test, decision, picture) is for. A named Goal is used as it is, claimed or not, finished
+   * or not, without claiming it; with no Goal named it is the one this Session holds. Another project's plan keeps
+   * the stricter rules of `changeable`.
+   */
+  private annotatable(goalId?: string): { goal: Goal; plan: PlanFile } {
+    if (goalId !== undefined && !this.from) return this.goalAndPlan(goalId);
+    return this.requireClaim(goalId);
   }
 
   /** Any Goal on the Roadmap that is not dropped, with its plan, whether or not a chat holds it. */
@@ -1316,7 +1326,7 @@ export class Project {
 
   /** Takes a picture back: removes its entry and its stored file. */
   removePicture(id: string, goalId?: string): Picture {
-    const { goal } = this.requireClaim(goalId);
+    const { goal } = this.annotatable(goalId);
     const list = this.pictures(goal.id);
     const picture = list.find((p) => p.id === id);
     if (!picture) throw new Error(`No picture ${id} in Goal ${goal.id}.`);
@@ -1469,7 +1479,7 @@ export class Project {
    * The claimed Goal a change is for: the one named, which this Session must hold, or else the only
    * one it holds.
    */
-  private requireClaim(goalId?: string, loaded?: Map<string, PlanFile>): { goal: Goal; plan: PlanFile } {
+  private requireClaim(goalId?: string, loaded?: Map<string, PlanFile>, claimFree = true): { goal: Goal; plan: PlanFile } {
     if (this.from) {
       const goal = this.changeable(goalId);
       return { goal, plan: loaded?.get(goal.id) ?? this.plan(goal.id) };
@@ -1486,6 +1496,17 @@ export class Project {
       if (goal) return { goal, plan: planOf(goal) };
       const named = roadmap.goal(goalId);
       if (!named) throw new Error(`No Goal ${goalId} on the Roadmap.`);
+      if (named.status === "dropped") throw new Error(`Goal ${goalId} is dropped; add a new Goal instead.`);
+      // Work on a Goal nobody running holds claims it, quietly; only a running holder refuses.
+      if (claimFree && !this.claimIsLive(named)) {
+        roadmap.setClaim(goalId, { session: this.session.id, pid: this.session.pid, since: this.now().toISOString(), host: this.host });
+        roadmap.setGoalStatus(goalId, "started");
+        roadmap.setWaitingOnTests(goalId, false);
+        this.markGoal(roadmap, goalId);
+        this.saveRoadmap(roadmap);
+        this.notices.push(`Claimed Goal ${goalId} for this chat.`);
+        return { goal: roadmap.goal(goalId)!, plan: planOf(named) };
+      }
       throw new Error(this.notHeldText(named));
     }
     if (held.length === 0) {
@@ -1560,7 +1581,7 @@ export class Project {
     const claim = goal.claim;
     if (!claim) return `Goal ${goal.id} is not held by any chat; claim it first (claim_goal).`;
     if (claim.session === HANDED_TO_NEXT) return `Goal ${goal.id} was handed to the next chat; claim it (claim_goal) to take it here.`;
-    const live = this.claimMayBeLive(claim, goal);
+    const live = this.claimIsLive(goal);
     return (
       `Goal ${goal.id} is held by another chat, Session ${claim.session} (${live ? "still running" : "ended"}); this chat is Session ${this.session.id}. ` +
       "The per-message status lists every Goal in progress in this project, not only this chat's. " +
@@ -1709,7 +1730,12 @@ export class Project {
   /** Releases this Session's Claim on a Goal, leaving it paused. Returns the released Goal, if any. */
   releaseGoal(goalId?: string): Goal | undefined {
     if (goalId === undefined && this.claimedGoals().length === 0) return undefined;
-    const { goal } = this.requireClaim(goalId);
+    // A Goal this Session does not hold and no running chat holds: nothing to release, and nothing is claimed.
+    if (goalId !== undefined && !this.from) {
+      const named = this.roadmap().goal(goalId);
+      if (named && named.claim?.session !== this.session.id && !this.claimIsLive(named)) return undefined;
+    }
+    const { goal } = this.requireClaim(goalId, undefined, false);
     const roadmap = this.roadmap();
     roadmap.setClaim(goal.id, undefined);
     this.saveRoadmap(roadmap);
@@ -1723,7 +1749,7 @@ export class Project {
    */
   handGoal(goalId: string | undefined, to: string, live: readonly { session: string; pid: number }[]): Goal {
     const target = to.trim();
-    const { goal } = this.requireClaim(goalId);
+    const { goal } = this.requireClaim(goalId, undefined, false);
     if (target === this.session.id) throw new Error(`This chat (Session ${target}) already holds Goal ${goal.id}.`);
     let claim: Claim;
     if (target === HANDED_TO_NEXT) claim = { session: HANDED_TO_NEXT, pid: undefined, since: this.now().toISOString() };
@@ -2280,7 +2306,7 @@ export class Project {
 
   /** A claimed Goal's Task's status, without changing anything. */
   taskStatus(id: string, goalId?: string): Task["status"] {
-    return this.taskIn(this.requireClaim(goalId).plan, id).status;
+    return this.taskIn(this.requireClaim(goalId, undefined, false).plan, id).status;
   }
 
   /**
@@ -2532,7 +2558,7 @@ export class Project {
 
   /** Records a choice made for a claimed Goal that is not a lasting project rule, linked to `task` or else the Task in progress. */
   addDecision(text: string, goalId?: string, task?: string): Decision {
-    const { plan } = this.requireClaim(goalId);
+    const { plan } = this.annotatable(goalId);
     const decision = plan.addDecision(text, task ?? plan.currentTask?.id);
     this.markItems(plan, [decision.id]);
     this.savePlan(plan);
@@ -2541,7 +2567,7 @@ export class Project {
 
   /** Rewords a decision, or removes it when the text is empty; returns undefined when removed. */
   updateDecision(id: string, text: string, goalId?: string): Decision | undefined {
-    const { plan } = this.requireClaim(goalId);
+    const { plan } = this.annotatable(goalId);
     plan.assignMissingIds();
     let result: Decision | undefined;
     if (text.trim()) {
@@ -2554,18 +2580,27 @@ export class Project {
 
   // --- manual tests -------------------------------------------------------------
 
-  /** Adds something for the Developer to try by hand to a claimed Goal. */
+  /**
+   * Adds something for the Developer to try by hand to a Goal (any not dropped, claimed or not, without claiming it).
+   * On a finished Goal the new pending test puts it back to "waiting on manual tests" so it is not lost.
+   */
   addHandTest(text: string, goalId?: string, task?: string, rank?: HandRank): HandTest {
-    const { plan } = this.requireClaim(goalId);
+    const { goal, plan } = this.annotatable(goalId);
     const test = plan.addHandTest(text, task, rank);
     this.markItems(plan, [test.id]);
     this.savePlan(plan);
+    if (goal.status === "done" && test.result === "pending") {
+      const roadmap = this.roadmap();
+      roadmap.setGoalStatus(goal.id, "started");
+      roadmap.setWaitingOnTests(goal.id, true);
+      this.saveRoadmap(roadmap);
+    }
     return plan.handTest(test.id!)!;
   }
 
   /** Rewords a manual test or changes its Task, or removes it when the text is empty; undefined when removed. */
   updateHandTest(id: string, changes: { text?: string; task?: string }, goalId?: string): HandTest | undefined {
-    const { plan } = this.requireClaim(goalId);
+    const { plan } = this.annotatable(goalId);
     plan.assignMissingIds();
     let result: HandTest | undefined;
     if (changes.text !== undefined && !changes.text.trim()) plan.removeHandTest(id);

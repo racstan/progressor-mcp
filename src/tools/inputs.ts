@@ -95,7 +95,7 @@ export const otherProject = z
 export const heldGoal = z
   .string()
   .optional()
-  .describe("The claimed Goal's ID, if this Session holds several.");
+  .describe("The Goal's ID, if this Session holds several or none.");
 export const helperBranch = z.string().max(200).optional().describe("With 'with a helper': its git branch, unless named with the Task's ID (t3-export).");
 export const helperFolder = z.string().max(500).optional().describe("With 'with a helper': its worktree path.");
 export const helperLabel = z.string().max(100).optional().describe("With 'with a helper': a label, such as its model ('Sonnet').");

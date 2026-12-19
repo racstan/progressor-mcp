@@ -13,7 +13,7 @@ export function registerDecisionsTools(server: McpServer, ctx: ToolContext): voi
     {
       title: "Save decision",
       description:
-        "Record a choice made for a claimed Goal, such as 'old models get thinking on/off only', so it survives context compression (get_status shows it as c1, c2...). With id: reword it, or remove it with an empty text. Not for lasting rules (save_standing_instruction) or project background (update_context).",
+        "Record a choice made for any Goal, such as 'old models get thinking on/off only', so it survives context compression (get_status shows it as c1, c2...). With id: reword it, or remove it with an empty text. Not for lasting rules (save_standing_instruction) or project background (update_context).",
       inputSchema: {
         goal: heldGoal,
         id: z.string().optional().describe("A decision's ID ('c2') to change; leave out to add one."),
@@ -39,7 +39,7 @@ export function registerDecisionsTools(server: McpServer, ctx: ToolContext): voi
     {
       title: "Save note",
       description:
-        "Note something that belongs to a Goal (any not dropped, claimed or not) to deal with later, such as a bug found during cleanup; get_status shows held Goals' open notes. With id: resolve it (resolved: true), reopen it (false), reword it, or remove it with an empty text. Not for a choice made (save_decision).",
+        "Note something that belongs to any Goal to deal with later, such as a bug found during cleanup; get_status shows held Goals' open notes. With id: resolve it (resolved: true), reopen it (false), reword it, or remove it with an empty text. Not for a choice made (save_decision).",
       inputSchema: {
         goal: goalId.describe("The Goal it belongs to."),
         id: z.string().optional().describe("A note's ID ('n2') to change; leave out to add one."),
