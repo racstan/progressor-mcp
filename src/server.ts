@@ -38,7 +38,7 @@ import { HOOK_SLACK_MS, INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, driftSaid
 export { INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, nowLine, resourceLines, scheduleLines };
 import { formatRules } from "./helperRules.js";
 export { formatRules };
-import { type ServerRecord, defaultServersDir, listServers } from "./servers.js";
+import { type ServerRecord, defaultServersDir, listServers, noteCall } from "./servers.js";
 import { liveSessions } from "./liveSessions.js";
 import { type GlobalNotes, globalFileFor, globalInstructions, readGlobal } from "./globalRules.js";
 
@@ -256,6 +256,13 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     { instructions: serverInstructions(readGlobal(globalFile)), jsonSchemaValidator: sharedValidator },
   );
   withExamples(server);
+  // Every tool call notes when this chat last used Progressor (servers.ts), so a busy chat keeps its Goals.
+  const registerTool = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
+  (server as { registerTool: unknown }).registerTool = (name: unknown, config: unknown, cb: (...a: unknown[]) => unknown) =>
+    registerTool(name, config, (...args: unknown[]) => {
+      noteCall(project.session.id);
+      return cb(...args);
+    });
   const offNow = () => {
     try {
       return offTools(readSettings(settingsFile, project.root).features);
@@ -312,7 +319,9 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   // out while they are unchanged. get_status leaves them out too, but only in Claude Code with the hooks set up.
   let sentInstructions: string | undefined;
   const started = Date.now();
-  const status = (brief = false, afterHook = false) => {
+  // What this chat has already been told in the lines that repeat (warnings, hints): said again only when asked in full or changed.
+  let toldLines = new Set<string>();
+  const status = (brief = false, afterHook = false, showAll = false) => {
     const news = takeNews();
     const session = project.sessionStatus();
     const global = readGlobal(globalFile);
@@ -354,8 +363,15 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         session,
         project.schedule(estimatesOf(project)),
         [
-          ...[project.formatNote(), settingsProblem(settingsFile)?.message, calibrationLine(project), session.held.length > 0 ? offerHint(readSettings(settingsFile, project.root).alternatives.offer) : undefined].filter((l): l is string => !!l),
-          ...project.helperWarnings(),
+          ...(() => {
+            const lines = [
+              ...[project.formatNote(), settingsProblem(settingsFile)?.message, calibrationLine(project), session.held.length > 0 ? offerHint(readSettings(settingsFile, project.root).alternatives.offer) : undefined].filter((l): l is string => !!l),
+              ...project.helperWarnings(),
+            ];
+            const fresh = lines.filter((l) => showAll || !toldLines.has(l));
+            toldLines = new Set(lines);
+            return fresh;
+          })(),
           ...resourceLines(project.resources().list(), project.now()),
         ],
         goalWaits(session.goals),

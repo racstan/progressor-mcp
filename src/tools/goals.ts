@@ -7,7 +7,7 @@ import { applySetup, changeLines, planSetup } from "../setupFolder.js";
 import { waitsText } from "../dependencies.js";
 import { sayDuration } from "../estimate.js";
 import { type Note, type Task } from "../planFile.js";
-import { HANDED_TO_NEXT } from "../project.js";
+import { HANDED_BY_ID, HANDED_TO_NEXT } from "../project.js";
 import { type Goal } from "../roadmap.js";
 import { readinessText } from "../readiness.js";
 import { readSettings } from "../settings.js";
@@ -178,7 +178,10 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     },
     ({ goal, before, after, project: wanted }) =>
       respondIn(wanted, (p) => {
-        const order = ["Goals in order:", ...p.moveGoal(goal, { before, after }).map((g) => goalLine(g))].join("\n");
+        const all = p.moveGoal(goal, { before, after });
+        const at = all.findIndex((g) => g.id === goal || g.ref === goal);
+        const near = at < 0 ? all : all.slice(Math.max(0, at - 1), at + 2);
+        const order = ["Goals in order:", ...near.map((g) => goalLine(g))].join("\n");
         return p === project ? order : doneIn(p, order);
       }),
   );
@@ -271,10 +274,10 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Release Goal",
       description:
-        "Release this Session's claim on a Goal, leaving it paused for a later Session. With to, hand it over instead: another chat's Session ID (get_status lists them), or 'next' for the next chat whose get_status takes it. Does not finish or drop it (complete_goal, drop_goal).",
+        "Release this Session's claim on a Goal, leaving it paused. With to, hand it over: prefer a running chat's Session ID (get_status lists them; the start of it is enough); 'new' reserves it for a chat you start, which claims it by ID; 'next' is the fallback. Does not finish or drop it (complete_goal, drop_goal).",
       inputSchema: {
         goal: heldGoal,
-        to: z.string().max(40).optional().describe("A running Session's ID such as 's-1a2b3c', or 'next'. Not with project."),
+        to: z.string().max(40).optional().describe("A running Session's ID (or its start), 'new' or 'next'. Not with project."),
         project: otherProject,
       },
     },
@@ -287,7 +290,9 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
         }
         if (to?.trim()) {
           const handed = project.handGoal(id, to, chatsHere().map((c) => ({ session: c.session, pid: c.pid })));
-          return handed.claim?.session === HANDED_TO_NEXT
+          return handed.claim?.session === HANDED_BY_ID
+            ? `Reserved Goal ${handed.id} for the chat you start for it: it takes it with claim_goal; get_status of other chats leaves it alone. If nobody takes it within a day, it is paused.`
+            : handed.claim?.session === HANDED_TO_NEXT
             ? `Handed Goal ${handed.id} to the next chat in this project: its get_status takes it. If nobody takes it within a day, it is paused.`
             : `Handed Goal ${handed.id} to Session ${handed.claim?.session}; it holds it now.`;
         }

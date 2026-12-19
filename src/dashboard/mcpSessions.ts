@@ -17,7 +17,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Project } from "../project.js";
 import { chooseRoot, unsafeRoot } from "../root.js";
 import { appRoots, createServer } from "../server.js";
-import { type ChatRecord, refreshRecord, sessionOfProcess, setChatsSource } from "../servers.js";
+import { type ChatRecord, lastCallOf, refreshRecord, sessionOfProcess, setChatsSource } from "../servers.js";
 import { planRootFor } from "../worktree.js";
 import { NodeMcpTransport } from "./mcpTransport.js";
 import { registerProject } from "./registry.js";
@@ -190,6 +190,7 @@ export class McpSessions {
       root: where.root,
       session: { id, pid: process.pid },
       sessionOf: this.sessionOf,
+      lastCallOf: (session) => lastCallOf(this.options.serversDir, session),
       // until the app says which folder it has open, no plan is started anywhere
       unsafe: (r) => (chat.placed ? unsafeRoot(r, { home: homedir(), systemRoot: process.env.SystemRoot, platform: process.platform }) : "the app has not said which folder this chat has open"),
     });
