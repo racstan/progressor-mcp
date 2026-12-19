@@ -64,6 +64,10 @@ Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this pro
 - **Lighter for your AI:** shorter tool descriptions, warnings said once, and no claiming a goal just to add a note or a manual test.
 - Optional **desktop and phone apps**, an **AI usage** page, **restore points**, **What's stuck**, a **Glossary**, and **Lite or Full** in one click. See the [changelog](CHANGELOG.md).
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/board.png" alt="A project's Board: goals in Planned, Under way, Inbox and Done columns, each card with its progress and what waits on you" width="900">
+</p>
+
 It works with any app that supports [MCP](https://modelcontextprotocol.io) (the standard way AI apps add tools): Claude Code, Claude Desktop, VS Code with Copilot, Cursor, Windsurf, Codex and others.
 
 ## Sound familiar?
