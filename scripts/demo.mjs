@@ -33,7 +33,9 @@ mkdirSync(out, { recursive: true });
 const pw = process.env.PLAYWRIGHT_CORE ? pathToFileURL(process.env.PLAYWRIGHT_CORE).href : "playwright-core";
 const { chromium } = await import(pw);
 // DEMO_FAST=1 runs the whole script about 15 times faster (nothing is filmed properly), to find what a change broke.
-const pause = (ms) => new Promise((r) => setTimeout(r, process.env.DEMO_FAST ? Math.min(ms, 400) / 8 : ms));
+// Long waits are shortened a little, so the whole video stays near 6 minutes.
+const tighten = (ms) => (ms >= 5000 ? ms * 0.72 : ms >= 2500 ? ms * 0.84 : ms);
+const pause = (ms) => new Promise((r) => setTimeout(r, process.env.DEMO_FAST ? Math.min(ms, 400) / 8 : tighten(ms)));
 
 // --- the sample projects, with history ----------------------------------------------------------
 
@@ -658,8 +660,6 @@ await shot("ai-usage");
 await page.mouse.wheel(0, 650);
 await caption("By app, by project and by model: Claude Code, Codex, opencode, Cursor and more.", "AI usage");
 await pause(5000);
-await page.mouse.wheel(0, 650);
-await pause(2500);
 
 // 14. What's stuck.
 await card("What's stuck?", "", "14", 2200);
