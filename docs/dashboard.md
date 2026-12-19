@@ -315,6 +315,15 @@ In **Settings → Phone and network**, turn on **Open this dashboard on my phone
 
 A device stays signed in for a year. Everything updates live on every device at once, and every page fits a phone's screen: the menu opens from ☰ at the top left. **Sign every device out (new code)** signs every phone, tablet and other computer out; they sign in again with the new QR code or code. Turn it on only on networks you trust, such as at home: anyone with the code can see and change your plans. How it is kept safe is in [SECURITY.md](../SECURITY.md#the-dashboard-on-your-network).
 
+### On your home screen
+
+There is no phone app to download: the dashboard itself goes on your phone's home screen and opens full screen from its own icon, like an app. On a phone, a banner at the top says **Install Progressor on your phone** with the steps for that phone:
+
+- **iPhone or iPad:** in Safari, tap **Share** (the square with an arrow), then **Add to Home Screen**. In another browser, open the page in Safari first.
+- **Android:** in Chrome, tap **⋮** at the top right, then **Install app** or **Add to Home screen**. When Chrome offers it, the banner has an **Install** button that does it in one tap.
+
+On Android, an address that starts with plain `http://` (your home network) adds a home-screen icon that opens the dashboard in Chrome; for the full app install, with its own window, open the dashboard at its Tailscale HTTPS address (below) first. iPhones open it full screen either way. Close the banner with **×** and it stays closed on that phone; it never shows on a computer or once the dashboard is on your home screen. **Settings › Phone and network › Install as an app** has the same steps.
+
 ### Away from home, with Tailscale
 
 [Tailscale](https://tailscale.com) is a free app that puts your devices on one private network (a *tailnet*), wherever they are. With Tailscale on this computer and on your phone, the dashboard works away from home too, with nothing else to set up:

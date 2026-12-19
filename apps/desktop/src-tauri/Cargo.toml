@@ -14,20 +14,13 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
-serde_json = "1"
-
-# Desktop only: the tray, notifications, start at login, the updater and the window's remembered size.
-[target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
+serde_json = "1"
+# The tray, notifications, start at login, the updater and the window's remembered size.
 tauri-plugin-window-state = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-updater = "2"
-
-# Phone only: scanning the QR code in Settings > Phone and network.
-[target."cfg(any(target_os = \"android\", target_os = \"ios\"))".dependencies]
-tauri-plugin-barcode-scanner = "2"
 
 [profile.release]
 opt-level = "s"

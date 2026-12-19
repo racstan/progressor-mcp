@@ -2,6 +2,14 @@
 
 All notable changes to progressor-mcp. Each release is a Goal on Progressor's own plan, which is kept on the maintainer's computer; from 0.2.0 on, one release bundles several finished Goals.
 
+## Unreleased
+
+### On your phone
+
+- **The dashboard is the phone app.** The Android and iPhone apps are gone: they could not be installed without a paid Apple account or sideloading. Instead, the dashboard goes on your phone's home screen and opens full screen from its own icon.
+- **An install banner on phones.** Open the dashboard on a phone and a banner at the top says *Install Progressor on your phone*, with the steps for that phone (iPhone: Safari's Share › Add to Home Screen; Android: Chrome's ⋮ › Install app or Add to Home screen), and a one-tap **Install** button when Android offers it. Close it and it stays closed; it never shows on a computer or once installed.
+- **The desktop app stays** for Windows, macOS and Linux.
+
 ## 1.6.2 · A Board for every project, one light process, and apps for your desktop and phone
 
 Plans made with earlier versions keep working as they are. Run `npx progressor-mcp init` once in each project (or press **Set up** on the dashboard) so your AI apps move to the one shared process, then restart your AI's app.

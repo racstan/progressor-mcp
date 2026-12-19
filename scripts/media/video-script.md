@@ -147,7 +147,7 @@ per slide. Heading on both: **What Progressor solves**. The chapters after show 
 |---|---|---|
 | Installing from the browser | **An app in one click** | Install the dashboard as an app straight from your browser. |
 | The desktop app with its tray icon | **The desktop app** | For Windows, macOS and Linux: its own window, a tray icon, start at login and notifications. Optional. |
-| The phone app scanning the QR code | **The phone app** | Scan the QR code in Settings and your phone shows your computer's dashboard, at home or over Tailscale. Optional. |
+| The install banner on a phone, then the home-screen icon | **On your phone** | Scan the QR code in Settings, then add the dashboard to your home screen: it opens full screen like an app, at home or over Tailscale. |
 | A tablet on the home network | **Any screen at home** | Or open the dashboard on any phone, tablet or computer on your network, signed in with a code. |
 
 ## Outro card

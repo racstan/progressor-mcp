@@ -698,7 +698,7 @@ allFeatures();
 await pause(1500);
 await pause(2000);
 await click(page.locator(".settings-nav").getByRole("button", { name: /Phone and network/ }).or(page.locator(".settings-nav a", { hasText: "Phone and network" })).first());
-await caption("Install the dashboard as an app, open it on your phone over your network or Tailscale. There are optional desktop and phone apps too.", "Phone and network");
+await caption("Install the dashboard as an app, open it on your phone over your network or Tailscale. Put it on your phone's home screen, or use the optional desktop app.", "Phone and network");
 await pause(2000);
 await page.getByText("Install as an app").first().scrollIntoViewIfNeeded();
 await pause(5000);
@@ -780,7 +780,7 @@ await pause(800);
   await caption("Free for personal use. If it helps, there's a coffee button up top.", "Free to use");
   await pause(5000);
 }
-await card("Also an app.", "Install the dashboard from your browser, open it on your phone over your network or Tailscale, or use the optional desktop and phone apps.", "Optional", 6000);
+await card("Also an app.", "Install the dashboard from your browser, open it on your phone over your network or Tailscale, or use the optional desktop app.", "Optional", 6000);
 await card("Never lose track again.", "You and your AI always know what was planned, what's done and what's next, across every chat, every app and every project.", "Progressor", 7000);
 await card("Set it up in two minutes.", "Free for personal use. Works with Claude Code, Antigravity, opencode, pi, Cursor, VS Code, Codex, Windsurf and any app that supports MCP.", "github.com/racstan/progressor-mcp", 3500);
 await demo("cardCode", "npm install -g progressor-mcp");
