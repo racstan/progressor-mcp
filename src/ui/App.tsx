@@ -47,6 +47,7 @@ import { SETTINGS_SECTIONS } from "./settings/index.js";
 import { settingsPages } from "./settings/groups.js";
 import { SettingsNotice } from "./SettingsNotice.js";
 import { UpdateNotice } from "./UpdateNotice.js";
+import { InstallPrompt } from "./InstallPrompt.js";
 import { featureOn, pageShown } from "../features.js";
 import { StuckPage } from "./StuckPage.js";
 import { UsagePage } from "./UsagePage.js";
@@ -992,6 +993,7 @@ export function App() {
         </aside>
         <div className="scrim" onClick={() => setDrawer(false)} />
         <main className="main" id="main">
+          <InstallPrompt />
           <SettingsNotice />
           <UpdateNotice toast={toast} />
           <Breadcrumbs trail={trail} onHome={goHome} onProject={() => projectId && pickProject(projectId)} />
