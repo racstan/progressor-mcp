@@ -4,7 +4,7 @@ import { type Dashboard, VERSION, startDashboard } from "./dashboard/http.js";
 import { Project } from "./project.js";
 import { chooseRoot } from "./root.js";
 import { appRoots, createServer } from "./server.js";
-import { announceServer, defaultServersDir, sessionOfProcess } from "./servers.js";
+import { announceServer, defaultServersDir, lastCallOf, sessionOfProcess } from "./servers.js";
 import { endWithApp } from "./lifecycle.js";
 import { planRootFor } from "./worktree.js";
 import { UI_DIR } from "./paths.js";
@@ -22,6 +22,7 @@ const project = new Project({
   root: where.root,
   session: { id: `s-${randomBytes(3).toString("hex")}`, pid: process.pid },
   sessionOf: (pid) => sessionOfProcess(serversDir, pid),
+  lastCallOf: (session) => lastCallOf(serversDir, session),
 });
 
 // The dashboard starts once the project folder is settled, below; get_status reads it from here.

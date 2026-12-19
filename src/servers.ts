@@ -25,6 +25,8 @@ export interface ServerRecord {
   startedAt: string;
   /** When the record was last refreshed. */
   beatAt: string;
+  /** When each chat this process serves last made a Progressor tool call (ms since 1970), so an idle chat can be told from a busy one. */
+  calls?: Record<string, number>;
   /** Resident memory in bytes, as of the last refresh (the dashboard shows the process's private memory instead: memoryUse.ts ownMemory). */
   memory: number;
   /**
@@ -46,6 +48,40 @@ export interface ChatRecord {
   /** When it connected. */
   since: string;
 }
+
+/** Each chat's last tool call served by this process; written with the next heartbeat. */
+const lastCalls = new Map<string, number>();
+
+/** Notes that a chat just made a tool call: kept in memory only, so it is cheap. */
+export function noteCall(session: string, at = Date.now()): void {
+  lastCalls.set(session, at);
+}
+
+/** When a chat last made a tool call, from this process or any other process's record (read at most every 5 s per folder). */
+export function lastCallOf(dir: string, session: string): number | undefined {
+  let latest = lastCalls.get(session);
+  const read = callCache.get(dir);
+  let calls = read?.calls;
+  if (!read || Date.now() - read.at > 5_000) {
+    calls = [];
+    try {
+      for (const name of readdirSync(dir).filter((n) => /^\d+\.json$/.test(n))) {
+        try {
+          const record = JSON.parse(readFileSync(join(dir, name), "utf8")) as ServerRecord;
+          if (record.calls) calls.push(record.calls);
+        } catch {
+          // an unreadable record says nothing
+        }
+      }
+    } catch {
+      // no records folder yet
+    }
+    callCache.set(dir, { at: Date.now(), calls });
+  }
+  for (const c of calls ?? []) if (typeof c[session] === "number" && (latest === undefined || c[session]! > latest)) latest = c[session];
+  return latest;
+}
+const callCache = new Map<string, { at: number; calls: Record<string, number>[] }>();
 
 /** The chats this process serves over HTTP, written into its record (mcpSessions.ts sets it). */
 let chatsSource: (() => ChatRecord[]) | undefined;
@@ -105,6 +141,10 @@ export function announceServer(
       beatAt: new Date().toISOString(),
       memory: process.memoryUsage.rss(),
     };
+    if (lastCalls.size > 0) {
+      const recent = Date.now() - 24 * 3_600_000;
+      record.calls = Object.fromEntries([...lastCalls].filter(([, at]) => at > recent));
+    }
     const chats = chatsSource?.();
     if (chats && chats.length > 0) record.chats = chats;
     const file = recordFile(dir, pid);

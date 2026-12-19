@@ -185,3 +185,20 @@ describe("naming the chat, idle holders and reserved Goals", () => {
     expect(c.claimGoal("login").claim?.session).toBe("s-c");
   });
 });
+
+describe("a chat that keeps calling Progressor keeps its Goal", () => {
+  it("counts its last tool call as activity", () => {
+    const a = session("s-a", 100);
+    a.claimGoal("login");
+    const real = Date.now();
+    const make = (calls?: (s: string) => number | undefined) =>
+      new Project({ root, session: { id: "s-b", pid: 200 }, isAlive: () => true, now: () => new Date(real + 3 * 3_600_000), sessionOf: () => ["s-a"], ...(calls ? { lastCallOf: calls } : {}) });
+    // quiet on the plan and no tool call: gone
+    expect(() => make().heldElsewhere(make().roadmap().goal("login")!)).not.toThrow();
+    expect(make().heldElsewhere(make().roadmap().goal("login")!)).toBe(false);
+    // it called a tool a minute ago: still held
+    const busy = make(() => real + 3 * 3_600_000 - 60_000);
+    expect(busy.heldElsewhere(busy.roadmap().goal("login")!)).toBe(true);
+    expect(() => busy.addTasks([{ title: "x" }], "login")).toThrow(/still running/);
+  });
+});

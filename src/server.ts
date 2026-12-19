@@ -38,7 +38,7 @@ import { HOOK_SLACK_MS, INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, driftSaid
 export { INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, nowLine, resourceLines, scheduleLines };
 import { formatRules } from "./helperRules.js";
 export { formatRules };
-import { type ServerRecord, defaultServersDir, listServers } from "./servers.js";
+import { type ServerRecord, defaultServersDir, listServers, noteCall } from "./servers.js";
 import { liveSessions } from "./liveSessions.js";
 import { type GlobalNotes, globalFileFor, globalInstructions, readGlobal } from "./globalRules.js";
 
@@ -256,6 +256,13 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     { instructions: serverInstructions(readGlobal(globalFile)), jsonSchemaValidator: sharedValidator },
   );
   withExamples(server);
+  // Every tool call notes when this chat last used Progressor (servers.ts), so a busy chat keeps its Goals.
+  const registerTool = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
+  (server as { registerTool: unknown }).registerTool = (name: unknown, config: unknown, cb: (...a: unknown[]) => unknown) =>
+    registerTool(name, config, (...args: unknown[]) => {
+      noteCall(project.session.id);
+      return cb(...args);
+    });
   const offNow = () => {
     try {
       return offTools(readSettings(settingsFile, project.root).features);

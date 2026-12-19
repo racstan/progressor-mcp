@@ -123,6 +123,8 @@ export interface ProjectOptions {
    * Claim whose pid now runs another Session is stale, because the pid was reused.
    */
   sessionOf?: SessionOf;
+  /** When a Session last made a Progressor tool call (ms), when known (servers.ts lastCallOf): a busy chat keeps its Goals. */
+  lastCallOf?: (session: string) => number | undefined;
   /**
    * Whether reading the status clears Claims whose Session has ended (on by default). Off for
    * readers that are not a Session, such as the dashboard, which only shows what is in the files.
@@ -549,6 +551,7 @@ export class Project {
   readonly host: string;
   private readonly isAlive: (pid: number) => boolean;
   private readonly sessionOf: SessionOf | undefined;
+  private readonly lastCallOf: ((session: string) => number | undefined) | undefined;
   private readonly tidy: boolean;
   readonly now: () => Date;
   /** Who the dates on the plan say made a change (see ProjectOptions.actor). */
@@ -575,6 +578,7 @@ export class Project {
     this.host = hostName(options.session.host);
     this.isAlive = options.isAlive ?? processIsAlive;
     this.sessionOf = options.sessionOf;
+    this.lastCallOf = options.lastCallOf;
     this.tidy = options.clearStaleClaims ?? true;
     this.now = options.now ?? (() => new Date());
     this.actor = options.from ? "AI" : (options.actor ?? (options.session.id === "dashboard" ? "Developer" : "AI"));
@@ -1627,6 +1631,7 @@ export class Project {
   /** The latest of when a claimed Goal was claimed, last changed on the Roadmap, and its plan file last saved. */
   private lastActive(goal: Goal, claim: Claim): number {
     const times = [claim.since, goal.updated?.at].map((t) => (t ? Date.parse(t) : NaN));
+    times.push(this.lastCallOf?.(claim.session) ?? NaN);
     try {
       times.push(statSync(this.path("goals", `${goal.id}.md`)).mtimeMs);
     } catch {
