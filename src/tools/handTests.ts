@@ -15,7 +15,7 @@ export function registerHandTestsTools(server: McpServer, ctx: ToolContext): voi
     {
       title: "Save manual test",
       description:
-        "Add a manual test to a claimed Goal, then TRY IT YOURSELF (the dashboard in the browser pane, the tools, the CLI) and mark it with id, result and note. Only what truly needs the Developer (their real accounts, another computer) waits for them: needs_developer marks one (any Goal), never listed for you. A failure adds a Task. With id and no result: reword it, change its Task, or remove it with an empty text (its mark stays). With id and result: mark it on any Goal (claimed or not, or with project). With id and priority or try_now: rank it. In hand_tests lists, [high], [low] or [now] before a text ranks it. picture: a screenshot as proof.",
+        "Add a manual test to any Goal (no claim), then TRY IT YOURSELF (browser pane, tools, CLI) and mark it with id, result, note. Only what truly needs the Developer (real accounts, another computer) waits: needs_developer marks it. A failure adds a Task. With id and no result: reword it, change its Task, or remove it with an empty text (its mark stays). With id and result: mark it (any Goal, or with project). With id and priority or try_now: rank it. In hand_tests lists, [high], [low] or [now] before a text ranks it. picture: a screenshot as proof.",
       inputSchema: {
         goal: heldGoal,
         project: otherProject,
@@ -71,14 +71,16 @@ export function registerHandTestsTools(server: McpServer, ctx: ToolContext): voi
           return withNow(h ? `Changed manual test ${h.id}: ${h.text}${h?.needsDeveloper ? " (needs the Developer)" : ""}` : `Removed manual test ${id}.`);
         }
         if (!text?.trim()) throw new Error("Say what to try first.");
+        const before = p.roadmap().goal(goal ?? p.goalIdFor(undefined))?.status;
         let h = p.addHandTest(text, goal, task || undefined, rank);
+        const back = before === "done" ? `\nThe Goal was finished, so it is waiting on manual tests again.` : "";
         if (needs_developer) {
           h = p.setHandTestNeedsDeveloper(goal ?? p.goalIdFor(undefined), h.id!, true);
           return withNow(`Saved manual test ${h.id}: ${h.text}
-It needs the Developer, so it waits for them on the dashboard.`);
+It needs the Developer, so it waits for them on the dashboard.${back}`);
         }
         return withNow(`Saved manual test ${h.id}: ${h.text}
-Try it yourself and mark it with id and result; whatever only the Developer can try waits on the dashboard.`);
+Try it yourself and mark it with id and result; whatever only the Developer can try waits on the dashboard.${back}`);
       }),
   );
 }

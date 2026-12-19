@@ -1242,7 +1242,7 @@ export class Project {
    * absolute or from the project root.
    */
   attachPicture(source: string, caption: string, about: { task?: string; handTest?: string } = {}, goalId?: string, anyGoal = false): Picture {
-    const { goal, plan } = anyGoal && goalId ? this.goalAndPlan(goalId) : this.requireClaim(goalId);
+    const { goal, plan } = anyGoal ? this.goalAndPlan(goalId ?? this.requireClaim().goal.id) : this.annotatable(goalId);
     const words = cutText(caption, MAX_CAPTION);
     if (!words) throw new Error("A picture needs a caption: say in a few words what it shows.");
     if (about.task && !plan.task(about.task)) throw new Error(`No Task ${about.task} in Goal ${goal.id}.`);
@@ -1285,6 +1285,16 @@ export class Project {
     return this.requireClaim(goalId).goal.id;
   }
 
+  /**
+   * The Goal an annotation (manual test, decision, picture) is for. A named Goal is used as it is, claimed or not, finished
+   * or not, without claiming it; with no Goal named it is the one this Session holds. Another project's plan keeps
+   * the stricter rules of `changeable`.
+   */
+  private annotatable(goalId?: string): { goal: Goal; plan: PlanFile } {
+    if (goalId !== undefined && !this.from) return this.goalAndPlan(goalId);
+    return this.requireClaim(goalId);
+  }
+
   /** Any Goal on the Roadmap that is not dropped, with its plan, whether or not a chat holds it. */
   private goalAndPlan(goalId: string) {
     const goal = this.roadmap().goal(goalId);
@@ -1316,7 +1326,7 @@ export class Project {
 
   /** Takes a picture back: removes its entry and its stored file. */
   removePicture(id: string, goalId?: string): Picture {
-    const { goal } = this.requireClaim(goalId);
+    const { goal } = this.annotatable(goalId);
     const list = this.pictures(goal.id);
     const picture = list.find((p) => p.id === id);
     if (!picture) throw new Error(`No picture ${id} in Goal ${goal.id}.`);
@@ -2532,7 +2542,7 @@ export class Project {
 
   /** Records a choice made for a claimed Goal that is not a lasting project rule, linked to `task` or else the Task in progress. */
   addDecision(text: string, goalId?: string, task?: string): Decision {
-    const { plan } = this.requireClaim(goalId);
+    const { plan } = this.annotatable(goalId);
     const decision = plan.addDecision(text, task ?? plan.currentTask?.id);
     this.markItems(plan, [decision.id]);
     this.savePlan(plan);
@@ -2541,7 +2551,7 @@ export class Project {
 
   /** Rewords a decision, or removes it when the text is empty; returns undefined when removed. */
   updateDecision(id: string, text: string, goalId?: string): Decision | undefined {
-    const { plan } = this.requireClaim(goalId);
+    const { plan } = this.annotatable(goalId);
     plan.assignMissingIds();
     let result: Decision | undefined;
     if (text.trim()) {
@@ -2554,18 +2564,27 @@ export class Project {
 
   // --- manual tests -------------------------------------------------------------
 
-  /** Adds something for the Developer to try by hand to a claimed Goal. */
+  /**
+   * Adds something for the Developer to try by hand to a Goal (any not dropped, claimed or not, without claiming it).
+   * On a finished Goal the new pending test puts it back to "waiting on manual tests" so it is not lost.
+   */
   addHandTest(text: string, goalId?: string, task?: string, rank?: HandRank): HandTest {
-    const { plan } = this.requireClaim(goalId);
+    const { goal, plan } = this.annotatable(goalId);
     const test = plan.addHandTest(text, task, rank);
     this.markItems(plan, [test.id]);
     this.savePlan(plan);
+    if (goal.status === "done" && test.result === "pending") {
+      const roadmap = this.roadmap();
+      roadmap.setGoalStatus(goal.id, "started");
+      roadmap.setWaitingOnTests(goal.id, true);
+      this.saveRoadmap(roadmap);
+    }
     return plan.handTest(test.id!)!;
   }
 
   /** Rewords a manual test or changes its Task, or removes it when the text is empty; undefined when removed. */
   updateHandTest(id: string, changes: { text?: string; task?: string }, goalId?: string): HandTest | undefined {
-    const { plan } = this.requireClaim(goalId);
+    const { plan } = this.annotatable(goalId);
     plan.assignMissingIds();
     let result: HandTest | undefined;
     if (changes.text !== undefined && !changes.text.trim()) plan.removeHandTest(id);
