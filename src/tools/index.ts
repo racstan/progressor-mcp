@@ -59,7 +59,7 @@ export interface ToolContext extends FeatureToolContext {
   dashboard: ServerOptions["dashboard"];
   globalFile: string;
   /** The status text; brief leaves unchanged rules out. */
-  status(brief?: boolean, afterHook?: boolean): string;
+  status(brief?: boolean, afterHook?: boolean, showAll?: boolean): string;
   planOf(wanted: string | undefined): Project;
   nameOf(p: Project): string;
   requireAnyFolder(): void;

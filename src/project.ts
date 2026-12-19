@@ -3158,7 +3158,7 @@ export class Project {
    */
   helperWarnings(): string[] {
     try {
-      const candidates = this.roadmap().goals.flatMap((g) => {
+      const candidates = this.roadmap().goals.filter((g) => g.status !== "done" && g.status !== "dropped").flatMap((g) => {
         try {
           return this.plan(g.id).tasks.map((task) => ({ goal: g.id, task }));
         } catch {

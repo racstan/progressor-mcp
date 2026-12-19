@@ -178,7 +178,10 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
     },
     ({ goal, before, after, project: wanted }) =>
       respondIn(wanted, (p) => {
-        const order = ["Goals in order:", ...p.moveGoal(goal, { before, after }).map((g) => goalLine(g))].join("\n");
+        const all = p.moveGoal(goal, { before, after });
+        const at = all.findIndex((g) => g.id === goal || g.ref === goal);
+        const near = at < 0 ? all : all.slice(Math.max(0, at - 1), at + 2);
+        const order = ["Goals in order:", ...near.map((g) => goalLine(g))].join("\n");
         return p === project ? order : doneIn(p, order);
       }),
   );

@@ -107,7 +107,7 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
           // The rules are repeated in full only the first time, when they changed, or when asked. Only Claude Code
           // with the hooks set up gets them back after context compression; every other app always gets them in full.
           const quiet = !full && !hooksMissing && isClaudeCode(server);
-          now = status(quiet, quiet);
+          now = status(quiet, quiet, !!(full || check));
         } catch (e) {
           // A plan that can't be read still gets what the health check found, which says why.
           throw checked.length > 0 ? new Error(`${(e as Error).message}\n${checked.join("\n")}`) : e;

@@ -118,7 +118,7 @@ describe("reminders of switched-off features leave get_status", () => {
   }
 
   it("Alternatives: no hint to offer alternatives", async () => {
-    expect(await (await withGoal({})).text("get_status")).toMatch(/offer 2 to 4 alternatives/);
+    expect(await (await withGoal({})).text("get_status", { full: true })).toMatch(/offer 2 to 4 alternatives/);
     expect(await (await withGoal({ alternatives: false })).text("get_status")).not.toMatch(/offer 2 to 4 alternatives/);
   });
 

@@ -319,7 +319,9 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   // out while they are unchanged. get_status leaves them out too, but only in Claude Code with the hooks set up.
   let sentInstructions: string | undefined;
   const started = Date.now();
-  const status = (brief = false, afterHook = false) => {
+  // What this chat has already been told in the lines that repeat (warnings, hints): said again only when asked in full or changed.
+  let toldLines = new Set<string>();
+  const status = (brief = false, afterHook = false, showAll = false) => {
     const news = takeNews();
     const session = project.sessionStatus();
     const global = readGlobal(globalFile);
@@ -361,8 +363,15 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         session,
         project.schedule(estimatesOf(project)),
         [
-          ...[project.formatNote(), settingsProblem(settingsFile)?.message, calibrationLine(project), session.held.length > 0 ? offerHint(readSettings(settingsFile, project.root).alternatives.offer) : undefined].filter((l): l is string => !!l),
-          ...project.helperWarnings(),
+          ...(() => {
+            const lines = [
+              ...[project.formatNote(), settingsProblem(settingsFile)?.message, calibrationLine(project), session.held.length > 0 ? offerHint(readSettings(settingsFile, project.root).alternatives.offer) : undefined].filter((l): l is string => !!l),
+              ...project.helperWarnings(),
+            ];
+            const fresh = lines.filter((l) => showAll || !toldLines.has(l));
+            toldLines = new Set(lines);
+            return fresh;
+          })(),
           ...resourceLines(project.resources().list(), project.now()),
         ],
         goalWaits(session.goals),
