@@ -92,7 +92,7 @@ Besides its description, every tool carries the standard MCP hints, so an app ca
 - **Safe to repeat** (`idempotentHint`): calling it again with the same input changes nothing more, such as `claim_goal`, `update_task` and `move_goal`.
 - **Outside world** (`openWorldHint`): no tool reaches outside the plans on this computer.
 
-`get_status`, `get_item` and the task tools (`add_tasks`, `add_small_fix`, `update_tasks`, `update_task`, `set_task_state`, `move_task`) also answer with structured data and say its shape (an output schema): the held goals with their current and next tasks for `get_status`, each item looked up for `get_item`, and the tasks changed for the task tools. Their text answer is unchanged, for apps that only read text. A test fails when a new tool has no hints.
+Every tool answers with text alone, with no structured copy beside it: some apps show the AI only the structured copy, which hid the rules, the warnings and your messages. A test fails when a new tool has no hints or sends a structured copy.
 
 ## Tools that were merged
 

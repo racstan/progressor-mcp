@@ -40,11 +40,6 @@ export interface FeatureToolContext {
   settingsFile: string;
   /** Runs a tool body on the plan named (this project's when undefined) under its lock, and answers with its text or error. */
   respondIn(wanted: string | undefined, body: (p: Project) => string): { content: { type: "text"; text: string }[]; isError?: boolean };
-  /** The same, with a structured answer beside the text, for a tool with an outputSchema (outputs.ts). */
-  respondData<T extends Record<string, unknown>>(
-    wanted: string | undefined,
-    body: (p: Project) => { text: string; data: T },
-  ): { content: { type: "text"; text: string }[]; isError?: boolean; structuredContent?: T };
   /** Refuses a change to another project's plan (p) while Settings' 'Work on other projects from any folder' is off. */
   awayOk(p: Project): void;
   /** Ends a short reply with the Now line: where the work stands. */

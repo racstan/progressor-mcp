@@ -2,8 +2,8 @@
 // folders on different computers, so it is matched by its git remote (github.com/owner/repo, in any
 // URL form), else by its folder name; the Developer's AI can also link a project to a key by hand.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { defaultRegistryFile, pathKey } from "../dashboard/registry.js";
 import { slugify } from "../roadmap.js";
 
@@ -46,13 +46,63 @@ const remotes = new Map<string, { at: number; value: string | undefined }>();
 /** Forgets the remembered remotes (for tests, and after a link changes). */
 export const forgetRemotes = () => remotes.clear();
 
+/** The repo's .git folder with its config, for a folder in the repo or one of its worktrees; undefined when there is none. */
+function gitFolder(root: string): string | undefined {
+  for (let dir = resolve(root); ; dir = dirname(dir)) {
+    const dot = join(dir, ".git");
+    const st = statSync(dot, { throwIfNoEntry: false });
+    if (st?.isDirectory() && existsSync(join(dot, "HEAD"))) return dot;
+    if (st?.isFile()) {
+      // a worktree or a submodule: a file that names the real folder, whose `commondir` leads to the main one
+      const to = /^gitdir:\s*(.+)$/m.exec(readFileSync(dot, "utf8"))?.[1]?.trim();
+      if (!to) throw new Error("not a git file");
+      const real = resolve(dir, to);
+      const common = join(real, "commondir");
+      if (!existsSync(common)) return real;
+      const c = readFileSync(common, "utf8").trim();
+      return isAbsolute(c) ? c : resolve(real, c);
+    }
+    if (dirname(dir) === dir) return undefined;
+  }
+}
+
+/**
+ * The `origin` address from the repo's config file. Every sync round asks for every project's, in the
+ * process all chats share, and running git for each stopped it for seconds. Undefined means git has to
+ * say: the config includes other files, or the address is one git may rewrite (url.<base>.insteadOf).
+ */
+export function remoteFromFiles(root: string): { url: string | undefined } | undefined {
+  try {
+    const dir = gitFolder(root);
+    if (!dir) return { url: undefined };
+    let inOrigin = false;
+    let url: string | undefined;
+    for (const raw of readFileSync(join(dir, "config"), "utf8").split(/\r?\n/)) {
+      const line = raw.trim();
+      if (line.startsWith("[")) {
+        if (/^\[\s*include/i.test(line)) return undefined;
+        inOrigin = /^\[\s*remote\s+"origin"\s*\]/i.test(line);
+      } else if (inOrigin && url === undefined) {
+        const m = /^url\s*=\s*(.*)$/i.exec(line);
+        if (m) url = m[1]!.trim();
+      }
+    }
+    if (url === undefined) return { url };
+    return !/["\\#;]/.test(url) && remoteKey(url) ? { url } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The project's `origin` remote, as git reports it; undefined when there is none or git is missing. Remembered for 5 minutes. */
 export function gitRemote(root: string, now: () => number = Date.now): string | undefined {
   const t = now();
   const had = remotes.get(root);
   if (had && t - had.at < REMOTE_MS) return had.value;
   let value: string | undefined;
-  try {
+  const read = remoteFromFiles(root);
+  if (read) value = read.url;
+  else try {
     const out = execFileSync("git", ["remote", "get-url", "origin"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000, windowsHide: true });
     value = out.trim() || undefined;
   } catch {

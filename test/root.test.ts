@@ -35,6 +35,12 @@ describe("unsafeRoot", () => {
     expect(unsafeRoot(String.raw`C:\Windows\System32`, win)).toMatch(/Windows folder/);
   });
 
+  it("names a folder Claude keeps ready for a new chat", () => {
+    expect(unsafeRoot("/home/dev/.claude/spares/spare-a1", posix)).toMatch(/keeps ready/);
+    expect(unsafeRoot(String.raw`D:\Conf\.claude\spares\spare-a1`, win)).toMatch(/keeps ready/);
+    expect(unsafeRoot("/home/dev/shop/.claude/worktrees/x", posix)).toBeUndefined();
+  });
+
   it("lets a project folder through", () => {
     expect(unsafeRoot("/home/dev/shop", posix)).toBeUndefined();
     expect(unsafeRoot(String.raw`C:\Users\dev\code\shop`, win)).toBeUndefined();

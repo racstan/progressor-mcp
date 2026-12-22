@@ -31,7 +31,7 @@ afterEach(async () => {
 const mcpUrl = (root?: string) => new URL(`/mcp${root ? `?root=${encodeURIComponent(root)}` : ""}`, `http://127.0.0.1:${dash!.port}/`);
 
 async function chat(root?: string, roots?: string[]) {
-  const client = new Client({ name: "test-chat", version: "0" }, roots ? { capabilities: { roots: {} } } : undefined);
+  const client = new Client({ name: "test-chat", version: "0" }, roots ? { capabilities: { roots: { listChanged: true } } } : undefined);
   if (roots) client.setRequestHandler(ListRootsRequestSchema, async () => ({ roots: roots.map((r) => ({ uri: pathToFileURL(r).href })) }));
   const transport = new StreamableHTTPClientTransport(mcpUrl(root));
   await client.connect(transport);
@@ -66,6 +66,37 @@ describe("chats over HTTP share one process", () => {
     const c = await chat(undefined, [root]);
     await sleep(100);
     expect(await call(c.client, "get_status")).toContain(`Project folder: ${root}`);
+  });
+
+  it("asks again while the app names one of Claude's spare folders, and never lists or writes in it", async () => {
+    const spare = join(tempDir("progressor-home-"), ".claude", "spares", "spare-a1");
+    mkdirSync(spare, { recursive: true });
+    const root = project("moved-to");
+    const roots = [spare];
+    const c = await chat(undefined, roots);
+    await sleep(100);
+    const lost = await call(c.client, "get_status");
+    expect(lost).toMatch(/doesn't know which folder this chat is in/);
+    expect(lost).toMatch(/pass project/i);
+    expect(existsSync(join(spare, ".progressor"))).toBe(false);
+    roots[0] = root;
+    expect(await call(c.client, "get_status")).toContain(`Project folder: ${root}`);
+    expect(existsSync(registry) ? readFileSync(registry, "utf8") : "").not.toContain("spare-a1");
+  });
+
+  it("moves when the app says its folder changed, but not while the chat holds a Goal", async () => {
+    const [a, b, d] = [project("first"), project("second"), project("third")];
+    const roots = [a];
+    const c = await chat(undefined, roots);
+    await sleep(100);
+    expect(await call(c.client, "get_status")).toContain(`Project folder: ${a}`);
+    roots[0] = b;
+    await c.client.sendRootsListChanged();
+    expect(await call(c.client, "get_status")).toContain(`Project folder: ${b}`);
+    await call(c.client, "add_goal", { title: "Held", claim: true, tasks: [{ title: "x", estimate: "1h" }] });
+    roots[0] = d;
+    await c.client.sendRootsListChanged();
+    expect(await call(c.client, "get_status")).toContain(`Project folder: ${b}`);
   });
 
   it("reads a folder an app put in the address as it is, as Cursor does with ${workspaceFolder}", async () => {

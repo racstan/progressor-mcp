@@ -909,7 +909,7 @@ export class Project {
       if (why)
         throw new Error(
           `Progressor will not start a plan in ${this.root}: ${why}, so the app most likely started Progressor outside the project. ` +
-            "Open the project's folder in the app, or set PROGRESSOR_ROOT to it in Progressor's MCP settings, then try again.",
+            "Pass project (the project's folder, or its name on the dashboard) to this tool, or open the project's folder in the app, or set PROGRESSOR_ROOT to it in Progressor's MCP settings, then try again.",
         );
     }
     if (!starting) this.upgradeFormat();

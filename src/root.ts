@@ -29,14 +29,21 @@ export function chooseRoot(input: {
 }
 
 /**
+ * One of the empty folders Claude keeps ready for a new chat (~/.claude/spares/spare-xxxx). A chat can
+ * start there and move to its project a moment later, so it is never the project itself.
+ */
+export const isClaudeSpare = (root: string): boolean => /[\\/]\.claude[\\/]spares(?:[\\/]|$)/i.test(root);
+
+/**
  * Why a folder is the wrong place to start a progress record, or undefined when it is fine: the
- * home folder, the top of a drive, or the Windows folder are where a server lands when the app did
+ * home folder, the top of a drive, the Windows folder or a folder Claude keeps ready for a new chat are where a server lands when the app did
  * not start it in the project.
  */
 export function unsafeRoot(
   root: string,
   system: { home: string; systemRoot: string | undefined; platform: NodeJS.Platform },
 ): string | undefined {
+  if (isClaudeSpare(root)) return "it is an empty folder Claude keeps ready for a new chat";
   const path = system.platform === "win32" ? win32 : posix;
   const key = (p: string) => {
     const r = path.resolve(p);

@@ -63,6 +63,14 @@ afterEach(async () => {
 });
 
 describe("a token on every write", () => {
+  it("comes in a page that other websites can't show inside their own; an editor's built-in browser still can", async () => {
+    for (const path of ["/", "/api/projects", "/api/nope"]) {
+      const res = await fetch(new URL(path, d.url));
+      expect(res.headers.get("content-security-policy"), path).toBe("frame-ancestors 'self' vscode-webview: vscode-file:");
+      await res.text();
+    }
+  });
+
   it("is put in the page the dashboard serves, and is a long random value", async () => {
     expect(token).toMatch(/^[0-9a-f]{32,}$/);
     expect((await raw("/goals/anything")).body).toContain(`content="${token}"`);

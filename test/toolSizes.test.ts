@@ -51,7 +51,6 @@ describe("Progressor's own tools", () => {
   it("leave out the JSON Schema version line, which tells the AI nothing", async () => {
     for (const t of await listed()) {
       expect(t.inputSchema, t.name).not.toHaveProperty("$schema");
-      if (t.outputSchema) expect(t.outputSchema, t.name).not.toHaveProperty("$schema");
     }
   });
 });

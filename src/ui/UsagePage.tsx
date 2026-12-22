@@ -32,11 +32,19 @@ export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpe
   const [period, setPeriod] = useState<Period>("month");
   useEffect(() => {
     let alive = true;
-    getJson<Shown>("/api/usage")
-      .then((v) => alive && setView(v ?? null))
-      .catch(() => alive && setView(null));
+    let again: number | undefined;
+    const load = () =>
+      getJson<Shown>("/api/usage")
+        .then((v) => {
+          if (!alive) return;
+          setView(v ?? null);
+          if (v && !("off" in v) && v.updating) again = window.setTimeout(load, 3000); // still counting: show more as it comes
+        })
+        .catch(() => alive && setView(null));
+    void load();
     return () => {
       alive = false;
+      window.clearTimeout(again);
     };
   }, [version]);
   const money = view && !("off" in view) ? Math.max(1e-9, ...view.byDay.map((d) => d.cost)) : 1;
@@ -50,10 +58,13 @@ export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpe
         <p className="quiet">The usage could not be loaded. Try Refresh.</p>
       ) : "off" in view ? (
         <p className="empty">AI usage is switched off. You can switch it back on under Settings, Features.</p>
+      ) : view.since === undefined && view.updating ? (
+        <p className="quiet" role="status">Reading your AI apps' logs for the first time. The numbers appear here as they are counted.</p>
       ) : view.since === undefined ? (
         <p className="empty">No AI usage found yet. It appears here once one of your AI apps has logs on this computer.</p>
       ) : (
         <>
+          {view.updating && <p className="quiet" role="status">Still reading the newest logs: the numbers go up as they are counted.</p>}
           {view.limit ? (
             <p className={`usage-limit ${view.limit.state}`} role="status">
               {limitWords(view.limit)}

@@ -10,6 +10,15 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 - **An install banner on phones.** Open the dashboard on a phone and a banner at the top says *Install Progressor on your phone*, with the steps for that phone (iPhone: Safari's Share › Add to Home Screen; Android: Chrome's ⋮ › Install app or Add to Home screen), and a one-tap **Install** button when Android offers it. Close it and it stays closed; it never shows on a computer or once installed.
 - **The desktop app stays** for Windows, macOS and Linux.
 
+### Fixed
+
+- **Your AI sees everything Progressor tells it.** In 1.6.2, Claude Code showed the AI only a short structured copy of eight tools' answers, so the rules, the warnings and your new messages could go unseen. Tools now answer with their full text alone.
+- **Plan sync never loses a change.** A Task added while a sync was under way could be overwritten, and a sync that stopped halfway could later undo what another computer had changed.
+- **No more pauses during sync.** Every chat waited while git was run for each project; the addresses are now read from the projects' own files.
+- **Chats act on the right project.** A chat Claude starts in one of its spare folders is moved to its project as soon as the app names it, and those folders no longer show up on the dashboard.
+- **Home opens at once** after a while away, and **AI usage** shows what is counted so far while it reads the newest logs.
+- **Other websites can't show the dashboard inside their own page.**
+
 ## 1.6.2 · A Board for every project, one light process, and apps for your desktop and phone
 
 Plans made with earlier versions keep working as they are. Run `npx progressor-mcp init` once in each project (or press **Set up** on the dashboard) so your AI apps move to the one shared process, then restart your AI's app.

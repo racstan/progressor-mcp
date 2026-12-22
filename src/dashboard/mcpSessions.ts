@@ -2,7 +2,9 @@
 // answers MCP at /mcp over Streamable HTTP, and every connection is an AI chat's Session of its own,
 // with its own Project and tool server inside this process. Loaded only when the first chat connects.
 //
-// - The folder: `?root=` in the address (init writes it for this computer), else the app's MCP roots.
+// - The folder: `?root=` in the address (init writes it for this computer), else the app's MCP roots,
+//   asked again when the app says they changed and while it names no real project (Claude can start a
+//   chat in one of its spare folders and move it to the project later).
 //   A chat whose folder is unknown gets the home folder, where Progressor refuses to start a plan.
 // - Who: a fresh Session ID per connection; its pid is this process's. The process record lists the
 //   live chats (servers.ts), so claims of a pid with several Sessions are judged per Session.
@@ -15,7 +17,8 @@ import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Project } from "../project.js";
-import { chooseRoot, unsafeRoot } from "../root.js";
+import { chooseRoot, isClaudeSpare, unsafeRoot } from "../root.js";
+import { RootsListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { appRoots, createServer } from "../server.js";
 import { type ChatRecord, lastCallOf, refreshRecord, sessionOfProcess, setChatsSource } from "../servers.js";
 import { planRootFor } from "../worktree.js";
@@ -61,7 +64,14 @@ interface Chat {
   rootsPending?: Promise<void>;
   /** Asks the app for its roots, once its listening stream is open (a request sent before then is lost). */
   askRoots?: () => void;
+  /** The app answered, but with a folder that is no project: it is asked again at the chat's next request. */
+  askAgain?: boolean;
 }
+
+/** What a chat whose folder is not known is told by get_status. */
+const FOLDER_UNKNOWN =
+  "Progressor doesn't know which folder this chat is in: the app has not named a project's folder. " +
+  "Pass project (the project's folder, or its name on the dashboard) to get_status and to every other Progressor tool in this chat.";
 
 /** The biggest MCP message read: tool arguments are small, ideas and notes are the largest. */
 const MAX_BODY = 4 * 1_048_576;
@@ -171,13 +181,14 @@ export class McpSessions {
       }
       res.on("finish", () => (chat.lastSeen = Date.now()));
       // A request waits for the app's roots, so it is answered in the right project; its answers to ours never wait.
+      if (chat.askAgain && !chat.placed && chat.streams > 0 && asksSomething(body)) this.askNow(chat);
       if (chat.rootsPending && asksSomething(body)) await chat.rootsPending;
       return chat.transport.handleRequest(req, res, body);
     }
     if (req.method !== "POST") return jsonError(res, 400, "Start a session first.");
     // only a full folder path counts: a placeholder an app left unfilled (${workspaceFolder}) means ask the app
     const named = url.searchParams.get("root") || undefined;
-    const chat = await this.open(named && isAbsolute(named) ? named : undefined);
+    const chat = await this.open(named && isAbsolute(named) && !isClaudeSpare(named) ? named : undefined);
     await chat.transport.handleRequest(req, res, body);
     // a first message that was not a proper start leaves nothing behind
     if (!chat.mcpId) void chat.server.close().catch(() => undefined);
@@ -197,6 +208,7 @@ export class McpSessions {
     project.setWorktree(where.worktree);
     const server = createServer(project, {
       registryFile: this.options.registryFile,
+      folderUnknown: () => (chat.placed ? undefined : FOLDER_UNKNOWN),
       dashboard: {
         get url() {
           return dashboard(project.root);
@@ -250,14 +262,28 @@ export class McpSessions {
         else setTimeout(settle, 2000).unref();
       };
       setTimeout(settle, 6000).unref();
+      // The app moved the chat to another folder: follow it, unless the chat holds a Goal where it is.
+      server.server.setNotificationHandler(RootsListChangedNotificationSchema, () => {
+        if (!chat.placed || project.claimedGoals().length === 0) this.askNow(chat);
+      });
     }
     await server.connect(chat.transport);
     return chat;
   }
 
+  /** Asks the app for its folder again; requests wait for the answer. */
+  private askNow(chat: Chat): void {
+    if (chat.rootsPending) return;
+    chat.rootsPending = this.askRoots(chat)
+      .catch(() => undefined)
+      .finally(() => (chat.rootsPending = undefined));
+  }
+
   /** Asks the app which folder it has open (MCP roots) and moves the chat's Session there. */
   private async askRoots(chat: Chat): Promise<void> {
     const roots = await appRoots(chat.server, 3000);
+    // an app that doesn't answer is not asked at every request: each would wait for nothing
+    chat.askAgain = roots !== undefined;
     if (!roots) return;
     const folder = chooseRoot({ env: {}, roots, cwd: homedir() });
     if (unsafeRoot(folder, { home: homedir(), systemRoot: process.env.SystemRoot, platform: process.platform })) return;
