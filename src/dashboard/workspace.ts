@@ -4,7 +4,7 @@
 import { type Dirent, existsSync, readdirSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { PROGRESSOR_DIR, ROADMAP_FILE } from "../project.js";
-import { type ProjectEntry, defaultRegistryFile, hiddenProjectIds, listProjects, listWorkspaces, mainRootOf, pathKey, projectEntry } from "./registry.js";
+import { type ProjectEntry, defaultRegistryFile, hiddenProjectIds, isOwnFolder, listProjects, listWorkspaces, mainRootOf, pathKey, projectEntry } from "./registry.js";
 
 /** Folders that hold dependencies or build output, never a Project of their own. */
 const SKIPPED = new Set([
@@ -151,7 +151,7 @@ export function allProjects(
   for (const p of listProjects(registryFile)) if (!hidden.has(p.id)) byId.set(p.id, p);
   for (const w of workspaces) for (const root of scan(w.root)) {
     // a scan is reused for a while: a project folder renamed, moved or deleted since then is left out
-    if (!existsSync(join(root, PROGRESSOR_DIR))) continue;
+    if (!existsSync(join(root, PROGRESSOR_DIR)) || isOwnFolder(root, registryFile)) continue;
     const entry = projectEntry(mainRootOf(root)); // a worktree is its main checkout (registry.ts)
     if (!byId.has(entry.id) && !hidden.has(entry.id)) byId.set(entry.id, entry);
   }
