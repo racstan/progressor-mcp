@@ -16,6 +16,7 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 - **Plan sync never loses a change.** A Task added while a sync was under way could be overwritten, and a sync that stopped halfway could later undo what another computer had changed.
 - **No more pauses during sync.** Every chat waited while git was run for each project; the addresses are now read from the projects' own files.
 - **Chats act on the right project.** A chat Claude starts in one of its spare folders is moved to its project as soon as the app names it, and those folders no longer show up on the dashboard.
+- **Plan sync no longer runs without end** on a computer whose home folder was listed as a project; the home folder is never listed now.
 - **Home opens at once** after a while away, and **AI usage** shows what is counted so far while it reads the newest logs.
 - **Other websites can't show the dashboard inside their own page.**
 

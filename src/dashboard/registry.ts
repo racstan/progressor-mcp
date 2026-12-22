@@ -87,13 +87,19 @@ function add(kind: keyof RegistryFile, root: string, file: string): WorkspaceEnt
 const byName = (a: WorkspaceEntry, b: WorkspaceEntry) => a.name.localeCompare(b.name) || a.root.localeCompare(b.root);
 
 /**
+ * Whether a folder's .progressor is Progressor's own, with the project list and the plan sync's copy: the
+ * home folder. As a project it would be watched for plan changes, and every sync would start another.
+ */
+export const isOwnFolder = (root: string, file = defaultRegistryFile()): boolean => pathKey(join(root, PROGRESSOR_DIR)) === pathKey(dirname(file));
+
+/**
  * Adds a project to the registry, if it is not there yet. Returns its entry. A Progressor server
  * calls it when it starts in a project, so a project the Developer removed from the dashboard comes
  * back once their AI uses Progressor there again.
  */
 export function registerProject(root: string, file = defaultRegistryFile()): ProjectEntry {
   root = mainRootOf(root);
-  if (isClaudeSpare(root)) return projectEntry(root); // a chat waiting for its project (root.ts): never listed
+  if (isClaudeSpare(root) || isOwnFolder(root, file)) return projectEntry(root); // never listed: a chat waiting for its project (root.ts), or no project at all
   unhideProject(root, file);
   return add("projects", root, file);
 }
@@ -159,7 +165,7 @@ export function listProjects(file = defaultRegistryFile()): ProjectEntry[] {
     const main = mainRootOf(p.root);
     const entry = main === p.root ? p : { ...projectEntry(main) };
     // one of Claude's spare folders, listed by an older version, is no project
-    if (isClaudeSpare(entry.root)) continue;
+    if (isClaudeSpare(entry.root) || isOwnFolder(entry.root, file)) continue;
     if (!existsSync(join(entry.root, PROGRESSOR_DIR)) || seen.has(entry.id)) continue;
     seen.add(entry.id);
     out.push(entry);

@@ -11,6 +11,7 @@ import {
   projectEntry,
   registerProject,
 } from "../src/dashboard/registry.js";
+import { allProjects } from "../src/dashboard/workspace.js";
 import { tempDir } from "./tmp.js";
 
 let registry: string;
@@ -140,5 +141,23 @@ describe("worktrees are not projects", () => {
     const { main, wt } = withWorktree();
     rmSync(join(main, ".progressor"), { recursive: true });
     expect(registerProject(wt, registry).root).toBe(wt);
+  });
+});
+
+// The home folder's .progressor is Progressor's own: the project list and the plan sync's copy. Listed as a
+// project, every sync looked like a change to a plan and started the next one, without end (2026-12-22).
+describe("the folder that holds Progressor's own data", () => {
+  it("is never a project, whether registered now, listed by an older version or found in a Workspace", () => {
+    const home = tempDir("progressor-own-");
+    const file = join(home, ".progressor", "projects.json");
+    mkdirSync(join(home, ".progressor"), { recursive: true });
+    const app = join(home, "code", "app");
+    mkdirSync(join(app, ".progressor"), { recursive: true });
+    const own = projectEntry(home);
+    writeFileSync(file, JSON.stringify({ projects: [own, projectEntry(app)] }));
+    expect(listProjects(file).map((p) => p.root)).toEqual([app]);
+    expect(registerProject(home, file).id).toBe(own.id);
+    addWorkspace(home, file);
+    expect(allProjects(file, () => [home, app]).map((p) => p.root)).toEqual([app]);
   });
 });
