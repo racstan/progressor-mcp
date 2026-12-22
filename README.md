@@ -58,6 +58,8 @@ Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this pro
   <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/demo.gif" alt="An AI works through &quot;Shopping list from recipes&quot;: the task it is on is highlighted, tasks tick off, a detour opens and comes back" width="900">
 </p>
 
+**New in 1.6.3:** your AI sees every rule, warning and message Progressor sends it, plan sync never loses a change, and pages open faster.
+
 **New in 1.6.2:**
 - **A Board for every project**, a calm **Inbox**, and manual tests with a priority that your AI tries itself.
 - **One small process** for the dashboard and every AI chat, about 50 MB in all, that runs on its own.

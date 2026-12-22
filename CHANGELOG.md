@@ -2,7 +2,7 @@
 
 All notable changes to progressor-mcp. Each release is a Goal on Progressor's own plan, which is kept on the maintainer's computer; from 0.2.0 on, one release bundles several finished Goals.
 
-## Unreleased
+## 1.6.3 · Your AI sees everything, a sync that never loses a change, and the phone dashboard
 
 ### On your phone
 

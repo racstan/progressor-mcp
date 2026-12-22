@@ -1,6 +1,6 @@
 {
   "name": "progressor-desktop",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "private": true,
   "description": "The optional Progressor desktop app: the dashboard in its own window.",
   "scripts": {
