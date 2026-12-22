@@ -1,5 +1,6 @@
 // Home's first load: the summary of every project comes quickly, and the hub works its answers out
 // ahead of the first visit, so Home does not sit on "Loading" while 25 projects are read.
+import { ServerResponse } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Dashboard, startDashboard } from "../src/dashboard/http.js";
@@ -50,6 +51,34 @@ describe("the hub's answers for Home", () => {
     await get("/api/stats");
     await get("/api/milestones");
     expect(reads).not.toHaveBeenCalled();
+  });
+
+  it("are given at once when they are old, and worked out again afterwards", async () => {
+    const registry = join(tempDir("progressor-speed-reg-"), "projects.json");
+    const a = new Project({ root: tempDir("progressor-speed-a-"), session: { id: "s-a", pid: process.pid } });
+    a.addGoal("Login", [{ title: "Route" }]);
+    registerProject(a.root, registry);
+    await settle();
+    d = await startDashboard({ project: undefined, registryFile: registry, port: 20000 + Math.floor(Math.random() * 20000) });
+    await settle(800);
+    const real = Date.now;
+    vi.spyOn(Date, "now").mockImplementation(() => real() + 10 * 60_000);
+    const order: string[] = [];
+    const end = ServerResponse.prototype.end;
+    vi.spyOn(ServerResponse.prototype, "end").mockImplementation(function (this: ServerResponse, ...args: any[]) {
+      order.push("answered");
+      return (end as any).apply(this, args);
+    });
+    const roadmap = Project.prototype.roadmap;
+    vi.spyOn(Project.prototype, "roadmap").mockImplementation(function (this: Project) {
+      order.push("read");
+      return roadmap.call(this);
+    });
+    const overview = (await get("/api/overview")) as { goals: { id: string }[] }[];
+    expect(overview[0]!.goals.map((g) => g.id)).toEqual(["login"]);
+    await settle(200);
+    expect(order[0]).toBe("answered");
+    expect(order).toContain("read");
   });
 
   it("include every project's milestones, for Home's Coming up", async () => {

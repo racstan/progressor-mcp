@@ -46,6 +46,10 @@ describe("the project registry", () => {
   });
 
   it("lists projects by name and hides those whose folder or .progressor/ is gone", () => {
+    // one of Claude's spare folders, listed by an older version, is not a project
+    const spare = join(tempDir("progressor-reg-"), ".claude", "spares", "spare-a1");
+    mkdirSync(join(spare, ".progressor"), { recursive: true });
+    registerProject(spare, registry);
     const zed = registerProject(project("zed"), registry);
     const alpha = registerProject(project("alpha"), registry);
     const noRecord = join(tempDir("progressor-reg-"), "empty");

@@ -574,9 +574,18 @@ const GROWTH_GC_BYTES = 3 * 1024 * 1024;
 const onlyCounting = (file: string) => file === "cost" || file.startsWith("cost/");
 
 /** Lets go of Home's answers too old for cachedFor to use again, so a project not looked at keeps none (memory rule s11). */
-export function dropStaleAnswers(answers: Map<string, { at: number }>, now: number, maxMs = CACHE_MS): void {
-  for (const [key, a] of answers) if (now - a.at >= maxMs) answers.delete(key);
+export function dropStaleAnswers(answers: Map<string, { at: number }>, now: number, maxMs = CACHE_MS, keep: (key: string) => boolean = () => false): void {
+  for (const [key, a] of answers) if (now - a.at >= maxMs && !keep(key)) answers.delete(key);
 }
+
+/** The answers Home shows when it opens. They are small and kept however old, so Home never waits for every project to be read. */
+export const homeAnswer = (key: string): boolean => /^(?:overview|milestones|stats:30):/.test(key);
+
+/**
+ * Which pages may show the dashboard inside their own: none but itself and an editor's built-in browser
+ * (VS Code and Cursor), so no website can put it under a trick button.
+ */
+const FRAMES = "frame-ancestors 'self' vscode-webview: vscode-file:";
 
 class Hub {
   private readonly clients = new Set<ServerResponse>();
@@ -613,11 +622,58 @@ class Hub {
     const key = `${kind}:${projectId}`;
     const version = this.planVersion.get(projectId) ?? 0;
     const hit = this.answers.get(key);
-    if (hit && hit.version === version && Date.now() - hit.at < CACHE_MS) return hit.value as T;
+    if (hit && hit.version === version) {
+      if (Date.now() - hit.at < CACHE_MS) return hit.value as T;
+      // Only old (how long ago, live chats): given as it is now, and worked out again once this is answered.
+      if (homeAnswer(key)) {
+        this.oldAnswers.set(key, () => this.answerAgain(key, projectId, compute));
+        this.catchUp();
+        return hit.value as T;
+      }
+    }
     const value = compute();
     this.answers.set(key, { version, at: Date.now(), value });
     return value;
   }
+  /** Work put off until the request that asked for it is answered, by what it is for (catchUp). */
+  private readonly oldAnswers = new Map<string, () => void>();
+  private catchingUp = false;
+  /** A project whose answer came out different while catching up: open pages are told once, at the end. */
+  private caughtUp: string | undefined;
+  /** Works through oldAnswers one at a time, so a click that comes meanwhile is answered in between. */
+  private catchUp(): void {
+    if (this.catchingUp) return;
+    this.catchingUp = true;
+    const next = () => {
+      const [first] = this.oldAnswers;
+      if (this.closed || !first) {
+        this.catchingUp = false;
+        if (!this.closed && this.caughtUp !== undefined) this.send("change", { project: this.caughtUp, files: [] });
+        this.caughtUp = undefined;
+        return;
+      }
+      this.oldAnswers.delete(first[0]);
+      try {
+        first[1]();
+      } catch {
+        // a plan that cannot be read is left for the visit itself to say so
+      }
+      this.growth.check();
+      setImmediate(next);
+    };
+    setTimeout(next, 20).unref();
+  }
+
+  /** Works out an old answer again, and notes when it came out different (caughtUp). */
+  private answerAgain(key: string, projectId: string, compute: () => unknown): void {
+    if (!this.projects.has(projectId)) return;
+    const before = JSON.stringify(this.answers.get(key)?.value);
+    const version = this.planVersion.get(projectId) ?? 0;
+    const value = compute();
+    this.answers.set(key, { version, at: Date.now(), value });
+    if (JSON.stringify(value) !== before) this.caughtUp = projectId;
+  }
+
   private look: Look | undefined;
   /** Projects whose plan changed since the last look: only they are looked at again. */
   private readonly lookStale = new Set<string>();
@@ -666,7 +722,7 @@ class Hub {
       this.runRoutines();
       this.sendInsights();
       this.countChats();
-      dropStaleAnswers(this.answers, Date.now());
+      dropStaleAnswers(this.answers, Date.now(), CACHE_MS, homeAnswer);
     }, rescanMs);
     this.timer.unref();
     // Home's answers, worked out ahead of the first visit (warm): one project at a time, so a click
@@ -930,9 +986,13 @@ class Hub {
 
   overview() {
     return this.sync().map((entry) => {
-      const live = this.projects.get(entry.id)?.project;
       // Goals whose latest CI checks failed, from the kept answers; a refresh starts when they are old (ci.ts).
-      if (live) refreshProjectCi(live, entry.id, this.hubContext());
+      // It reads every plan of the project, so it waits until this is answered.
+      this.oldAnswers.set(`ci:${entry.id}`, () => {
+        const live = this.projects.get(entry.id)?.project;
+        if (live) refreshProjectCi(live, entry.id, this.hubContext());
+      });
+      this.catchUp();
       return { ...entry, ...this.cachedFor("overview", entry.id, () => this.projectOverview(entry)) };
     });
   }
@@ -1525,6 +1585,7 @@ class Hub {
   }
 
   private guarded(res: ServerResponse, body: () => void): void {
+    res.setHeader("content-security-policy", FRAMES);
     try {
       body();
     } catch (e) {

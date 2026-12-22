@@ -1,8 +1,9 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { readSyncState, syncStateFileFor } from "../src/sync/run.js";
-import { ROADMAP, T2, T3, bareRepo, computer, git, goalFile } from "./syncHelpers.js";
+import { type Run, realRun } from "../src/sync/connect.js";
+import { readSyncState, syncOnce, syncStateFileFor } from "../src/sync/run.js";
+import { ROADMAP, T1, T2, T3, bareRepo, computer, git, goalFile } from "./syncHelpers.js";
 
 // Each test runs real git a few times; that is slow when the whole suite runs at once.
 vi.setConfig({ testTimeout: 90_000 });
@@ -22,6 +23,72 @@ describe("two computers sharing one plans repo", () => {
     expect((await b.sync()).ok).toBe(true);
     expect(b.read("goals/login.md")).toBe(goalFile());
     expect(b.read("roadmap.md")).toBe(ROADMAP);
+  });
+
+  it("keeps a Task added here while the round was waiting on git", async () => {
+    const bare = bareRepo();
+    const a = await computer("laptop", bare);
+    const b = await computer("desktop", bare);
+    a.write("roadmap.md", ROADMAP);
+    a.write("goals/login.md", goalFile());
+    await a.sync();
+    await b.sync();
+    b.write("goals/login.md", goalFile("Build the form (B)", "Add tests", T2));
+    await b.sync();
+    a.write("goals/login.md", goalFile("Build the form", "Add tests (A)", T1, T2));
+    // the AI on A adds a Task while the round asks git for the time of B's change
+    let added = false;
+    const run: Run = async (cmd, args, cwd) => {
+      const out = await realRun(cmd, args, cwd);
+      if (args.includes("log") && !added) {
+        added = true;
+        a.write("goals/login.md", a.read("goals/login.md")!.replace("\n## Notes", "\n- [ ] Added mid-round ^t3\n  - updated: 2026-03-03T10:00:00.000Z by AI\n\n## Notes"));
+      }
+      return out;
+    };
+    expect((await syncOnce({ ...a.deps(), run })).ok).toBe(true);
+    expect(added).toBe(true);
+    await b.sync();
+    for (const c of [a, b]) for (const words of ["Build the form (B)", "Add tests (A)", "Added mid-round"]) expect(c.read("goals/login.md"), c.name).toContain(words);
+  });
+
+  it("gives up without writing anything while the plan never stops changing, and the next round merges it all", async () => {
+    const bare = bareRepo();
+    const a = await computer("laptop", bare);
+    const b = await computer("desktop", bare);
+    a.write("roadmap.md", ROADMAP);
+    a.write("goals/login.md", goalFile());
+    await a.sync();
+    await b.sync();
+    b.write("goals/login.md", goalFile("Build the form (B)", "Add tests", T2));
+    await b.sync();
+    a.write("goals/login.md", goalFile("Build the form", "Add tests (A)", T1, T2));
+    let n = 0;
+    const deps = { ...a.deps(), beforeWrite: () => a.write("goals/login.md", goalFile("Build the form", `Add tests (A${++n})`, T1, T3)) };
+    const r = await syncOnce(deps);
+    expect(r.ok).toBe(false);
+    expect(a.read("goals/login.md")).toContain(`Add tests (A${n})`);
+    expect((await a.sync()).ok).toBe(true);
+    expect(a.read("goals/login.md")).toContain("Build the form (B)");
+    expect(a.read("goals/login.md")).toContain(`Add tests (A${n})`);
+  });
+
+  it("a round stopped after fetching (the plan was busy) does not undo the other computer's change later", async () => {
+    const bare = bareRepo();
+    const a = await computer("laptop", bare);
+    const b = await computer("desktop", bare);
+    a.write("roadmap.md", ROADMAP);
+    a.write("goals/login.md", goalFile());
+    await a.sync();
+    await b.sync();
+    b.write("goals/login.md", goalFile("Build the form (B)", "Add tests", T2));
+    await b.sync();
+    const stopped = { ...a.deps(), beforeWrite: () => { throw new Error("busy"); } };
+    expect((await syncOnce(stopped)).ok).toBe(false);
+    expect(a.read("goals/login.md")).toBe(goalFile());
+    expect((await a.sync()).ok).toBe(true);
+    await b.sync();
+    for (const c of [a, b]) expect(c.read("goals/login.md"), c.name).toContain("Build the form (B)");
   });
 
   it("a computer's first sync merges with the repo instead of overwriting it", async () => {

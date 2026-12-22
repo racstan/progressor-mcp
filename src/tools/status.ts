@@ -18,10 +18,9 @@ import { otherProject, flag } from "./inputs.js";
 import { noPlanText } from "../sharing.js";
 import { elsewhere, helperWarning, formatItem, isClaudeCode, formatOtherProject } from "../statusText.js";
 import type { ToolContext } from "./index.js";
-import { heldData, itemData, openGoalsData, itemsOutput, statusOutput } from "./outputs.js";
 
 export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
-  const { project, options, dashboard, registryFile, settingsFile, globalFile, status, respondData, nameOf, estimatesOf, routineLines, chatsHere, untriedReminder, overdueReminder, riskReminder, milestoneReminder, updateLine, syncLine } = ctx;
+  const { project, options, dashboard, registryFile, settingsFile, globalFile, status, respondIn, nameOf, estimatesOf, routineLines, chatsHere, untriedReminder, overdueReminder, riskReminder, milestoneReminder, updateLine, syncLine } = ctx;
   // Told once per Session: each get_status after that would only repeat it.
   let hooksChecked = false;
   let appNoticed = false;
@@ -49,28 +48,18 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
         for_helper: flag().optional().describe("Only the rules (global rules, then this project's, hard rules first), as a block for a subagent's brief."),
         full: flag().optional().describe("Print the Project rules, Project context and ideas in full even if unchanged."),
       },
-      outputSchema: statusOutput,
     },
     async ({ project: wanted, check, for_helper, full }) => {
-      // The structured answer beside the text: the plan's folder and the Goals this Session holds there.
-      const data = (p: Project) => {
-        let held: ReturnType<typeof heldData> = [];
-        let open: ReturnType<typeof openGoalsData> = [];
-        try {
-          held = heldData(p.sessionStatus().held);
-          if (held.length === 0 && p === project) open = openGoalsData(p.openGoals());
-        } catch {
-          // an unreadable plan says why in the text
-        }
-        return { project_folder: p.root, ...(p === project && dashboard?.url ? { dashboard: dashboard.url } : {}), held, ...(open.length > 0 ? { open_goals: open } : {}) };
-      };
-      if (for_helper) return respondData(undefined, (p) => ({ text: formatRules(project.roadmap().standingInstructions, readGlobal(globalFile)), data: data(p) }));
+      if (for_helper) return respondIn(wanted, (p) => formatRules(p.roadmap().standingInstructions, readGlobal(globalFile)));
       // The Session serving the dashboard may have ended; if so, this one takes over.
       await dashboard?.refresh().catch(() => undefined);
       const routined = wanted?.trim() ? [] : routineLines(project);
-      return respondData(wanted, (p) => ({ text: statusText(p), data: data(p) }));
+      return respondIn(wanted, statusText);
       function statusText(p: Project): string {
         if (p !== project) return formatOtherProject(p, nameOf(p));
+        // A chat whose app has not named its project's folder (mcpSessions.ts): nothing here is about it.
+        const lost = options.folderUnknown?.();
+        if (lost) return [lost, ...(dashboard?.url ? [`Dashboard: ${dashboard.url}`] : [])].join("\n");
         // A folder with no plan yet, such as a teammate's who got the hooks without it (sharing.ts); read before anything here writes one.
         const noPlan = noPlanText(project.root);
         // A Goal another chat handed to the next one is taken by the first get_status of a chat that holds none.
@@ -161,25 +150,23 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
         refs: z.array(z.string()).max(10).optional().describe("Up to 10 refs instead of ref; a bad one reports its own error."),
         project: otherProject,
       },
-      outputSchema: itemsOutput,
     },
     ({ ref, refs, project: wanted }) =>
-      respondData(wanted, (p) => {
+      respondIn(wanted, (p) => {
         if (!refs?.length) {
           if (!ref) throw new Error("Give a ref, or refs for several.");
           const found = p.getItem(ref);
-          return { text: formatItem(found, p.schedule(estimatesOf(p)), p.now()), data: { items: [itemData(found)] } };
+          return formatItem(found, p.schedule(estimatesOf(p)), p.now());
         }
         const schedule = p.schedule(estimatesOf(p));
         const looked = [...(ref ? [ref] : []), ...refs].map((r) => {
           try {
-            const found = p.getItem(r);
-            return { text: formatItem(found, schedule, p.now()), data: itemData(found) };
+            return formatItem(p.getItem(r), schedule, p.now());
           } catch (e) {
-            return { text: `${r}: ${(e as Error).message}`, data: { ref: r, error: (e as Error).message } };
+            return `${r}: ${(e as Error).message}`;
           }
         });
-        return { text: looked.map((l) => l.text).join("\n\n"), data: { items: looked.map((l) => l.data) } };
+        return looked.join("\n\n");
       }),
   );
 }

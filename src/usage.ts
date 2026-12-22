@@ -442,6 +442,8 @@ export interface UsageView {
   limit?: { amount: number; spent: number; percent: number; state: "ok" | "near" | "over" };
   /** The oldest day with any usage. */
   since?: string;
+  /** The logs are still being read, so the numbers are not whole yet; ask again in a few seconds. */
+  updating?: boolean;
 }
 
 const none = (): UsageTotal => ({ tokens: 0, cost: 0, unpriced: false });
@@ -544,6 +546,8 @@ function writeUsageBook(file: string, book: UsageBook): void {
 }
 
 let running: Promise<UsageBook> | undefined;
+/** The book the scan under way is filling: the kept totals and what was counted since. */
+let filling: UsageBook | undefined;
 let lastRun = 0;
 let lastFile = "";
 /** A scan this recent is not repeated. */
@@ -555,7 +559,7 @@ export async function refreshUsage(file: string, root?: string, force = false, h
   if (!force && lastFile === file && Date.now() - lastRun < FRESH_MS) return readUsageBook(file);
   running = (async () => {
     try {
-      const book = readUsageBook(file);
+      const book = (filling = readUsageBook(file));
       // the other apps are read when the real logs are (or a home is given); a test that gives its own Claude Code logs reads those alone
       const apps = home !== undefined ? home : root === undefined && !process.env.PROGRESSOR_USAGE_LOGS ? (process.env.PROGRESSOR_USAGE_HOME ?? homedir()) : (process.env.PROGRESSOR_USAGE_HOME ?? null);
       await scanUsage(book, root ?? claudeLogsRoot(), apps);
@@ -565,7 +569,25 @@ export async function refreshUsage(file: string, root?: string, force = false, h
       lastRun = Date.now();
       lastFile = file;
       running = undefined;
+      filling = undefined;
     }
   })();
   return running;
+}
+
+/**
+ * The book for the page: brought up to date when that takes at most `waitMs`, else as far as it is
+ * counted now, with `updating`, while the scan goes on (days of logs can take a minute).
+ */
+export async function usageSoon(file: string, waitMs: number, root?: string, home?: string | null): Promise<{ book: UsageBook; updating: boolean }> {
+  const scan = refreshUsage(file, root, false, home);
+  scan.catch(() => undefined); // after the wait nobody else hears of a failure; the next look starts again
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<undefined>((r) => (timer = setTimeout(() => r(undefined), waitMs)));
+  try {
+    const book = await Promise.race([scan, late]);
+    return book ? { book, updating: false } : { book: filling ?? readUsageBook(file), updating: !!filling };
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -9,6 +9,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { PROGRESSOR_DIR } from "../project.js";
 import { slugify } from "../roadmap.js";
 import { planRootFor } from "../worktree.js";
+import { isClaudeSpare } from "../root.js";
 
 export interface ProjectEntry {
   /** Stable ID used in dashboard URLs: the folder name plus a short hash of the full path. */
@@ -92,6 +93,7 @@ const byName = (a: WorkspaceEntry, b: WorkspaceEntry) => a.name.localeCompare(b.
  */
 export function registerProject(root: string, file = defaultRegistryFile()): ProjectEntry {
   root = mainRootOf(root);
+  if (isClaudeSpare(root)) return projectEntry(root); // a chat waiting for its project (root.ts): never listed
   unhideProject(root, file);
   return add("projects", root, file);
 }
@@ -156,6 +158,8 @@ export function listProjects(file = defaultRegistryFile()): ProjectEntry[] {
   for (const p of read(file).projects) {
     const main = mainRootOf(p.root);
     const entry = main === p.root ? p : { ...projectEntry(main) };
+    // one of Claude's spare folders, listed by an older version, is no project
+    if (isClaudeSpare(entry.root)) continue;
     if (!existsSync(join(entry.root, PROGRESSOR_DIR)) || seen.has(entry.id)) continue;
     seen.add(entry.id);
     out.push(entry);

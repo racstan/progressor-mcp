@@ -157,7 +157,7 @@ function watchSettings(file: string, onChange: () => void): () => void {
 export const settingsWatchCount = (file: string): number => settingsWatchers.get(file)?.size ?? 0;
 
 /**
- * Leaves the JSON Schema version line ("$schema") out of every tool's input and output schemas in the tool list:
+ * Leaves the JSON Schema version line ("$schema") out of every tool's input schema in the tool list:
  * it tells the AI nothing and costs every app tokens on each tool. The SDK sets the tool-list handler
  * through setRequestHandler the first time a tool is registered, so call this before any is.
  */
@@ -167,10 +167,9 @@ function withoutSchemaVersion(server: McpServer, off: () => Set<string>): void {
   (inner as { setRequestHandler: unknown }).setRequestHandler = (schema: unknown, handler: (...args: unknown[]) => unknown) => {
     if (schema !== ListToolsRequestSchema) return set(schema, handler);
     return set(schema, async (...args: unknown[]) => {
-      const result = (await handler(...args)) as { tools: { inputSchema?: Record<string, unknown>; outputSchema?: Record<string, unknown> }[] };
+      const result = (await handler(...args)) as { tools: { inputSchema?: Record<string, unknown> }[] };
       for (const tool of result.tools) {
         delete tool.inputSchema?.$schema;
-        delete tool.outputSchema?.$schema;
       }
       // Tools of features switched off in Settings are not listed (features.ts), so the AI reads less.
       const hidden = off();
@@ -211,6 +210,8 @@ export interface ServerOptions {
   updateFile?: string;
   /** The running Progressor processes (servers.ts), for the chats in this project; read from `servers/` beside the registry unless set. */
   servers?: () => ServerRecord[];
+  /** What to tell the AI while its chat's project folder is not known (mcpSessions.ts); undefined once it is. */
+  folderUnknown?: () => string | undefined;
   /** How pull requests are asked for (ci.ts), so Tasks follow them; the real commands and network unless set, and not used under the tests unless set. */
   ci?: CiDeps;
 }
@@ -609,6 +610,8 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     const target = resolveProject(wanted, { registryFile });
     return sameFolder(target.root, project.root) ? project : project.elsewhere(target.root, projectEntry(project.root).name);
   };
+  // Answers are text alone: Claude Code shows the AI only structuredContent when an answer has it, so the
+  // rules, warnings and the Developer's messages in the text would go unseen (test/toolHygiene.test.ts).
   // Every tool holds the plan it acts on while it reads and rewrites it (lock.ts), as one change in its history.
   // Every reply on this project's plan ends with anything new from the Developer (get_status puts it first).
   const respondIn = (wanted: string | undefined, body: (p: Project) => string) =>
@@ -630,16 +633,6 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
         return [text, ...project.takeNotices(), ...(synced ? [synced] : []), ...news].join("\n");
       });
     });
-  // The same, with a structured answer (structuredContent) beside the text, for the tools with an output schema.
-  const respondData = <T extends Record<string, unknown>>(wanted: string | undefined, body: (p: Project) => { text: string; data: T }) => {
-    let data: T | undefined;
-    const result = respondIn(wanted, (p) => {
-      const out = body(p);
-      data = out.data;
-      return out.text;
-    });
-    return result.isError || !data ? result : { ...result, structuredContent: data };
-  };
   const nameOf = (p: Project) => projectEntry(p.root).name;
   // Working on another project from here (settings.ts anyFolder): claiming its goals and starting a plan in a folder.
   const NEEDS_ANY_FOLDER = "Working on another project from here is turned off in Settings (Work on other projects from any folder), so nothing was changed. Turn it on there, or do this from that project's own folder.";
@@ -655,7 +648,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
 
   const ctx = {
     project, options, dashboard, registryFile, settingsFile, globalFile,
-    status, withNow, doneIn, respondIn, respondData, planOf, nameOf, requireAnyFolder, awayOk, estimatesOf, releaseFor, calibrationLine,
+    status, withNow, doneIn, respondIn, planOf, nameOf, requireAnyFolder, awayOk, estimatesOf, releaseFor, calibrationLine,
     recordEvidence, goalLookup, unknownWaits, goalWaits, routineLines, chatsHere, helperContext, takeNews,
     untriedReminder, overdueReminder, riskReminder, milestoneReminder, finishedGoalMilestone, finishedGoalRisks, finishedGoalUpkeep,
     updateLine, syncLine,

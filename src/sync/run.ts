@@ -2,8 +2,9 @@
 //
 // The plans repo is a git clone in ~/.progressor/plans with one folder per project (its sync key). A
 // round never uses git's own merge: it keeps a straight history and merges the plan files itself.
-//   BASE   = the files as they were when this computer last agreed with the repo (its remote branch
-//            as last fetched, so a change still waiting to be pushed is not mistaken for agreed),
+//   BASE   = the files as they were when this computer last agreed with the repo (the AGREED_REF of the
+//            clone: what the last finished round merged, so neither a change still waiting to be pushed
+//            nor one fetched by a round that then stopped is mistaken for agreed),
 //   LOCAL  = the project's own plan files,
 //   THEIRS = the repo's files after fetching.
 // merge.ts merges the three goal by goal; the result is written to the clone and, where it differs,
@@ -34,6 +35,8 @@ export interface SyncDeps {
   globalFile?: string;
   stateFile?: string;
   remote?: (root: string) => string | undefined;
+  /** Called just before a merged plan is written into a project; only tests set it, to act out a change made in between. */
+  beforeWrite?: (root: string) => void;
 }
 
 export interface SyncResult {
@@ -70,10 +73,14 @@ export interface SyncState {
 }
 
 const KEEP_CONFLICTS = 50;
+/** How often a plan that changed while it was being merged is merged again before the round is left for later. */
+const MERGE_TRIES = 5;
 const GLOBAL_KEY = ".global";
 const GLOBAL_NAME = "global.json";
 /** Which keys this computer has merged at least once, kept inside the clone's .git folder. */
 const SYNCED_FILE = "progressor-synced.json";
+/** The repo's commit the last finished round merged into the projects, kept in the clone. */
+const AGREED_REF = "refs/progressor/agreed";
 const NOT_SET_UP = "Plan sync isn't set up on this computer. Run: progressor-mcp sync connect";
 const OFFLINE = "Can't reach GitHub; your changes will sync when you're back online.";
 
@@ -171,6 +178,9 @@ function writeWhole(path: string, data: Buffer): void {
   }
 }
 
+/** Whether two readings of a folder hold the same files with the same text. */
+const sameFiles = (a: Files, b: Files): boolean => a.size === b.size && [...a].every(([rel, data]) => b.get(rel)?.equals(data) === true);
+
 const same = (a: Buffer | undefined, b: Buffer | undefined) => (a === undefined || b === undefined ? a === b : a.equals(b));
 
 // ---- one round ---------------------------------------------------------------------------------
@@ -251,7 +261,11 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
   // BASE: the clone as it was when this computer last agreed with the repo.
   const before = await remoteRefs(g);
   const guess = pickBranch(before);
-  const baseSha = before.get(guess);
+  const fetched = before.get(guess);
+  // A clone from before this note, or one whose repo was replaced, goes by what was last fetched.
+  const agreed = (await g(["rev-parse", "--quiet", "--verify", AGREED_REF]).catch(() => "")).trim();
+  const usable = agreed && fetched && (agreed === fetched || (await g(["merge-base", "--is-ancestor", agreed, fetched]).then(() => true, () => false)));
+  const baseSha = usable ? agreed : fetched;
   if (baseSha) {
     await g(["reset", "--hard", "-q", baseSha]);
   } else {
@@ -355,17 +369,30 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
   let changedProject = false;
   for (const [key, root] of byKey) {
     const plan = join(root, PROGRESSOR_DIR);
-    const local = collect(plan, talk);
-    if (!local.files.size && !(theirs.get(key)!.size)) continue;
-    const out = await merge(key, key, local.files, local.times);
-    const writes = [...out].filter(([rel, data]) => !same(local.files.get(rel), data));
-    const deletes = [...local.files.keys()].filter((rel) => !out.has(rel));
-    if (writes.length || deletes.length) {
-      changedProject = true;
-      withLock(root, () => {
+    // The plan is read here and written only after git was asked for times, so an AI may have changed it
+    // in between: it is read again under its lock, and merged again when it did, so no change is lost.
+    for (let tries = 1; ; tries++) {
+      const local = collect(plan, talk);
+      if (!local.files.size && !theirs.get(key)!.size) break;
+      const found = conflicts.length;
+      const out = await merge(key, key, local.files, local.times);
+      const writes = [...out].filter(([rel, data]) => !same(local.files.get(rel), data));
+      const deletes = [...local.files.keys()].filter((rel) => !out.has(rel));
+      if (!writes.length && !deletes.length) break;
+      deps.beforeWrite?.(root);
+      const written = withLock(root, () => {
+        if (!sameFiles(collect(plan, talk).files, local.files)) return false;
         for (const [rel, data] of writes) writeWhole(join(plan, ...rel.split("/")), data);
         for (const rel of deletes) rmSync(join(plan, ...rel.split("/")), { force: true });
+        return true;
       });
+      if (written) {
+        changedProject = true;
+        break;
+      }
+      conflicts.length = found; // what that merge found is found again
+      // Nothing is committed yet, so the next round starts from the same base and merges it all.
+      if (tries >= MERGE_TRIES) throw new Error(`the plan in ${root} kept changing while it was being merged.`);
     }
   }
 
@@ -395,6 +422,8 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
     if (result && !same(have, result)) writeWhole(join(dir, GLOBAL_NAME), result);
     if (!result && have) rmSync(join(dir, GLOBAL_NAME), { force: true });
     if (result && !same(o, result)) {
+      // changed while git was asked for a time: left as it is, and merged from the start next round
+      if (!same(existsSync(globalFile) ? readFileSync(globalFile) : undefined, o)) throw new Error("the global rules changed while they were being merged.");
       changedProject = true;
       writeWhole(globalFile, result);
     }
@@ -406,6 +435,9 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
   } catch {
     // without the note the next round merges with no base again, which loses nothing
   }
+
+  const agree = (sha: string | undefined) => (sha ? g(["update-ref", AGREED_REF, sha]) : Promise.resolve(""));
+  await agree(offline ? baseSha : theirsSha);
 
   // Commit what changed in the clone.
   let committed = false;
@@ -431,6 +463,7 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
       await g(["push", "--quiet", "origin", `HEAD:${branch}`]);
       pushed = true;
       pending = 0;
+      await agree("HEAD");
     } catch {
       rejected = true;
       problem = "Couldn't upload your plan changes just now; Progressor will try again shortly.";

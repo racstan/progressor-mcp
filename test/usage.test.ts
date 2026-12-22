@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { IdSet } from "../src/idSet.js";
-import { emptyUsageBook, projectName, priceOf, refreshUsage, scanUsage, usageCost, usageView } from "../src/usage.js";
+import { emptyUsageBook, projectName, priceOf, refreshUsage, scanUsage, usageSoon, usageCost, usageView } from "../src/usage.js";
 import { tempDir } from "./tmp.js";
 
 const reply = (id: string, at: string, model: string, u: Partial<Record<string, number>> = {}) =>
@@ -300,5 +300,22 @@ describe("the set of replies seen", () => {
     expect(back.add(keys[5]!)).toBe(false);
     expect(back.add("msg_new:req_new")).toBe(true);
     expect(new IdSet(join(tempDir("progressor-ids-"), "none")).add("x")).toBe(true); // a missing file is an empty set
+  });
+});
+
+describe("usageSoon", () => {
+  const line = (id: string) => JSON.stringify({ type: "assistant", timestamp: new Date().toISOString(), requestId: `r${id}`, message: { id, model: "claude-sonnet-4-5", usage: { input_tokens: 10, output_tokens: 0 } } }) + "\n";
+  it("gives what is counted so far when the logs take long, says so, and the whole count later", async () => {
+    const root = tempDir("progressor-soon-");
+    mkdirSync(join(root, "C--Code-App"));
+    for (let i = 0; i < 40; i++) writeFileSync(join(root, "C--Code-App", `${i}.jsonl`), line(`m${i}`));
+    const store = join(tempDir("progressor-soon-store-"), "usage.json");
+    const total = (book: { days: Record<string, any> }) => usageView(book as any, { now: Date.now(), prices: { input: 0, output: 0 }, monthlyLimit: 0 }).today.tokens;
+    const first = await usageSoon(store, 0, root);
+    expect(first.updating).toBe(true);
+    expect(total(first.book)).toBeLessThan(400);
+    const later = await usageSoon(store, 20_000, root);
+    expect(later.updating).toBe(false);
+    expect(total(later.book)).toBe(400);
   });
 });

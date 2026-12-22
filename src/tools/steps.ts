@@ -8,10 +8,9 @@ import { type Goal } from "../roadmap.js";
 import { estimateText, readEstimate, newTasks, taskInput, handTestsInput, handTestSpec, decisionsInput, filled, addTaskInput, goalId, otherProject, heldGoal, helperBranch, helperFolder, helperLabel, evidence, taskId, states, personInput, needInput, commitsInput, testsInput } from "./inputs.js";
 import { taskLine, helperWarning, tookLine, formatItem, helperOf } from "../statusText.js";
 import type { ToolContext } from "./index.js";
-import { taskData, tasksOutput } from "./outputs.js";
 
 export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
-  const { project, status, withNow, doneIn, awayOk, respondData, calibrationLine, recordEvidence, helperContext } = ctx;
+  const { project, status, withNow, doneIn, awayOk, respondIn, calibrationLine, recordEvidence, helperContext } = ctx;
   server.registerTool(
     "add_tasks",
     {
@@ -19,10 +18,9 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
       description:
         "Append Tasks, each with an estimate, to a claimed Goal. done: true records finished work in this one call, with hand_test for what to try. Not for work outside the plan (start_detour) or a fix that belongs to no Goal (add_small_fix).",
       inputSchema: { goal: heldGoal, tasks: z.array(addTaskInput).min(1), decisions: decisionsInput, project: otherProject },
-      outputSchema: tasksOutput,
     },
     ({ goal, tasks, decisions, project: wanted }) =>
-      respondData(wanted, (p) => {
+      respondIn(wanted, (p) => {
         for (const t of tasks) filled(t.hand_tests, "hand test");
         const said = filled(decisions, "decision");
         const added = p.addTasks(newTasks(tasks.map(({ hand_test, hand_tests, ...t }) => t)), goal);
@@ -34,7 +32,7 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         for (const text of said) p.addDecision(text, goal, added.length === 1 ? added[0]!.id : undefined);
         const warnings = recordEvidence(p, added.map((task) => ({ task, goal })));
         const text = doneIn(p, [`Added: ${added.map(taskLine).join("; ")}`, ...[calibrationLine(p)].filter((l): l is string => !!l), ...tests.map((h) => `Saved manual test ${h.id} about ${h.task}: ${h.text}`), ...warnings].join("\n"));
-        return { text, data: { tasks: added.map(taskData) } };
+        return text;
       }),
   );
 
@@ -52,10 +50,9 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         hand_tests: handTestsInput,
         project: otherProject,
       },
-      outputSchema: tasksOutput,
     },
     ({ title, summary, code, hand_test, hand_tests, project: wanted }) =>
-      respondData(wanted, (p) => {
+      respondIn(wanted, (p) => {
         const items = [hand_test, ...(hand_tests ?? [])].filter((t): t is string => !!t?.trim());
         const { goal, task, handTest } = p.addSmallFix({ title, summary, code, handTest: items[0] });
         for (const more of items.slice(1)) p.addHandTest(more, goal.id, task.id);
@@ -63,7 +60,7 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
           p,
           [`Recorded ${goal.id}/${taskLine(task)} as done under ${goal.title}.`, ...(handTest ? [`Saved manual test ${handTest.id} about ${handTest.task}: ${handTest.text}`] : [])].join("\n"),
         );
-        return { text, data: { tasks: [taskData(task)] } };
+        return text;
       }),
   );
 
@@ -86,16 +83,15 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         role: z.string().optional().describe("With person: their role, such as 'payments lawyer', kept on the project's people (empty removes it)."),
         project: otherProject,
       },
-      outputSchema: tasksOutput,
     },
     ({ goal, task, state, helper_branch, helper_folder, helper_label, evidence: proof, person, need, role, project: wanted }) =>
-      respondData(wanted, (p) => {
+      respondIn(wanted, (p) => {
         if (role !== undefined && !person) throw new Error("role goes with person: say whose role it is.");
         const t = p.setTaskState(task, state, goal, { helper: helperOf(helper_branch, helper_folder, helper_label), evidence: proof, person, need });
         const waits = t.status === "waiting on someone" ? `, waiting on ${t.waitingFor}${t.need ? `: ${t.need}` : ""}` : "";
         const who = role !== undefined && person ? p.addPerson(person, role) : undefined;
         const said = [`Task ${taskLine(t)} is now ${t.status}${waits}.`, ...(who ? [who.role ? `${who.name} (${who.id}) is now: ${who.role}.` : `${who.name} (${who.id}) has no role now.`] : []), ...tookLine([t], new Date()), ...(state === "with a helper" ? helperWarning(p, helperContext(p)) : []), ...recordEvidence(p, [{ task: t, goal }])];
-        return { text: doneIn(p, said.join("\n")), data: { tasks: [taskData(t)] } };
+        return doneIn(p, said.join("\n"));
       }),
   );
 
@@ -129,10 +125,9 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
       description:
         "Start, complete, drop or re-estimate Tasks, or set their state, several in one call (in order, all or nothing). Start one before you change code for it (one in progress per Goal); complete it with the files it touched (code), and the new summary when what you built differs from it; drop one with the reason. 'state' takes set_task_state's fields; an operation can name its own goal. Does not add or rename Tasks (add_tasks, update_task).",
       inputSchema: { goal: heldGoal, operations: z.array(operation).min(1).max(25), project: otherProject },
-      outputSchema: tasksOutput,
     },
     ({ goal, operations, project: wanted }) =>
-      respondData(wanted, (p) => {
+      respondIn(wanted, (p) => {
         const held = p !== project || project.claimedGoals().length > 1;
         // A Task completed again changes only its files and summary, and says so.
         for (const op of operations) {
@@ -208,7 +203,7 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
             ...warnings,
           ].join("\n"),
         );
-        return { text, data: { tasks: last.map((c) => taskData(c.task)) } };
+        return text;
       }),
   );
 
@@ -226,17 +221,16 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         after: z.string().optional().describe("A Task there to put it behind."),
         project: otherProject,
       },
-      outputSchema: tasksOutput,
     },
     ({ goal, task, to_goal, before, after, project: wanted }) =>
-      respondData(wanted, (p) => {
+      respondIn(wanted, (p) => {
         awayOk(p);
         const from = goal ?? p.claimedGoal()?.id;
         const moved = p.moveTask(task, to_goal, { before, after }, goal);
         const text = doneIn(p, 
           `Moved ${task} ${moved.title} from ${from} to ${to_goal} as ${moved.ref}. The old ${task} stays in ${from}, dropped with the reason it moved.`,
         );
-        return { text, data: { tasks: [taskData(moved)] } };
+        return text;
       }),
   );
 
@@ -255,13 +249,12 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         estimate: estimateText.optional().describe("New estimate, such as '45m'; empty removes it."),
         project: otherProject,
       },
-      outputSchema: tasksOutput,
     },
     ({ goal, task, title, summary, code, estimate, project: wanted }) =>
-      respondData(wanted, (p) => {
+      respondIn(wanted, (p) => {
         const t = p.updateTask(task, { title, summary, code, estimate: readEstimate(estimate) }, goal);
         const item = formatItem(p.getItem(t.ref!));
-        return { text: p === project ? item : doneIn(p, item), data: { tasks: [taskData(t)] } };
+        return p === project ? item : doneIn(p, item);
       }),
   );
 }

@@ -55,7 +55,7 @@ describe("the open Goals in get_status", () => {
     ]);
   });
 
-  it("is in get_status text and structured output while the chat holds no Goal, and not once it holds one", async () => {
+  it("is in get_status while the chat holds no Goal, and not once it holds one", async () => {
     const root = tempDir("progressor-open-");
     plan(root);
     const mine = chat(root, "reader", 7004);
@@ -65,18 +65,13 @@ describe("the open Goals in get_status", () => {
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "test", version: "1" });
     await Promise.all([server.connect(a), client.connect(b)]);
-    const first = (await client.callTool({ name: "get_status", arguments: {} })) as unknown as { content: { text: string }[]; structuredContent: { held: unknown[]; open_goals?: { id: string; state: string; next_task?: { id: string }; current_task?: { id: string } }[] } };
-    expect(first.structuredContent.held).toEqual([]);
-    const ids = first.structuredContent.open_goals!.map((g) => g.id);
-    expect(ids).toEqual(["held-elsewhere", "paused-one", "waiting-on-tests", "planned-one"]);
-    expect(first.structuredContent.open_goals!.find((g) => g.id === "paused-one")!.current_task!.id).toBe("t2");
-    expect(first.structuredContent.open_goals!.find((g) => g.id === "planned-one")!.next_task!.id).toBe("t1");
+    const first = (await client.callTool({ name: "get_status", arguments: {} })) as unknown as { content: { text: string }[] };
     const text = first.content[0]!.text;
     expect(text).toContain("- paused-one: Paused one (paused); paused at t2 Second");
     expect(text).toContain("- planned-one: Planned one (planned); next t1 Do a thing");
     expect(text).not.toContain("- finished:");
     await client.callTool({ name: "claim_goal", arguments: { goal: "planned-one" } });
-    const held = (await client.callTool({ name: "get_status", arguments: {} })) as unknown as { structuredContent: { open_goals?: unknown } };
-    expect(held.structuredContent.open_goals).toBeUndefined();
+    const held = (await client.callTool({ name: "get_status", arguments: {} })) as unknown as { content: { text: string }[] };
+    expect(held.content[0]!.text).not.toContain("- paused-one: Paused one");
   });
 });

@@ -1,5 +1,4 @@
-// MCP tool hygiene: every tool says what kind of tool it is (annotations), and the main tools answer
-// with structured data and a schema for it, beside the same text older apps read.
+// MCP tool hygiene: every tool says what kind of tool it is (annotations), and answers with text alone.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { join } from "node:path";
@@ -65,22 +64,32 @@ describe("annotations", () => {
   });
 });
 
-describe("structured answers", () => {
-  const STRUCTURED = ["get_status", "get_item", "add_tasks", "add_small_fix", "update_tasks", "update_task", "set_task_state", "move_task"];
-
-  it("the main tools list an output schema", async () => {
-    const by = Object.fromEntries((await listed()).map((t) => [t.name, t]));
-    for (const name of STRUCTURED) expect(by[name]!.outputSchema?.type, name).toBe("object");
+// Claude Code shows the AI only structuredContent when an answer has it, so the rules, the warnings and the
+// Developer's messages in the text went unseen (found 2026-12-22). Every tool answers with its text alone.
+describe("answers are text alone, so no app hides part of them", () => {
+  it("no tool lists an output schema", async () => {
+    for (const t of await listed()) expect(t.outputSchema, t.name).toBeUndefined();
   });
 
-  it("get_status gives the project folder and the held Goals with their Tasks' counts, and keeps its text", async () => {
-    await call("add_goal", { title: "Login", claim: true, tasks: [{ title: "Route", estimate: "1h" }, { title: "Form" }] });
-    const r = await call("get_status");
-    expect(r.content[0]!.text).toMatch(/Login/);
-    const s = r.structuredContent as { project_folder: string; held: { id: string; title: string; status: string; done: number; total: number; next_task?: { id: string } }[] };
-    expect(s.project_folder).toBeTruthy();
-    expect(s.held).toHaveLength(1);
-    expect(s.held[0]).toMatchObject({ id: "login", title: "Login", done: 0, total: 2, next_task: { id: "t1" } });
+  it("the status, item and Task tools send no structured copy beside their text", async () => {
+    await call("add_goal", { title: "Login", claim: true, tasks: [{ title: "Route" }] });
+    await call("add_goal", { title: "Other", tasks: [{ title: "Later" }] });
+    const answers = [
+      await call("get_status"),
+      await call("get_status", { for_helper: true }),
+      await call("get_item", { ref: "progressor://login/t1" }),
+      await call("add_tasks", { tasks: [{ title: "Form", estimate: "30m" }] }),
+      await call("update_tasks", { operations: [{ action: "start", task: "t1" }] }),
+      await call("update_task", { task: "t2", title: "Login form" }),
+      await call("set_task_state", { task: "t2", state: "waiting on you" }),
+      await call("move_task", { task: "t2", to_goal: "other" }),
+      await call("add_small_fix", { title: "Typo" }),
+    ];
+    for (const r of answers) {
+      expect(r.isError, r.content[0]!.text).toBeFalsy();
+      expect(r.structuredContent).toBeUndefined();
+      expect(r.content[0]!.text).toBeTruthy();
+    }
   });
 
   it("get_item gives each item found, and a bad ref its own error", async () => {
@@ -88,39 +97,6 @@ describe("structured answers", () => {
     const r = await call("get_item", { refs: ["progressor://login/t1", "progressor://login/t9"] });
     expect(r.isError).toBeFalsy();
     expect(r.content[0]!.text).toMatch(/Route/);
-    const items = (r.structuredContent as { items: Record<string, unknown>[] }).items;
-    expect(items[0]).toMatchObject({ ref: "progressor://login/t1", kind: "task", title: "Route", status: "pending" });
-    expect(items[1]).toMatchObject({ ref: "progressor://login/t9" });
-    expect(items[1]!.error).toBeTruthy();
-  });
-
-  it("the Task tools give the Tasks they changed, with ref, state and estimate", async () => {
-    await call("add_goal", { title: "Login", claim: true, tasks: [{ title: "Route" }] });
-    await call("add_goal", { title: "Other", tasks: [{ title: "Later" }] });
-    const added = await call("add_tasks", { tasks: [{ title: "Form", estimate: "30m" }] });
-    expect(added.content[0]!.text).toMatch(/Added/);
-    expect(added.structuredContent).toEqual({ tasks: [{ ref: "progressor://login/t2", id: "t2", title: "Form", status: "pending", estimate_minutes: 30 }] });
-
-    const updated = await call("update_tasks", { operations: [{ action: "start", task: "t1" }] });
-    expect((updated.structuredContent as { tasks: unknown[] }).tasks).toEqual([expect.objectContaining({ id: "t1", status: "in progress" })]);
-
-    const renamed = await call("update_task", { task: "t2", title: "Login form" });
-    expect(renamed.structuredContent).toMatchObject({ tasks: [{ id: "t2", title: "Login form" }] });
-
-    const state = await call("set_task_state", { task: "t2", state: "waiting on you" });
-    expect(state.structuredContent).toMatchObject({ tasks: [{ id: "t2", status: "waiting on you" }] });
-
-    const moved = await call("move_task", { task: "t2", to_goal: "other" });
-    expect(moved.structuredContent).toMatchObject({ tasks: [{ ref: "progressor://other/t2", title: "Login form" }] });
-
-    const fix = await call("add_small_fix", { title: "Typo" });
-    expect(fix.structuredContent).toMatchObject({ tasks: [{ title: "Typo", status: "done" }] });
-  });
-
-  it("an error has no structured answer, only its text", async () => {
-    const r = await call("update_task", { task: "t1", title: "x" });
-    expect(r.isError).toBe(true);
-    expect(r.structuredContent).toBeUndefined();
-    expect(r.content[0]!.text).toBeTruthy();
+    expect(r.content[0]!.text).toMatch(/progressor:\/\/login\/t9: /);
   });
 });
