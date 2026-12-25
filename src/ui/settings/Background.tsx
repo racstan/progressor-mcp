@@ -81,7 +81,7 @@ function WhereItRuns({ ctx: _ctx }: { ctx: SettingsContext }) {
         </label>
         <label className="option">
           <input type="radio" name="where-dashboard" checked={shown?.background === true} onChange={() => void pick(true)} />
-          <span><b>Always, in the background</b><small>A small process (about 30 MB of memory) serves the dashboard from when you log in, with no AI app open. Your AI chats still each run a small Progressor process to talk to it.</small></span>
+          <span><b>Always, in the background</b><small>A small process (about 50 MB of memory) serves the dashboard from when you log in, with no AI app open.</small></span>
         </label>
       </fieldset>
       {progress && (

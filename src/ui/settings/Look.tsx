@@ -1,5 +1,5 @@
 // The sections of Settings for how the page looks, kept in this browser: theme, pop-ups, finished
-// goals, and Advanced (editor, running servers).
+// goals, and Advanced (editor).
 import { EDITORS } from "../../dashboard/editor.js";
 import { Choice } from "../Menus.js";
 import { clearStored, useStored } from "../data.js";
@@ -7,7 +7,6 @@ import {
   FINISHED_SORT_DEFAULT, FINISHED_SORT_KEY, FINISHED_SORT_WORDS, type FinishedSort, GROUP_BY_DEFAULT, GROUP_BY_KEY, GROUP_BY_WORDS, type GroupBy,
   STEPS_VIEW_DEFAULT, STEPS_VIEW_KEY, type StepsView, isFinishedSort, isGroupBy, isStepsView,
 } from "../goalList.js";
-import { ServersPanel } from "../Servers.js";
 import type { SettingsContext, SettingsSection } from "./types.js";
 
 const EDITOR_NAMES: Record<string, string> = {
@@ -134,7 +133,6 @@ function Advanced({ ctx }: { ctx: SettingsContext }) {
           ))}
         </select>
       </section>
-      <ServersPanel servers={ctx.servers} hub={info} reload={ctx.reloadServers} toast={ctx.toast} />
     </>
   );
 }
@@ -154,7 +152,7 @@ export const finishedSection: SettingsSection = {
 export const tourSection: SettingsSection = { id: "tour", group: "look", title: "The walkthrough", Component: TourChoice, reset: (ctx) => ctx.setTourOnOpen(false) };
 export const advancedSection: SettingsSection = {
   id: "advanced",
-  title: "Editor and servers",
+  title: "Code editor",
   Component: Advanced,
   group: "advanced",
   reset: (ctx) => {

@@ -4,6 +4,10 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 
 ## Unreleased
 
+### Added
+
+- **See how much memory Progressor uses.** **Settings › Memory** shows it against the 50 MB budget, with the connectors that apps such as Claude Desktop start listed separately. The Help menu shows the number too.
+
 ### Fixed
 
 - **The folder you have open comes first.** `PROGRESSOR_ROOT`, the folder set in an app's MCP settings, used to win over the project open in the app. It is now used only when no project folder is open.

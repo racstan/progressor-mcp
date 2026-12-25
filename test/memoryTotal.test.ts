@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { describeStatus } from "../src/daemon.js";
-import { memoryNote } from "../src/memoryWords.js";
+import { memoryFigures, memoryNote, memorySentence } from "../src/memoryWords.js";
 import { announceRelay } from "../src/relayRecord.js";
 import { listServers, sessionOfProcess } from "../src/servers.js";
 import { tempDir } from "./tmp.js";
@@ -17,6 +17,22 @@ describe("the memory note", () => {
     expect(memoryNote(60 * MB)).toMatch(/above the 50 MB budget/);
     expect(memoryNote(60 * MB)).not.toMatch(/limit/);
     expect(memoryNote(101 * MB)).toMatch(/above the 100 MB limit/);
+  });
+});
+
+describe("the figures the dashboard shows", () => {
+  it("splits Progressor's own memory from the app connectors", () => {
+    const f = memoryFigures([{ kind: "background", memory: 48 * MB }, { memory: 0 }, { kind: "relay", memory: 17 * MB }, { kind: "relay", memory: 18 * MB }]);
+    expect(f).toEqual({ core: 48 * MB, relays: 35 * MB, relayCount: 2, total: 83 * MB, level: "fits" });
+    expect(memorySentence(f)).toBe("within its 50 MB budget");
+  });
+
+  it("says when it is over, judging the number as it is shown", () => {
+    const at = (mb: number) => memoryFigures([{ kind: "background", memory: mb * MB }]);
+    expect(at(50.4).level).toBe("fits"); // shown as 50 MB
+    expect(memorySentence(at(66))).toBe("above its 50 MB budget right now");
+    expect(memorySentence(at(120))).toBe("above its 100 MB limit");
+    expect(memoryFigures([])).toMatchObject({ core: 0, relayCount: 0, level: "fits" });
   });
 });
 
