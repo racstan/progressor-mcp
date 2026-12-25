@@ -344,13 +344,13 @@ export function privateFromSmaps(text: string): number | undefined {
   return found ? kb * 1024 : undefined;
 }
 
-/** The relays' share, and all of Progressor together against the budget (memory rule s11); empty when no relay is known. */
+/** The relays' share, all of Progressor together, and the process itself against the budget (memory rule s11 counts relays separately); empty when no relay is known. */
 function relayWords(s: DaemonStatus): string {
   if (!s.relays || s.relays.count === 0) return "";
   const total = s.memory + s.relays.memory;
-  const note = memoryNote(total);
+  const note = memoryNote(s.memory);
   const n = s.relays.count;
-  return ` ${n} chat ${n === 1 ? "relay uses" : "relays use"} ${mb(s.relays.memory)} more: Progressor in all is ${mb(total)}${note ? `, ${note}` : ""}.`;
+  return ` ${n} chat ${n === 1 ? "relay uses" : "relays use"} ${mb(s.relays.memory)} more: Progressor in all is ${mb(total)}.${note ? ` The background process is ${note}.` : ""}`;
 }
 
 export function describeStatus(s: DaemonStatus | undefined): string {

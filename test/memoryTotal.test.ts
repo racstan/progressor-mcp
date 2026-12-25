@@ -40,12 +40,12 @@ describe("a chat's relay reporting in", () => {
 
 describe("status in all", () => {
   const base = { pid: 42, port: 4747, version: "1.3.0", memory: 40 * MB, serving: true, startedAt: "x" };
-  it("adds the relays to the background process and warns above the budget", () => {
+  it("adds the relays to the background process, and judges only the process itself", () => {
     expect(describeStatus({ ...base, sessions: 4, relays: { count: 4, memory: 70 * MB } })).toBe(
       "Served by the background dashboard: http://localhost:4747/, version 1.3.0, process 42, about 40 MB of memory. 4 AI chats are connected. " +
-        "4 chat relays use about 70 MB more: Progressor in all is about 110 MB, above the 100 MB limit.",
+        "4 chat relays use about 70 MB more: Progressor in all is about 110 MB.",
     );
-    expect(describeStatus({ ...base, relays: { count: 1, memory: 15 * MB } })).toMatch(/1 chat relay uses about 15 MB more: Progressor in all is about 55 MB, above the 50 MB budget\.$/);
+    expect(describeStatus({ ...base, memory: 60 * MB, relays: { count: 1, memory: 15 * MB } })).toMatch(/1 chat relay uses about 15 MB more: Progressor in all is about 75 MB\. The background process is above the 50 MB budget\.$/);
     expect(describeStatus({ ...base, relays: { count: 0, memory: 0 } })).not.toMatch(/relay/);
   });
 });

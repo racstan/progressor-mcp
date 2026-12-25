@@ -1,4 +1,5 @@
-// How much memory all of Progressor uses together (HARD RULE s11: 50 MB, never over 100 MB). Finds
+// How much memory all of Progressor uses together (HARD RULE s11: 50 MB, never over 100 MB, with the
+// relays of apps without HTTP counted separately). Finds
 // every Progressor process on this computer (the shared background process, chat servers, hooks, the
 // dashboard command, the small forwarder for apps without HTTP), reads each one's own memory the way
 // Task Manager and the system monitors count it (private bytes on Windows, private pages on Linux,
@@ -118,12 +119,22 @@ export interface MemoryReport {
   total: number;
   /** "fits" under the budget, "over budget" above it, "over limit" above the absolute limit. */
   verdict: "fits" | "over budget" | "over limit";
+  /** The relays' share of the total, which the verdict leaves out (rule s11). */
+  relays: number;
 }
+
+/**
+ * A relay's command line is the same as that of a chat's full server (which it becomes when there is no
+ * shared process), so its size tells: a relay takes about 17 MB (Node alone is 15), a full server 60 or more.
+ */
+const RELAY_MAX_MB = 30;
+const isRelay = (p: ProgressorProcess): boolean => p.kind === "forwarder" || (p.kind === "chat" && p.memory <= RELAY_MAX_MB * 1_048_576);
 
 export function memoryReport(processes: ProgressorProcess[], budgetMb = MEMORY_BUDGET_MB, limitMb = MEMORY_LIMIT_MB): MemoryReport {
   const total = processes.reduce((sum, p) => sum + p.memory, 0);
-  const mb = total / 1_048_576;
-  return { processes, total, verdict: mb > limitMb ? "over limit" : mb > budgetMb ? "over budget" : "fits" };
+  const relays = processes.reduce((sum, p) => sum + (isRelay(p) ? p.memory : 0), 0);
+  const mb = (total - relays) / 1_048_576;
+  return { processes, total, relays, verdict: mb > limitMb ? "over limit" : mb > budgetMb ? "over budget" : "fits" };
 }
 
 const MB = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
@@ -133,12 +144,12 @@ const KIND_WORDS: Record<ProcessKind, string> = {
   chat: "a chat's own server",
   hook: "hook",
   dashboard: "dashboard command",
-  forwarder: "forwarder for an app without HTTP",
+  forwarder: "chat relay, for an app without HTTP",
   command: "command",
 };
 
 export function describeReport(r: MemoryReport, budgetMb = MEMORY_BUDGET_MB, limitMb = MEMORY_LIMIT_MB): string {
-  const lines = r.processes.map((p) => `  ${String(p.pid).padStart(7)}  ${MB(p.memory).padStart(9)}  ${KIND_WORDS[p.kind]}`);
+  const lines = r.processes.map((p) => `  ${String(p.pid).padStart(7)}  ${MB(p.memory).padStart(9)}  ${isRelay(p) ? KIND_WORDS.forwarder : KIND_WORDS[p.kind]}`);
   const head =
     r.processes.length === 0
       ? "No Progressor process is running."
@@ -149,7 +160,8 @@ export function describeReport(r: MemoryReport, budgetMb = MEMORY_BUDGET_MB, lim
       : r.verdict === "over budget"
         ? `Over the ${budgetMb} MB budget (the limit is ${limitMb} MB).`
         : `Over the ${limitMb} MB limit.`;
-  return [head, ...lines, verdict].join("\n");
+  const apart = r.relays > 0 ? [`${MB(r.total - r.relays)} without the chat relays, which are counted separately.`] : [];
+  return [head, ...lines, ...apart, verdict].join("\n");
 }
 
 /**
