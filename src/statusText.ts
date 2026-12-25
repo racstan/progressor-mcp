@@ -489,7 +489,9 @@ export function formatOtherProject(other: Project, name: string): string {
   });
   const rules = hardFirst(roadmap.standingInstructions);
   return [
-    `Project ${name} (${other.root}): another project's plan, seen from ${other.from}. Changes you make to it are marked as made from ${other.from}.`,
+    other.from
+      ? `Project ${name} (${other.root}): another project's plan, seen from ${other.from}. Changes you make to it are marked as made from ${other.from}.`
+      : `Project ${name} (${other.root}). Pass project: "${other.root}" to every Progressor tool in this chat.`,
     ...(roadmap.goals.length === 0 ? ["Its Roadmap has no Goals yet."] : []),
     ...(lines.length > 0 ? ["Goals:", ...lines] : []),
     ...(hidden > 0 ? [hiddenWaitingLine(hidden)] : []),

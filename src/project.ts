@@ -599,8 +599,10 @@ export class Project {
   /**
    * Another project's plan, to change from this one: what changes there is marked as coming from
    * `from` (this project's name). The folder must already have a .progressor/ (see resolveProject).
+   * Without `from` the chat has no project of its own (its folder is not known), so this is the one it
+   * works on and nothing is marked.
    */
-  elsewhere(root: string, from: string): Project {
+  elsewhere(root: string, from: string | undefined): Project {
     return new Project({
       root,
       session: this.session,
@@ -609,7 +611,7 @@ export class Project {
       now: this.now,
       unsafe: this.unsafe,
       clearStaleClaims: false,
-      from,
+      ...(from ? { from } : {}),
       history: this.history,
     });
   }

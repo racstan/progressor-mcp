@@ -10,7 +10,7 @@ import { ListRootsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { startDashboard } from "../src/dashboard/http.js";
 import { claimMayBeLive } from "../src/project.js";
-import { announceServer, listServers } from "../src/servers.js";
+import { announceServer, listServers, sessionOfProcess } from "../src/servers.js";
 import { tempDir } from "./tmp.js";
 
 let registry: string;
@@ -30,10 +30,12 @@ afterEach(async () => {
 
 const mcpUrl = (root?: string) => new URL(`/mcp${root ? `?root=${encodeURIComponent(root)}` : ""}`, `http://127.0.0.1:${dash!.port}/`);
 
-async function chat(root?: string, roots?: string[]) {
-  const client = new Client({ name: "test-chat", version: "0" }, roots ? { capabilities: { roots: { listChanged: true } } } : undefined);
+async function chat(root?: string, roots?: string[], more: { pin?: string; name?: string } = {}) {
+  const client = new Client({ name: more.name ?? "test-chat", version: "0" }, roots ? { capabilities: { roots: { listChanged: true } } } : undefined);
   if (roots) client.setRequestHandler(ListRootsRequestSchema, async () => ({ roots: roots.map((r) => ({ uri: pathToFileURL(r).href })) }));
-  const transport = new StreamableHTTPClientTransport(mcpUrl(root));
+  const url = mcpUrl(root);
+  if (more.pin) url.searchParams.set("pin", more.pin);
+  const transport = new StreamableHTTPClientTransport(url);
   await client.connect(transport);
   open.push({ client, transport });
   return { client, transport };
@@ -183,5 +185,79 @@ describe("chats over HTTP share one process", () => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "x", version: "0" } } }),
     });
     expect(res.status).toBe(403);
+  });
+});
+
+describe("a pinned folder (PROGRESSOR_ROOT, sent as ?pin=)", () => {
+  it("gives way to the folder the app has open", async () => {
+    const [pinned, opened] = [project("pinned"), project("opened")];
+    const c = await chat(undefined, [opened], { pin: pinned });
+    await sleep(100);
+    expect(await call(c.client, "get_status")).toContain(`Project folder: ${opened}`);
+  });
+
+  it("is used when the app has no folder open, or doesn't say", async () => {
+    const pinned = project("pinned");
+    expect(await call((await chat(undefined, undefined, { pin: pinned })).client, "get_status")).toContain(`Project folder: ${pinned}`);
+    const none = await chat(undefined, [], { pin: pinned });
+    await sleep(100);
+    expect(await call(none.client, "get_status")).toContain(`Project folder: ${pinned}`);
+  });
+
+  it("waits for the project while the app names a spare folder", async () => {
+    const spare = join(tempDir("progressor-home-"), ".claude", "spares", "spare-a1");
+    mkdirSync(spare, { recursive: true });
+    const c = await chat(undefined, [spare], { pin: project("pinned") });
+    await sleep(100);
+    expect(await call(c.client, "get_status")).toMatch(/doesn't know which folder this chat is in/);
+  });
+});
+
+describe("the connection Claude Desktop shares between its Code tab chats", () => {
+  const name = "local-agent-mode-progressor";
+
+  it("never answers with the pinned project's plan, and says to name the project", async () => {
+    const pinned = project("pinned");
+    const own = await chat(pinned);
+    await call(own.client, "add_goal", { title: "Pinned goal", tasks: [{ title: "x", estimate: "1h" }] });
+    const c = await chat(undefined, undefined, { pin: pinned, name });
+    const out = await call(c.client, "get_status");
+    expect(out).not.toContain("Pinned goal");
+    expect(out).toMatch(/shares one connection.*pass project/is);
+    expect(await call(c.client, "add_goal", { title: "Lost", tasks: [{ title: "x", estimate: "1h" }] })).toMatch(/will not start a plan/);
+  });
+
+  it("works on the project it names as its own: no 'made from' mark, and nothing reported back to it", async () => {
+    const root = project("named");
+    const own = await chat(root);
+    await call(own.client, "add_goal", { id: "g", title: "Named goal", tasks: [{ title: "x", estimate: "1h" }] });
+    const c = await chat(undefined, undefined, { name });
+    const status = await call(c.client, "get_status", { project: root });
+    expect(status).toContain("Named goal");
+    expect(status).not.toMatch(/another project's plan|undefined/);
+    const claimed = await call(c.client, "claim_goal", { goal: "g", project: root });
+    expect(claimed).not.toMatch(/updated from|undefined/);
+    await call(c.client, "update_tasks", { goal: "g", project: root, operations: [{ action: "start", task: "t1" }] });
+    expect(readFileSync(join(root, ".progressor", "goals", "g.md"), "utf8")).not.toMatch(/updated from/);
+    expect(await call(own.client, "get_status")).not.toMatch(/Changed from elsewhere/);
+  });
+
+  it("is still a live Session for other processes, so the Goals it holds stay held", async () => {
+    const dir = join(registry, "..", "servers");
+    const record = announceServer({ kind: "dashboard", root: "x" }, { dir, version: "test", onStop: () => undefined });
+    await chat(undefined, undefined, { name });
+    await sleep(50);
+    const sessions = sessionOfProcess(dir, process.pid);
+    const listed = listServers(dir).filter((s) => s.shared);
+    record.close();
+    expect(sessions).toEqual(["dashboard", expect.stringMatching(/^s-[0-9a-f]{6}$/)]);
+    expect(listed).toEqual([]);
+  });
+
+  it("says how to start a plan when the folder it names has none", async () => {
+    const root = project("bare");
+    const c = await chat(undefined, undefined, { name });
+    expect(await call(c.client, "get_status", { project: root })).toMatch(/has no Progressor plan.*start_project/s);
+    expect(existsSync(join(root, ".progressor"))).toBe(false);
   });
 });

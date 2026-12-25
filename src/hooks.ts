@@ -15,6 +15,7 @@ import { noPlanText, setUpForProgressor } from "./sharing.js";
 import { formatRules } from "./helperRules.js";
 import { linkedBranch } from "./stepSync.js";
 import { planRootFor } from "./worktree.js";
+import { canBeProject } from "./root.js";
 import { liveSessions } from "./liveSessions.js";
 import { defaultServersDir, listServers } from "./servers.js";
 import { join } from "node:path";
@@ -293,10 +294,12 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
   try {
     const data = JSON.parse(input) as { cwd?: unknown; hook_event_name?: unknown; transcript_path?: unknown; session_id?: unknown };
     const kind = EVENTS[event ?? String(data.hook_event_name)];
-    const folder = env.PROGRESSOR_ROOT ?? env.CLAUDE_PROJECT_DIR ?? (typeof data.cwd === "string" ? data.cwd : undefined);
+    // The chat's own folder; PROGRESSOR_ROOT only when it has none, as for the tools (root.ts).
+    const open = [env.CLAUDE_PROJECT_DIR, typeof data.cwd === "string" ? data.cwd : undefined].filter((f): f is string => !!f);
+    const folder = open.find(canBeProject) ?? env.PROGRESSOR_ROOT ?? open[0];
     if (!kind || !folder) return "";
     // A subagent chat in a git worktree of the project reads the main folder's plan (worktree.ts).
-    const placed = env.PROGRESSOR_ROOT ? { root: folder } : planRootFor(folder);
+    const placed = folder === env.PROGRESSOR_ROOT ? { root: folder } : planRootFor(folder);
     const root = placed.root;
     if (!existsSync(join(root, PROGRESSOR_DIR))) {
       // A teammate who got the project's setup (its hooks or .mcp.json) without the plan hears how to start, once per chat.

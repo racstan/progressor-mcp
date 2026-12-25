@@ -2,6 +2,14 @@
 
 All notable changes to progressor-mcp. Each release is a Goal on Progressor's own plan, which is kept on the maintainer's computer; from 0.2.0 on, one release bundles several finished Goals.
 
+## Unreleased
+
+### Fixed
+
+- **The folder you have open comes first.** `PROGRESSOR_ROOT`, the folder set in an app's MCP settings, used to win over the project open in the app. It is now used only when no project folder is open.
+- **Claude Desktop's Code tab no longer gets another project's plan.** Its chats share one connection, which was tied to the folder set for Claude Desktop. Now Progressor asks the AI to name the chat's own folder, and a chat's own changes are no longer reported back to it as made from elsewhere.
+- **A folder with no plan says so** and says how to start one.
+
 ## 1.6.3 · Your AI sees everything, a sync that never loses a change, and the phone dashboard
 
 ### On your phone

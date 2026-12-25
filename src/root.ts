@@ -1,12 +1,15 @@
 // Which folder is the project. An app that starts Progressor for every project (Claude Desktop, a
 // user-wide Cursor or VS Code setting) may start it in the home folder or the app's own folder, so
 // the start folder alone would put .progressor/ in the wrong place.
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * The project folder: PROGRESSOR_ROOT when set, then the first folder the app reports as an MCP
- * root, then CLAUDE_PROJECT_DIR (Claude Code), then the folder the server was started in.
+ * The project folder: the first folder the app reports as open (MCP roots), then CLAUDE_PROJECT_DIR
+ * (Claude Code), then PROGRESSOR_ROOT, the folder pinned for when no project folder is open (Claude
+ * Desktop's chats, a container), then the folder the server was started in.
  */
 export function chooseRoot(input: {
   env: Record<string, string | undefined>;
@@ -14,19 +17,35 @@ export function chooseRoot(input: {
   roots: string[] | undefined;
   cwd: string;
   platform?: NodeJS.Platform;
+  /** Whether an open folder can be the project (canBeProject); any can unless set. */
+  usable?: (folder: string) => boolean;
 }): string {
-  if (input.env.PROGRESSOR_ROOT) return input.env.PROGRESSOR_ROOT;
+  const usable = input.usable ?? (() => true);
   const windows = (input.platform ?? process.platform) === "win32";
   for (const uri of input.roots ?? []) {
     if (!uri.startsWith("file:")) continue;
     try {
-      return fileURLToPath(uri, { windows });
+      const folder = fileURLToPath(uri, { windows });
+      if (usable(folder)) return folder;
     } catch {
       // not a path on this computer; try the next one
     }
   }
-  return input.env.CLAUDE_PROJECT_DIR || input.cwd;
+  const claude = input.env.CLAUDE_PROJECT_DIR;
+  if (claude && usable(claude)) return claude;
+  return input.env.PROGRESSOR_ROOT || input.cwd;
 }
+
+/** Whether an open folder can be the project here: it exists (a container sees none of the app's own paths) and is no unsafeRoot. */
+export const canBeProject = (folder: string): boolean =>
+  existsSync(folder) && !unsafeRoot(folder, { home: homedir(), systemRoot: process.env.SystemRoot, platform: process.platform });
+
+/**
+ * Whether the app uses one connection for chats in different folders. Claude Desktop does for its Code
+ * tab: it starts the server once, before any chat, and never says which folder a chat is in. So neither
+ * PROGRESSOR_ROOT nor the start folder says anything about the chat, and it has to name the project.
+ */
+export const sharesOneConnection = (clientName: string | undefined): boolean => /^local-agent-mode-/i.test(clientName ?? "");
 
 /**
  * One of the empty folders Claude keeps ready for a new chat (~/.claude/spares/spare-xxxx). A chat can

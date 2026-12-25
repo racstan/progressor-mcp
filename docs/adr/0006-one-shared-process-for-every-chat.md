@@ -9,7 +9,8 @@ Progressor as a whole has to fit in 50 MB of memory, and must never use more tha
 - **The folder** comes from these places, in order:
   1. `?root=` in the address. `init` writes it to Claude Code's local entry for the folder on this computer.
   2. The app's MCP roots.
-  3. If neither says, the chat is not tied to a project, and nothing is written for it.
+  3. `?pin=`, which the forwarder sends for `PROGRESSOR_ROOT`: the folder for when the app has none open. A connection that serves chats in different folders (Claude Desktop starts one for its whole Code tab, client name `local-agent-mode-…`) doesn't use it.
+  4. If none says, the chat is not tied to a project, and nothing is written for it unless a call names its `project`. That project then counts as the chat's own, so nothing is marked as changed from elsewhere.
 
   The shared `.mcp.json` gets the plain address, which is the same on every computer.
 - **Hooks:**

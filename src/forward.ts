@@ -17,6 +17,8 @@ export interface ForwardOptions {
   port: number;
   /** The project folder, sent as ?root=; undefined lets the shared process ask the app (MCP roots). */
   root: string | undefined;
+  /** The folder to use when the app has none open (PROGRESSOR_ROOT), sent as ?pin=. */
+  pin?: string;
   /** Starts the shared process when none answers; true once it does. */
   startHub: () => Promise<boolean>;
   host?: string;
@@ -76,7 +78,8 @@ export async function runForwarder(options: ForwardOptions): Promise<"ended" | "
   const host = options.host ?? "127.0.0.1";
   if (!(await hubServesMcp(port, host)) && !(await options.startHub())) return "no hub";
 
-  const path = `/mcp${options.root ? `?root=${encodeURIComponent(options.root)}` : ""}`;
+  const folder = options.root ? `?root=${encodeURIComponent(options.root)}` : options.pin ? `?pin=${encodeURIComponent(options.pin)}` : "";
+  const path = `/mcp${folder}`;
   let session: string | undefined;
   let protocol: string | undefined;
   /** The app's initialize request and initialized notification, to start again when the shared process restarted. */

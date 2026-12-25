@@ -46,6 +46,8 @@ All your chats share one small background process. `.mcp.json` gets its address 
 
 The one command above sets this up too, if the app is installed (or `progressor-mcp init --desktop` for just this). **Claude Desktop works on one project folder.** It is not opened in a folder, so it uses the one `init` gave it. To work on a different project, run `progressor-mcp init --desktop` in that other folder (it switches Claude Desktop over), or just ask your AI to use another project: it can reach every project Progressor knows about by naming it in the `project` parameter, with no setup.
 
+**The Code tab.** Claude Desktop shares this one connection between all its Code tab chats and doesn't say which folder each has open. So there Progressor leaves the folder above aside and tells the AI to name the chat's own folder in the `project` parameter. You don't have to do anything.
+
 **By hand in Claude Desktop.** If you would rather edit the file yourself, open **Settings → Developer → Edit Config** and add Progressor under `mcpServers`, with your project's folder:
 
 ```json
@@ -134,7 +136,7 @@ Otherwise give it the command:
 
 - **command:** `progressor-mcp` (or `npx` with the arguments `-y progressor-mcp`)
 - **arguments:** none
-- **environment (only if needed):** `PROGRESSOR_ROOT` set to your project folder
+- **environment (only if needed):** `PROGRESSOR_ROOT` set to your project folder, for an app that has no folder open
 
 ## What each app gets
 
@@ -175,9 +177,11 @@ It adds a short note to `AGENTS.md` (which most AI apps read) and to `CLAUDE.md`
 
 Progressor keeps the plan in a `.progressor` folder inside your project. To find your project, it looks, in this order, at:
 
-1. `PROGRESSOR_ROOT`, if you set it;
-2. the folder your app says is open (most apps tell it);
-3. the project folder Claude Code gives it;
+1. the folder your app says is open (most apps tell it);
+2. the project folder Claude Code gives it;
+3. `PROGRESSOR_ROOT`, if you set it: the folder to use when no project folder is open;
 4. the folder the app started it in.
+
+An open folder that has no plan yet is never answered with another project's plan: Progressor says there is none and offers to start one.
 
 It will not start a plan in your home folder, the top of a drive or the Windows folder, since that means the app started it outside your project. If you see that message, open your project's folder in the app, or set `PROGRESSOR_ROOT`. Every `get_status` ends with a `Project folder:` line, so you can check.

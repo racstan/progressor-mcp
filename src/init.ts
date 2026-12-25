@@ -755,7 +755,7 @@ export function desktopProject(configPath: string): string | undefined {
   }
 }
 
-/** Claude Desktop starts servers without a shell, so on Windows it gets the cmd /c form. It has no project folder, so it is told one. */
+/** Claude Desktop starts servers without a shell, so on Windows it gets the cmd /c form. Its chats have no project folder, so they are told one (its Code tab chats leave it aside: root.ts). */
 export function planDesktop(
   root: string,
   launch: Launch,

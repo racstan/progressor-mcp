@@ -103,11 +103,30 @@ describe("the forwarder", () => {
 });
 
 describe("the folder the forwarder sends", () => {
-  it("is PROGRESSOR_ROOT, else Claude Code's project folder, else the start folder, but never the home folder", () => {
-    expect(forwardRoot({ PROGRESSOR_ROOT: "/x" }, "/y")).toBe("/x");
-    expect(forwardRoot({ CLAUDE_PROJECT_DIR: "/p" }, "/y")).toBe("/p");
-    expect(forwardRoot({}, "/y")).toBe("/y");
-    expect(forwardRoot({}, homedir())).toBeUndefined();
+  it("is Claude Code's project folder, else the start folder, but never the home folder", () => {
+    expect(forwardRoot({ CLAUDE_PROJECT_DIR: "/p" }, "/y")).toEqual({ root: "/p" });
+    expect(forwardRoot({}, "/y")).toEqual({ root: "/y" });
+    expect(forwardRoot({}, homedir())).toEqual({});
+  });
+
+  it("sends PROGRESSOR_ROOT apart, as the folder for when none is open", () => {
+    expect(forwardRoot({ PROGRESSOR_ROOT: "/x" }, "/y")).toEqual({ pin: "/x" });
+    expect(forwardRoot({ PROGRESSOR_ROOT: "/x", CLAUDE_PROJECT_DIR: "/p" }, "/y")).toEqual({ root: "/p" });
+    expect(forwardRoot({ PROGRESSOR_ROOT: "/x", CLAUDE_PROJECT_DIR: homedir() }, "/y")).toEqual({ pin: "/x" });
+  });
+
+  it("reaches the pinned folder's plan through the shared process", async () => {
+    const root = join(tempDir("progressor-fwd-"), "pinned");
+    mkdirSync(root, { recursive: true });
+    const a = app();
+    const done = runForwarder({ input: a.input, output: a.output, port: dash!.port, root: undefined, pin: root, startHub: async () => false });
+    a.send(init);
+    await a.answer(1);
+    a.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+    a.send({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_status", arguments: {} } });
+    expect((await a.answer(2)).result.content[0].text).toContain(`Project folder: ${root}`);
+    a.input.end();
+    await done;
   });
 });
 
