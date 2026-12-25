@@ -21,7 +21,7 @@ A lasting rule from the Developer about how the Agent should behave in one Proje
 _Avoid_: Preference, setting
 
 **Subagent limit** (formerly Helper limit):
-The most Tasks that may be with a subagent at once in a Project, set on one Project rule (such as "at most 2 subagents in parallel"). Handing out one more is not refused, but warned about. Without one there is no limit.
+The most Tasks that may be with a subagent at once in a Project, set on one Project rule (such as "at most 2 subagents in parallel"). Handing out one more is not refused, but warned about. A project's own limit replaces a limit set on a Global rule, higher or lower. Without either there is no limit.
 _Avoid_: Concurrency, max parallel, quota
 
 **Subagent** (formerly helper; the tools still say `helper` and `for_helper`):
