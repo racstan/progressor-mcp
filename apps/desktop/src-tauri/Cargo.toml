@@ -1,6 +1,6 @@
 [package]
 name = "progressor-desktop"
-version = "1.6.3"
+version = "1.6.4"
 description = "The optional Progressor desktop app: the dashboard in its own window."
 authors = ["Rachit Asthana"]
 license = "MIT"

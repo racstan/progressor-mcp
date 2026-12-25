@@ -1,0 +1,46 @@
+<template>
+  <style>
+  #root { position: absolute; inset: 0; overflow: hidden; font-family: Inter, sans-serif; color: #000;
+    background: radial-gradient(1400px 900px at 50% 10%, #eef0fc 0%, #f7f7fb 55%, #ffffff 100%); }
+  .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  .label { position: absolute; left: 0; right: 0; top: 924px; text-align: center; font-size: 28px; font-weight: 700; color: #4f5bd5; letter-spacing: .1em; text-transform: uppercase; }
+  .caption { position: absolute; left: 120px; right: 120px; top: 966px; text-align: center; font-size: 40px; font-weight: 700; line-height: 1.25; }
+  .browser { position: absolute; left: 210px; top: 18px; width: 1500px; height: 884px; border-radius: 12px; overflow: hidden; background: #fff;
+    box-shadow: 0 30px 80px rgba(30, 34, 90, .22), 0 0 0 1px rgba(0, 0, 0, .08); }
+  .browser .bar { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: #f1f1f4; border-bottom: 1px solid #e4e4e4; }
+  .browser .bar i { width: 13px; height: 13px; border-radius: 7px; background: #d0d0d6; }
+  .browser .bar .url { margin-left: 18px; padding: 4px 18px; border-radius: 999px; background: #fff; font-size: 18px; color: #444; }
+  .screen { position: absolute; left: 0; top: 40px; width: 1500px; height: 844px; overflow: hidden; }
+  .zoom { position: absolute; inset: 0; }
+  .zoom video { position: absolute; left: 0; top: 0; width: 1500px; height: 844px; }
+  .win { position: absolute; left: 150px; top: 60px; width: 1200px; height: 713px; border-radius: 10px; overflow: hidden; background: #fff;
+    box-shadow: 0 30px 80px rgba(30, 34, 90, .22), 0 0 0 1px rgba(0, 0, 0, .08); }
+  .win .bar { height: 38px; display: flex; align-items: center; gap: 10px; padding-left: 14px; background: #f3f3f3; border-bottom: 1px solid #e4e4e4; font-size: 16px; }
+  .win .bar img { width: 18px; height: 18px; }
+  .win .bar .ctl { margin-left: auto; display: flex; }
+  .win .bar .ctl span { width: 46px; text-align: center; color: #333; }
+  .win video { position: absolute; left: 0; top: 38px; width: 1200px; height: 675px; }
+  .phone { position: absolute; box-sizing: border-box; width: 384px; height: 824px; border-radius: 54px; background: #111; padding: 12px;
+    box-shadow: 0 30px 80px rgba(30, 34, 90, .25); }
+  .phone .glass { position: relative; width: 360px; height: 800px; border-radius: 44px; overflow: hidden; background: #fff; }
+  .phone video { position: absolute; left: 0; top: 0; width: 360px; height: 800px; object-fit: cover; }
+</style>
+  <div id="root" data-composition-id="switch" data-width="1920" data-height="1080">
+    <div class="browser" id="switch-b">
+      <div class="bar"><i></i><i></i><i></i><span class="url">localhost:4747</span></div>
+      <div class="screen"><div class="zoom" id="switch-b-zoom"><video id="switch-v" class="clip" src="assets/clips/dash-chats.mp4" data-start="0" data-duration="11" data-media-start="6.65" data-playback-rate="1" data-track-index="0" muted playsinline></video></div></div>
+    </div>
+    <div id="switch-label" class="clip label" data-start="0" data-duration="11" data-track-index="3"><span id="switch-label-t">2 · Switch AI apps</span></div>
+    <div id="switch-cap" class="clip caption" data-start="0" data-duration="11" data-track-index="4"><span id="switch-cap-t">Switch to Codex, Cursor or another AI app, and the plan comes with you.</span></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#switch-label-t", { opacity: 0 }, { opacity: 1, duration: .4 }, 0);
+    tl.fromTo("#switch-cap-t", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .4, ease: "power2.out" }, .15);
+    tl.to(["#switch-label-t", "#switch-cap-t"], { opacity: 0, duration: .25 }, 10.7);
+    tl.fromTo("#switch-b", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: .5, ease: "power3.out" }, 0);
+    tl.to("#switch-b-zoom", { scale: 2.2, transformOrigin: "3% 86%", duration: .8, ease: "power3.inOut" }, 0.3);
+    tl.to("#switch-b-zoom", { scale: 1, duration: .7, ease: "power3.inOut" }, 4.34);
+    window.__timelines["switch"] = tl;
+  </script>
+</template>

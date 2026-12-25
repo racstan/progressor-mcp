@@ -1,0 +1,16 @@
+{
+  "set": "ui",
+  "format": "wav",
+  "sounds": [
+    { "name": "intro", "sound": "open/lift", "want": "a gentle opening for a calm product video" },
+    { "name": "card", "sound": "swipe/hand", "want": "a soft airy swipe as a title card slides in" },
+    { "name": "click", "sound": "tap/tone", "want": "a soft click on a desktop app button" },
+    { "name": "tap", "sound": "tick/glass", "want": "a light tap on a phone screen" },
+    { "name": "close", "sound": "close/drop", "want": "a window closing into the tray" },
+    { "name": "notify", "sound": "notify/motif", "want": "a friendly desktop notification" },
+    { "name": "connected", "sound": "success/rise", "want": "a phone connected to a computer, a short soft confirmation" },
+    { "name": "lost", "sound": "error/fall", "want": "a muted sign that the computer can't be reached" },
+    { "name": "back", "sound": "success/done", "want": "the connection is back" },
+    { "name": "outro", "sound": "success/triad", "want": "a small happy ending flourish" }
+  ]
+}
