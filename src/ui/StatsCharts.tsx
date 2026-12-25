@@ -22,7 +22,7 @@ export function RangePicker({ range, onPick }: { range: StatsRange; onPick: (r: 
       <span className="quiet">Show</span>
       <div className="choice">
         {([7, 30, 90, "all"] as StatsRange[]).map((r) => (
-          <button key={r} role="radio" aria-checked={range === r} onClick={() => onPick(r)}>{RANGE_LABEL[String(r)]}</button>
+          <button type="button" key={r} role="radio" aria-checked={range === r} onClick={() => onPick(r)}>{RANGE_LABEL[String(r)]}</button>
         ))}
       </div>
     </div>
@@ -36,7 +36,7 @@ export function ShowPicker({ show, onPick }: { show: DailyShow; onPick: (s: Dail
       <span className="quiet">Show</span>
       <div className="choice">
         {DAILY_SHOWS.map((s) => (
-          <button key={s.id} role="radio" aria-checked={show === s.id} onClick={() => onPick(s.id)}>{s.label}</button>
+          <button type="button" key={s.id} role="radio" aria-checked={show === s.id} onClick={() => onPick(s.id)}>{s.label}</button>
         ))}
       </div>
     </div>

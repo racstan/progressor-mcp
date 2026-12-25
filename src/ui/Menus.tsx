@@ -9,7 +9,7 @@ export function Choice<T extends string>({ value, options, onChange }: {
   return (
     <div className="choice" role="radiogroup">
       {options.map((o) => (
-        <button key={o.value} role="radio" aria-checked={value === o.value} title={o.hint} onClick={() => onChange(o.value)}>
+        <button type="button" key={o.value} role="radio" aria-checked={value === o.value} title={o.hint} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}

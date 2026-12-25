@@ -10,6 +10,7 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 - **Claude Desktop's Code tab no longer gets another project's plan.** Its chats share one connection, which was tied to the folder set for Claude Desktop. Now Progressor asks the AI to name the chat's own folder, and a chat's own changes are no longer reported back to it as made from elsewhere.
 - **A folder with no plan says so** and says how to start one.
 - **A project's own subagent limit replaces the global one**, higher or lower. The lowest used to win, so a project that allowed 2 was warned at 2.
+- **Adding a risk on the Risks page** no longer sends the form as soon as you pick how likely or how bad it is.
 - **Each subagent is counted once**, also when the app changed the name of the branch it was given.
 
 ## 1.6.3 · Your AI sees everything, a sync that never loses a change, and the phone dashboard
