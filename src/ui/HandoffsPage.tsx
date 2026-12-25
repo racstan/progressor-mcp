@@ -61,8 +61,8 @@ function Ask({ projectId, toast, onClose }: { projectId: string; toast: (text: s
         {onClose && <button className="iconbtn" aria-label="Close" onClick={onClose}><Icon name="close" size={16} /></button>}
       </div>
       <div className="handoff-how" role="radiogroup" aria-label="What it covers">
-        <button role="radio" aria-checked={how === "dates"} onClick={() => setHow("dates")}>Between dates</button>
-        <button role="radio" aria-checked={how === "commits"} onClick={() => setHow("commits")}>The last commits</button>
+        <button type="button" role="radio" aria-checked={how === "dates"} onClick={() => setHow("dates")}>Between dates</button>
+        <button type="button" role="radio" aria-checked={how === "commits"} onClick={() => setHow("commits")}>The last commits</button>
       </div>
       {how === "dates" ? (
         <div className="handoff-fields">

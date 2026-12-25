@@ -94,7 +94,7 @@ export function UsagePage({ version, onOpenSettings }: { version: unknown; onOpe
             <span className="quiet">Show</span>
             <div className="choice">
               {(Object.keys(PERIOD_WORDS) as Period[]).map((p) => (
-                <button key={p} role="radio" aria-checked={period === p} onClick={() => setPeriod(p)}>{PERIOD_WORDS[p]}</button>
+                <button type="button" key={p} role="radio" aria-checked={period === p} onClick={() => setPeriod(p)}>{PERIOD_WORDS[p]}</button>
               ))}
             </div>
           </div>
