@@ -10,6 +10,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { type Origin, latestOrigin } from "../origin.js";
+import { ownTexts } from "../ownText.js";
 import { HAND_PRIORITIES, type Decision, type HandPriority, type HandResult, type HandTest, Message, Note, Question, TaskStatus } from "../planFile.js";
 import type { Roadmap } from "../roadmap.js";
 import type { McpSessions, McpTimings } from "./mcpSessions.js";
@@ -632,7 +633,7 @@ class Hub {
       }
     }
     const value = compute();
-    this.answers.set(key, { version, at: Date.now(), value });
+    this.answers.set(key, { version, at: Date.now(), value: ownTexts(value) }); // kept: not with the plan files its titles came from
     return value;
   }
   /** Work put off until the request that asked for it is answered, by what it is for (catchUp). */
@@ -670,7 +671,7 @@ class Hub {
     const before = JSON.stringify(this.answers.get(key)?.value);
     const version = this.planVersion.get(projectId) ?? 0;
     const value = compute();
-    this.answers.set(key, { version, at: Date.now(), value });
+    this.answers.set(key, { version, at: Date.now(), value: ownTexts(value) }); // kept: not with the plan files its titles came from
     if (JSON.stringify(value) !== before) this.caughtUp = projectId;
   }
 
@@ -827,7 +828,7 @@ class Hub {
         try {
           if (!project) return [];
           const failed = new Set(failedCheckLines(project, this.registryFile, this.settingsFile).map((g) => g.id));
-          return [lookAtProject(project, e.id, e.name, failed)];
+          return [ownTexts(lookAtProject(project, e.id, e.name, failed))];
         } catch {
           return []; // a roadmap that cannot be read leaves the project out of this look
         }
