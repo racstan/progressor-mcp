@@ -3144,7 +3144,7 @@ export class Project {
    * is no limit). A subagent is a Task marked "with a helper" in a Goal that is not done or dropped, or a fresh
    * chat (liveSessions.ts) that is a subagent chat (in a git worktree, or `helper`); one whose branch or folder
    * matches a marked Task counts once, also when the app decorated the branch's name (isDecorated). Chats outside a worktree never count, however many are open. The limit is
-   * the lowest of the project's rules and the rules for everything (`global`). The hook, get_status and the
+   * the project's own when a rule of it sets one, else the lowest of the rules for everything (`global`). The hook, get_status and the
    * dashboard all ask this.
    */
   helperLoad(options: { chats?: readonly { session: string; worktree?: string; branch?: string; helper?: boolean; seen?: string }[]; global?: readonly GlobalRule[] } = {}): {
@@ -3192,7 +3192,8 @@ export class Project {
     const busy = which.length;
     const own = helperLimit(roadmap.standingInstructions);
     let found: { limit: number; rule: { id: string; text: string } } | undefined = own ? { limit: own.limit, rule: { id: own.rule.id ?? "", text: own.rule.text } } : undefined;
-    for (const g of options.global ?? []) {
+    // The project's own limit replaces the global one, higher or lower (the Developer's choice, 2026-12-25).
+    for (const g of own ? [] : (options.global ?? [])) {
       const limit = ruleLimit(g);
       if (limit && (!found || limit < found.limit)) found = { limit, rule: g };
     }

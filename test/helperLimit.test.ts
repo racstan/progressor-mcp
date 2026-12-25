@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { addGlobalRule, globalFileFor, readGlobal, updateGlobalRule } from "../src/globalRules.js";
+import { formatRules } from "../src/helperRules.js";
 import { runHook } from "../src/hooks.js";
 import { Project } from "../src/project.js";
 import { helperLimit, limitFromWords } from "../src/roadmap.js";
@@ -127,16 +128,22 @@ describe("counting the subagents at work now", () => {
 });
 
 describe("the limit", () => {
-  it("takes the limit from a rule for every project, the lowest one winning", () => {
+  it("takes the limit from a rule for every project, unless the project sets its own, higher or lower", () => {
     const file = globalFileFor(registry);
     const g = addGlobalRule(file, "Only one helper session may work at a time", true, 1);
     expect(g).toMatchObject({ id: "g1", helpersAtOnce: 1 });
     expect(readGlobal(file).rules[0]).toMatchObject({ id: "g1", hard: true, helpersAtOnce: 1 });
     const p = new Project({ root, session: { id: "s-a", pid: process.pid } });
+    const load = () => p.helperLoad({ global: readGlobal(file).rules });
+    expect(load()).toMatchObject({ limit: 1, rule: { id: "g1" } });
     p.addStandingInstruction("Two helpers at most", false, 2);
-    const load = p.helperLoad({ global: readGlobal(file).rules });
-    expect(load.limit).toBe(1);
-    expect(load.rule?.id).toBe("g1");
+    expect(load()).toMatchObject({ limit: 2, rule: { id: "s1" } });
+    const brief = formatRules(p.roadmap().standingInstructions, readGlobal(file));
+    expect(brief).toMatch(/at most 2 subagent agents.*replaces the global limit of 1/);
+    // Without a number or words for it any more, the global limit holds again.
+    p.updateStandingInstruction("s1", { text: "Be brief", helpersAtOnce: 0 });
+    expect(load()).toMatchObject({ limit: 1, rule: { id: "g1" } });
+    expect(formatRules(p.roadmap().standingInstructions, readGlobal(file))).toMatch(/at most 1 subagent agents/);
     // The limit can be set on a rule already there, and taken off with 0.
     expect(updateGlobalRule(file, "g1", { helpersAtOnce: 3 })).toMatchObject({ helpersAtOnce: 3 });
     expect(updateGlobalRule(file, "g1", { helpersAtOnce: 0 })?.helpersAtOnce).toBeUndefined();

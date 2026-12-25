@@ -17,7 +17,9 @@ export function formatRules(instructions: StandingInstruction[], global?: Global
   const other = instructions.filter((i) => !i.hard);
   const own = helperLimit(instructions)?.limit;
   const everywhereLimit = global?.rules.reduce<number | undefined>((m, r) => { const l = ruleLimit(r); return l && (m === undefined || l < m) ? l : m; }, undefined);
-  const limit = own === undefined ? everywhereLimit : everywhereLimit === undefined ? own : Math.min(own, everywhereLimit);
+  // The project's own limit replaces the global one, higher or lower, as in helperLoad.
+  const limit = own ?? everywhereLimit;
+  const instead = own !== undefined && everywhereLimit !== undefined && own !== everywhereLimit ? ` This project's limit replaces the global limit of ${everywhereLimit}.` : "";
   const globalBlock = [
     ...(everywhere.length > 0
       ? [
@@ -36,7 +38,7 @@ export function formatRules(instructions: StandingInstruction[], global?: Global
       ? ["HARD RULES: never break these. If the work seems to need breaking one, stop and report back instead.", ...hard.map((i) => `- ${i.text}`)]
       : []),
     ...(other.length > 0 ? [...(hard.length > 0 ? ["Other rules:"] : []), ...other.map((i) => `- ${i.text}`)] : []),
-    ...(limit ? [`Parallel limit: at most ${limit} subagent agents work on this project at once, counting you, so do not start subagent agents of your own.`] : []),
+    ...(limit ? [`Parallel limit: at most ${limit} subagent agents work on this project at once, counting you, so do not start subagent agents of your own.${instead}`] : []),
     "Do not edit anything in .progressor/; the Agent that briefed you keeps the plan there.",
   ].join("\n");
 }
