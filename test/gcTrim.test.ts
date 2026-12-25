@@ -1,6 +1,7 @@
 // The shared process collects garbage once after a burst of requests (memory rule s11).
+import { getHeapStatistics } from "node:v8";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { collectGarbage, collectWhenQuiet, growthGuard } from "../src/gcTrim.js";
+import { collectGarbage, collectWhenQuiet, growthGuard, releaseMemory } from "../src/gcTrim.js";
 
 describe("collectWhenQuiet", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -33,6 +34,15 @@ describe("collectWhenQuiet", () => {
 describe("collectGarbage", () => {
   it("runs without error", () => {
     expect(() => collectGarbage()).not.toThrow();
+  });
+
+  it("gives the memory of a burst back to the computer, not only to V8", () => {
+    let burst: unknown[] | undefined = Array.from({ length: 400_000 }, (_, i) => ({ i }));
+    const during = getHeapStatistics().total_heap_size;
+    expect(burst).toHaveLength(400_000);
+    burst = undefined;
+    releaseMemory();
+    expect(getHeapStatistics().total_heap_size).toBeLessThan(during - 8 * 1024 * 1024);
   });
 });
 

@@ -12,6 +12,7 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 - **A project's own subagent limit replaces the global one**, higher or lower. The lowest used to win, so a project that allowed 2 was warned at 2.
 - **Adding a risk on the Risks page** no longer sends the form as soon as you pick how likely or how bad it is.
 - **Each subagent is counted once**, also when the app changed the name of the branch it was given.
+- **Less memory with a big plan.** With 4 chats on projects of 190 goals each, the shared process settles at about 49 MB, down from about 65. Every chat kept its own copy of the archive of finished goals, and freed memory was not given back to the computer.
 
 ## 1.6.3 · Your AI sees everything, a sync that never loses a change, and the phone dashboard
 
