@@ -10,6 +10,8 @@
 //   <!-- archived goal: <id> | <when it was archived> -->
 //   <the plan file>
 
+import { ownText } from "./ownText.js";
+
 export const ARCHIVE_DIR = "archive";
 
 const MARKER = /^<!-- archived goal: ([^|\s]+) \| ([^>]*?) -->\r?$/;
@@ -25,26 +27,44 @@ export interface ArchivedGoal {
 export const archiveFileName = (year: number): string => `${year}.md`;
 export const isArchiveFile = (name: string): boolean => /^\d{4}\.md$/.test(name);
 
-/** The goals in one archive file's text, in file order. */
-export function parseArchive(text: string): ArchivedGoal[] {
-  const found: ArchivedGoal[] = [];
-  let current: { id: string; archivedAt: string; lines: string[] } | undefined;
-  const close = () => {
-    if (!current) return;
-    // the blank line written between goals is not part of the plan file
-    const body = current.lines.join("\n").replace(/\n\n$/, "\n");
-    found.push({ id: current.id, archivedAt: current.archivedAt, text: body });
+/** Where a goal is in an archive file's text. */
+export interface ArchivedPlace {
+  id: string;
+  archivedAt: string;
+  /** Its plan file is the text from here... */
+  start: number;
+  /** ...up to here. */
+  end: number;
+}
+
+/** Where each goal is in an archive file's text, in file order: small enough to keep, unlike the texts. */
+export function indexArchive(text: string): ArchivedPlace[] {
+  const found: ArchivedPlace[] = [];
+  // the blank line written between goals is not part of the plan file
+  const close = (end: number) => {
+    const last = found.at(-1);
+    if (last) last.end = Math.max(last.start, end);
   };
-  for (const line of text.split("\n")) {
-    const m = MARKER.exec(line);
+  for (let at = 0; at <= text.length; ) {
+    const newline = text.indexOf("\n", at);
+    const lineEnd = newline < 0 ? text.length : newline;
+    const m = text.startsWith("<!-- archived goal: ", at) ? MARKER.exec(text.slice(at, lineEnd)) : null;
     if (m) {
-      close();
-      current = { id: m[1]!, archivedAt: m[2]!, lines: [] };
-    } else current?.lines.push(line);
+      close(at - 1);
+      const start = Math.min(lineEnd + 1, text.length);
+      found.push({ id: ownText(m[1]!), archivedAt: ownText(m[2]!), start, end: start });
+    }
+    at = lineEnd + 1;
   }
-  close();
+  close(text.endsWith("\n\n") ? text.length - 1 : text.length);
   return found;
 }
+
+/** The goals in one archive file's text, in file order. */
+export const parseArchive = (text: string): ArchivedGoal[] => indexArchive(text).map((p) => archivedAtPlace(text, p));
+
+/** The goal at one place of an archive file's text. */
+export const archivedAtPlace = (text: string, place: ArchivedPlace): ArchivedGoal => ({ id: place.id, archivedAt: place.archivedAt, text: text.slice(place.start, place.end) });
 
 /** An archive file's text for these goals. */
 export function formatArchive(year: number, goals: ArchivedGoal[]): string {

@@ -33,7 +33,7 @@ import {
   parsePlanFile,
 } from "./planFile.js";
 import { type Sharing, gitignoreFor, sharingOf } from "./sharing.js";
-import { ARCHIVE_DIR, type ArchivedGoal, archiveFileName, formatArchive, isArchiveFile, parseArchive, withGoal } from "./archive.js";
+import { ARCHIVE_DIR, type ArchivedGoal, type ArchivedPlace, archiveFileName, archivedAtPlace, formatArchive, indexArchive, isArchiveFile, parseArchive, withGoal } from "./archive.js";
 import { pause, sweepTempFiles, withLock, withLockAsync } from "./lock.js";
 import { BACKUPS_DIR, FORMAT_FILE, PLAN_FORMAT, formatNote, upgradePlan } from "./planFormat.js";
 import { HISTORY_DIR, type HistoryItem, type HistorySettings, entryChanges, listHistory, recordEntry, restorePlan, tracked } from "./history.js";
@@ -454,6 +454,13 @@ export function claimMayBeLive(
  * of a file, and only the most recently used files up to TEXT_KEEP_CHARS.
  */
 const keptTexts = new Map<string, { mtimeMs: number; size: number; text: string }>();
+/**
+ * Where each goal is in the archive files last read, so looking up many goals goes through each file
+ * once. One for the whole process, and only the places: each chat's Project used to keep the whole
+ * archive, twice (3 MB a chat with 190 goals, 2026-12-25). The text itself is in keptTexts.
+ */
+const archivePlaces = new Map<string, { mtimeMs: number; size: number; places: ArchivedPlace[] }>();
+const ARCHIVES_KEEP = 50;
 let keptChars = 0;
 /**
  * One to two MB of text: the plan files of the projects in use, while those of the others are read
@@ -570,8 +577,6 @@ export class Project {
   history: (root: string) => HistorySettings;
   claims: (root: string) => { idleHours: number };
   archive: (root: string) => { enabled: boolean; afterDays: number };
-  /** Each archive file's goals as last parsed, so looking up many goals reads each file once. */
-  private archiveParsed = new Map<string, { text: string; goals: ArchivedGoal[] }>();
   /** While a transaction runs: what it is, and each plan file's text before its first write in it. */
   private journal: { label: string; files: Map<string, string | null> } | undefined;
   private swept = false;
@@ -1390,17 +1395,34 @@ export class Project {
   private archiveGoals(file: string): ArchivedGoal[] {
     const path = this.path(ARCHIVE_DIR, file);
     const text = this.readText(path);
-    if (text === undefined) return [];
-    const kept = this.archiveParsed.get(path);
-    if (kept?.text === text) return kept.goals;
-    const goals = parseArchive(text);
-    this.archiveParsed.set(path, { text, goals });
-    return goals;
+    return text === undefined ? [] : parseArchive(text);
+  }
+
+  /** Where each goal is in an archive file, without its text. */
+  private archivePlaces(file: string): ArchivedPlace[] {
+    const path = this.path(ARCHIVE_DIR, file);
+    const st = statSync(path, { throwIfNoEntry: false });
+    if (!st) {
+      archivePlaces.delete(path);
+      return [];
+    }
+    const kept = archivePlaces.get(path);
+    if (kept && kept.mtimeMs === st.mtimeMs && kept.size === st.size) return kept.places;
+    const places = indexArchive(this.readText(path) ?? "");
+    archivePlaces.delete(path);
+    archivePlaces.set(path, { mtimeMs: st.mtimeMs, size: st.size, places });
+    if (archivePlaces.size > ARCHIVES_KEEP) archivePlaces.delete(archivePlaces.keys().next().value!);
+    return places;
   }
 
   private archivedEntry(goalId: string): { file: string; goal: ArchivedGoal } | undefined {
     for (const file of this.archiveFiles()) {
-      const goal = this.archiveGoals(file).find((g) => g.id === goalId);
+      const place = this.archivePlaces(file).find((p) => p.id === goalId);
+      const text = place && this.readText(this.path(ARCHIVE_DIR, file));
+      if (!place || text === undefined) continue;
+      // the file may have been written again since the places were worked out: then it is gone through afresh
+      const right = text.slice(Math.max(0, place.start - goalId.length - 80), place.start).includes(`<!-- archived goal: ${goalId} |`);
+      const goal = right ? archivedAtPlace(text, place) : parseArchive(text).find((g) => g.id === goalId);
       if (goal) return { file, goal };
     }
     return undefined;
@@ -1414,13 +1436,13 @@ export class Project {
     const rest = this.archiveGoals(found.file).filter((g) => g.id !== goalId);
     if (rest.length === 0) rmSync(path, { force: true });
     else this.writeText(path, formatArchive(Number(found.file.slice(0, 4)), rest));
-    this.archiveParsed.delete(path);
+    archivePlaces.delete(path);
     return true;
   }
 
   /** The goals whose plan files are in the archive, with the year file each is in. */
   archivedGoals(): { id: string; year: number; archivedAt: string }[] {
-    return this.archiveFiles().flatMap((file) => this.archiveGoals(file).map((g) => ({ id: g.id, year: Number(file.slice(0, 4)), archivedAt: g.archivedAt })));
+    return this.archiveFiles().flatMap((file) => this.archivePlaces(file).map((g) => ({ id: g.id, year: Number(file.slice(0, 4)), archivedAt: g.archivedAt })));
   }
 
   /** Puts an archived goal's plan file back into goals/; false when it was not archived. */
@@ -1444,6 +1466,7 @@ export class Project {
     const afterDays = options.afterDays ?? this.archive(this.root).afterDays;
     const cutoff = this.now().getTime() - afterDays * 86_400_000;
     const moved: string[] = [];
+    const byYear = new Map<number, ArchivedGoal[]>();
     return this.transaction("archive", () => {
       const roadmap = this.roadmap();
       for (const g of roadmap.goals) {
@@ -1462,12 +1485,20 @@ export class Project {
         const finished = times.length > 0 ? Math.max(...times) : g.updated?.at ? Date.parse(g.updated.at) : NaN;
         if (!Number.isFinite(finished) || finished > cutoff) continue;
         const year = new Date(finished).getUTCFullYear();
-        const archive = this.path(ARCHIVE_DIR, archiveFileName(year));
-        const goals = withGoal(this.archiveGoals(archiveFileName(year)), { id: g.id, archivedAt: this.now().toISOString(), text });
-        this.writeText(archive, formatArchive(year, goals));
+        const going = byYear.get(year) ?? [];
+        going.push({ id: g.id, archivedAt: this.now().toISOString(), text });
+        byYear.set(year, going);
+        moved.push(g.id);
+      }
+      // each year's file is written once, however many goals move, and before any plan file goes
+      for (const [year, going] of byYear) {
+        const goals = going.reduce(withGoal, this.archiveGoals(archiveFileName(year)));
+        this.writeText(this.path(ARCHIVE_DIR, archiveFileName(year)), formatArchive(year, goals));
+      }
+      for (const id of moved) {
+        const file = this.path("goals", `${id}.md`);
         this.journalBefore(file);
         rmSync(file, { force: true });
-        moved.push(g.id);
       }
       return moved;
     });
