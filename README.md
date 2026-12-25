@@ -62,7 +62,7 @@ Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this pro
 
 **New in 1.6.2:**
 - **A Board for every project**, a calm **Inbox**, and manual tests with a priority that your AI tries itself.
-- **One small process** for the dashboard and every AI chat, about 50 MB in all, that runs on its own.
+- **One small process** for the dashboard and every AI chat, about 50 MB, that runs on its own. Apps that can't connect by address, such as Claude Desktop, add a small connector of about 17 MB for each connection.
 - **Lighter for your AI:** shorter tool descriptions, warnings said once, and no claiming a goal just to add a note or a manual test.
 - An optional **desktop app**, the dashboard **on your phone's home screen**, an **AI usage** page, **restore points**, **What's stuck**, a **Glossary**, and **Lite or Full** in one click. See the [changelog](CHANGELOG.md).
 

@@ -1,4 +1,4 @@
-// How much memory all of Progressor uses together (HARD RULE s11: 50 MB, never over 100 MB).
+// How much memory all of Progressor uses together (HARD RULE s11: 50 MB, never over 100 MB, chat relays counted separately).
 // Run `npm run build` first.
 //
 //   node scripts/memory.mjs           every Progressor process running on this computer, added up

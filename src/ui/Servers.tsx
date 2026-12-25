@@ -64,6 +64,9 @@ export function ServersPanel({ servers, hub, reload, toast }: {
     }
   };
   const total = list.reduce((sum, s) => sum + s.memory, 0);
+  // relays are counted separately from the 50 MB budget (memoryWords.ts)
+  const relays = list.reduce((sum, s) => sum + (s.kind === "relay" ? s.memory : 0), 0);
+  const note = memoryNote(total - relays);
   // chats connected over HTTP are listed on their own but run inside the shared process (no memory or Stop of their own)
   const processes = list.filter((s) => !s.shared).length;
   return (
@@ -95,7 +98,7 @@ export function ServersPanel({ servers, hub, reload, toast }: {
       ))}
       {list.length > 0 && (
         <p className="hint">
-          {processes} {processes === 1 ? "process" : "processes"}, {megabytes(total)} in all{memoryNote(total) ? `, ${memoryNote(total)}` : ""}. Each one's own (private) memory.{" "}
+          {processes} {processes === 1 ? "process" : "processes"}, {megabytes(total)} in all{relays > 0 ? `, ${megabytes(relays)} of it chat relays` : ""}{note ? `. Without relays that is ${note}` : ""}. Each one's own (private) memory.{" "}
           {list.some((s) => s.shared)
             ? "AI chats connected over HTTP share the background process."
             : list.some((s) => s.kind === "background" && s.serving)

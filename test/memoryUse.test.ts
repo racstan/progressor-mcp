@@ -54,10 +54,18 @@ describe("memoryReport", () => {
   });
 
   it("says when the budget or the limit is passed", () => {
-    expect(memoryReport(progressorProcesses(list)).verdict).toBe("over budget");
-    const big = [...list, { pid: 4, command: "node progressor-mcp", memory: 60 * MB }];
+    const over = [...list, { pid: 5, command: "node /x/progressor-mcp/dist/cli.js hook start", memory: 25 * MB }];
+    expect(memoryReport(progressorProcesses(over)).verdict).toBe("over budget");
+    const big = [...list, { pid: 4, command: "node progressor-mcp", memory: 80 * MB }]; // a chat's full server
     const r = memoryReport(progressorProcesses(big));
     expect(r.verdict).toBe("over limit");
     expect(describeReport(r)).toContain("Over the 100 MB limit.");
+  });
+
+  it("counts the relays of apps without HTTP separately, and shows them", () => {
+    const relays = [10, 11, 12, 13].map((pid) => ({ pid, command: "node /x/progressor-mcp/dist/cli.js", memory: 17 * MB }));
+    const r = memoryReport(progressorProcesses([{ pid: 1, command: "node /x/progressor-mcp/dist/cli.js daemon run", memory: 48 * MB }, ...relays]));
+    expect(r).toMatchObject({ total: 116 * MB, relays: 68 * MB, verdict: "fits" });
+    expect(describeReport(r)).toMatch(/116\.0 MB together[^]*chat relay[^]*48\.0 MB without the chat relays, which are counted separately\.\nWithin the 50 MB budget\./);
   });
 });

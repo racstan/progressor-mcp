@@ -1,6 +1,6 @@
 # One shared process serves every chat
 
-Progressor as a whole has to fit in 50 MB of memory, and must never use more than 100 MB. Each Node process costs 20 to 40 MB before it does any work. One server per chat, plus a Node process for every hook, came to about 400 MB with four chats. So the background dashboard also answers MCP at `/mcp` over Streamable HTTP, and every chat connects to that one process.
+Progressor has to fit in 50 MB of memory, and must never use more than 100 MB. Since 2026-12-25 the forwarders of apps without HTTP are counted separately. Each Node process costs 20 to 40 MB before it does any work. One server per chat, plus a Node process for every hook, came to about 400 MB with four chats. So the background dashboard also answers MCP at `/mcp` over Streamable HTTP, and every chat connects to that one process.
 
 - **A chat is an MCP session.** Each MCP session gets its own Session (a fresh `s-xxxxxx`), its own Project and its own tool server inside the shared process. This changes ADR 0003 for these chats.
   - A chat is live while its event stream is open, or while it has made a request in the last 2 hours.
@@ -16,7 +16,7 @@ Progressor as a whole has to fit in 50 MB of memory, and must never use more tha
 - **Hooks:**
   - The prompt and stop hooks are Claude Code HTTP hooks that post to `/hook/<event>`.
   - The session-start hook stays a command, because Claude Code allows only commands there. It also starts the background process when it isn't running.
-- **Apps without HTTP MCP** still start `progressor-mcp` on stdio. That command is now a small forwarder to the shared process, about 20 MB, which starts the process if needed. Only if that fails does it serve by itself, as before.
+- **Apps without HTTP MCP** still start `progressor-mcp` on stdio. That command is now a small forwarder to the shared process, about 17 MB (Node alone takes 15; a native one was not worth building and shipping for three systems), which starts the process if needed. Only if that fails does it serve by itself, as before.
 - **No shared process** (`PROGRESSOR_DASHBOARD=off`, or inside a container): `init` writes the old setup, a command server and command hooks.
 - **The process is kept small:**
   - a 64 MB heap cap, a 1 MB young generation and `--optimize-for-size`;
