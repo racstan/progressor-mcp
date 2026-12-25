@@ -17,7 +17,7 @@ const desk = computer("desk");
 const base = `http://localhost:${desk.port}/`;
 const FFMPEG = process.env.FFMPEG || "C:/ffmpeg/bin/ffmpeg.exe";
 const CHROME = process.env.CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const out = join(repo, "build", "media", "apps-video", "clips");
+const out = join(repo, "videos", "working-files", "apps-video", "clips");
 mkdirSync(out, { recursive: true });
 const pw = process.env.PLAYWRIGHT_CORE ? pathToFileURL(process.env.PLAYWRIGHT_CORE).href : "playwright-core";
 const act = (a) => execFileSync(process.execPath, [join(here, "act.mjs"), "desk", a], { stdio: "inherit" });

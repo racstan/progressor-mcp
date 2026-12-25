@@ -28,4 +28,4 @@ for (const [name, script, ...args] of steps) {
   console.log(`\n=== ${name}`);
   execFileSync(process.execPath, [join(here, script), ...args], { stdio: "inherit" });
 }
-console.log("\nAll clips recorded in build/media/apps-video/clips.");
+console.log("\nAll clips recorded in videos/working-files/apps-video/clips.");

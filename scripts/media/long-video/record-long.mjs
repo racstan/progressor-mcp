@@ -1,5 +1,5 @@
 // Records the long video's dashboard parts in ONE take, on the demo Desk computer (made-up projects only).
-//   node scripts/media/long-video/record-long.mjs --dry     headless: one screenshot per part into build/media/long-video/dry/
+//   node scripts/media/long-video/record-long.mjs --dry     headless: one screenshot per part into videos/working-files/long-video/dry/
 //   node scripts/media/long-video/record-long.mjs --live    a real Chrome window, full screen on the main monitor, for Recordly to record
 // Needs: prepare.mjs, then serve.mjs desk --background (with PROGRESSOR_USAGE_LOGS, see run-long.md); the dashboard runs on
 // the demo port (never 4747). The page is driven over DevTools: a drawn pointer glides to each thing before it is

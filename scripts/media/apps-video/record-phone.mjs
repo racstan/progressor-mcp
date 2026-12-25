@@ -8,7 +8,7 @@
 //   pairing            add Desk by its sign-in link and open its dashboard
 //   phone-dashboard    the Desk dashboard; switch to Laptop; the AI moves on to the next Task there
 //   phone-unreachable  Laptop goes to sleep: the can't-reach screen; it wakes and the phone reconnects
-// Writes build/media/apps-video/clips/<clip>.mp4 (1080 x 2400) and <clip>.events.json (seconds from the start).
+// Writes videos/working-files/apps-video/clips/<clip>.mp4 (1080 x 2400) and <clip>.events.json (seconds from the start).
 // Needs: the debug APK (DEMO_APK, or the default debug build path), PLAYWRIGHT_CORE (see drive.mjs).
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -18,7 +18,7 @@ import * as phone from "./phone.mjs";
 
 const clip = process.argv[2];
 const dry = process.argv.includes("--dry");
-const out = join(repo, "build", "media", "apps-video", "clips");
+const out = join(repo, "videos", "working-files", "apps-video", "clips");
 mkdirSync(out, { recursive: true });
 const PORT = timeline.ports.phone_devtools;
 const FFMPEG = process.env.FFMPEG || "C:/ffmpeg/bin/ffmpeg.exe";

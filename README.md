@@ -49,14 +49,20 @@ Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this pro
 <p align="center"><b>Free for personal use.</b> Using it in a business, or selling, hosting or building a product on it, needs a license from the author, which may come with a fee that we agree on together: <a href="https://github.com/racstan/progressor-mcp/issues/new?template=commercial_license.yml">ask for one</a>.</p>
 
 <p align="center">
-  <a href="https://youtu.be/ECR2DRRb4Uw"><img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/youtube-thumbnail.png" alt="Watch the 7-minute video on YouTube" width="640"></a>
+  <a href="https://youtu.be/QQzMHZgIpAk"><img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/youtube-thumbnail.png" alt="Watch Progressor in 90 seconds on YouTube" width="640"></a>
   <br>
-  <sub><a href="https://youtu.be/ECR2DRRb4Uw">▶ Watch the 7-minute video on YouTube</a></sub>
+  <sub><a href="https://youtu.be/QQzMHZgIpAk">▶ Watch it in 90 seconds</a> · <a href="https://youtu.be/Ragxn3TW9U8">Watch the full tour (8 minutes)</a></sub>
 </p>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/demo.gif" alt="An AI works through &quot;Shopping list from recipes&quot;: the task it is on is highlighted, tasks tick off, a detour opens and comes back" width="900">
 </p>
+
+**New in 1.6.4:**
+- **See how much memory Progressor uses** in **Settings › Memory** and the Help menu, against its 50 MB budget.
+- **Lighter with big plans:** with 4 chats on projects of 190 goals each, about 49 MB instead of 65.
+- **Always the right project:** the folder you have open comes first, and Claude Desktop's Code tab no longer gets another project's plan.
+- **Subagent limits that count right:** a project's own limit replaces the global one, and each subagent is counted once.
 
 **New in 1.6.3:** your AI sees every rule, warning and message Progressor sends it, plan sync never loses a change, and pages open faster.
 
@@ -116,7 +122,7 @@ It works with any app that supports [MCP](https://modelcontextprotocol.io) (the 
   Every project opens on a board of its goals; every task as a list or a map, Statistics with the numbers, a Calendar, search across all your projects, and three themes: a colourful Light, a calm black-and-white Dark, and System, which follows your computer.
 
 <p align="center">
-  <a href="https://youtu.be/ECR2DRRb4Uw"><img src="https://img.shields.io/badge/video-watch_on_YouTube-111111?style=for-the-badge" alt="Watch the video"></a>
+  <a href="https://youtu.be/Ragxn3TW9U8"><img src="https://img.shields.io/badge/video-watch_on_YouTube-111111?style=for-the-badge" alt="Watch the video"></a>
   &nbsp;
   <a href="#paste-this"><img src="https://img.shields.io/badge/set_it_up-2_minutes-111111?style=for-the-badge" alt="Set it up"></a>
 </p>

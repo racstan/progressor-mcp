@@ -2,9 +2,9 @@
 // script, scripts/media/video-script.md: an intro card, two "What Progressor solves" table slides that tick
 // row by row, then a short card per chapter and one part per row of its table, laid out like the KDE AI Chat
 // video: the part's title and lines on the left (exactly as in the script), the dashboard on the right.
-// A part's footage is build/media/long-video/takes/<part>.mp4 (named by its title, see slug()); a part with
+// A part's footage is videos/working-files/long-video/takes/<part>.mp4 (named by its title, see slug()); a part with
 // no take yet shows a plain placeholder, so the whole film can be previewed while takes are recorded.
-// Sounds are Earshot's (build/media/apps-video/sounds); no narration. Colours and type are the dashboard's
+// Sounds are Earshot's (videos/working-files/apps-video/sounds); no narration. Colours and type are the dashboard's
 // Light theme (accent #4f5bd5, green #2f8f5b, black text on white).
 //   node scripts/media/long-video/make-long.mjs [--only <part-slug>,...]
 //   node scripts/media/long-video/make-long.mjs --short     the 90 second cut (SHORT below), in video-short/

@@ -2,7 +2,7 @@
 
 All notable changes to progressor-mcp. Each release is a Goal on Progressor's own plan, which is kept on the maintainer's computer; from 0.2.0 on, one release bundles several finished Goals.
 
-## Unreleased
+## 1.6.4 · See the memory it uses, lighter with big plans, and always the right project
 
 ### Added
 

@@ -6,7 +6,7 @@
 // Clips: warm (once after prepare: the demo profile skips the tour, uses Light, has pop-ups on),
 // desktop-open, desktop-tray, pairing-desktop. --dry runs every action without recording.
 // Needs: npm run build, prepare.mjs, build-app.mjs, PLAYWRIGHT_CORE (see drive.mjs). Writes
-// build/media/apps-video/clips/<clip>.mp4 (1600 x 900, 30 fps).
+// videos/working-files/apps-video/clips/<clip>.mp4 (1600 x 900, 30 fps).
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
@@ -20,7 +20,7 @@ const desk = computer("desk");
 const chapter = timeline.chapters.find((c) => c.clip === clip) ?? {};
 const EXE = join(repo, "apps", "desktop", "src-tauri", "target", "debug", "progressor-desktop-demo.exe");
 const FFMPEG = process.env.FFMPEG || "C:/ffmpeg/bin/ffmpeg.exe";
-const out = join(repo, "build", "media", "apps-video", "clips");
+const out = join(repo, "videos", "working-files", "apps-video", "clips");
 mkdirSync(out, { recursive: true });
 
 const answers = (port) =>

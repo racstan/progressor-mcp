@@ -1,5 +1,5 @@
 // Two short takes of the demo dashboard on a phone-sized and a tablet-sized screen ("The dashboard on your phone" and "any screen at
-// home" scenes of the long video), written as build/media/long-video/phone.mp4 and tablet.mp4. Headless, made-up data.
+// home" scenes of the long video), written as videos/working-files/long-video/phone.mp4 and tablet.mp4. Headless, made-up data.
 //   node scripts/media/long-video/record-small.mjs        (the demo Desk dashboard must be running: serve.mjs desk --background)
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

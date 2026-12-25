@@ -1,5 +1,5 @@
 // Shared bits of the apps video's throwaway set-up: where it lives, the two made-up computers and their ports.
-// Everything is under <main checkout>/build/demo, kept between sessions (prepare.mjs reuses it; reset-demo.mjs restores it).
+// Everything is under <main checkout>/videos/working-files/demo, kept between sessions (prepare.mjs reuses it; reset-demo.mjs restores it).
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -10,7 +10,7 @@ export const repo = join(here, "..", "..", "..");
 export const timeline = JSON.parse(readFileSync(join(here, "timeline.json"), "utf8"));
 /**
  * The main checkout (not a worktree, which is archived and its untracked files deleted): the demo set-up and the
- * recorded media live in its gitignored build/ folder, so they are kept and reused from one session to the next.
+ * recorded media live in its gitignored videos/ folder, so they are kept and reused from one session to the next.
  */
 export const MAIN = (() => {
   try {
@@ -20,9 +20,9 @@ export const MAIN = (() => {
   }
 })();
 /** The throwaway set-up (two made-up computers). prepare.mjs makes it once and reuses it; reset-demo.mjs puts it back as it was. */
-export const DEMO = process.env.PROGRESSOR_DEMO_DIR || join(MAIN, "build", "demo");
+export const DEMO = process.env.PROGRESSOR_DEMO_DIR || join(MAIN, "videos", "working-files", "demo");
 /** Where takes, sounds, music and renders are kept. */
-export const MEDIA = process.env.PROGRESSOR_MEDIA_DIR || join(MAIN, "build", "media");
+export const MEDIA = process.env.PROGRESSOR_MEDIA_DIR || join(MAIN, "videos", "working-files");
 
 /** One made-up computer: its own home folder, project list, settings and port. Never the Developer's. */
 export function computer(name) {

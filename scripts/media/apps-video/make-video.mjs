@@ -1,6 +1,6 @@
 // Builds the newcomer video's HyperFrames project (scripts/media/apps-video/video/) from timeline.json, the
-// takes' events (build/media/apps-video/clips/*.events.json), the Earshot sounds and, when made, the voice
-// (build/media/apps-video/voice/<part>.wav). Colours and type are the dashboard's Light theme
+// takes' events (videos/working-files/apps-video/clips/*.events.json), the Earshot sounds and, when made, the voice
+// (videos/working-files/apps-video/voice/<part>.wav). Colours and type are the dashboard's Light theme
 // (src/ui/styles.css: accent #4f5bd5, green #2f8f5b, amber #b4690e, black text on white); there is no
 // DESIGN.md for Progressor yet. The browser and window frames, the phone and its notification are drawn;
 // what is inside them is the real dashboard and apps on made-up projects.
@@ -16,7 +16,7 @@ const W = 1920;
 const H = 1080;
 const FFMPEG = process.env.FFMPEG || "C:/ffmpeg/bin/ffmpeg.exe";
 const FFPROBE = FFMPEG.replace(/ffmpeg(\.exe)?$/, "ffprobe$1");
-const media = join(repo, "build", "media", "apps-video");
+const media = join(repo, "videos", "working-files", "apps-video");
 const dir = join(here, "video");
 const assets = join(dir, "assets");
 rmSync(join(dir, "compositions"), { recursive: true, force: true });

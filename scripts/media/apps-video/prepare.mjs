@@ -13,7 +13,7 @@ import { DEMO, computer, repo } from "./demo.mjs";
 import { cpSync, existsSync as exists2 } from "node:fs";
 
 // The set-up is kept: made once, reused after that. --force makes it again from nothing; the finished set-up is also
-// copied to build/demo-pristine, which reset-demo.mjs puts back after a take has moved the plans on.
+// copied to videos/working-files/demo-pristine, which reset-demo.mjs puts back after a take has moved the plans on.
 if (exists2(join(DEMO, ".ready")) && !process.argv.includes("--force")) {
   console.log(`Demo set-up already there in ${DEMO} (kept). Use --force to make it again, or reset-demo.mjs to put it back as it was.`);
   process.exit(0);
