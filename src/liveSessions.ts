@@ -5,7 +5,7 @@ import { type AppInfo, appFor } from "./apps.js";
 import { pathKey } from "./dashboard/registry.js";
 import type { Project } from "./project.js";
 import type { ServerRecord } from "./servers.js";
-import { branchMatchesStep } from "./stepSync.js";
+import { branchMatchesStep, isDecorated } from "./stepSync.js";
 
 export interface LiveSession {
   /** The chat's session ID. */
@@ -64,9 +64,10 @@ export function liveSessions(project: Project, records: readonly ServerRecord[])
 
 /**
  * The task a subagent chat's branch is for, in one of the goals some chat holds: the unfinished task that
- * records that branch, else the one the branch name names (t3-export is t3).
+ * records that branch (or the short name it was made from), else the one the branch name names (t3-export is t3).
  */
 function helperStep(project: Project, goals: { id: string; title: string }[], branch: string): LiveSession["goals"][number] | undefined {
+  let byGiven: LiveSession["goals"][number] | undefined;
   let byName: LiveSession["goals"][number] | undefined;
   for (const g of goals) {
     let tasks;
@@ -79,8 +80,9 @@ function helperStep(project: Project, goals: { id: string; title: string }[], br
       if (!t.id || t.status === "done" || t.status === "dropped") continue;
       const found = { id: g.id, title: g.title, step: { id: t.id, title: t.title } };
       if (t.helper?.branch === branch) return found;
+      if (!byGiven && t.helper?.branch && isDecorated(branch, t.helper.branch)) byGiven = found;
       if (!byName && !t.helper?.branch && branchMatchesStep(branch, t.id)) byName = found;
     }
   }
-  return byName;
+  return byGiven ?? byName;
 }

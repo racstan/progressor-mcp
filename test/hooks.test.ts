@@ -314,6 +314,14 @@ describe("runHook", () => {
     expect(run(undefined, sessionStart())).toContain("[Progressor] The plan for this project");
   });
 
+  it("reads the chat's own folder before a pinned one (PROGRESSOR_ROOT), which is for when there is none", () => {
+    oauthInProgress();
+    const pinned = { PROGRESSOR_ROOT: tempDir("progressor-pinned-") };
+    expect(run("prompt", prompt(), pinned)).toMatch(/Ship OAuth login|ship-oauth-login/);
+    const bare = JSON.stringify({ session_id: "abc", cwd: tempDir("progressor-"), hook_event_name: "UserPromptSubmit" });
+    expect(run("prompt", bare, { PROGRESSOR_ROOT: root })).toBe("");
+  });
+
   it("reads the project from CLAUDE_PROJECT_DIR before the input's cwd", () => {
     oauthInProgress();
     const elsewhere = JSON.stringify({ cwd: tempDir("progressor-"), hook_event_name: "UserPromptSubmit" });

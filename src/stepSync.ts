@@ -49,6 +49,13 @@ export function branchMatchesStep(branch: string, id: string): boolean {
   return branch.toLowerCase().split(/[^a-z0-9]+/).includes(want);
 }
 
+/**
+ * Whether a branch is the one a subagent was given by a short name: the app may put its prefix before it and
+ * six characters after it (strategy-tester becomes claude/strategy-tester-be32ac).
+ */
+export const isDecorated = (branch: string, given: string): boolean =>
+  branch.toLowerCase().replace(/^.*\//, "").replace(/-[0-9a-f]{6}$/, "") === given.trim().toLowerCase();
+
 /** The branch a step links to: the one recorded on it, else the first branch (in name order) naming it. */
 export function linkedBranch(step: Pick<SyncStep, "id" | "helper">, branches: readonly string[]): string | undefined {
   const recorded = step.helper?.branch?.trim();

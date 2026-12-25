@@ -80,18 +80,30 @@ const WAITING: readonly TaskStatus[] = ["waiting on you", "checked"];
 const OPEN_TASK = (s: TaskStatus) => s !== "done" && s !== "released" && s !== "dropped";
 const OPEN_GOAL = (s: string) => s === "planned" || s === "active" || s === "paused";
 
+/** A subagent at work, as the Task it works on records it. */
+export interface Subagent {
+  /** What a warning calls it. */
+  label: string;
+  branch?: string | undefined;
+  folder?: string | undefined;
+}
+
 /**
  * How many subagents are at work on these goals: tasks with a helper that share a branch (or, without
  * one, a folder) are one subagent; a task with neither counts on its own.
  */
-export function helperKeys(roadmap: readonly PlannedGoal[]): Map<string, string> {
-  const keys = new Map<string, string>();
+export function helperKeys(roadmap: readonly PlannedGoal[]): Map<string, Subagent> {
+  const keys = new Map<string, Subagent>();
   for (const { goal, tasks } of roadmap)
     for (const t of tasks)
       if (t.status === "with a helper")
         keys.set(
           t.helper?.branch ? `b:${t.helper.branch}` : t.helper?.folder ? `f:${t.helper.folder}` : `t:${goal.id}/${t.id}`,
-          t.helper?.branch ? `branch ${t.helper.branch}` : t.helper?.folder ? `folder ${t.helper.folder}` : `Task ${t.id} in ${goal.id}`,
+          {
+            label: t.helper?.branch ? `branch ${t.helper.branch}` : t.helper?.folder ? `folder ${t.helper.folder}` : `Task ${t.id} in ${goal.id}`,
+            branch: t.helper?.branch,
+            folder: t.helper?.folder,
+          },
         );
   return keys;
 }

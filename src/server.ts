@@ -608,7 +608,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   const planOf = (wanted: string | undefined): Project => {
     if (!wanted?.trim()) return project;
     const target = resolveProject(wanted, { registryFile });
-    return sameFolder(target.root, project.root) ? project : project.elsewhere(target.root, projectEntry(project.root).name);
+    return sameFolder(target.root, project.root) ? project : project.elsewhere(target.root, options.folderUnknown?.() ? undefined : projectEntry(project.root).name);
   };
   // Answers are text alone: Claude Code shows the AI only structuredContent when an answer has it, so the
   // rules, warnings and the Developer's messages in the text would go unseen (test/toolHygiene.test.ts).
@@ -644,7 +644,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   };
   // What a change to another project's plan answers with, instead of where this project's work stands.
   const doneIn = (p: Project, text: string) =>
-    p === project ? withNow(text) : `${text}\nThat was in project ${nameOf(p)}; it is marked there as updated from ${p.from}.`;
+    p === project ? withNow(text) : `${text}\nThat was in project ${nameOf(p)}${p.from ? `; it is marked there as updated from ${p.from}` : ""}.`;
 
   const ctx = {
     project, options, dashboard, registryFile, settingsFile, globalFile,

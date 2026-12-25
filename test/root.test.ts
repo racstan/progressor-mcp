@@ -5,8 +5,17 @@ const posix = { home: "/home/dev", systemRoot: undefined, platform: "linux" as c
 const win = { home: String.raw`C:\Users\dev`, systemRoot: String.raw`C:\WINDOWS`, platform: "win32" as const };
 
 describe("chooseRoot", () => {
-  it("takes PROGRESSOR_ROOT over everything", () => {
-    expect(chooseRoot({ env: { PROGRESSOR_ROOT: "/p", CLAUDE_PROJECT_DIR: "/c" }, roots: ["file:///r"], cwd: "/cwd", platform: "linux" })).toBe("/p");
+  it("takes the open folder before PROGRESSOR_ROOT, which is for when no project folder is open", () => {
+    const env = { PROGRESSOR_ROOT: "/p", CLAUDE_PROJECT_DIR: "/c" };
+    expect(chooseRoot({ env, roots: ["file:///r"], cwd: "/cwd", platform: "linux" })).toBe("/r");
+    expect(chooseRoot({ env, roots: undefined, cwd: "/cwd", platform: "linux" })).toBe("/c");
+    expect(chooseRoot({ env: { PROGRESSOR_ROOT: "/p" }, roots: [], cwd: "/cwd", platform: "linux" })).toBe("/p");
+  });
+
+  it("passes over open folders that can't be the project, such as the home folder or a path from outside the container", () => {
+    const usable = (f: string) => f !== "/home/dev" && f !== "/C:/Projects/shop";
+    expect(chooseRoot({ env: { PROGRESSOR_ROOT: "/work/shop" }, roots: ["file:///home/dev", "file:///C:/Projects/shop"], cwd: "/", platform: "linux", usable })).toBe("/work/shop");
+    expect(chooseRoot({ env: { PROGRESSOR_ROOT: "/p", CLAUDE_PROJECT_DIR: "/home/dev" }, roots: undefined, cwd: "/", platform: "linux", usable })).toBe("/p");
   });
 
   it("then the first folder the app reports", () => {

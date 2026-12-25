@@ -41,6 +41,7 @@ export interface ServerRecord {
 /** A chat served over HTTP by a shared process. */
 export interface ChatRecord {
   session: string;
+  /** Empty while the chat's folder is not known: it holds its Goals like any other, but is listed in no project. */
   root: string;
   worktree?: string;
   branch?: string;
@@ -213,7 +214,7 @@ export function listServers(dir = defaultServersDir(), options: ListOptions = {}
     if (now - Date.parse(record.beatAt) > STALE_MS) continue;
     live.push(record);
     for (const c of Array.isArray(record.chats) ? record.chats : [])
-      if (typeof c?.session === "string" && typeof c.root === "string")
+      if (typeof c?.session === "string" && typeof c.root === "string" && c.root)
         live.push({
           pid: record.pid,
           kind: "session",

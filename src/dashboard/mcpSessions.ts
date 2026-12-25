@@ -4,7 +4,8 @@
 //
 // - The folder: `?root=` in the address (init writes it for this computer), else the app's MCP roots,
 //   asked again when the app says they changed and while it names no real project (Claude can start a
-//   chat in one of its spare folders and move it to the project later).
+//   chat in one of its spare folders and move it to the project later), else `?pin=` (PROGRESSOR_ROOT,
+//   for an app with no folder open), but not on a connection shared by chats in different folders.
 //   A chat whose folder is unknown gets the home folder, where Progressor refuses to start a plan.
 // - Who: a fresh Session ID per connection; its pid is this process's. The process record lists the
 //   live chats (servers.ts), so claims of a pid with several Sessions are judged per Session.
@@ -17,7 +18,7 @@ import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Project } from "../project.js";
-import { chooseRoot, isClaudeSpare, unsafeRoot } from "../root.js";
+import { canBeProject, chooseRoot, isClaudeSpare, sharesOneConnection, unsafeRoot } from "../root.js";
 import { RootsListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { appRoots, createServer } from "../server.js";
 import { type ChatRecord, lastCallOf, refreshRecord, sessionOfProcess, setChatsSource } from "../servers.js";
@@ -66,12 +67,19 @@ interface Chat {
   askRoots?: () => void;
   /** The app answered, but with a folder that is no project: it is asked again at the chat's next request. */
   askAgain?: boolean;
+  /** The app named one of Claude's spare folders: the chat moves to its project later. */
+  inSpare?: boolean;
 }
 
 /** What a chat whose folder is not known is told by get_status. */
 const FOLDER_UNKNOWN =
   "Progressor doesn't know which folder this chat is in: the app has not named a project's folder. " +
   "Pass project (the project's folder, or its name on the dashboard) to get_status and to every other Progressor tool in this chat.";
+
+/** The same for a connection shared by chats in different folders (sharesOneConnection). */
+const FOLDER_SHARED =
+  "Claude Desktop shares one connection to Progressor between all its Code tab chats, so Progressor can't tell which folder this chat is in. " +
+  "Pass project (the full path of the folder you are working in) to get_status now, and to every other Progressor tool in this chat.";
 
 /** The biggest MCP message read: tool arguments are small, ideas and notes are the largest. */
 const MAX_BODY = 4 * 1_048_576;
@@ -133,13 +141,12 @@ export class McpSessions {
     setChatsSource(() => this.list());
   }
 
-  /** The live chats whose folder is known, for this process's record. */
+  /** The live chats, for this process's record; one whose folder is not known has an empty root. */
   list(): ChatRecord[] {
     return [...this.chats.values()]
-      .filter((c) => c.placed)
       .map((c) => ({
         session: c.id,
-        root: c.project.root,
+        root: c.placed ? c.project.root : "",
         ...(c.worktree ? { worktree: c.worktree } : {}),
         ...(c.branch ? { branch: c.branch } : {}),
         ...(c.server.server.getClientVersion()?.name ? { app: c.server.server.getClientVersion()!.name } : {}),
@@ -187,14 +194,17 @@ export class McpSessions {
     }
     if (req.method !== "POST") return jsonError(res, 400, "Start a session first.");
     // only a full folder path counts: a placeholder an app left unfilled (${workspaceFolder}) means ask the app
-    const named = url.searchParams.get("root") || undefined;
-    const chat = await this.open(named && isAbsolute(named) && !isClaudeSpare(named) ? named : undefined);
+    const folder = (key: string) => {
+      const named = url.searchParams.get(key);
+      return named && isAbsolute(named) && !isClaudeSpare(named) ? named : undefined;
+    };
+    const chat = await this.open(folder("root"), folder("pin"));
     await chat.transport.handleRequest(req, res, body);
     // a first message that was not a proper start leaves nothing behind
     if (!chat.mcpId) void chat.server.close().catch(() => undefined);
   }
 
-  private async open(root: string | undefined): Promise<Chat> {
+  private async open(root: string | undefined, pin?: string): Promise<Chat> {
     const id = `s-${randomBytes(3).toString("hex")}`;
     const where = root ? planRootFor(root) : { root: homedir() };
     const project = new Project({
@@ -208,7 +218,7 @@ export class McpSessions {
     project.setWorktree(where.worktree);
     const server = createServer(project, {
       registryFile: this.options.registryFile,
-      folderUnknown: () => (chat.placed ? undefined : FOLDER_UNKNOWN),
+      folderUnknown: () => (chat.placed ? undefined : sharesOneConnection(server.server.getClientVersion()?.name) ? FOLDER_SHARED : FOLDER_UNKNOWN),
       dashboard: {
         get url() {
           return dashboard(project.root);
@@ -249,6 +259,8 @@ export class McpSessions {
       chat.rootsPending = new Promise<void>((r) => (settle = r)).then(() => {
         chat.rootsPending = undefined;
         chat.askRoots = undefined;
+        // no project folder is open: the pinned one, unless the app is still to name the project (a spare folder)
+        if (pin && !chat.placed && !chat.inSpare && !sharesOneConnection(server.server.getClientVersion()?.name)) this.place(chat, pin);
       });
       let asked = false;
       chat.askRoots = () => {
@@ -285,8 +297,13 @@ export class McpSessions {
     // an app that doesn't answer is not asked at every request: each would wait for nothing
     chat.askAgain = roots !== undefined;
     if (!roots) return;
-    const folder = chooseRoot({ env: {}, roots, cwd: homedir() });
-    if (unsafeRoot(folder, { home: homedir(), systemRoot: process.env.SystemRoot, platform: process.platform })) return;
+    chat.inSpare = roots.some(isClaudeSpare);
+    const folder = chooseRoot({ env: {}, roots, cwd: homedir(), usable: canBeProject });
+    if (canBeProject(folder)) this.place(chat, folder);
+  }
+
+  /** Puts the chat's Session in a project's folder. */
+  private place(chat: Chat, folder: string): void {
     const where = planRootFor(folder);
     chat.project.moveTo(where.root);
     chat.project.setWorktree(where.worktree);

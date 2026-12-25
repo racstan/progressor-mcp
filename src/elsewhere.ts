@@ -53,7 +53,7 @@ export function resolveProject(
     if (!root)
       throw new Error(
         `${text} has no Progressor plan (no .progressor/ folder). Only a project that already uses Progressor can be changed from here; ` +
-          "to start one, open that folder in an AI app with Progressor.",
+          "to start one, call start_project with that folder, or open it in an AI app with Progressor. If the Developer has not asked for a plan there, offer it first.",
       );
     return { ...projectEntry(root), root };
   }

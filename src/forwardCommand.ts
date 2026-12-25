@@ -11,11 +11,20 @@ import { announceRelay } from "./relayRecord.js";
 
 const DEFAULT_PORT = 4747;
 
-/** The folder to send: PROGRESSOR_ROOT, CLAUDE_PROJECT_DIR or the start folder; none when that is the home folder or the like (the shared process asks the app). */
-export function forwardRoot(env: Record<string, string | undefined>, cwd: string, platform: NodeJS.Platform = process.platform): string | undefined {
-  const folder = env.PROGRESSOR_ROOT || env.CLAUDE_PROJECT_DIR || cwd;
-  if (env.PROGRESSOR_ROOT) return folder;
-  return unsafeRoot(folder, { home: homedir(), systemRoot: env.SystemRoot, platform }) ? undefined : folder;
+/**
+ * The folder to send. `root` is the project: CLAUDE_PROJECT_DIR, else the start folder, and none when that is
+ * the home folder or the like (the shared process asks the app). `pin` is PROGRESSOR_ROOT, for when the app has
+ * no project folder open; with it the start folder says nothing.
+ */
+export function forwardRoot(
+  env: Record<string, string | undefined>,
+  cwd: string,
+  platform: NodeJS.Platform = process.platform,
+): { root?: string; pin?: string } {
+  const pin = env.PROGRESSOR_ROOT;
+  const folder = env.CLAUDE_PROJECT_DIR || (pin ? undefined : cwd);
+  if (folder && !unsafeRoot(folder, { home: homedir(), systemRoot: env.SystemRoot, platform })) return { root: folder };
+  return pin ? { pin } : {};
 }
 
 const CLI = () => CLI_PATH;
@@ -41,11 +50,11 @@ export const relayNotice = (port: number) =>
 export async function forwardFromStdio(): Promise<"ended" | "no hub"> {
   const port = process.env.PROGRESSOR_PORT ? Number(process.env.PROGRESSOR_PORT) : DEFAULT_PORT;
   process.stderr.write(relayNotice(port));
-  const root = forwardRoot(process.env, process.cwd());
+  const { root, pin } = forwardRoot(process.env, process.cwd());
   // reports in, so the dashboard and `status` can count this process's memory with the rest of Progressor (relayRecord.ts)
-  const report = announceRelay({ root });
+  const report = announceRelay({ root: root ?? pin });
   try {
-    return await runForwarder({ input: process.stdin, output: process.stdout, port, root, startHub: () => startHub(port) });
+    return await runForwarder({ input: process.stdin, output: process.stdout, port, root, pin, startHub: () => startHub(port) });
   } finally {
     report.close();
   }

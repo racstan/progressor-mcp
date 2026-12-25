@@ -275,7 +275,7 @@ Set these in the `env` of the `progressor` server in your app's MCP settings.
 
 | Variable | What it does |
 | --- | --- |
-| `PROGRESSOR_ROOT` | The project folder. Without it: the folder the app reports as open (MCP roots), then `CLAUDE_PROJECT_DIR`, then the folder the server starts in. |
+| `PROGRESSOR_ROOT` | The project folder for when no project folder is open. The folder the app reports as open (MCP roots) and then `CLAUDE_PROJECT_DIR` come first; without any of them, the folder the server starts in. A connection shared by chats in different folders (Claude Desktop's Code tab) doesn't use it: each call names its `project`. |
 | `PROGRESSOR_PORT` | The dashboard's port (default 4747; the next free one if taken). |
 | `PROGRESSOR_HOST` | The address the dashboard listens on (default `127.0.0.1`). The Docker image sets `0.0.0.0` so the page can be reached from outside the container; requests must still be addressed to `localhost`. To open the dashboard from other devices, use **Settings › Phone and network** instead (not available while this is `0.0.0.0`). |
 | `PROGRESSOR_DASHBOARD` | `off` runs without the dashboard. |
@@ -358,7 +358,7 @@ The branch check runs two read-only `git for-each-ref` commands in the project f
 
 ## Tasks that follow local git
 
-A chat started in a linked git worktree (what Claude desktop makes for each subagent chat) serves its main checkout's plan, when that has a `.progressor/`; `PROGRESSOR_ROOT` still wins. Its server record (`servers/<pid>.json`) carries `worktree` and `branch`, and `liveSessions` passes them on.
+A chat started in a linked git worktree (what Claude desktop makes for each subagent chat) serves its main checkout's plan, when that has a `.progressor/`. Its server record (`servers/<pid>.json`) carries `worktree` and `branch`, and `liveSessions` passes them on.
 
 A task links to a branch by `helper_branch` on the task, or else by a local branch whose name holds the task ID as a word of its own: `t3-export`, `feat/t3` and `x_t3` match `t3`; `t30` does not (first match in name order). Only the tasks of goals a chat holds are looked at.
 
