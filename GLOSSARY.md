@@ -55,7 +55,7 @@ The on/off switch for one optional part of Progressor under Settings › Feature
 _Avoid_: Plugin, module, toggle, flag
 
 **Settings page**:
-One of the small pages Settings is split into (Look, Notifications, Phone and network, Features, Usage insights, Goals, Estimates & cost, Checks, Manual tests, Sync, Sharing, History & releases, Advanced, About), each at `#/settings/<page>`. A feature with settings of its own gets a page to itself. Formerly grouped into fewer pages: Other devices (now Phone and network), AI & plan (now Goals, Estimates & cost, Checks, Manual tests, Sync and Sharing) and History & releases; their old addresses still open the right page.
+One of the small pages Settings is split into (Look, Notifications, Phone and network, Features, Usage insights, Goals, Estimates & cost, Checks, Manual tests, Sync, Sharing, History & releases, Memory, Advanced, About), each at `#/settings/<page>`. A feature with settings of its own gets a page to itself. Formerly grouped into fewer pages: Other devices (now Phone and network), AI & plan (now Goals, Estimates & cost, Checks, Manual tests, Sync and Sharing) and History & releases; their old addresses still open the right page.
 _Avoid_: Settings group, tab, panel
 
 ### Planning
