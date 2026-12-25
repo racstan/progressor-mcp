@@ -11,3 +11,9 @@ python/src/progressor_mcp/app/
 python/src/progressor_mcp/_version.py
 python/LICENSE.md
 __pycache__/
+# Demo video takes and renders (scripts/media)
+build/media/
+scripts/media/apps-video/video/assets/
+scripts/media/apps-video/video/.hyperframes/
+scripts/media/apps-video/video/.transcode-cache/
+scripts/media/apps-video/video/.waveform-cache/

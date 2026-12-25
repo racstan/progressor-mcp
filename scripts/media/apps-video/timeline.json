@@ -1,0 +1,87 @@
+{
+  "about": "The newcomer video: one short chapter per problem Progressor solves, on the real dashboard (made-up projects), then the optional apps. `line` is what the voice says and the caption shows.",
+  "takeaway": "Your AI's plan, kept for every chat and shown live.",
+  "size": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+  },
+  "ports": {
+    "desk": 27913,
+    "laptop": 27914,
+    "devtools": 27915,
+    "phone_devtools": 27916
+  },
+  "computers": {
+    "desk": {
+      "name": "Desk",
+      "projects": [
+        "recipe-box",
+        "garden-planner"
+      ]
+    },
+    "laptop": {
+      "name": "Laptop",
+      "projects": [
+        "portfolio-site"
+      ]
+    }
+  },
+  "version": "1.6.1",
+  "repo": "github.com/racstan/progressor-mcp",
+  "intro": {
+    "length": 5,
+    "title": "Progressor",
+    "line": "Progressor keeps your AI's plan and shows it to you on a live dashboard."
+  },
+  "chapters": [
+    {
+      "id": "forgets",
+      "title": "Your AI forgets",
+      "length": 10,
+      "line": "AI chats forget. A new chat picks up right where the last one stopped."
+    },
+    {
+      "id": "switch",
+      "title": "Switch AI apps",
+      "length": 11,
+      "line": "Switch to Codex, Cursor or another AI app, and the plan comes with you."
+    },
+    {
+      "id": "proof",
+      "title": "Done comes with proof",
+      "length": 10,
+      "line": "Done comes with proof: the commit, the test run and the pull request's checks."
+    },
+    {
+      "id": "detour",
+      "title": "Drift is visible",
+      "length": 9,
+      "line": "When your AI steps off the plan, it says why first. That's a Detour."
+    },
+    {
+      "id": "home",
+      "title": "Many projects at once",
+      "length": 8,
+      "line": "Run many projects at once, and see them all on Home."
+    },
+    {
+      "id": "inbox",
+      "title": "Only what needs you",
+      "length": 12,
+      "line": "Only what truly needs you waits in your Inbox, and your phone tells you."
+    },
+    {
+      "id": "apps",
+      "title": "The apps",
+      "length": 16,
+      "line": "Want it closer? There's a desktop app and a phone app. Both optional."
+    }
+  ],
+  "outro": {
+    "length": 8,
+    "title": "Progressor",
+    "line": "Free for personal use.",
+    "say": "Progressor. Free for personal use."
+  }
+}

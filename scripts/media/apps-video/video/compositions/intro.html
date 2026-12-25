@@ -1,0 +1,42 @@
+<template>
+  <style>
+  #root { position: absolute; inset: 0; overflow: hidden; font-family: Inter, sans-serif; color: #000;
+    background: radial-gradient(1400px 900px at 50% 10%, #eef0fc 0%, #f7f7fb 55%, #ffffff 100%); }
+  .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  .label { position: absolute; left: 0; right: 0; top: 924px; text-align: center; font-size: 28px; font-weight: 700; color: #4f5bd5; letter-spacing: .1em; text-transform: uppercase; }
+  .caption { position: absolute; left: 120px; right: 120px; top: 966px; text-align: center; font-size: 40px; font-weight: 700; line-height: 1.25; }
+  .browser { position: absolute; left: 210px; top: 18px; width: 1500px; height: 884px; border-radius: 12px; overflow: hidden; background: #fff;
+    box-shadow: 0 30px 80px rgba(30, 34, 90, .22), 0 0 0 1px rgba(0, 0, 0, .08); }
+  .browser .bar { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: #f1f1f4; border-bottom: 1px solid #e4e4e4; }
+  .browser .bar i { width: 13px; height: 13px; border-radius: 7px; background: #d0d0d6; }
+  .browser .bar .url { margin-left: 18px; padding: 4px 18px; border-radius: 999px; background: #fff; font-size: 18px; color: #444; }
+  .screen { position: absolute; left: 0; top: 40px; width: 1500px; height: 844px; overflow: hidden; }
+  .zoom { position: absolute; inset: 0; }
+  .zoom video { position: absolute; left: 0; top: 0; width: 1500px; height: 844px; }
+  .win { position: absolute; left: 150px; top: 60px; width: 1200px; height: 713px; border-radius: 10px; overflow: hidden; background: #fff;
+    box-shadow: 0 30px 80px rgba(30, 34, 90, .22), 0 0 0 1px rgba(0, 0, 0, .08); }
+  .win .bar { height: 38px; display: flex; align-items: center; gap: 10px; padding-left: 14px; background: #f3f3f3; border-bottom: 1px solid #e4e4e4; font-size: 16px; }
+  .win .bar img { width: 18px; height: 18px; }
+  .win .bar .ctl { margin-left: auto; display: flex; }
+  .win .bar .ctl span { width: 46px; text-align: center; color: #333; }
+  .win video { position: absolute; left: 0; top: 38px; width: 1200px; height: 675px; }
+  .phone { position: absolute; box-sizing: border-box; width: 384px; height: 824px; border-radius: 54px; background: #111; padding: 12px;
+    box-shadow: 0 30px 80px rgba(30, 34, 90, .25); }
+  .phone .glass { position: relative; width: 360px; height: 800px; border-radius: 44px; overflow: hidden; background: #fff; }
+  .phone video { position: absolute; left: 0; top: 0; width: 360px; height: 800px; object-fit: cover; }
+</style>
+  <div id="root" data-composition-id="intro" data-width="1920" data-height="1080">
+    <div class="card">
+      <img id="intro-logo" data-hold src="assets/logo.png" alt="" style="width:150px;height:150px">
+      <div id="intro-name" data-hold style="font-size:120px;font-weight:900;letter-spacing:-.03em">Progressor</div>
+      <div id="intro-line" style="font-size:44px;max-width:1400px;text-align:center">Progressor keeps your AI's plan and shows it to you on a live dashboard.</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#intro-logo", { scale: .9 }, { scale: 1, duration: .9, ease: "back.out(1.6)" }, 0);
+    tl.fromTo("#intro-line", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .6, ease: "power3.out" }, .5);
+    tl.to(["#intro-logo", "#intro-name", "#intro-line"], { opacity: 0, duration: .4 }, 4.85);
+    window.__timelines["intro"] = tl;
+  </script>
+</template>

@@ -1,0 +1,50 @@
+<template>
+  <style>
+  #root { position: absolute; inset: 0; overflow: hidden; font-family: Inter, sans-serif; color: #000;
+    background: radial-gradient(1400px 900px at 50% 10%, #eef0fc 0%, #f7f7fb 55%, #ffffff 100%); }
+  .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  .label { position: absolute; left: 0; right: 0; top: 924px; text-align: center; font-size: 28px; font-weight: 700; color: #4f5bd5; letter-spacing: .1em; text-transform: uppercase; }
+  .caption { position: absolute; left: 120px; right: 120px; top: 966px; text-align: center; font-size: 40px; font-weight: 700; line-height: 1.25; }
+  .browser { position: absolute; left: 210px; top: 18px; width: 1500px; height: 884px; border-radius: 12px; overflow: hidden; background: #fff;
+    box-shadow: 0 30px 80px rgba(30, 34, 90, .22), 0 0 0 1px rgba(0, 0, 0, .08); }
+  .browser .bar { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: #f1f1f4; border-bottom: 1px solid #e4e4e4; }
+  .browser .bar i { width: 13px; height: 13px; border-radius: 7px; background: #d0d0d6; }
+  .browser .bar .url { margin-left: 18px; padding: 4px 18px; border-radius: 999px; background: #fff; font-size: 18px; color: #444; }
+  .screen { position: absolute; left: 0; top: 40px; width: 1500px; height: 844px; overflow: hidden; }
+  .zoom { position: absolute; inset: 0; }
+  .zoom video { position: absolute; left: 0; top: 0; width: 1500px; height: 844px; }
+  .win { position: absolute; left: 150px; top: 60px; width: 1200px; height: 713px; border-radius: 10px; overflow: hidden; background: #fff;
+    box-shadow: 0 30px 80px rgba(30, 34, 90, .22), 0 0 0 1px rgba(0, 0, 0, .08); }
+  .win .bar { height: 38px; display: flex; align-items: center; gap: 10px; padding-left: 14px; background: #f3f3f3; border-bottom: 1px solid #e4e4e4; font-size: 16px; }
+  .win .bar img { width: 18px; height: 18px; }
+  .win .bar .ctl { margin-left: auto; display: flex; }
+  .win .bar .ctl span { width: 46px; text-align: center; color: #333; }
+  .win video { position: absolute; left: 0; top: 38px; width: 1200px; height: 675px; }
+  .phone { position: absolute; box-sizing: border-box; width: 384px; height: 824px; border-radius: 54px; background: #111; padding: 12px;
+    box-shadow: 0 30px 80px rgba(30, 34, 90, .25); }
+  .phone .glass { position: relative; width: 360px; height: 800px; border-radius: 44px; overflow: hidden; background: #fff; }
+  .phone video { position: absolute; left: 0; top: 0; width: 360px; height: 800px; object-fit: cover; }
+</style>
+  <div id="root" data-composition-id="apps" data-width="1920" data-height="1080">
+    <div class="win" id="apps-win">
+      <div class="bar"><img src="assets/logo.png" alt=""><span>Progressor</span><div class="ctl"><span>&#8212;</span><span>&#9633;</span><span>&#10005;</span></div></div>
+      <img src="assets/desktop-last.png" alt="" style="position:absolute;left:0;top:38px;width:1200px;height:675px">
+      <video id="apps-dv" class="clip" src="assets/clips/desktop-open.mp4" data-start="0" data-duration="9.07" data-track-index="0" muted playsinline></video>
+    </div>
+    <div class="phone" id="apps-phone" data-layout-allow-overlap data-layout-allow-occlusion style="left:1400px;top:40px">
+      <div class="glass"><video id="apps-pv" class="clip" src="assets/clips/phone-dashboard.mp4" data-start="7.5" data-duration="8.5" data-media-start="2.02" data-playback-rate="1.25" data-track-index="0" muted playsinline></video></div>
+    </div>
+    <div id="apps-label" class="clip label" data-start="0" data-duration="16" data-track-index="3"><span id="apps-label-t">7 · The apps</span></div>
+    <div id="apps-cap" class="clip caption" data-start="0" data-duration="16" data-track-index="4"><span id="apps-cap-t">Want it closer? There's a desktop app and a phone app. Both optional.</span></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#apps-label-t", { opacity: 0 }, { opacity: 1, duration: .4 }, 0);
+    tl.fromTo("#apps-cap-t", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .4, ease: "power2.out" }, .15);
+    tl.to(["#apps-label-t", "#apps-cap-t"], { opacity: 0, duration: .25 }, 15.7);
+    tl.fromTo("#apps-win", { opacity: 0, scale: .94, y: 30 }, { opacity: 1, scale: 1, y: 0, duration: .7, ease: "power3.out" }, 0);
+    tl.fromTo("#apps-phone", { opacity: 0, y: 200 }, { opacity: 1, y: 0, duration: .8, ease: "power3.out" }, 7);
+    tl.to("#apps-win", { x: -60, scale: .92, duration: .8, ease: "power3.inOut" }, 6.8);
+    window.__timelines["apps"] = tl;
+  </script>
+</template>

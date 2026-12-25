@@ -1,0 +1,8 @@
+video*/assets/
+video*/.hyperframes/
+video*/.transcode-cache/
+video*/.waveform-cache/
+# written by make-long.mjs
+video*/compositions/
+video*/index.html
+video*/hyperframes.json

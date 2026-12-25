@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <title>Progressor demo video</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  </head>
+  <body style="margin:0">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="89.3" data-width="1920" data-height="1080">
+      <div id="intro" data-composition-id="intro" data-composition-src="compositions/intro.html" data-start="0" data-duration="5.3" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="forgets" data-composition-id="forgets" data-composition-src="compositions/forgets.html" data-start="5.3" data-duration="10" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="switch" data-composition-id="switch" data-composition-src="compositions/switch.html" data-start="15.3" data-duration="11" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="proof" data-composition-id="proof" data-composition-src="compositions/proof.html" data-start="26.3" data-duration="10" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="detour" data-composition-id="detour" data-composition-src="compositions/detour.html" data-start="36.3" data-duration="9" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="home" data-composition-id="home" data-composition-src="compositions/home.html" data-start="45.3" data-duration="8" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="inbox" data-composition-id="inbox" data-composition-src="compositions/inbox.html" data-start="53.3" data-duration="12" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="apps" data-composition-id="apps" data-composition-src="compositions/apps.html" data-start="65.3" data-duration="16" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="outro" data-composition-id="outro" data-composition-src="compositions/outro.html" data-start="81.3" data-duration="8" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <audio id="sfx0-intro" class="clip" src="assets/sounds/intro.wav" data-start="0.1" data-duration="2.72" data-track-index="5" data-volume="0.45"></audio>
+      <audio id="sfx1-card" class="clip" src="assets/sounds/card.wav" data-start="5.3" data-duration="0.48" data-track-index="6" data-volume="0.45"></audio>
+      <audio id="sfx2-connected" class="clip" src="assets/sounds/connected.wav" data-start="8.83" data-duration="1.85" data-track-index="5" data-volume="0.45"></audio>
+      <audio id="sfx3-card" class="clip" src="assets/sounds/card.wav" data-start="15.3" data-duration="0.48" data-track-index="6" data-volume="0.45"></audio>
+      <audio id="sfx4-connected" class="clip" src="assets/sounds/connected.wav" data-start="15.6" data-duration="1.85" data-track-index="5" data-volume="0.45"></audio>
+      <audio id="sfx5-connected" class="clip" src="assets/sounds/connected.wav" data-start="21.54" data-duration="1.85" data-track-index="6" data-volume="0.45"></audio>
+      <audio id="sfx6-card" class="clip" src="assets/sounds/card.wav" data-start="26.3" data-duration="0.48" data-track-index="5" data-volume="0.45"></audio>
+      <audio id="sfx7-click" class="clip" src="assets/sounds/click.wav" data-start="31.6" data-duration="0.26" data-track-index="6" data-volume="0.45"></audio>
+      <audio id="sfx8-card" class="clip" src="assets/sounds/card.wav" data-start="36.3" data-duration="0.48" data-track-index="5" data-volume="0.45"></audio>
+      <audio id="sfx9-card" class="clip" src="assets/sounds/card.wav" data-start="45.3" data-duration="0.48" data-track-index="6" data-volume="0.45"></audio>
+      <audio id="sfx10-card" class="clip" src="assets/sounds/card.wav" data-start="53.3" data-duration="0.48" data-track-index="5" data-volume="0.45"></audio>
+      <audio id="sfx11-click" class="clip" src="assets/sounds/click.wav" data-start="57.06" data-duration="0.26" data-track-index="6" data-volume="0.45"></audio>
+      <audio id="sfx12-notify" class="clip" src="assets/sounds/notify.wav" data-start="60.7" data-duration="2.63" data-track-index="5" data-volume="0.45"></audio>
+      <audio id="sfx13-card" class="clip" src="assets/sounds/card.wav" data-start="65.3" data-duration="0.48" data-track-index="6" data-volume="0.45"></audio>
+      <audio id="sfx14-click" class="clip" src="assets/sounds/click.wav" data-start="65.33" data-duration="0.26" data-track-index="5" data-volume="0.45"></audio>
+      <audio id="sfx15-click" class="clip" src="assets/sounds/click.wav" data-start="73" data-duration="0.26" data-track-index="6" data-volume="0.45"></audio>
+      <audio id="sfx16-outro" class="clip" src="assets/sounds/outro.wav" data-start="81.5" data-duration="1.71" data-track-index="5" data-volume="0.45"></audio>
+      <audio id="voice-intro" class="clip" src="assets/voice/intro.wav" data-start="0.35" data-duration="4.2" data-track-index="7" data-volume="1"></audio>
+      <audio id="voice-forgets" class="clip" src="assets/voice/forgets.wav" data-start="5.65" data-duration="4.07" data-track-index="7" data-volume="1"></audio>
+      <audio id="voice-switch" class="clip" src="assets/voice/switch.wav" data-start="15.65" data-duration="4.54" data-track-index="7" data-volume="1"></audio>
+      <audio id="voice-proof" class="clip" src="assets/voice/proof.wav" data-start="26.65" data-duration="4.39" data-track-index="7" data-volume="1"></audio>
+      <audio id="voice-detour" class="clip" src="assets/voice/detour.wav" data-start="36.65" data-duration="3.99" data-track-index="7" data-volume="1"></audio>
+      <audio id="voice-home" class="clip" src="assets/voice/home.wav" data-start="45.65" data-duration="2.97" data-track-index="7" data-volume="1"></audio>
+      <audio id="voice-inbox" class="clip" src="assets/voice/inbox.wav" data-start="53.65" data-duration="3.8" data-track-index="7" data-volume="1"></audio>
+      <audio id="voice-apps" class="clip" src="assets/voice/apps.wav" data-start="65.65" data-duration="3.93" data-track-index="7" data-volume="1"></audio>
+      <audio id="voice-outro" class="clip" src="assets/voice/outro.wav" data-start="81.65" data-duration="2.11" data-track-index="7" data-volume="1"></audio>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>
