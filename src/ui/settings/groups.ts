@@ -2,7 +2,7 @@
 
 export type SettingsGroupId =
   | "look" | "apps" | "notifications" | "webhooks" | "network" | "features" | "insights" | "goals" | "estimates" | "checks"
-  | "github" | "manual-tests" | "sync" | "sharing" | "history" | "advanced";
+  | "github" | "manual-tests" | "sync" | "sharing" | "history" | "memory" | "advanced";
 
 // Small pages, each quick to scan: a feature with settings of its own (Sync, Sharing, Manual tests,
 // Usage insights) gets a page to itself.
@@ -22,6 +22,7 @@ export const SETTINGS_GROUPS: { id: SettingsGroupId; title: string; blurb: strin
   { id: "sync", title: "Sync", blurb: "Keeping the plan the same on your computers through a private GitHub repository." },
   { id: "sharing", title: "Sharing", blurb: "Putting the plan in git so everyone working on the project sees it." },
   { id: "history", title: "History & releases", blurb: "Undoing changes to the plan, finished goals, and turning them into releases." },
+  { id: "memory", title: "Memory", blurb: "How much memory Progressor uses on this computer, and what is running." },
   { id: "advanced", title: "Advanced", blurb: "For people who look at the code." },
 ];
 

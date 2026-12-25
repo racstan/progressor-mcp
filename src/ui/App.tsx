@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { BACKLOG_BIG } from "../backlog.js";
 import { DEFAULT_EDITOR, editorUrl } from "../dashboard/editor.js";
 import type { GoalSchedule } from "../schedule.js";
+import { memoryFigures, memorySentence, wholeMb } from "../memoryWords.js";
 import { type ProjectEntry, type RoadmapView, removeProjectFromDashboard, showInFolder, useDashboard, useOverview, useSearch, useProjectLayout, useServers, usePageStaleness, useSettings, useStored, useStoredJson, renewPhoneTopic, resetComputerSettings, saveSettings } from "./data.js";
 import { HotfixPage } from "./HotfixPage.js";
 import { LiveSessions } from "./LiveSessions.js";
@@ -170,6 +171,7 @@ export function App() {
     if (isPhone()) setDrawer(false);
   }, [page, picked, pickedProject, pickedWorkspace]);
   const [servers, reloadServers] = useServers();
+  const memory = servers && servers !== "unsupported" && servers.servers.length > 0 ? memoryFigures(servers.servers) : undefined;
   const [query, setQuery] = useState("");
   const hits = useSearch(query);
   const [goalMenu, setGoalMenu] = useState<{ id: string; at: { x: number; y: number } }>();
@@ -731,6 +733,9 @@ export function App() {
                 <a role="menuitem" href={issueUrl("idea", { version: info?.version })} target="_blank" rel="noopener noreferrer">Suggest an idea<span aria-hidden="true">↗</span></a>
                 <a role="menuitem" href={REPO_URL} target="_blank" rel="noopener noreferrer">Progressor on GitHub<span aria-hidden="true">↗</span></a>
                 {info?.version && (<><hr /><span className="help-version">Progressor {info.version}</span></>)}
+                {memory && (
+                  <button role="menuitem" title={`Progressor is ${memorySentence(memory)}`} onClick={() => openSettings("memory")}>{wholeMb(memory.core)} MB of memory in use</button>
+                )}
               </div>
             </>
           )}

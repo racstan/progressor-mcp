@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { type InfoView, type ServersView, stopServer } from "./data.js";
 import { Loading } from "./Loading.js";
-import { memoryNote } from "../memoryWords.js";
 
 type Server = ServersView["servers"][number];
 
@@ -24,7 +23,7 @@ function confirmText(s: Server, others: number): string {
       : s.kind === "dashboard"
       ? `Stop the dashboard command for ${s.root}?`
       : s.kind === "relay"
-      ? `Stop the relay for ${s.name}? That AI chat loses Progressor until it starts again.`
+      ? `Stop the app connector for ${s.name}? That AI chat loses Progressor until it starts again.`
       : `Stop the Progressor server for ${s.name}? That AI chat loses Progressor until it starts again.`;
   if (!s.serving) return what;
   return others > 0
@@ -43,7 +42,6 @@ export function ServersPanel({ servers, hub, reload, toast }: {
   if (servers === "unsupported")
     return (
       <section>
-        <h3 title="Each open AI chat that uses Progressor runs one of these">Running servers</h3>
         <p className="empty">
           This page is served by an older Progressor{hub?.version ? ` (${hub.version})` : ""}, which cannot list servers. Close that
           process and a newer one takes the dashboard over within a few seconds: end any <code>progressor-mcp dashboard</code> command
@@ -64,20 +62,16 @@ export function ServersPanel({ servers, hub, reload, toast }: {
     }
   };
   const total = list.reduce((sum, s) => sum + s.memory, 0);
-  // relays are counted separately from the 50 MB budget (memoryWords.ts)
-  const relays = list.reduce((sum, s) => sum + (s.kind === "relay" ? s.memory : 0), 0);
-  const note = memoryNote(total - relays);
   // chats connected over HTTP are listed on their own but run inside the shared process (no memory or Stop of their own)
   const processes = list.filter((s) => !s.shared).length;
   return (
     <section>
-      <h3 title="Each open AI chat that uses Progressor runs one of these">Running servers</h3>
       {!servers && <Loading size="inline" label="Looking for servers" />}
       {servers && list.length === 0 && <p className="empty">None listed.</p>}
       {list.map((s) => (
         <div key={s.shared ? `${s.pid}-${s.session}` : s.pid} className={`server ${stopping.has(s.pid) ? "stopping" : ""}`}>
           <div className="server-head">
-            <b>{s.kind === "background" ? "Background dashboard" : s.kind === "relay" ? `Chat relay: ${s.name}` : s.name}</b>
+            <b>{s.kind === "background" ? "Background dashboard" : s.kind === "relay" ? `App connector: ${s.name}` : s.name}</b>
             {s.serving && <span className="badge" title="This process serves the page you are looking at">serves this dashboard</span>}
             <span className="sp" />
             {!s.shared && (
@@ -98,7 +92,7 @@ export function ServersPanel({ servers, hub, reload, toast }: {
       ))}
       {list.length > 0 && (
         <p className="hint">
-          {processes} {processes === 1 ? "process" : "processes"}, {megabytes(total)} in all{relays > 0 ? `, ${megabytes(relays)} of it chat relays` : ""}{note ? `. Without relays that is ${note}` : ""}. Each one's own (private) memory.{" "}
+          {processes} {processes === 1 ? "process" : "processes"}, {megabytes(total)} in all. Each one's own (private) memory.{" "}
           {list.some((s) => s.shared)
             ? "AI chats connected over HTTP share the background process."
             : list.some((s) => s.kind === "background" && s.serving)

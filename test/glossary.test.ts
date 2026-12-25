@@ -31,7 +31,7 @@ describe("the glossary stays complete", () => {
 
   it("explains every Settings section and Settings page", () => {
     for (const s of SETTINGS_SECTIONS) expect(SETTING_TEXT[s.id], `settings section ${s.id} (${s.title})`).toBeTruthy();
-    for (const g of ["look", "apps", "notifications", "network", "features", "insights", "goals", "estimates", "checks", "github", "manual-tests", "sync", "sharing", "history", "advanced", "about"]) expect(ids("settings"), g).toContain(`settings:${g}`);
+    for (const g of ["look", "apps", "notifications", "network", "features", "insights", "goals", "estimates", "checks", "github", "manual-tests", "sync", "sharing", "history", "memory", "advanced", "about"]) expect(ids("settings"), g).toContain(`settings:${g}`);
   });
 
   it("explains every feature", () => {
