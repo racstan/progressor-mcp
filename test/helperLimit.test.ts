@@ -57,6 +57,44 @@ describe("counting the subagents at work now", () => {
     expect(load.which).toEqual(["branch a", "branch b", "branch c"]);
   });
 
+  it("counts a Task and its chat once when the app decorated the branch name it was given", () => {
+    const p = make();
+    p.setTaskState("t1", "with a helper", "login", { helper: { branch: "strategy-tester" } });
+    p.setTaskState("t2", "with a helper", "login", { helper: { branch: "second-market" } });
+    const chats = [
+      { session: "s-h", worktree: "/w/strategy-tester-be32ac", branch: "claude/strategy-tester-be32ac" },
+      { session: "s-i", worktree: "/w/second-market-8e606c", branch: "claude/second-market-8e606c" },
+    ];
+    const load = p.helperLoad({ chats });
+    expect(load.busy).toBe(2);
+    expect(load.which).toEqual(["branch strategy-tester", "branch second-market"]);
+  });
+
+  it("counts them once by the worktree folder too, whatever the branch is called", () => {
+    const p = make();
+    const folder = join(root, "wt", "one");
+    p.setTaskState("t1", "with a helper", "login", { helper: { folder } });
+    p.setTaskState("t2", "with a helper", "login", { helper: { branch: "planned-name", folder: join(root, "wt", "two") } });
+    const chats = [
+      { session: "s-h", worktree: folder, branch: "claude/busy-merkle-3b9632" },
+      { session: "s-i", worktree: join(root, "wt", "two"), branch: "renamed" },
+    ];
+    expect(p.helperLoad({ chats }).busy).toBe(2);
+  });
+
+  it("still counts two chats whose names only look alike, and two chats of one Task's name", () => {
+    const p = make();
+    p.setTaskState("t1", "with a helper", "login", { helper: { branch: "market" } });
+    expect(p.helperLoad({ chats: [{ session: "s-h", worktree: "/w/a", branch: "claude/second-market-8e606c" }] }).busy).toBe(2);
+    const twins = [
+      { session: "s-h", worktree: "/w/a", branch: "claude/market-aaaaa1" },
+      { session: "s-i", worktree: "/w/b", branch: "claude/market-bbbbb2" },
+    ];
+    expect(p.helperLoad({ chats: twins }).busy).toBe(2);
+    // the exact name is matched first, whichever order the chats come in
+    expect(p.helperLoad({ chats: [...twins, { session: "s-j", worktree: "/w/c", branch: "market" }] }).busy).toBe(3);
+  });
+
   it("leaves out a chat not seen for minutes and Tasks of Goals that are done", () => {
     const p = make();
     expect(p.helperLoad({ chats: [{ session: "s-h", worktree: "/w", seen: "2026-11-27T09:30:00Z" }] }).busy).toBe(0);

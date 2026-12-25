@@ -48,7 +48,8 @@ import type { LiveSession } from "./liveSessions.js";
 import { type CiDeps, kickCiRefresh, readCiCache } from "./ci.js";
 import { type Report, listReports, readReport } from "./reports.js";
 import { waitLine, waitTotals } from "./waits.js";
-import { type BranchFacts, type PrAction, type SyncAction, linkedBranch, syncFromPullRequests, syncSteps } from "./stepSync.js";
+import { type BranchFacts, type PrAction, type SyncAction, isDecorated, linkedBranch, syncFromPullRequests, syncSteps } from "./stepSync.js";
+import { pathKey } from "./dashboard/registry.js";
 import { type GoalLookup, type Waiting, finishedState, parseWaitRef, waitCycle } from "./dependencies.js";
 import { type Origin } from "./origin.js";
 import { ResourceLocks } from "./resources.js";
@@ -59,7 +60,7 @@ import { type Readiness, readiness } from "./readiness.js";
 import { COST_DIR, COST_FILE, type CostBook, type CostFallback, chatHasNews, collectChat, pastActivity, pastDaily, pruneBook, readBook, writeBook } from "./cost.js";
 import { type Claim, type Goal, GOAL_BUNDLES, GOAL_CHECK, GOAL_FOR_LAUNCH, GOAL_FROM_ROUTINE, GOAL_RESTORE_POINT, GOAL_RELEASE, GOAL_WAITS_ON, GOALS, IDEAS, type Idea, ROADMAP_REF, STANDING_INSTRUCTIONS, Roadmap, type StandingInstruction, helperLimit, ruleLimit } from "./roadmap.js";
 import { type Actor, type DateScope, stampDates } from "./dates.js";
-import { type Schedule, computeSchedule, helperKeys } from "./schedule.js";
+import { type Schedule, type Subagent, computeSchedule, helperKeys } from "./schedule.js";
 import { type Calibration, IDLE_MS, activeMinutes, calibration } from "./stats.js";
 import { PEOPLE_FILE, type Person, findPerson, formatPeople, nextPersonId, parsePeople, personName } from "./people.js";
 import { type ActualMilestone, MILESTONES_FILE, type Milestone, actualRoadmap, changeWords, dayOf, formatMilestones, isDay, milestoneLine, nextMilestoneId, parseMilestones } from "./milestones.js";
@@ -3142,7 +3143,7 @@ export class Project {
    * How many subagents are at work now, against the subagent limit and the rule that sets it (none when there
    * is no limit). A subagent is a Task marked "with a helper" in a Goal that is not done or dropped, or a fresh
    * chat (liveSessions.ts) that is a subagent chat (in a git worktree, or `helper`); one whose branch or folder
-   * matches a marked Task counts once. Chats outside a worktree never count, however many are open. The limit is
+   * matches a marked Task counts once, also when the app decorated the branch's name (isDecorated). Chats outside a worktree never count, however many are open. The limit is
    * the lowest of the project's rules and the rules for everything (`global`). The hook, get_status and the
    * dashboard all ask this.
    */
@@ -3157,21 +3158,45 @@ export class Project {
     const keys = helperKeys(this.plannedGoals(roadmap));
     const chats = options.chats?.length;
     const nowMs = this.now().getTime();
+    const which = [...keys.values()].map((k) => k.label);
+    // One entry per subagent chat; two connections of one chat share its branch or folder.
+    const working = new Map<string, { label: string; branch?: string; folder?: string }>();
     for (const c of options.chats ?? []) {
       if (!c.worktree && !c.helper) continue;
       const seen = c.seen ? Date.parse(c.seen) : NaN;
       if (Number.isFinite(seen) && nowMs - seen > 5 * 60_000) continue;
       const key = c.branch ? `b:${c.branch}` : c.worktree ? `f:${c.worktree}` : `s:${c.session}`;
-      if (!keys.has(key)) keys.set(key, c.branch ? `branch ${c.branch}` : c.worktree ? `folder ${c.worktree}` : `chat ${c.session}`);
+      if (!working.has(key))
+        working.set(key, {
+          label: c.branch ? `branch ${c.branch}` : c.worktree ? `folder ${c.worktree}` : `chat ${c.session}`,
+          ...(c.branch ? { branch: c.branch } : {}),
+          ...(c.worktree ? { folder: c.worktree } : {}),
+        });
     }
-    const busy = keys.size;
+    // Each marked Task's subagent takes the one chat that is its own, the surest match first.
+    const marked = new Set(keys.values());
+    const sameChat: ((k: Subagent, c: { branch?: string; folder?: string }) => boolean)[] = [
+      (k, c) => !!k.branch && k.branch === c.branch,
+      (k, c) => !!k.folder && !!c.folder && pathKey(k.folder) === pathKey(c.folder),
+      (k, c) => !!k.branch && !!c.branch && isDecorated(c.branch, k.branch),
+    ];
+    for (const same of sameChat)
+      for (const [key, c] of working)
+        for (const k of marked)
+          if (same(k, c)) {
+            marked.delete(k);
+            working.delete(key);
+            break;
+          }
+    which.push(...[...working.values()].map((c) => c.label));
+    const busy = which.length;
     const own = helperLimit(roadmap.standingInstructions);
     let found: { limit: number; rule: { id: string; text: string } } | undefined = own ? { limit: own.limit, rule: { id: own.rule.id ?? "", text: own.rule.text } } : undefined;
     for (const g of options.global ?? []) {
       const limit = ruleLimit(g);
       if (limit && (!found || limit < found.limit)) found = { limit, rule: g };
     }
-    return { busy, which: [...keys.values()], limit: found?.limit, rule: found?.rule, chats };
+    return { busy, which, limit: found?.limit, rule: found?.rule, chats };
   }
 
   /**
