@@ -58,6 +58,8 @@ Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this pro
   <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/demo.gif" alt="An AI works through &quot;Shopping list from recipes&quot;: the task it is on is highlighted, tasks tick off, a detour opens and comes back" width="900">
 </p>
 
+**New in 1.6.5:** the status no longer contradicts itself, the Health check is short and stops guessing that untouched work is done, and your AI is never pointed to a tool you switched off.
+
 **New in 1.6.4:**
 - **See how much memory Progressor uses** in **Settings › Memory** and the Help menu, against its 50 MB budget.
 - **Lighter with big plans:** with 4 chats on projects of 190 goals each, about 49 MB instead of 65.
