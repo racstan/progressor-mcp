@@ -36,7 +36,7 @@ export const FEATURES = [
   { id: "calendar", name: "Calendar", blurb: "What was done and what comes next, by month, week or day.", tools: [], pages: ["calendar"] },
   { id: "wishlist", name: "Ideas", blurb: "What you want from the project as a whole.", tools: [], pages: ["wishlist"] },
   { id: "hotfixes", name: "Hotfixes", blurb: "Urgent bugs fixed before anything else.", tools: ["add_hotfix"], pages: ["hotfix"] },
-  { id: "talk", name: "Talking with your AI", blurb: "Messages, questions and answers between you and your AI on the dashboard.", tools: ["ask_developer", "reply_to_developer"], pages: ["talk"] },
+  { id: "talk", name: "Talking with your AI", blurb: "Messages, questions and answers between you and your AI on the dashboard.", tools: ["ask_developer", "reply_to_developer"], pages: ["talk"], off: { "alternatives.offer": "off" } },
   { id: "pictures", name: "Pictures and reports", blurb: "Screenshots and written reports attached to Tasks and manual tests.", tools: ["attach_picture", "attach_report"], pages: [] },
   { id: "usage", name: "AI usage", blurb: "How much AI you use, by day, project and model, read from your AI app's logs on this computer.", tools: [], pages: ["usage"] },
   { id: "setupHint", name: "Set up hint", blurb: "A quiet line on a project's page offering to add the hooks and a short note to its folder, so your AI gets the plan and your messages a little sooner. Optional either way.", tools: [], pages: [] },
@@ -88,6 +88,35 @@ export const featureOn = (switches: Partial<FeatureSwitches> | undefined, id: Fe
 /** The tools to leave out of the tool list. */
 export function offTools(switches: Partial<FeatureSwitches>): Set<string> {
   return new Set(FEATURES.filter((f) => !isOn(switches, f.id)).flatMap((f) => f.tools as readonly string[]));
+}
+
+/**
+ * Whether a text names a tool to the AI. A tool with a two-word name is named by that word; one that is
+ * also an everyday word (resource, handoff) only where the text says to use it.
+ */
+export function namesTool(text: string, tool: string): boolean {
+  const pattern = tool.includes("_")
+    ? `\\b${tool}\\b`
+    : `\\b(?:with(?: the)?|call|use)\\s+${tool}\\b|\\b${tool}(?:\\(| tool\\b| since\\b| action\\b)`;
+  return new RegExp(pattern).test(text);
+}
+
+/**
+ * A description or instruction without the sentences that name a switched-off tool, so write such a
+ * mention as a sentence of its own. A list item left with only its number goes too.
+ */
+export function withoutTools(text: string, off: ReadonlySet<string>): string {
+  const tools = [...off];
+  const named = (s: string) => tools.some((t) => namesTool(s, t));
+  if (!named(text)) return text;
+  return text
+    .split("\n")
+    .flatMap((line) => {
+      if (!named(line)) return [line];
+      const kept = line.split(/(?<=[.!?])\s+/).filter((s) => !named(s)).join(" ");
+      return /^\s*(?:\d+\.)?\s*$/.test(kept) ? [] : [kept];
+    })
+    .join("\n");
 }
 
 /** The dashboard pages to hide. */

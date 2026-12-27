@@ -4,9 +4,11 @@
 // The guard tests fail when a new tool, page or settings section belongs to no feature and is not core.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CORE_PAGES, CORE_SETTINGS, CORE_TOOLS, FEATURES, FEATURE_IDS, type FeatureId, offTools, pagesOff, presetSwitches } from "../src/features.js";
+import { CORE_PAGES, CORE_SETTINGS, CORE_TOOLS, FEATURES, FEATURE_IDS, type FeatureId, namesTool, offTools, pagesOff, presetSwitches, withoutTools } from "../src/features.js";
+import { helperStart } from "../src/hooks.js";
 import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
 import { SETTINGS_SECTIONS, readSettings, readStoredSettings, writeSettings } from "../src/settings.js";
@@ -16,17 +18,17 @@ import { tempDir } from "./tmp.js";
 const allOn = Object.fromEntries(FEATURE_IDS.map((id) => [id, true])) as Record<FeatureId, boolean>;
 const settingsFile = () => join(tempDir("progressor-set-"), "settings.json");
 
-async function connect(file = settingsFile()) {
+async function connect(file = settingsFile(), registry = join(tempDir("progressor-reg-"), "registry.json")) {
   const clock = { at: Date.now() };
   const project = new Project({ root: tempDir("progressor-"), session: { id: "s-a", pid: process.pid }, now: () => new Date(clock.at) });
-  const server = createServer(project, { settingsFile: file, registryFile: join(tempDir("progressor-reg-"), "registry.json") });
+  const server = createServer(project, { settingsFile: file, registryFile: registry });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "0" });
   await Promise.all([server.connect(b), client.connect(a)]);
   const names = async () => (await client.listTools()).tools.map((t) => t.name);
   const text = async (name: string, args: Record<string, unknown> = {}) =>
     ((await client.callTool({ name, arguments: args })) as { content: { text: string }[] }).content.map((c) => c.text).join("\n");
-  return { file, clock, names, text };
+  return { file, clock, names, text, client, project };
 }
 
 const valueAt = (settings: unknown, path: string) => path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], settings);
@@ -152,3 +154,97 @@ describe("presets", () => {
     for (const id of ["sync", "notifications", "checkup", "statistics", "archive", "updates", "autoTry"] as FeatureId[]) expect(s[id]).toBe(true);
   });
 });
+
+/** Every string a schema describes a field with. */
+const described = (node: unknown): string[] =>
+  node && typeof node === "object"
+    ? Object.entries(node).flatMap(([k, v]) => (k === "description" && typeof v === "string" ? [v] : described(v)))
+    : [];
+
+const namedIn = (text: string, off: ReadonlySet<string>) => [...off].filter((tool) => namesTool(text, tool));
+
+describe("nothing points the AI to a tool that is switched off", () => {
+  it.each([...FEATURES.filter((f) => f.tools.length > 0).map((f) => [f.id, [f.id]] as const), ["every feature", FEATURE_IDS] as const])(
+    "%s off: no tool description, field or instruction names one of its tools",
+    async (_label, ids) => {
+      const file = settingsFile();
+      const switches = { ...allOn, ...Object.fromEntries(ids.map((id) => [id, false])) };
+      writeSettings(file, "features", switches);
+      const { client } = await connect(file);
+      const off = offTools(switches);
+      for (const tool of (await client.listTools()).tools)
+        for (const text of [tool.description ?? "", ...described(tool.inputSchema)]) expect(namedIn(text, off), `${tool.name}: ${text}`).toEqual([]);
+      expect(namedIn(client.getInstructions() ?? "", off)).toEqual([]);
+    },
+  );
+
+  it("status, news and the subagent note don't name one either", async () => {
+    const file = settingsFile();
+    writeSettings(file, "features", presetSwitches("lite"));
+    const { text, project, clock } = await connect(file);
+    const off = offTools(presetSwitches("lite"));
+    const check = (said: string) => expect(namedIn(said, off), said).toEqual([]);
+    check(await text("get_status"));
+    await text("add_goal", { id: "g", title: "Login", claim: true, tasks: [{ title: "Route", estimate: "1h" }] });
+    project.sendMessage("g", "Make it blue");
+    new Project({ root: project.root, session: { id: "other", pid: process.pid } }).resources().claim("dev-window", { reason: "testing" });
+    clock.at += 60_000;
+    check(await text("get_status", { full: true }));
+    project.sendMessage("g", "And bigger");
+    check(await text("update_tasks", { operations: [{ action: "start", task: "t1" }] }));
+    check(await text("complete_goal"));
+    check(helperStart(project, project.root, "work", { rules: [], computer: "", me: "" } as never, offTools(presetSwitches("lite"))));
+  });
+
+  it("keeps the rest of a text", () => {
+    const off = new Set(["add_hotfix", "resource", "handoff"]);
+    expect(withoutTools("Plan it first. A bug to fix is add_hotfix. Then start.", off)).toBe("Plan it first. Then start.");
+    expect(withoutTools("1. One.\n2. Claim it with resource.\n3. Write a handoff for them.", off)).toBe("1. One.\n3. Write a handoff for them.");
+  });
+
+  // A hint or an error added later is not a description, so this catches it: a new mention of a feature's
+  // tool in the code has to be made to follow the switch (or be the tool's own words), then listed here.
+  it("only the places listed here name a feature's tool in the code", () => {
+    const tools = FEATURES.flatMap((f) => f.tools as readonly string[]);
+    const src = join(import.meta.dirname, "..", "src");
+    const files = readdirSync(src, { recursive: true, encoding: "utf8" })
+      .map((f) => f.replace(/\\/g, "/"))
+      .filter((f) => f.endsWith(".ts") && !f.startsWith("ui/") && !["features.ts", "glossary.ts", "tools/annotations.ts"].includes(f));
+    const found: Record<string, string[]> = {};
+    for (const file of files) {
+      const code = readFileSync(join(src, file), "utf8")
+        .split(/\r?\n/)
+        .filter((line) => !/^\s*(\/\/|\/\*|\*|import )/.test(line))
+        .join("\n");
+      const named = tools.filter((t) => namesTool(code, t)).sort();
+      if (named.length > 0) found[file] = named;
+    }
+    expect(found).toEqual(MENTIONS);
+  });
+});
+
+// Why each is right: the tool's own words (tools/, handoff.ts, history.ts), a description or instruction
+// that leaves the tool list without them (server.ts, tools/), a page or setting that goes off with the
+// feature (alternatives.ts, dashboard/routes/, project.ts), or a line checked before it is said.
+const MENTIONS: Record<string, string[]> = {
+  "alternatives.ts": ["ask_developer"],
+  "dashboard/routes/handoffs.ts": ["handoff"],
+  "dashboard/routes/history.ts": ["plan_history"],
+  "handoff.ts": ["handoff"],
+  "history.ts": ["plan_history"],
+  "hooks.ts": ["attach_report"],
+  "planUpkeep.ts": ["save_milestone", "save_risk"],
+  "project.ts": ["ask_developer", "plan_history"],
+  "server.ts": ["add_hotfix", "ask_developer", "attach_picture", "attach_report", "handoff", "import_plan", "launch_readiness", "plan_history", "reply_to_developer", "resource", "restore_code", "save_milestone", "save_risk", "share_plan"],
+  "sharing.ts": ["share_plan"],
+  "statusText.ts": ["resource"],
+  "talkText.ts": ["reply_to_developer"],
+  "tools/attachments.ts": ["attach_picture", "attach_report"],
+  "tools/goals.ts": ["add_hotfix", "handoff", "launch_readiness"],
+  "tools/history.ts": ["plan_history"],
+  "tools/import.ts": ["import_plan"],
+  "tools/planning.ts": ["add_hotfix", "save_milestone", "save_risk"],
+  "tools/restore.ts": ["restore_code"],
+  "tools/sharing.ts": ["share_plan"],
+  "tools/talk.ts": ["ask_developer", "attach_picture", "reply_to_developer"],
+};

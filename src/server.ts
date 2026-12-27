@@ -31,7 +31,7 @@ import { everyWords } from "./routines.js";
 import { releaseFacts } from "./facts.js";
 import { offerHint } from "./alternatives.js";
 import { unwatchFile, watchFile } from "node:fs";
-import { offTools } from "./features.js";
+import { offTools, withoutTools } from "./features.js";
 import { registerCoreTools, registerFeatureTools } from "./tools/index.js";
 import { withAnnotations } from "./tools/annotations.js";
 import { HOOK_SLACK_MS, INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, driftSaid, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, milestoneSaid, nowLine, resourceLines, scheduleLines, wishlistLines } from "./statusText.js";
@@ -60,7 +60,7 @@ export const INSTRUCTIONS = `Progressor keeps the plan for this project in .prog
 10. The Developer can write to you on the dashboard: their messages and answers arrive at the end of your next Progressor reply under "New from the Developer". Act on each one and answer with reply_to_developer (whole_project: true for the whole project). For a product or UX choice, use ask_developer with 2 to 4 short choices instead of stopping in the chat.
 11. When you brief a subagent, paste in get_status with for_helper: true (worktree subagents get it by themselves). Before using something only one can use at a time (a dev window, a port), claim it with resource; release it there.
 12. Work that belongs to another project using Progressor goes in that project's plan: pass project (its name on the dashboard) to get_status, add_goal and the other tools that take it.
-13. A * line in .progressor/.gitignore keeps the plan out of git; share_plan puts it in git.`;
+13. A * line in .progressor/.gitignore keeps the plan out of git. share_plan puts it in git.`;
 
 /** One correct call per tool, added to the SDK's answer when a call has the wrong shape, so the next try is right. */
 export const TOOL_EXAMPLES: Record<string, string> = {
@@ -173,9 +173,20 @@ function withoutSchemaVersion(server: McpServer, off: () => Set<string>): void {
       }
       // Tools of features switched off in Settings are not listed (features.ts), so the AI reads less.
       const hidden = off();
-      return { ...result, tools: result.tools.filter((t) => !hidden.has((t as { name?: string }).name ?? "")) };
+      const listed = result.tools.filter((t) => !hidden.has((t as { name?: string }).name ?? ""));
+      // Nor do the other tools' descriptions point to one.
+      return { ...result, tools: hidden.size > 0 ? listed.map((t) => describedWithout(t, hidden) as typeof t) : listed };
     });
   };
+}
+
+/** A tool as listed, every description in it without the sentences that name a switched-off tool. */
+function describedWithout(node: unknown, off: ReadonlySet<string>): unknown {
+  if (Array.isArray(node)) return node.map((x) => describedWithout(x, off));
+  if (!node || typeof node !== "object") return node;
+  return Object.fromEntries(
+    Object.entries(node).map(([k, v]) => [k, k === "description" && typeof v === "string" ? withoutTools(v, off) : describedWithout(v, off)]),
+  );
 }
 
 /**
@@ -235,9 +246,11 @@ export async function appRoots(server: McpServer, timeoutMs: number): Promise<st
  * The instructions an app gets when it connects: INSTRUCTIONS, then the rules and context for
  * everything (globalRules.ts), so they hold wherever Progressor runs, even in a folder with no plan.
  */
-export function serverInstructions(global: GlobalNotes): string {
+export function serverInstructions(global: GlobalNotes, off: ReadonlySet<string> = new Set()): string {
   const extra = globalInstructions(global);
-  return extra ? `${INSTRUCTIONS}\n\n${extra}` : INSTRUCTIONS;
+  // The Developer's own rules are never trimmed, only Progressor's text.
+  const own = withoutTools(INSTRUCTIONS, off);
+  return extra ? `${own}\n\n${extra}` : own;
 }
 
 
@@ -252,9 +265,17 @@ const sharedValidator: jsonSchemaValidator = { getValidator: (schema) => (ajv ??
 export function createServer(project: Project, options: ServerOptions = {}): McpServer {
   // The rules and context for everything (globalRules.ts), beside the project list.
   const globalFile = globalFileFor(options.registryFile ?? defaultRegistryFile());
+  const settingsFile = options.settingsFile ?? settingsFileFor(options.registryFile ?? defaultRegistryFile());
+  const offNow = () => {
+    try {
+      return offTools(readSettings(settingsFile, project.root).features);
+    } catch {
+      return new Set<string>();
+    }
+  };
   const server = new McpServer(
     { name: "progressor", version: BUILD.version },
-    { instructions: serverInstructions(readGlobal(globalFile)), jsonSchemaValidator: sharedValidator },
+    { instructions: serverInstructions(readGlobal(globalFile), offNow()), jsonSchemaValidator: sharedValidator },
   );
   withExamples(server);
   // Every tool call notes when this chat last used Progressor (servers.ts), so a busy chat keeps its Goals.
@@ -264,13 +285,6 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
       noteCall(project.session.id);
       return cb(...args);
     });
-  const offNow = () => {
-    try {
-      return offTools(readSettings(settingsFile, project.root).features);
-    } catch {
-      return new Set<string>();
-    }
-  };
   withoutSchemaVersion(server, offNow);
   // Tasks follow pull requests (stepSync.ts): the kept answers beside the project list, as the dashboard keeps them.
   const ciDeps = options.ci ?? (process.env.VITEST ? undefined : realCiDeps());
@@ -315,6 +329,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
       [PROJECT_TALK, ...project.claimedGoals().map((g) => g.id)]
         .filter((id) => project.hasNewFromDeveloper(id))
         .map((id) => ({ goal: id, from: project.takeNewFromDeveloper(id) })),
+      !toolOff("reply_to_developer"),
     );
   // The rules, context and ideas this chat was last sent; tools that end with a status leave them
   // out while they are unchanged. get_status leaves them out too, but only in Claude Code with the hooks set up.
@@ -373,7 +388,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
             toldLines = new Set(lines);
             return fresh;
           })(),
-          ...resourceLines(project.resources().list(), project.now()),
+          ...(toolOff("resource") ? [] : resourceLines(project.resources().list(), project.now())),
         ],
         goalWaits(session.goals),
         global,
@@ -388,7 +403,6 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   };
   // Apps without Claude Code's hooks never hand the Agent the plan between calls, so results that
   // don't show the whole status end with where the work stands.
-  const settingsFile = options.settingsFile ?? settingsFileFor(options.registryFile ?? defaultRegistryFile());
   // When a feature is switched on or off, tell the AI app its tool list changed (a slow look at the file, never keeping the process alive).
   let toolsOff = [...offNow()].sort().join();
   const unwatch = watchSettings(settingsFile, () => {

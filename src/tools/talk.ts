@@ -24,7 +24,7 @@ export function registerTalkTools(server: McpServer, ctx: ToolContext): void {
           .array(z.object({ title: z.string().max(200), about: z.string().max(300).optional(), picture: z.string().optional() }))
           .max(4)
           .optional()
-          .describe("2 to 4 ways to go instead of choices: title, a line about it, a picture ID from attach_picture."),
+          .describe("2 to 4 ways to go instead of choices: title, a line about it, a picture ID. See attach_picture."),
         recommended: z.number().int().optional().describe("Your pick among alternatives (1-based; default 1)."),
         wait: z.string().optional().describe('How long to wait for a pick before going ahead, such as "10m"; default from settings ("0m": at once).'),
         task: z.string().optional().describe("The Task it is about ('t3')."),

@@ -144,7 +144,7 @@ export function registerGoalsTools(server: McpServer, ctx: ToolContext): void {
         for_launch: z
           .boolean()
           .optional()
-          .describe("true: needed for the launch (Release checklist and launch_readiness count it); false: no longer. Mark them as soon as you know, unasked."),
+          .describe("true: needed for the launch (the Release checklist counts it); false: no longer. Mark them as soon as you know, unasked."),
         check: checkInput.describe("Replaces its What to check (empty: none)."),
         project: otherProject,
       },

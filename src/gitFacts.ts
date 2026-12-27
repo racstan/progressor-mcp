@@ -11,10 +11,24 @@ import { type Branches, gitBranches } from "./helperWork.js";
 const GIT_TIMEOUT_MS = 2000;
 /** At most this many commits are recorded on a step: the newest. */
 const MAX_COMMITS = 10;
+/** At most this many commits are read with their files (commitFiles): the newest. */
+const MAX_LOOKED_AT = 200;
+
+export interface CommitFiles {
+  /** The full hash. */
+  hash: string;
+  files: string[];
+  merge?: boolean;
+}
 
 export interface GitFacts {
   /** Short hashes of the commits since `since` (an ISO time), newest first, touching `files` when some are given. */
   commitsSince(root: string, since: string | undefined, files: string[]): string[] | undefined;
+  /**
+   * The commits since `since` that touch `files`, newest first, each with the ones of those it changed
+   * (paths from `root`), for the health check. A merge lists what it brought into the branch.
+   */
+  commitFiles?(root: string, since: string, files: string[]): CommitFiles[] | undefined;
   /** Whether any of `files` (the whole working tree when none) has changes not committed. */
   dirty(root: string, files: string[]): boolean | undefined;
   branch(root: string): string | undefined;
@@ -224,6 +238,19 @@ export const realGit: GitFacts = {
     const specs = pathspecs(files);
     const out = run(root, ["log", `--since=${since}`, `--max-count=${MAX_COMMITS}`, "--format=%h", "--abbrev=7", ...(specs.length ? ["--", ...specs] : [])]);
     return out === undefined ? undefined : out.split("\n").filter(Boolean);
+  },
+  commitFiles(root, since, files) {
+    const specs = pathspecs(files);
+    if (specs.length === 0) return [];
+    const out = run(root, [
+      "-c", "core.quotepath=off", "log", `--since=${since}`, `--max-count=${MAX_LOOKED_AT}`, "--full-history", "--diff-merges=first-parent",
+      "--relative", "--name-only", "--format=%x01%H %P", "--", ...specs,
+    ]);
+    return out?.split("\x01").slice(1).map((block) => {
+      const [head = "", ...names] = block.split("\n").map((l) => l.trim());
+      const [hash = "", ...parents] = head.split(" ");
+      return { hash, files: names.filter(Boolean), ...(parents.length > 1 ? { merge: true } : {}) };
+    });
   },
   dirty(root, files) {
     const specs = pathspecs(files);

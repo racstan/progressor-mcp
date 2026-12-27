@@ -39,6 +39,8 @@ export interface GoalSchedule {
   unknown: number;
   /** Minutes of known work left. */
   left: number;
+  /** Open Tasks, whether or not any estimated time is left for them. */
+  open: number;
   /** The Goal's estimate: its own, or the sum of its open Tasks' (undefined when there is neither). */
   estimate: number | undefined;
   /** Whether `estimate` was set on the Goal itself. */
@@ -151,6 +153,7 @@ export function computeSchedule(roadmap: PlannedGoal[], limit: number | undefine
       finish: 0,
       unknown: share === undefined ? without : 0,
       left: 0,
+      open: open.length,
       estimate: goal.estimate ?? (known.length > 0 ? knownSum : undefined),
       estimateSet: goal.estimate !== undefined,
       adjusted: scale !== 1,
