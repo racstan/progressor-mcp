@@ -25,7 +25,7 @@ export interface GitFacts {
   /** Short hashes of the commits since `since` (an ISO time), newest first, touching `files` when some are given. */
   commitsSince(root: string, since: string | undefined, files: string[]): string[] | undefined;
   /**
-   * The commits since `since` that touch `files`, newest first, each with the ones of those it changed
+   * The commits since `since` that touch `files`, newest first, each with every file it changed
    * (paths from `root`), for the health check. A merge lists what it brought into the branch.
    */
   commitFiles?(root: string, since: string, files: string[]): CommitFiles[] | undefined;
@@ -244,7 +244,7 @@ export const realGit: GitFacts = {
     if (specs.length === 0) return [];
     const out = run(root, [
       "-c", "core.quotepath=off", "log", `--since=${since}`, `--max-count=${MAX_LOOKED_AT}`, "--full-history", "--diff-merges=first-parent",
-      "--relative", "--name-only", "--format=%x01%H %P", "--", ...specs,
+      "--full-diff", "--relative", "--name-only", "--format=%x01%H %P", "--", ...specs,
     ]);
     return out?.split("\x01").slice(1).map((block) => {
       const [head = "", ...names] = block.split("\n").map((l) => l.trim());

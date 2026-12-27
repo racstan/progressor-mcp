@@ -7,7 +7,7 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 ### Fixed
 
 - **The status no longer contradicts itself.** With the last Task under way, your AI was told that nothing comes next because every Task is done or dropped. It now says nothing comes after the current Task, and asks for the Goal to be completed only when every Task really is finished. A Task past its estimate no longer reads as "no work left" on the schedule.
-- **Fewer false "the work may already be done" findings.** The Health check used to say so when any commit touched any of a Task's files. It now takes one commit that changed most of them, and leaves out commits recorded as another Task's work.
+- **Fewer false "the work may already be done" findings.** The Health check used to say so when any commit touched any of a Task's files. It now takes one commit that changed most of them and is largely about them (not one line in a shared list), and leaves out commits recorded as another Task's work.
 - **A shorter Health check.** Finished Tasks without commits or tests are one line per Goal, with a count and a few IDs, below the findings that need action. Small fixes are asked about for a week only.
 - **No pointers to switched-off tools.** With a feature off, tool descriptions, instructions and hints no longer name its tools. Switching off Talking with your AI also stops the hint to offer Alternatives.
 

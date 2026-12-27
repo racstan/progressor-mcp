@@ -154,6 +154,32 @@ describe("tasks whose work already landed", () => {
     expect(r.findings[0]!.text).toContain("folder/t1");
   });
 
+  // A shared list (config/modules.php gets a line from every new module) says little by being changed.
+  const others = (n: number) => Array.from({ length: n }, (_, i) => `app/Other/${i}.php`);
+  const listing = (...code: string[]) => agent().addGoal("Shared", [{ title: "Guard", code }]);
+
+  it("is not told by large commits that only add to a listed file on the way", () => {
+    listing("config/modules.php");
+    const r = checkUp(withGit([commit("aaa1111", "config/modules.php", ...others(21)), commit("bbb2222", "config/modules.php", ...others(12))]), { repair: true });
+    expect(r.findings).toEqual([]);
+  });
+
+  it("is told by a small commit mainly about the one listed file", () => {
+    listing("config/modules.php");
+    const r = checkUp(withGit([commit("ccc3333", "config/modules.php", ...others(3))]), { repair: true });
+    expect(kinds(r)).toEqual(["already landed"]);
+  });
+
+  it("holds two or three shared files to the same share of a commit", () => {
+    listing("config/modules.php", "routes/ai.php");
+    listing2();
+    const big = commit("ddd4444", "config/modules.php", "routes/ai.php", "lang/en.json", ...others(19));
+    expect(checkUp(withGit([big]), { repair: true }).findings).toEqual([]);
+    const small = commit("eee5555", "config/modules.php", "routes/ai.php", "lang/en.json", ...others(5));
+    expect(checkUp(withGit([small]), { repair: true }).findings.map((f) => f.text.split(" ")[0])).toEqual(["shared/t1", "three/t1"]);
+  });
+  const listing2 = () => agent().addGoal("Three", [{ title: "All", code: ["config/modules.php", "routes/ai.php", "lang/en.json"] }]);
+
   it("leaves out commits already recorded on another Task", () => {
     addThree();
     const p = withGit([commit("abc1234", ...three, "src/route.ts")]);
@@ -175,6 +201,18 @@ describe("tasks whose work already landed", () => {
     p.completeTask("t1");
     p.completeTask("t2");
     expect(kinds(checkUp(p, { repair: true }))).not.toContain("already landed");
+  });
+
+  it("counts every file of a commit from git, not only the listed one", { timeout: 30_000 }, () => {
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: root, stdio: "pipe" });
+    git("init", "-q", "-b", "main");
+    git("commit", "-q", "--allow-empty", "-m", "start");
+    listing("list.txt");
+    for (const f of ["list.txt", ...Array.from({ length: 12 }, (_, i) => `f${i}.txt`)]) writeFileSync(join(root, f), "x");
+    git("add", "list.txt", "*.txt");
+    git("commit", "-q", "-m", "a large change");
+    expect(checkUp(agent(), { repair: false }).findings.filter((f) => f.kind === "already landed")).toEqual([]);
   });
 
   it("reads the files of each commit from git, those a merge brought in too", { timeout: 30_000 }, () => {

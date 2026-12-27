@@ -37,6 +37,8 @@ const LEFTOVER_AGE_MS = 60_000;
 const SMALL_FIX_ASKED_MS = 7 * 86_400_000;
 /** How many Task IDs a Goal's line about unproven work names. */
 const IDS_NAMED = 3;
+/** A commit is about a Task's files when they are at least one in this many of all the files it changed. */
+const LISTED_SHARE = 4;
 /** The folders of the plan's markdown files (talk is read the same way). */
 const MARKDOWN_DIRS = ["", "goals", "talk", "handoffs"];
 
@@ -96,8 +98,9 @@ function matches(spec: string, file: string): boolean {
 
 /**
  * The commits that show an open Task's work landed: each changed more than half of the files the Task
- * lists, and none is recorded on a Task as its work. Files touched here and there by commits for other
- * things don't add up to it.
+ * lists, those files are a fair share of the commit, and it is not recorded on a Task as its work. Files
+ * touched here and there by commits for other things don't add up to it, nor does a line added to a
+ * shared list (a config or routes file) by a large commit about something else.
  */
 function landedCommits(code: string[], commits: CommitFiles[], recorded: string[]): string[] {
   const specs = [...new Set(code.map((f) => f.replace(/:\d+(?:-\d+)?$/, "").trim().replace(/\\/g, "/").replace(/^\.\/|\/$/g, "")))].filter(Boolean);
@@ -107,8 +110,10 @@ function landedCommits(code: string[], commits: CommitFiles[], recorded: string[
   return commits
     .filter((c) => !known.includes(c))
     .filter((c) => {
-      const files = c.merge ? c.files.filter((f) => !taken.has(f)) : c.files;
-      return specs.filter((s) => files.some((f) => matches(s, f))).length * 2 > specs.length;
+      const all = c.files.filter((f) => !f.startsWith(`${PROGRESSOR_DIR}/`));
+      const files = c.merge ? all.filter((f) => !taken.has(f)) : all;
+      const listed = files.filter((f) => specs.some((s) => matches(s, f)));
+      return specs.filter((s) => listed.some((f) => matches(s, f))).length * 2 > specs.length && listed.length * LISTED_SHARE >= all.length;
     })
     .map((c) => c.hash.slice(0, 7));
 }
