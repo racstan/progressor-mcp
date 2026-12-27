@@ -93,12 +93,12 @@ export function setUpForProgressor(root: string): boolean {
  * What a chat in a folder with no plan is told, so a teammate who got the setup without the plan hears
  * how to start instead of nothing; undefined once there is a plan.
  */
-export function noPlanText(root: string): string | undefined {
+export function noPlanText(root: string, off: ReadonlySet<string> = new Set()): string | undefined {
   if (existsSync(join(root, PROGRESSOR_DIR))) return undefined;
   return (
     "There is no plan in this project on this computer yet. That's normal for a teammate: whoever set Progressor up keeps their plan " +
     "private unless they share it through git. Nothing is broken. To start your own, plan the first Goal with add_goal (claim: true). " +
-    "If the team wants one shared plan, whoever has it shares it (share_plan, or Settings › Sharing on the dashboard) " +
+    `If the team wants one shared plan, whoever has it shares it (${off.has("share_plan") ? "" : "share_plan, or "}Settings › Sharing on the dashboard) ` +
     "and you git pull."
   );
 }

@@ -24,7 +24,7 @@ export function registerPlanningTools(server: McpServer, ctx: ToolContext): void
     {
       title: "Save risk",
       description:
-        "Add a risk to the project's risks list: what could go wrong, how likely, how bad, what would reduce it, its owner and the goals that reduce it. Add the ones you notice, unasked. With risk (its ID): change any field or its status (reduced once the work that lowers it is done, closed when it can no longer happen). Not for a bug to fix (save_note, add_hotfix).",
+        "Add a risk to the project's risks list: what could go wrong, how likely, how bad, what would reduce it, its owner and the goals that reduce it. Add the ones you notice, unasked. With risk (its ID): change any field or its status (reduced once the work that lowers it is done, closed when it can no longer happen). Not for a bug to fix (save_note). Urgent: add_hotfix.",
       inputSchema: {
         risk: z.string().optional().describe("A risk's ID ('r2') to change; leave out to add one (with title, likelihood and impact)."),
         title: taskInput.shape.title.optional().describe("What could go wrong, in a few words."),

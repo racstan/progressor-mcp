@@ -7,14 +7,14 @@ import { type FromDeveloper, PROJECT_TALK } from "./project.js";
 const quote = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
 /** The block that tells the Agent what just arrived, one Goal after another; empty when nothing did. */
-export function newsLines(news: { goal: string; from: FromDeveloper }[]): string[] {
+export function newsLines(news: { goal: string; from: FromDeveloper }[], canReply = true): string[] {
   const lines = news.flatMap(({ goal, from }) => [
     ...from.messages.map((m) =>
-      goal === PROJECT_TALK ? `- Message ${m.id} to the whole project: ${m.text} (reply with whole_project: true)` : `- Message ${m.id} on goal ${goal}: ${m.text}`,
+      goal === PROJECT_TALK ? `- Message ${m.id} to the whole project: ${m.text}${canReply ? " (reply with whole_project: true)" : ""}` : `- Message ${m.id} on goal ${goal}: ${m.text}`,
     ),
     ...from.answers.map((q) => answerLine(goal, q)),
   ]);
-  return lines.length > 0 ? ["New from the Developer on the dashboard (act on it, then answer each message with reply_to_developer):", ...lines] : [];
+  return lines.length > 0 ? [`New from the Developer on the dashboard (act on it${canReply ? ", then answer each message with reply_to_developer" : ""}):`, ...lines] : [];
 }
 
 /** One answer as news; alternatives the AI went ahead with, or a pick that differs from it, say what to do. */

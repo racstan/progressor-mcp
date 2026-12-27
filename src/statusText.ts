@@ -78,13 +78,19 @@ export const elsewhere = (s: Status) => [
   ...s.checked.map((t) => [t, "checked"] as const),
 ];
 
+/** The open Tasks that are not the Agent's to work on now: none of them is done. */
+const waitingTasks = (s: Status) => [
+  ...elsewhere(s),
+  ...s.waitingOnOthers.map((t) => [t, `waiting on ${t.waitingFor ?? "someone"}`] as const),
+];
+
 export const nextLine = (s: Status) =>
   s.nextTask
     ? `Next Task: ${taskLine(s.nextTask)}`
-    : elsewhere(s).length > 0
+    : waitingTasks(s).length > 0
       ? "Next Task: none pending"
       : s.currentTask
-        ? "Next Task: none; every Task is done or dropped"
+        ? "Next Task: none; nothing comes after the current Task"
         : `Next Task: none; every Task is done or dropped. Next: ${COMPLETE_WITH_CHECK}`;
 
 /** The next step once every Task is finished: what to check is asked for, never required (s8). */
@@ -103,11 +109,12 @@ export function plainNowLine(session: SessionStatus): string {
   if (held.length > 1) return `Now: ${held.map((s) => `${s.goal!.id}: ${goalNow(s)}`).join(" · ")}`;
   const s = held[0]!;
   const next = s.currentTask ?? s.nextTask;
-  if (s.openDetour) return `Now: Detour "${s.openDetour.title}" (end it with end_detour) · then ${next ? taskLine(next) : "complete_goal"}`;
   // Tasks in other hands (a subagent, the Developer, someone else) are named, never taken for done.
-  const waiting = [...elsewhere(s), ...s.waitingOnOthers.map((t) => [t, `waiting on ${t.waitingFor ?? "someone"}`] as const)];
+  const waiting = waitingTasks(s);
   const waitingWords = `Waiting: ${waiting.map(([t, state]) => `${taskLine(t)} (${state})`).join(", ")}`;
-  if (s.currentTask) return `Now: ${taskLine(s.currentTask)} · ${s.nextTask ? `Next: ${taskLine(s.nextTask)}` : waiting.length > 0 ? waitingWords : "Next: complete_goal"}`;
+  if (s.openDetour)
+    return `Now: Detour "${s.openDetour.title}" (end it with end_detour) · then ${next ? taskLine(next) : waiting.length > 0 ? waitingWords : "complete_goal"}`;
+  if (s.currentTask) return `Now: ${taskLine(s.currentTask)} · ${s.nextTask ? `Next: ${taskLine(s.nextTask)}` : waiting.length > 0 ? waitingWords : "nothing comes after it"}`;
   if (s.nextTask)
     return `Now: no Task in progress · Next: ${taskLine(s.nextTask)} (start it with update_tasks, or complete it there if it is already built)`;
   return waiting.length > 0 ? `Now: no Task in progress · ${waitingWords}` : `Now: every Task is done or dropped · Next: ${COMPLETE_WITH_CHECK}`;
@@ -118,7 +125,7 @@ export function goalNow(s: Status): string {
   if (s.openDetour) return `Detour "${s.openDetour.title}"`;
   if (s.currentTask) return taskLine(s.currentTask);
   if (s.nextTask) return `next ${taskLine(s.nextTask)}`;
-  const waiting = elsewhere(s);
+  const waiting = waitingTasks(s);
   return waiting.length > 0 ? `waiting (${waiting.map(([t, state]) => `${t.id} ${state}`).join(", ")})` : "complete_goal";
 }
 
@@ -146,7 +153,8 @@ export function heldGoalLines(s: Status): string[] {
 /** A Goal's expected finish, for the Agent: "login done in about 3 h (2 Tasks not estimated)". */
 export function finishText(g: GoalSchedule, name: string): string {
   const unknown = g.unknown > 0 ? `${g.unknown} ${g.unknown === 1 ? "Task" : "Tasks"} not estimated` : "";
-  if (g.left === 0) return unknown ? `${name}: ${unknown}` : `${name}: no work left`;
+  // No minutes left is not no work: an open Task may be past its estimate, or waiting on someone.
+  if (g.left === 0) return unknown ? `${name}: ${unknown}` : g.open > 0 ? `${name}: ${g.open} open ${g.open === 1 ? "Task" : "Tasks"}, none of its estimated time left` : `${name}: no work left`;
   return `${name} done in about ${roughDuration(g.finish)}${unknown ? ` (${unknown})` : ""}`;
 }
 
@@ -163,7 +171,7 @@ export function scheduleLines(schedule: Schedule, held: string[]): string[] {
   if (!schedule.estimated) return lines;
   const next = schedule.next[0];
   const goals = schedule.goals.filter((g) => held.includes(g.id));
-  const all = { ...schedule, id: "", title: "", left: schedule.goals.reduce((n, g) => n + g.left, 0), estimate: undefined, estimateSet: false, adjusted: false };
+  const all = { ...schedule, id: "", title: "", left: schedule.goals.reduce((n, g) => n + g.left, 0), open: schedule.goals.reduce((n, g) => n + g.open, 0), estimate: undefined, estimateSet: false, adjusted: false };
   const parts = [
     ...(next ? [`next ${next.goal}${next.id ? `/${next.id} ${next.title}` : ""}`] : []),
     ...goals.map((g) => finishText(g, g.id)),

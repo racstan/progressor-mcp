@@ -21,6 +21,7 @@ import { defaultServersDir, listServers } from "./servers.js";
 import { join } from "node:path";
 import { clearStartTold, markStartTold, rulesFingerprint, startToldFile } from "./startTold.js";
 import { type Part, fitParts, fixed, linesPart, listPart, textPart } from "./sessionParts.js";
+import { offTools } from "./features.js";
 import { defaultSettingsFile, readSettings, settingsFileFor } from "./settings.js";
 import { overdueLine } from "./untried.js";
 
@@ -36,6 +37,9 @@ function elsewhere(s: Status): string[] {
     ...(s.waitingOnYou.length > 0 ? [`waiting on the Developer: ${ids(s.waitingOnYou)}`] : []),
   ];
 }
+
+/** How many open Tasks are with a subagent, the Developer or someone else, or checked: none is done. */
+const openElsewhere = (s: Status) => s.withHelper.length + s.waitingOnYou.length + s.checked.length + s.waitingOnOthers.length;
 
 function goalLine(s: Status): string {
   const now = s.currentTask ? task(s.currentTask) : "no Task started";
@@ -77,9 +81,11 @@ function fullStatus(s: Status): Part[] {
       ...(s.checked.length > 0 ? [`Checked, not yet released: ${s.checked.map(task).join("; ")}`] : []),
       s.nextTask
         ? `Next Task: ${task(s.nextTask)}`
-        : s.withHelper.length + s.waitingOnYou.length + s.checked.length > 0
+        : openElsewhere(s) > 0
           ? "Next Task: none pending"
-          : "Next Task: none; every Task is done or dropped",
+          : s.currentTask
+            ? "Next Task: none; nothing comes after the current Task"
+            : "Next Task: none; every Task is done or dropped",
     ]),
     listPart("Decisions", s.decisions.map((d) => `${d.id} ${d.text}`), 5, CAPS.decisions),
     listPart("Notes", s.notes.map((n) => `${n.id} ${n.text}${n.from ? ` (from ${n.from})` : ""}`), 5, CAPS.notes),
@@ -141,7 +147,7 @@ function sessionText(o: ProjectOverview): { first: string; status: Part[]; last:
       status: [linesPart(o.active.map(goalLine), 4)],
       last: "Call get_status to see which Goal is yours before you start. Declare a Detour (start_detour) before doing anything that isn't the current Task.",
     };
-  const at = (s: Status) => (s.currentTask ? `at ${task(s.currentTask)}` : s.nextTask ? `next ${task(s.nextTask)}` : "no Tasks left");
+  const at = (s: Status) => (s.currentTask ? `at ${task(s.currentTask)}` : s.nextTask ? `next ${task(s.nextTask)}` : openElsewhere(s) > 0 ? "waiting" : "no Tasks left");
   return {
     first: `${PREFIX} No Goal is being worked on in this project right now.`,
     status: [
@@ -215,12 +221,22 @@ export function stepForBranch(project: Project, branch: string): { goal: string;
   return found.length === 1 ? found[0] : undefined;
 }
 
+/** The tools switched off for a project (features.ts), for a hook's words; none when the settings can't be read. */
+function toolsOff(env: NodeJS.ProcessEnv, root: string): Set<string> {
+  try {
+    const settingsFile = env.PROGRESSOR_REGISTRY ? settingsFileFor(env.PROGRESSOR_REGISTRY) : defaultSettingsFile();
+    return offTools(readSettings(settingsFile, root).features);
+  } catch {
+    return new Set();
+  }
+}
+
 /**
  * What a subagent chat started in a git worktree of the project is told at session start (and after
  * compaction): that it is a subagent, the Task its branch is for when one is (stepSync.ts), and the
  * rules, so nobody has to paste them into its brief.
  */
-export function helperStart(project: Project, folder: string, branch: string | undefined, global: GlobalNotes): string {
+export function helperStart(project: Project, folder: string, branch: string | undefined, global: GlobalNotes, off: ReadonlySet<string> = new Set()): string {
   let step: string | undefined;
   let where = "goal <id>, task <id>";
   if (branch) {
@@ -244,7 +260,7 @@ export function helperStart(project: Project, folder: string, branch: string | u
   return [
     `${PREFIX} This chat is a subagent working in a git worktree of ${project.root}${branch ? ` (folder ${folder}, branch ${branch})` : ` (folder ${folder})`}. The main chat keeps the plan; follow your brief and these rules.`,
     ...(step ? [step] : []),
-    `When your work is done, attach your report to your Task with attach_report (${where}) instead of writing it to a file.`,
+    ...(off.has("attach_report") ? [] : [`When your work is done, attach your report to your Task with attach_report (${where}) instead of writing it to a file.`]),
     formatRules(project.roadmap().standingInstructions, global),
   ].join("\n");
 }
@@ -303,7 +319,7 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
     const root = placed.root;
     if (!existsSync(join(root, PROGRESSOR_DIR))) {
       // A teammate who got the project's setup (its hooks or .mcp.json) without the plan hears how to start, once per chat.
-      const none = kind === "session-start" && setUpForProgressor(root) ? noPlanText(root) : undefined;
+      const none = kind === "session-start" && setUpForProgressor(root) ? noPlanText(root, toolsOff(env, root)) : undefined;
       return none ? `${PREFIX} ${none}` : "";
     }
     if (placed.worktree) {
@@ -315,7 +331,7 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
       if (kind !== "session-start") return "";
       const global = readGlobal(env.PROGRESSOR_REGISTRY ? globalFileFor(env.PROGRESSOR_REGISTRY) : defaultGlobalFile());
       const helper = new Project({ root, session, isAlive, sessionOf, now, clearStaleClaims: false });
-      const text = helperStart(helper, placed.worktree, placed.branch, global);
+      const text = helperStart(helper, placed.worktree, placed.branch, global, toolsOff(env, root));
       return text.length <= MAX_CONTEXT ? text : text.slice(0, MAX_CONTEXT - CUT.length) + CUT;
     }
     // The hook only reads: tidying claims of chats that look closed is the server's job, under its lock.

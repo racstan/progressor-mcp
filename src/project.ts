@@ -43,7 +43,7 @@ import { gitBranches, orphanWarnings } from "./helperWork.js";
 import type { GlobalRule } from "./globalRules.js";
 import { selectToClose } from "./backlog.js";
 import { overdueForAI } from "./untried.js";
-import { type GitFacts, type GitRange, type GitSnapshot, realGit } from "./gitFacts.js";
+import { type CommitFiles, type GitFacts, type GitRange, type GitSnapshot, realGit } from "./gitFacts.js";
 import type { LiveSession } from "./liveSessions.js";
 import { type CiDeps, kickCiRefresh, readCiCache } from "./ci.js";
 import { type Report, listReports, readReport } from "./reports.js";
@@ -887,9 +887,9 @@ export class Project {
     rmSync(this.path("handoffs", file), { force: true });
   }
 
-  /** The short hashes of the commits since `since` (an ISO time) that touch `files`; undefined without git. */
-  commitsTouching(files: string[], since: string): string[] | undefined {
-    return this.git.commitsSince(this.root, since, files);
+  /** The commits since `since` (an ISO time) that touch `files`, with the files each changed; undefined without git. */
+  commitFiles(files: string[], since: string): CommitFiles[] | undefined {
+    return this.git.commitFiles?.(this.root, since, files);
   }
 
   /** The commits in a range, for a handoff (gitFacts.ts); undefined without git. */
@@ -3028,7 +3028,7 @@ export class Project {
     return this.inClaimedTalk(options.goal, (talk, plan) => {
       if (options.task && !plan.task(options.task)) throw new Error(`No Task ${options.task} in Goal ${plan.goalId}.`);
       const pictures = this.pictures(plan.goalId).map((p) => p.id);
-      for (const a of alts) if (a.picture && !pictures.includes(a.picture)) throw new Error(`No picture ${a.picture} in Goal ${plan.goalId}; attach it with attach_picture first.`);
+      for (const a of alts) if (a.picture && !pictures.includes(a.picture)) throw new Error(`No picture ${a.picture} in Goal ${plan.goalId}; attach it first, or leave the picture out.`);
       const at = this.now();
       const q = talk.addAlternatives(words, alts, recommended, new Date(at.getTime() + Math.max(0, options.waitMinutes) * 60_000), options.task || undefined, at);
       if (options.waitMinutes > 0) return q;

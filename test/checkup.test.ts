@@ -85,21 +85,109 @@ describe("the health check", () => {
   });
 });
 
+describe("a long list of findings", () => {
+  const titles = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `Fix ${i + 1}`, code: ["src/a.ts"] }));
+
+  it("names each Goal's unproven Tasks in one line, with a count and a few IDs, after what needs doing", () => {
+    const p = agent();
+    p.addGoal("Big", titles(6));
+    p.claimGoal("big");
+    for (let i = 1; i <= 6; i++) p.completeTask(`t${i}`);
+    mkdirSync(join(dir(), "pictures", "login"), { recursive: true });
+    writeFileSync(join(dir(), "pictures", "login", "index.json"), JSON.stringify([{ id: "p1", file: "1-shot.png", caption: "x", addedAt: "2026-11-07T00:00:00Z" }]));
+    const r = checkUp(agent(), { repair: true });
+    expect(kinds(r)).toEqual(["missing picture", "no evidence"]);
+    expect(r.findings[1]!.text).toBe("big: 6 finished Tasks have no commits or tests recorded (t1, t2, t3 and 3 more)");
+  });
+
+  it("leaves small fixes finished more than a week ago alone", () => {
+    const day = 86_400_000;
+    const at = (ms: number) => new Project({ root, session: { id: "s", pid: process.pid }, isAlive: () => true, now: () => new Date(ms) });
+    const now = Date.parse("2026-12-27T12:00:00Z");
+    at(now - 30 * day).addSmallFix({ title: "Old", code: ["src/a.ts"], handTest: "Try it" });
+    expect(checkUp(at(now), { repair: true, now }).findings).toEqual([]);
+    at(now - day).addSmallFix({ title: "New", code: ["src/b.ts"], handTest: "Try it too" });
+    const r = checkUp(at(now), { repair: true, now });
+    expect(kinds(r)).toEqual(["no evidence"]);
+    expect(r.findings[0]!.text).toBe("small-fixes/t2 New is done but has no commits or tests recorded");
+  });
+});
+
 describe("tasks whose work already landed", () => {
-  const withGit = (commits: string[] | undefined) =>
+  const withGit = (commits: { hash: string; files: string[] }[] | undefined) =>
     new Project({
       root,
       session: { id: "s", pid: process.pid },
       isAlive: (p) => p === process.pid,
-      git: { commitsSince: () => commits, dirty: () => false, branch: () => "main", commitLink: () => undefined },
+      git: { commitsSince: () => undefined, commitFiles: () => commits, dirty: () => false, branch: () => "main", commitLink: () => undefined },
     });
+  const commit = (hash: string, ...files: string[]) => ({ hash: hash.padEnd(40, "0"), files });
+  const three = ["routes/ai.php", "app/Services/PineLoop.php", "app/Models/SampleLock.php"];
+  const addThree = () => agent().addGoal("Vibe", [{ title: "Lock", code: three }]);
 
-  it("asks to close an open task whose files already have commits since it was added", () => {
-    const r = checkUp(withGit(["abc1234", "def5678"]), { repair: true });
+  it("asks to close an open task when one commit since it was added changed its files", () => {
+    const r = checkUp(withGit([commit("abc1234", "src/route.ts")]), { repair: true });
     expect(kinds(r)).toEqual(["already landed"]);
     expect(r.findings[0]!.text).toContain("login/t1");
     expect(r.findings[0]!.text).toContain("abc1234");
     expect(r.findings[0]!.fixed).toBe(false);
+  });
+
+  it("says nothing when unrelated commits each touched one of several files", () => {
+    addThree();
+    const r = checkUp(withGit([commit("aaa1111", three[0]!), commit("bbb2222", three[1]!)]), { repair: true });
+    expect(r.findings).toEqual([]);
+  });
+
+  it("is told by one commit that changed most of the files", () => {
+    addThree();
+    const r = checkUp(withGit([commit("aaa1111", three[0]!), commit("ccc3333", three[1]!, three[2]!)]), { repair: true });
+    expect(kinds(r)).toEqual(["already landed"]);
+    expect(r.findings[0]!.text).toContain("ccc3333");
+    expect(r.findings[0]!.text).not.toContain("aaa1111");
+  });
+
+  it("counts a folder the Task lists as changed by a file inside it", () => {
+    agent().addGoal("Folder", [{ title: "All of it", code: ["app/Services"] }]);
+    const r = checkUp(withGit([commit("ddd4444", "app/Services/New.php")]), { repair: true });
+    expect(kinds(r)).toEqual(["already landed"]);
+    expect(r.findings[0]!.text).toContain("folder/t1");
+  });
+
+  // A shared list (config/modules.php gets a line from every new module) says little by being changed.
+  const others = (n: number) => Array.from({ length: n }, (_, i) => `app/Other/${i}.php`);
+  const listing = (...code: string[]) => agent().addGoal("Shared", [{ title: "Guard", code }]);
+
+  it("is not told by large commits that only add to a listed file on the way", () => {
+    listing("config/modules.php");
+    const r = checkUp(withGit([commit("aaa1111", "config/modules.php", ...others(21)), commit("bbb2222", "config/modules.php", ...others(12))]), { repair: true });
+    expect(r.findings).toEqual([]);
+  });
+
+  it("is told by a small commit mainly about the one listed file", () => {
+    listing("config/modules.php");
+    const r = checkUp(withGit([commit("ccc3333", "config/modules.php", ...others(3))]), { repair: true });
+    expect(kinds(r)).toEqual(["already landed"]);
+  });
+
+  it("holds two or three shared files to the same share of a commit", () => {
+    listing("config/modules.php", "routes/ai.php");
+    listing2();
+    const big = commit("ddd4444", "config/modules.php", "routes/ai.php", "lang/en.json", ...others(19));
+    expect(checkUp(withGit([big]), { repair: true }).findings).toEqual([]);
+    const small = commit("eee5555", "config/modules.php", "routes/ai.php", "lang/en.json", ...others(5));
+    expect(checkUp(withGit([small]), { repair: true }).findings.map((f) => f.text.split(" ")[0])).toEqual(["shared/t1", "three/t1"]);
+  });
+  const listing2 = () => agent().addGoal("Three", [{ title: "All", code: ["config/modules.php", "routes/ai.php", "lang/en.json"] }]);
+
+  it("leaves out commits already recorded on another Task", () => {
+    addThree();
+    const p = withGit([commit("abc1234", ...three, "src/route.ts")]);
+    p.claimGoal("login");
+    p.startTask("t2");
+    p.completeTask("t2");
+    p.recordEvidence("t2", "login", { commits: ["abc1234"] });
+    expect(checkUp(p, { repair: true }).findings.filter((f) => f.kind === "already landed")).toEqual([]);
   });
 
   it("says nothing when no commit touched the files, when git cannot say, or when the task lists no files", () => {
@@ -108,11 +196,46 @@ describe("tasks whose work already landed", () => {
   });
 
   it("leaves finished tasks and finished goals alone", () => {
-    const p = withGit(["abc1234"]);
+    const p = withGit([commit("abc1234", "src/route.ts")]);
     p.claimGoal("login");
     p.completeTask("t1");
     p.completeTask("t2");
     expect(kinds(checkUp(p, { repair: true }))).not.toContain("already landed");
+  });
+
+  it("counts every file of a commit from git, not only the listed one", { timeout: 30_000 }, () => {
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: root, stdio: "pipe" });
+    git("init", "-q", "-b", "main");
+    git("commit", "-q", "--allow-empty", "-m", "start");
+    listing("list.txt");
+    for (const f of ["list.txt", ...Array.from({ length: 12 }, (_, i) => `f${i}.txt`)]) writeFileSync(join(root, f), "x");
+    git("add", "list.txt", "*.txt");
+    git("commit", "-q", "-m", "a large change");
+    expect(checkUp(agent(), { repair: false }).findings.filter((f) => f.kind === "already landed")).toEqual([]);
+  });
+
+  it("reads the files of each commit from git, those a merge brought in too", { timeout: 30_000 }, () => {
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: root, stdio: "pipe" });
+    const write = (file: string) => {
+      mkdirSync(join(root, "src"), { recursive: true });
+      writeFileSync(join(root, file), "x");
+      git("add", file);
+      git("commit", "-q", "-m", file);
+    };
+    git("init", "-q", "-b", "main");
+    git("commit", "-q", "--allow-empty", "-m", "start");
+    agent().addGoal("Merged", [{ title: "Two files", code: ["src/a.ts", "src/b.ts"] }]);
+    git("checkout", "-q", "-b", "work");
+    write("src/a.ts");
+    write("src/b.ts");
+    git("checkout", "-q", "main");
+    expect(checkUp(agent(), { repair: false }).findings.filter((f) => f.kind === "already landed")).toEqual([]);
+    git("merge", "-q", "--no-ff", "-m", "merge work", "work");
+    const found = checkUp(agent(), { repair: false }).findings.filter((f) => f.kind === "already landed");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.text).toContain("merged/t1");
   });
 });
 

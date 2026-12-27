@@ -16,6 +16,7 @@ import { takeGlobalNotice } from "../globalNotice.js";
 import { readGlobal } from "../globalRules.js";
 import { otherProject, flag } from "./inputs.js";
 import { noPlanText } from "../sharing.js";
+import { offTools } from "../features.js";
 import { elsewhere, helperWarning, formatItem, isClaudeCode, formatOtherProject } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 
@@ -61,7 +62,7 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
         const lost = options.folderUnknown?.();
         if (lost) return [lost, ...(dashboard?.url ? [`Dashboard: ${dashboard.url}`] : [])].join("\n");
         // A folder with no plan yet, such as a teammate's who got the hooks without it (sharing.ts); read before anything here writes one.
-        const noPlan = noPlanText(project.root);
+        const noPlan = noPlanText(project.root, offTools(readSettings(settingsFile, project.root).features));
         // A Goal another chat handed to the next one is taken by the first get_status of a chat that holds none.
         const handed = project.takeHandedGoals().map((g) => `Goal ${g.id} was handed to this chat; it is claimed for you.`);
         // The health check (checkup.ts): once per Session by itself, or every finding when asked.
