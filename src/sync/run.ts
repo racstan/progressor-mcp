@@ -2,20 +2,22 @@
 //
 // The plans repo is a git clone in ~/.progressor/plans with one folder per project (its sync key). A
 // round never uses git's own merge: it keeps a straight history and merges the plan files itself.
-//   BASE   = the files as they were when this computer last agreed with the repo (the AGREED_REF of the
-//            clone: what the last finished round merged, so neither a change still waiting to be pushed
-//            nor one fetched by a round that then stopped is mistaken for agreed),
+//   BASE   = the files as they were when this computer last agreed with the repo, noted per project (what
+//            the last finished round that included the project merged, so neither a change still waiting to
+//            be pushed, nor one fetched by a round that then stopped or left the project out, is mistaken
+//            for agreed); none when the repo's history no longer holds that commit,
 //   LOCAL  = the project's own plan files,
 //   THEIRS = the repo's files after fetching.
 // merge.ts merges the three goal by goal; the result is written to the clone and, where it differs,
 // back into the project; then it is committed and pushed. Offline, the round still merges and commits,
 // and the push happens in a later round. Nothing is ever lost silently: what lost a clash is kept in
-// sync-state.json (the last 50).
+// sync-state.json (the last 50). A plan whose files are missing on one side is put back, never deleted on the other.
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { hostname } from "node:os";
 import { withLock, withLockAsync } from "../lock.js";
-import { PROGRESSOR_DIR } from "../project.js";
+import { ARCHIVE_DIR } from "../archive.js";
+import { PRIVATE_GITIGNORE, PROGRESSOR_DIR, ROADMAP_FILE } from "../project.js";
 import { readSettings } from "../settings.js";
 import { type Run, realRun } from "./connect.js";
 import { isChosen } from "./choice.js";
@@ -35,6 +37,10 @@ export interface SyncDeps {
   globalFile?: string;
   stateFile?: string;
   remote?: (root: string) => string | undefined;
+  /** Project folders on this computer that may have no plan yet (find.ts); asked only when the repo holds a plan no project here has. */
+  find?: () => string[];
+  /** A project with no plan here got its plan from the repo. */
+  onFound?: (root: string) => void;
   /** Called just before a merged plan is written into a project; only tests set it, to act out a change made in between. */
   beforeWrite?: (root: string) => void;
 }
@@ -77,10 +83,8 @@ const KEEP_CONFLICTS = 50;
 const MERGE_TRIES = 5;
 const GLOBAL_KEY = ".global";
 const GLOBAL_NAME = "global.json";
-/** Which keys this computer has merged at least once, kept inside the clone's .git folder. */
+/** The repo's commit each project here was last merged with, by key, kept inside the clone's .git folder. */
 const SYNCED_FILE = "progressor-synced.json";
-/** The repo's commit the last finished round merged into the projects, kept in the clone. */
-const AGREED_REF = "refs/progressor/agreed";
 const NOT_SET_UP = "Plan sync isn't set up on this computer. Run: progressor-mcp sync connect";
 const OFFLINE = "Can't reach GitHub; your changes will sync when you're back online.";
 
@@ -212,13 +216,53 @@ async function remoteRefs(g: (args: string[]) => Promise<string>): Promise<Map<s
   return refs;
 }
 
-function readSynced(plansDir: string): Set<string> {
+interface Synced {
+  /** By key, the repo's commit it was last merged with; "" when noted by an older version, which kept no commit per key. */
+  agreed: Map<string, string>;
+  /** The keys whose messages and screenshots were merged too; for the others, one missing here never arrived, so it wasn't deleted. */
+  talk: Set<string>;
+}
+
+function readSynced(plansDir: string): Synced {
   try {
     const d = JSON.parse(readFileSync(join(plansDir, ".git", SYNCED_FILE), "utf8")) as unknown;
-    return new Set(Array.isArray(d) ? d.filter((k): k is string => typeof k === "string") : []);
+    if (Array.isArray(d)) return { agreed: new Map(d.filter((k): k is string => typeof k === "string").map((k) => [k, ""])), talk: new Set() };
+    const { agreed, talk } = d as { agreed?: unknown; talk?: unknown };
+    const commits = new Map(Object.entries(agreed && typeof agreed === "object" ? agreed : {}).filter((e): e is [string, string] => /^[0-9a-f]{40,64}$/.test(String(e[1]))));
+    return { agreed: commits, talk: new Set(Array.isArray(talk) ? talk.filter((k): k is string => typeof k === "string") : []) };
   } catch {
-    return new Set();
+    return { agreed: new Map(), talk: new Set() };
   }
+}
+
+/** Whether a set of files holds a plan: without a Roadmap (or with an empty one) its files are missing, not deleted on purpose. */
+const hasPlan = (files: Files): boolean => (files.get(ROADMAP_FILE)?.toString("utf8").trim() ?? "") !== "";
+
+/** Whether a goal's missing file was lost: the Roadmap here still lists the goal, and the goal was not moved to the archive. */
+function lostGoalFile(rel: string, ours: Files, archived: () => string): boolean {
+  const id = /^goals\/(.+)\.md$/.exec(rel)?.[1];
+  if (!id || ours.has(rel)) return false;
+  const listed = ours.get(ROADMAP_FILE)?.toString("utf8").split(/\r?\n/).some((l) => l.trimEnd().endsWith(` ^${id}`));
+  return listed === true && !archived().includes(`<!-- archived goal: ${id} |`);
+}
+
+/** Everything in a plan's archive files, as one text. */
+function archiveText(plan: string): string {
+  try {
+    const dir = join(plan, ARCHIVE_DIR);
+    return readdirSync(dir).filter((f) => f.endsWith(".md")).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+  } catch {
+    return "";
+  }
+}
+
+/** The commits this clone made itself, newest first, with the files each changed. One pass for every key: its own log grows by a few lines a round, so a search per key took half a minute each. */
+async function madeHere(g: (args: string[]) => Promise<string>): Promise<{ sha: string; files: string[] }[]> {
+  const out = await g(["log", "-g", "--format=%x00%H", "--name-only", "--grep-reflog=^commit", "HEAD"]).catch(() => "");
+  return out.split("\0").slice(1).map((c) => {
+    const [sha = "", ...files] = c.split("\n").filter(Boolean);
+    return { sha, files };
+  });
 }
 
 /** Whether a folder is a main checkout (its .git is a folder), not a git worktree (its .git is a file). */
@@ -248,56 +292,86 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
   // A project that is not chosen is left out entirely: its folder in the clone stays as it is.
   const byKey = new Map<string, string>();
   for (const root of deps.projects) {
+    if (!existsSync(root)) continue; // moved, deleted or on a drive that is not there: its plan stays as it is
     const key = syncKey(root, { links: deps.linksFile, remote: deps.remote });
     if (!isChosen(chosen, key)) continue;
     const had = byKey.get(key);
     byKey.set(key, had === undefined ? root : preferred(had, root));
   }
-  // A key this computer has never merged has no agreed base: what the repo holds and what is here are
-  // merged as two versions (so neither side is overwritten), whatever the clone says.
   const synced = readSynced(plansDir);
   const keyDir = (key: string) => join(plansDir, ...key.split("/"));
-
-  // BASE: the clone as it was when this computer last agreed with the repo.
-  const before = await remoteRefs(g);
-  const guess = pickBranch(before);
-  const fetched = before.get(guess);
-  // A clone from before this note, or one whose repo was replaced, goes by what was last fetched.
-  const agreed = (await g(["rev-parse", "--quiet", "--verify", AGREED_REF]).catch(() => "")).trim();
-  const usable = agreed && fetched && (agreed === fetched || (await g(["merge-base", "--is-ancestor", agreed, fetched]).then(() => true, () => false)));
-  const baseSha = usable ? agreed : fetched;
-  if (baseSha) {
-    await g(["reset", "--hard", "-q", baseSha]);
-  } else {
-    await g(["rm", "-r", "-f", "-q", "--ignore-unmatch", "."]).catch(() => "");
-  }
-  await g(["clean", "-f", "-d", "-q"]).catch(() => "");
-  const base = new Map<string, Files>();
-  for (const key of byKey.keys()) base.set(key, collect(keyDir(key), talk).files);
   const cloneGlobal = (): Buffer | undefined => {
     const f = join(keyDir(GLOBAL_KEY), GLOBAL_NAME);
     return existsSync(f) ? readFileSync(f) : undefined;
   };
-  const globalBase = cloneGlobal();
+  /** Puts the clone's files as they are in a commit; with none, there are no files. */
+  const checkout = async (sha: string | undefined): Promise<void> => {
+    if (sha) await g(["reset", "--hard", "-q", sha]);
+    else await g(["rm", "-r", "-f", "-q", "--ignore-unmatch", "."]).catch(() => "");
+    await g(["clean", "-f", "-d", "-q"]).catch(() => "");
+  };
 
-  // THEIRS: the repo as it is now, if it can be reached.
+  // THEIRS: the repo as it is now, or as last fetched when it can't be reached.
+  const before = await remoteRefs(g);
   let offline = false;
   try {
     await g(["fetch", "--quiet", "origin"]);
   } catch {
     offline = true;
   }
-  let branch = guess;
-  let theirsSha: string | undefined;
-  if (!offline) {
-    const after = await remoteRefs(g);
-    branch = pickBranch(after);
-    theirsSha = after.get(branch);
-    if (theirsSha && theirsSha !== baseSha) await g(["reset", "--hard", "-q", theirsSha]);
+  const refs = offline ? before : await remoteRefs(g);
+  const branch = pickBranch(refs);
+  const theirsSha = refs.get(branch);
+  await checkout(theirsSha);
+
+  // Plans in the repo that no project here has: a folder with that git address and no plan yet gets it.
+  const found = new Set<string>();
+  if (deps.find && theirsSha) {
+    const plans = (await g(["ls-files", "-z", "--", `:(glob)**/${ROADMAP_FILE}`])).split("\0").map((f) => f.slice(0, -ROADMAP_FILE.length - 1));
+    // never by a folder's name alone: two unrelated projects can share one
+    const without = new Set(plans.filter((key) => key && !key.startsWith("folder/") && !byKey.has(key) && isChosen(chosen, key)));
+    if (without.size) for (const root of deps.find()) {
+      const key = syncKey(root, { links: deps.linksFile, remote: deps.remote });
+      if (!without.has(key)) continue;
+      byKey.set(key, byKey.has(key) ? preferred(byKey.get(key)!, root) : root);
+      found.add(key);
+    }
   }
+
+  // BASE: per key, the repo as it was when this computer last merged it. A key never merged here, or
+  // whose commit the repo's history no longer holds (a replaced repo), has none: what the repo holds and
+  // what is here are then merged as two versions, so neither side is overwritten or deleted.
+  const inHistory = async (sha: string) => theirsSha !== undefined && (sha === theirsSha || (await g(["merge-base", "--is-ancestor", sha, theirsSha]).then(() => true, () => false)));
+  const good = new Map<string, boolean>();
+  let made: { sha: string; files: string[] }[] | undefined;
+  const bases = new Map<string, string[]>();
+  for (const key of [...byKey.keys(), GLOBAL_KEY]) {
+    let sha = synced.agreed.get(key);
+    // An older version noted no commit per key: the last one this clone made for it is one both sides had.
+    if (sha === "") sha = (made ??= await madeHere(g)).find((c) => c.files.some((f) => f.startsWith(`${key}/`)))?.sha;
+    if (!sha) continue;
+    if (!good.has(sha)) good.set(sha, await inHistory(sha));
+    if (good.get(sha)) bases.set(sha, [...(bases.get(sha) ?? []), key]);
+  }
+  const base = new Map<string, Files>();
+  let globalBase: Buffer | undefined;
+  const older = [...bases].filter(([sha]) => sha !== theirsSha);
+  for (const [sha, keys] of older) {
+    await checkout(sha);
+    for (const key of keys) {
+      if (key === GLOBAL_KEY) globalBase = cloneGlobal();
+      else base.set(key, collect(keyDir(key), talk && synced.talk.has(key)).files);
+    }
+  }
+  if (older.length) await checkout(theirsSha);
   const globalTheirs = cloneGlobal();
   const theirs = new Map<string, Files>();
-  for (const key of base.keys()) theirs.set(key, theirsSha && theirsSha !== baseSha ? collect(keyDir(key), talk).files : base.get(key)!);
+  for (const key of byKey.keys()) theirs.set(key, collect(keyDir(key), talk).files);
+  for (const key of bases.get(theirsSha ?? "") ?? []) {
+    // the same files as theirs, so not read (and held) twice
+    if (key === GLOBAL_KEY) globalBase = globalTheirs;
+    else base.set(key, synced.talk.has(key) ? theirs.get(key)! : new Map([...theirs.get(key)!].filter(([rel]) => syncable(rel, false))));
+  }
   const theirTime = new Map<string, number>();
   const timeOfTheirs = async (key: string, rel: string): Promise<number | undefined> => {
     const id = `${key}/${rel}`;
@@ -310,9 +384,14 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
 
   /** Merges one folder's three versions; the clone's folder is then made to match and the project's is returned. */
   const conflicts: StoredConflict[] = [];
-  async function merge(key: string, label: string, ours: Files, oursTimes: Map<string, number>): Promise<Files> {
-    const b: Files = synced.has(key) ? base.get(key)! : new Map();
-    const t = theirs.get(key)!;
+  async function merge(key: string, label: string, local: Files, oursTimes: Map<string, number>, archived: () => string): Promise<Files> {
+    // An empty Roadmap is a lost one. A side without its Roadmap has lost its plan: with no base, all of the other side's is kept.
+    const present = (files: Files): Files => (hasPlan(files) || !files.has(ROADMAP_FILE) ? files : new Map([...files].filter(([rel]) => rel !== ROADMAP_FILE)));
+    const ours = present(local);
+    const t = present(theirs.get(key)!);
+    const agreed = base.get(key);
+    const b: Files = new Map(agreed && (!hasPlan(agreed) || (hasPlan(ours) && hasPlan(t))) ? agreed : []);
+    for (const rel of [...b.keys()]) if (lostGoalFile(rel, ours, archived)) b.delete(rel);
     const out: Files = new Map();
     const both = new Map<string, true>();
     const textB = new Map<string, string>();
@@ -374,23 +453,26 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
     for (let tries = 1; ; tries++) {
       const local = collect(plan, talk);
       if (!local.files.size && !theirs.get(key)!.size) break;
-      const found = conflicts.length;
-      const out = await merge(key, key, local.files, local.times);
+      const known = conflicts.length;
+      const out = await merge(key, key, local.files, local.times, () => archiveText(plan));
       const writes = [...out].filter(([rel, data]) => !same(local.files.get(rel), data));
       const deletes = [...local.files.keys()].filter((rel) => !out.has(rel));
       if (!writes.length && !deletes.length) break;
       deps.beforeWrite?.(root);
       const written = withLock(root, () => {
         if (!sameFiles(collect(plan, talk).files, local.files)) return false;
+        // a plan new to this folder stays out of the project's git until the Developer shares it
+        if (!hasPlan(local.files) && !existsSync(join(plan, ".gitignore"))) writeWhole(join(plan, ".gitignore"), Buffer.from(PRIVATE_GITIGNORE));
         for (const [rel, data] of writes) writeWhole(join(plan, ...rel.split("/")), data);
         for (const rel of deletes) rmSync(join(plan, ...rel.split("/")), { force: true });
         return true;
       });
       if (written) {
         changedProject = true;
+        if (found.has(key)) deps.onFound?.(root);
         break;
       }
-      conflicts.length = found; // what that merge found is found again
+      conflicts.length = known; // what that merge found is found again
       // Nothing is committed yet, so the next round starts from the same base and merges it all.
       if (tries >= MERGE_TRIES) throw new Error(`the plan in ${root} kept changing while it was being merged.`);
     }
@@ -408,10 +490,13 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
     // the rules file is not a plan file: compare it whole
     const o = ours.get(GLOBAL_NAME);
     const t = globalTheirs;
-    const b = synced.has(GLOBAL_KEY) ? globalBase : undefined;
+    const b = globalBase;
     let result = o;
     if (!same(o, t)) {
-      if (same(o, b)) result = t;
+      // a missing or empty file is a lost one: removing the last rule leaves a file with none in it
+      if (!o?.toString("utf8").trim()) result = t;
+      else if (!t?.toString("utf8").trim()) result = o;
+      else if (same(o, b)) result = t;
       else if (same(t, b)) result = o;
       else {
         const tt = (await timeOfTheirs(GLOBAL_KEY, GLOBAL_NAME)) ?? 0;
@@ -429,15 +514,22 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
     }
   }
 
-  // Every key is merged now, so from here on the repo's state is a base to merge against.
-  try {
-    writeFileSync(join(plansDir, ".git", SYNCED_FILE), JSON.stringify([...new Set([...synced, ...byKey.keys(), GLOBAL_KEY])]));
-  } catch {
-    // without the note the next round merges with no base again, which loses nothing
-  }
-
-  const agree = (sha: string | undefined) => (sha ? g(["update-ref", AGREED_REF, sha]) : Promise.resolve(""));
-  await agree(offline ? baseSha : theirsSha);
+  // Every key here is merged with this commit now, so it is their base from here on. Keys left out of
+  // this round keep theirs.
+  const agree = (sha: string | undefined): void => {
+    for (const key of [...byKey.keys(), GLOBAL_KEY]) {
+      if (sha) synced.agreed.set(key, sha);
+      else synced.agreed.delete(key);
+      if (talk) synced.talk.add(key);
+      else synced.talk.delete(key);
+    }
+    try {
+      writeWhole(join(plansDir, ".git", SYNCED_FILE), Buffer.from(JSON.stringify({ agreed: Object.fromEntries([...synced.agreed].filter(([, sha]) => sha)), talk: [...synced.talk] })));
+    } catch {
+      // without the note the next round merges with an older base or none, which loses nothing
+    }
+  };
+  agree(theirsSha);
 
   // Commit what changed in the clone.
   let committed = false;
@@ -449,7 +541,7 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
 
   // Push, unless offline.
   const unpushed = async (): Promise<number> => {
-    const range = theirsSha || before.get(branch) ? `origin/${branch}..HEAD` : "HEAD";
+    const range = theirsSha ? `origin/${branch}..HEAD` : "HEAD";
     const n = await g(["rev-list", "--count", range]).catch(() => "0");
     return Number(n.trim()) || 0;
   };
@@ -463,7 +555,7 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
       await g(["push", "--quiet", "origin", `HEAD:${branch}`]);
       pushed = true;
       pending = 0;
-      await agree("HEAD");
+      agree((await g(["rev-parse", "HEAD"])).trim());
     } catch {
       rejected = true;
       problem = "Couldn't upload your plan changes just now; Progressor will try again shortly.";

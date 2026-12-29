@@ -157,6 +157,9 @@ export function hiddenProjectIds(file = defaultRegistryFile()): Set<string> {
  */
 export const mainRootOf = (root: string): string => planRootFor(root).root;
 
+/** Every registered folder, with a plan or not. */
+export const registeredRoots = (file = defaultRegistryFile()): string[] => read(file).projects.map((p) => p.root);
+
 /** The registered projects that still have a progress record, by name; a worktree an older Progressor registered counts as its main checkout, once. */
 export function listProjects(file = defaultRegistryFile()): ProjectEntry[] {
   const seen = new Set<string>();

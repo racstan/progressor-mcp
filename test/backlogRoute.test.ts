@@ -8,7 +8,8 @@ import { tempDir } from "./tmp.js";
 let d: Dashboard;
 let id: string;
 let agent: Project;
-const NOW = new Date("2026-11-29T10:00:00.000Z");
+// The dashboard goes by the real time, so the ages do too.
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 
 const post = (body: unknown, headers: Record<string, string> = {}) =>
   fetch(new URL(`/api/projects/${id}/backlog/close`, d.url), {
@@ -19,14 +20,14 @@ const post = (body: unknown, headers: Record<string, string> = {}) =>
 
 beforeEach(async () => {
   const root = tempDir("progressor-backlog-route-");
-  let clock = new Date("2026-10-01T10:00:00.000Z");
+  let clock = daysAgo(60);
   agent = new Project({ root, session: { id: "s-a", pid: process.pid }, now: () => clock });
   const old = agent.addGoal("Old work", [{ title: "One" }]);
   agent.claimGoal(old.id);
   agent.completeTask("t1");
   agent.addHandTest("Try the old thing");
   agent.completeGoal();
-  clock = NOW;
+  clock = daysAgo(1);
   const fresh = agent.addGoal("Fresh work", [{ title: "One" }]);
   agent.claimGoal(fresh.id);
   agent.completeTask("t1");

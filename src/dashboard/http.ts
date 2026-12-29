@@ -54,6 +54,7 @@ import { globalFileFor, readGlobal } from "../globalRules.js";
 import type { GoalLookup } from "../dependencies.js";
 import { POLL_MS, type ProjectWatch, opensProject, watchLive, watchProject } from "./watch.js";
 import { defaultPlansDir } from "../sync/connect.js";
+import { projectFolders } from "../sync/find.js";
 import { defaultLinksFile } from "../sync/identity.js";
 import { syncView } from "./routes/sync.js";
 import { type Background, startBackgroundSync } from "../sync/run.js";
@@ -714,6 +715,8 @@ class Hub {
       linksFile: defaultLinksFile(this.registryFile),
       globalFile: globalFileFor(this.registryFile),
       projects: () => this.entries.map((e) => e.root),
+      find: () => this.folders(),
+      onFound: (root) => void registerProject(root, this.registryFile),
       onStart: () => this.send("sync", syncView(this.settingsFile, this.registryFile, true, true)),
       onRound: () => this.send("sync", syncView(this.settingsFile, this.registryFile, false, true)),
     });
@@ -869,6 +872,13 @@ class Hub {
 
   /** A Workspace's projects, from the last scan; an old one is scanned again in the background (WorkspaceScans). */
   private scan = (root: string, force: boolean): string[] => this.scans.get(root, force);
+
+  /** Project folders with or without a plan, for plan sync; looked for again after 10 minutes, as rounds come every 5. */
+  private folders(): string[] {
+    if (!this.foundFolders || Date.now() - this.foundFolders.at > 10 * 60_000) this.foundFolders = { at: Date.now(), roots: projectFolders(this.registryFile) };
+    return this.foundFolders.roots;
+  }
+  private foundFolders?: { at: number; roots: string[] };
 
   /**
    * Re-reads the registry and the Workspaces: starts watching new projects and stops watching

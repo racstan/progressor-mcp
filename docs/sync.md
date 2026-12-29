@@ -30,6 +30,14 @@ Each project is matched by its GitHub address (the `origin` remote), so the same
 
 If a project's address differs between your computers, link it by hand from its folder: `npx progressor-mcp sync link github.com/your-name/app`.
 
+**A project that has no plan on this computer yet gets it by itself**, when its folder's GitHub address matches a plan in the repository. Progressor looks among your projects, the folders beside them, your Workspaces and the folders you have used Claude Code in. It never does this by folder name alone, and it leaves out projects you removed from the dashboard. The plan is kept out of the project's own git.
+
+## A sync never deletes a plan
+
+If a plan's files go missing on one computer, or the plans repository is emptied or replaced, the next sync puts the plan back from the side that still has it. To stop using a plan on one computer, remove the project from the dashboard rather than deleting its `.progressor` folder.
+
+A project you stop syncing and later sync again is compared with what it last had, so the newer changes made elsewhere are kept.
+
 ## What syncs, and what stays on this computer
 
 | Syncs | Stays on this computer |
@@ -44,7 +52,7 @@ While Progressor or the background dashboard is running, it fetches other comput
 
 ## When two computers change the same thing
 
-Changes to different goals, or different tasks of one goal, are both kept. If the same task was changed on both computers before they synced, the newer change is kept, and the other one is saved under Settings › Sync so nothing is lost.
+Changes to different goals, or different tasks of one goal, are both kept. If the same task was changed on both computers before they synced, the newer change is kept, and the other one is saved under Settings › Sync so nothing is lost. If both computers added a new task before they synced, both are kept, and one gets a new number.
 
 ## Choose which projects sync
 

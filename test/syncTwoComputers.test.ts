@@ -200,6 +200,7 @@ describe("two computers sharing one plans repo", () => {
     const bare = bareRepo();
     const a = await computer("laptop", bare);
     const b = await computer("desktop", bare);
+    a.write("roadmap.md", ROADMAP);
     a.write("goals/old.md", goalFile());
     await a.sync();
     await b.sync();
