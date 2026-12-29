@@ -1,12 +1,13 @@
 // `progressor-mcp sync <connect | now | off | status | link | unlink>`: plan sync from the command line,
 // so the Developer's AI can turn it on with one command on each computer (see sync/connect.ts).
 import { hostname } from "node:os";
-import { defaultRegistryFile } from "./dashboard/registry.js";
+import { defaultRegistryFile, registerProject } from "./dashboard/registry.js";
 import { allProjects } from "./dashboard/workspace.js";
 import { defaultSettingsFile, readSettings, writeSettings } from "./settings.js";
 import { connectSync, defaultPlansDir, syncOff, syncSettings } from "./sync/connect.js";
 import { readSyncState, syncOnce, syncStateFileFor } from "./sync/run.js";
 import { addChosen, isChosen, removeChosen } from "./sync/choice.js";
+import { projectFolders } from "./sync/find.js";
 import { linkProject, syncKey, unlinkProject } from "./sync/identity.js";
 
 const USAGE = `Usage: progressor-mcp sync <connect [owner/repo | URL] [--only-this] | now | off | status | add | remove | all | link <key> | unlink>
@@ -43,16 +44,23 @@ export async function runSyncCommand(args: string[], cwd = process.cwd(), settin
     }
     if (what === "now") {
       const registry = defaultRegistryFile();
+      const found: string[] = [];
       const r = await syncOnce({
         settingsFile,
         plansDir: defaultPlansDir(registry),
         projects: allProjects(registry).map((p) => p.root),
         host: hostname(),
+        find: () => projectFolders(registry),
+        onFound: (root) => {
+          registerProject(root, registry);
+          found.push(root);
+        },
       });
       const state = readSyncState(syncStateFileFor(settingsFile));
       const kept = r.conflicts ? ` ${r.conflicts} clash${r.conflicts === 1 ? "" : "es"} settled by keeping the newer change; the other is saved in sync-state.json.` : "";
       if (r.ok) console.log(`Synced${r.changed ? "" : ": nothing new"}.${kept}`);
-      else console.log(`${r.problem ?? "Sync did not finish."}${state.pending ? ` (${state.pending} change${state.pending === 1 ? "" : "s"} waiting)` : ""}`);
+      if (found.length) console.log(`Plans brought in for: ${found.join(", ")}.`);
+      if (!r.ok) console.log(`${r.problem ?? "Sync did not finish."}${state.pending ? ` (${state.pending} change${state.pending === 1 ? "" : "s"} waiting)` : ""}`);
       return r.ok || r.offline ? 0 : 1;
     }
     if (what === "off") {

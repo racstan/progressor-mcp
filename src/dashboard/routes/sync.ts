@@ -6,10 +6,12 @@ import { hostname } from "node:os";
 import { readSettings, writeSettings } from "../../settings.js";
 import { defaultPlansDir } from "../../sync/connect.js";
 import { isChosen } from "../../sync/choice.js";
+import { projectFolders } from "../../sync/find.js";
 import { defaultLinksFile, syncKey } from "../../sync/identity.js";
 import { type SyncState, readSyncState, syncOnce, syncStateFileFor } from "../../sync/run.js";
 import { globalFileFor } from "../../globalRules.js";
 import type { FeatureRoute, RouteContext } from "../routes.js";
+import { registerProject } from "../registry.js";
 import { allProjects } from "../workspace.js";
 
 export interface SyncView {
@@ -67,6 +69,8 @@ export const syncRoutes: FeatureRoute[] = [
         globalFile: globalFileFor(ctx.registryFile),
         projects: allProjects(ctx.registryFile).map((p) => p.root),
         host: hostname(),
+        find: () => projectFolders(ctx.registryFile),
+        onFound: (root) => void registerProject(root, ctx.registryFile),
       });
       const out = view(ctx);
       ctx.send("sync", out);

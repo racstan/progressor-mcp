@@ -2,6 +2,13 @@
 
 All notable changes to progressor-mcp. Each release is a Goal on Progressor's own plan, which is kept on the maintainer's computer; from 0.2.0 on, one release bundles several finished Goals.
 
+## Unreleased
+
+### Fixed
+
+- **Plan sync no longer loses plans.** A sync used to delete a plan on every computer when its files went missing on one, or when the plans repository was emptied or replaced; it now puts the plan back. A project taken out of sync and put back no longer overwrites newer changes with its old plan. Two new Tasks that got the same number on two computers are both kept. Turning on *Sync messages and screenshots* later no longer deletes the ones shared before.
+- **A second computer gets its plans.** A project whose folder has no plan yet was skipped, so nothing ever arrived. Its plan now comes in by itself when the folder's GitHub address matches.
+
 ## 1.6.5 · A status and health check you can trust
 
 ### Fixed

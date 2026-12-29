@@ -211,6 +211,37 @@ function mergeSection(base: Section | undefined, o: Section, t: Section, opts: M
   return { heading: o.heading, pre, blocks, tail };
 }
 
+const NUMBERED = /^([a-z]+)(\d+)$/;
+const addedAt = (b: Block): string | undefined => b.lines.map((l) => /^ {2}- added:\s*(\S+)/.exec(l)?.[1]).find(Boolean);
+
+/**
+ * Ours with new IDs for the items that only share an ID with one of theirs: each computer gives a new
+ * Task the next number, so two Tasks added apart are both t3. They are told from one item changed on
+ * both sides by when they were added. Theirs keeps the ID, as other computers may already have it.
+ */
+function renumber(base: Section[], ours: string, os: Section[], ts: Section[]): string {
+  const all = (list: Section[]) => list.flatMap((s) => s.blocks.map((b) => ({ ...b, section: s.heading?.trim() })));
+  const known = all(base);
+  const theirs = all(ts);
+  const mine = all(os);
+  const ids = [ours, ...[...base, ...ts].flatMap(sectionLines)].join("\n").match(/\^[a-z]+\d+/g) ?? [];
+  const used = new Set(ids.map((id) => id.slice(1)));
+  const renamed = new Map<string, string>();
+  for (const o of mine) {
+    const m = NUMBERED.exec(o.id);
+    // a goal's ID also names its file, so goals keep theirs
+    if (!m || /\]\(goals\//.test(o.lines[0]!) || o.section === "## Goals" || known.some((b) => b.key === o.key && b.section === o.section)) continue;
+    const t = theirs.find((x) => x.key === o.key && x.section === o.section);
+    const [at, other] = [addedAt(o), t && addedAt(t)];
+    if (!at || !other || at === other) continue;
+    let n = Number(m[2]) + 1;
+    while (used.has(`${m[1]}${n}`)) n++;
+    used.add(`${m[1]}${n}`);
+    renamed.set(o.id, `${m[1]}${n}`);
+  }
+  return renamed.size ? ours.replace(/\^([a-z]+\d+)(?![A-Za-z0-9_-])/g, (all, id: string) => (renamed.has(id) ? `^${renamed.get(id)}` : all)) : ours;
+}
+
 /**
  * Merge one plan file (roadmap.md, a goal's file, wishlist.md or context.md). `base` is the version both
  * sides last agreed on; without one, only blocks both sides have and differ on are conflicts.
@@ -218,8 +249,8 @@ function mergeSection(base: Section | undefined, o: Section, t: Section, opts: M
 export function mergePlanFile(base: string | undefined, ours: string, theirs: string, opts: MergeOptions = {}): { text: string; conflicts: MergeConflict[] } {
   const conflicts: MergeConflict[] = [];
   const bs = base === undefined ? [] : parse(base);
-  const os = parse(ours);
   const ts = parse(theirs);
+  const os = parse(renumber(bs, ours, parse(ours), ts));
   const bHead = bs[0];
   const header = mergeSection(bHead, os[0]!, ts[0]!, opts, conflicts);
   const sectionItems = (list: Section[]): Item<Section>[] => list.slice(1).map((s) => ({ key: s.heading!.trim(), val: s }));
