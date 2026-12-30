@@ -236,6 +236,7 @@ describe("the plan_history tool", () => {
 describe("history words", () => {
   it("names each change, who made it and the files in plain words", async () => {
     const { historyFile, historyLabel, historyWho, historyConfirm } = await import("../src/ui/words.js");
+    expect(historyLabel("sync")).toBe("Synced from another computer");
     expect(historyLabel("complete_task")).toBe("Finished a task");
     expect(historyLabel("claim_resource")).toBe("Claim resource");
     expect(historyLabel("Marked something to try")).toBe("Marked something to try");

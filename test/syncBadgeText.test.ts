@@ -9,7 +9,7 @@ const view = (over: Partial<SyncView> = {}, state: Partial<SyncView["state"]> = 
   talk: false,
   all: true,
   projects: [],
-  state: { ok: true, offline: false, pending: 0, conflicts: [], lastSync: new Date(NOW - 3 * 60_000).toISOString(), ...state },
+  state: { ok: true, offline: false, pending: 0, conflicts: [], skipped: [], elsewhere: [], lastSync: new Date(NOW - 3 * 60_000).toISOString(), ...state },
   ...over,
 });
 const clash = (at: string) => ({ file: "f", section: "", id: "", kept: "ours" as const, lost: "", project: "p", host: "h", at });

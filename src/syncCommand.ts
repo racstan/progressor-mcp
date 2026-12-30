@@ -5,7 +5,7 @@ import { defaultRegistryFile, registerProject } from "./dashboard/registry.js";
 import { allProjects } from "./dashboard/workspace.js";
 import { defaultSettingsFile, readSettings, writeSettings } from "./settings.js";
 import { connectSync, defaultPlansDir, syncOff, syncSettings } from "./sync/connect.js";
-import { readSyncState, syncOnce, syncStateFileFor } from "./sync/run.js";
+import { type SyncState, readSyncState, syncOnce, syncStateFileFor } from "./sync/run.js";
 import { addChosen, isChosen, removeChosen } from "./sync/choice.js";
 import { projectFolders } from "./sync/find.js";
 import { linkProject, syncKey, unlinkProject } from "./sync/identity.js";
@@ -26,6 +26,14 @@ Keeps every project's plan in one private GitHub repo, the same on each of your 
   link <key>      sync this folder with the plan named <key> (such as github.com/owner/repo),
                   for a project whose git address differs between computers
   unlink          forget this folder's link`;
+
+/** What does not sync, and why, in lines to print. */
+function leftOut(state: SyncState): string[] {
+  const out: string[] = [];
+  if (state.skipped.length) out.push("Not syncing:", ...state.skipped.map((s, i) => `  ${i + 1}. ${s.root}: ${s.why}`));
+  if (state.elsewhere.length) out.push("In the plans repository, with no project folder on this computer:", ...state.elsewhere.map((k, i) => `  ${i + 1}. ${k}`));
+  return out;
+}
 
 export async function runSyncCommand(args: string[], cwd = process.cwd(), settingsFile = defaultSettingsFile()): Promise<number> {
   const onlyThis = args.includes("--only-this");
@@ -61,6 +69,7 @@ export async function runSyncCommand(args: string[], cwd = process.cwd(), settin
       if (r.ok) console.log(`Synced${r.changed ? "" : ": nothing new"}.${kept}`);
       if (found.length) console.log(`Plans brought in for: ${found.join(", ")}.`);
       if (!r.ok) console.log(`${r.problem ?? "Sync did not finish."}${state.pending ? ` (${state.pending} change${state.pending === 1 ? "" : "s"} waiting)` : ""}`);
+      for (const line of leftOut(state)) console.log(line);
       return r.ok || r.offline ? 0 : 1;
     }
     if (what === "off") {
@@ -75,6 +84,9 @@ export async function runSyncCommand(args: string[], cwd = process.cwd(), settin
       if (s.projects.length === 0) console.log("Which projects sync: every project.");
       else console.log(`Which projects sync: only the ones chosen (${s.projects.join(", ")}).`);
       console.log(`This folder's plan: ${key}${isChosen(s.projects, key) ? "" : " (this folder is not chosen, so it does not sync; run: progressor-mcp sync add)"}`);
+      const state = readSyncState(syncStateFileFor(settingsFile));
+      if (s.enabled && state.problem) console.log(state.problem);
+      if (s.enabled) for (const line of leftOut(state)) console.log(line);
       return 0;
     }
     if (what === "add") {

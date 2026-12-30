@@ -14,7 +14,9 @@ export type Run = (cmd: string, args: string[], cwd?: string) => Promise<string>
 
 export const realRun: Run = (cmd, args, cwd) =>
   new Promise((resolveRun, reject) => {
-    execFile(cmd, args, { cwd, encoding: "utf8", timeout: 120_000, windowsHide: true }, (err, stdout, stderr) => {
+    // git answers in English, so a refused sign-in can be told from no internet, and never waits for a password in a terminal nobody sees
+    const env = cmd === "git" ? { ...process.env, LC_ALL: "C", LANGUAGE: "", GIT_TERMINAL_PROMPT: "0" } : process.env;
+    execFile(cmd, args, { cwd, env, encoding: "utf8", timeout: 120_000, windowsHide: true }, (err, stdout, stderr) => {
       if (err) reject(new Error(`${String(stderr || err.message).trim()}`));
       else resolveRun(stdout);
     });
@@ -111,3 +113,7 @@ export function syncOff(places: SyncPlaces = {}): void {
 export function syncSettings(settingsFile = defaultSettingsFile()): { enabled: boolean; repo: string; talk: boolean; projects: string[] } {
   return readSettings(settingsFile).sync;
 }
+
+/** Whether git's answer means GitHub turned this computer down, not that it couldn't be reached. */
+export const isRefused = (message: string): boolean =>
+  /authentication failed|could not read (username|password)|terminal prompts disabled|permission denied|permission to .* denied|invalid username|repository not found|repository '.*' not found|error: 40[13]|host key verification failed|write access to repository not granted/i.test(message);

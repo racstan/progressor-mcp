@@ -129,6 +129,34 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
           ))}
         </ul>
       ) : null}
+      {state.skipped.length > 0 ? (
+        <>
+          <h4>Not syncing, though chosen</h4>
+          <ol className="sync-projects numbered">
+            {state.skipped.map((s) => (
+              <li key={s.root}>
+                <b>{s.root}</b>
+                <br />
+                <small>{s.why}</small>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
+      {state.elsewhere.length > 0 ? (
+        <>
+          <h4>In your plans repository, but not on this computer</h4>
+          <p className="quiet">
+            Each plan arrives by itself once its project's folder is on this computer with the same GitHub address. One that starts with <code>folder/</code> has no address: run{" "}
+            <code>progressor-mcp sync link</code> with its name in the project's folder.
+          </p>
+          <ol className="sync-projects numbered">
+            {state.elsewhere.map((key) => (
+              <li key={key}>{key}</li>
+            ))}
+          </ol>
+        </>
+      ) : null}
       {state.conflicts.length > 0 ? (
         <>
           <h4>When two computers changed the same thing</h4>
@@ -139,9 +167,9 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
                 <details>
                   <summary>
                     {c.project} · {c.file}
-                    {c.id ? ` · ${c.id}` : ""} · {when(c.at)} · kept the {c.kept === "ours" ? `change from ${c.host}` : "change from another computer"}
+                    {c.id ? ` · ${c.id}` : ""} · {when(c.at)} · {c.note ? "put back" : `kept the ${c.kept === "ours" ? `change from ${c.host}` : "change from another computer"}`}
                   </summary>
-                  {c.lost ? <pre>{c.lost}</pre> : <p className="quiet">The other side had deleted it.</p>}
+                  {c.lost ? <pre>{c.lost}</pre> : <p className="quiet">{c.note ?? "The other side had deleted it."}</p>}
                 </details>
               </li>
             ))}

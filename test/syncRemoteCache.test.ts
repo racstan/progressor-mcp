@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { forgetRemotes, gitRemote, remoteFromFiles } from "../src/sync/identity.js";
+import { forgetRemotes, gitRemote, remotesFromFiles } from "../src/sync/identity.js";
 
 describe("gitRemote is remembered for a while", () => {
   const dirs: string[] = [];
@@ -31,7 +31,7 @@ describe("gitRemote is remembered for a while", () => {
   });
 });
 
-describe("remoteFromFiles reads the address without running git", () => {
+describe("remotesFromFiles reads the address without running git", () => {
   const make = () => mkdtempSync(join(tmpdir(), "prog-remote-"));
   const git = (cwd: string, ...a: string[]) => execFileSync("git", a, { cwd, stdio: "ignore" });
   const ID = ["-c", "user.name=t", "-c", "user.email=t@t"];
@@ -45,14 +45,14 @@ describe("remoteFromFiles reads the address without running git", () => {
     mkdirSync(join(dir, "packages", "web"), { recursive: true });
     const wt = join(make(), "wt");
     git(dir, "worktree", "add", "-q", wt);
-    for (const d of [dir, join(dir, "packages", "web"), wt]) expect(remoteFromFiles(d), d).toEqual({ url: "git@github.com:a/one.git" });
+    for (const d of [dir, join(dir, "packages", "web"), wt]) expect(remotesFromFiles(d), d).toEqual(new Map([["other", "https://github.com/a/other.git"], ["origin", "git@github.com:a/one.git"]]));
     for (const d of [dir, wt]) rmSync(d, { recursive: true, force: true });
   });
 
-  it("says there is none for a repo with no origin", () => {
+  it("says there is none for a repo with no remotes", () => {
     const dir = make();
     git(dir, "init", "-q");
-    expect(remoteFromFiles(dir)).toEqual({ url: undefined });
+    expect(remotesFromFiles(dir)).toEqual(new Map());
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -61,9 +61,9 @@ describe("remoteFromFiles reads the address without running git", () => {
     mkdirSync(join(dir, ".git"));
     writeFileSync(join(dir, ".git", "HEAD"), "ref: refs/heads/main\n");
     writeFileSync(join(dir, ".git", "config"), '[include]\n\tpath = more\n[remote "origin"]\n\turl = https://github.com/a/one.git\n');
-    expect(remoteFromFiles(dir)).toBeUndefined();
+    expect(remotesFromFiles(dir)).toBeUndefined();
     writeFileSync(join(dir, ".git", "config"), '[remote "origin"]\n\turl = gh:a/one\n');
-    expect(remoteFromFiles(dir)).toBeUndefined();
+    expect(remotesFromFiles(dir)).toBeUndefined();
     rmSync(dir, { recursive: true, force: true });
   });
 });
