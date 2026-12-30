@@ -159,6 +159,7 @@ describe("the archive, reports and handoffs", () => {
 
   it("a goal an older version archived without sharing its archive is not lost", async () => {
     const { bare, a, b } = await pair();
+    await a.sync(); // the other computer's first round added its name to the repo
     rmSync(live(a));
     git(a.plansDir, "rm", "-q", "github.com/acme/app/goals/login.md"); // what 1.6.5 uploaded: the file gone, no archive
     git(a.plansDir, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-qm", "old");

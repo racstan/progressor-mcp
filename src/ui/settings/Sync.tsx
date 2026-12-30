@@ -1,5 +1,5 @@
 // Plan sync (routes/sync.ts): whether this computer keeps its plans in the private plans repo, how the
-// last sync went, the switch for messages and screenshots, and what lost a clash. Your AI turns it on
+// last sync went, the switch for messages and screenshots, how clashes are settled and what lost one. Your AI turns it on
 // with one command; nothing here is needed for it to work.
 import { useEffect, useState } from "react";
 import type { SyncView } from "../../dashboard/routes/sync.js";
@@ -15,11 +15,11 @@ async function load(): Promise<SyncView | null | undefined> {
   }
 }
 
-async function post(what: "now" | "off"): Promise<SyncView> {
-  const res = await fetch(`/api/sync/${what}`, { method: "POST", headers: { "x-progressor": "sync", "content-type": "application/json" }, body: "{}" });
-  const body = (await res.json().catch(() => ({}))) as SyncView & { error?: string };
-  if (!res.ok) throw new Error(body.error ?? `The server answered ${res.status}.`);
-  return body;
+async function post(what: "now" | "off" | "use", body: Record<string, string> = {}): Promise<SyncView> {
+  const res = await fetch(`/api/sync/${what}`, { method: "POST", headers: { "x-progressor": "sync", "content-type": "application/json" }, body: JSON.stringify(body) });
+  const answer = (await res.json().catch(() => ({}))) as SyncView & { error?: string };
+  if (!res.ok) throw new Error(answer.error ?? `The server answered ${res.status}.`);
+  return answer;
 }
 
 const when = (iso: string | undefined) => (iso ? new Date(iso).toLocaleString() : "not yet");
@@ -40,10 +40,10 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
   }, []);
   if (shown === null) return <p className="empty">The Progressor serving this page is older and can't sync plans. It can once it's updated.</p>;
   if (shown === undefined) return <p className="quiet">Loading…</p>;
-  const act = async (what: "now" | "off") => {
+  const act = async (what: "now" | "off" | "use", body?: Record<string, string>) => {
     setBusy(true);
     try {
-      setShown(await post(what));
+      setShown(await post(what, body));
     } catch (e) {
       ctx.toast((e as Error).message);
     } finally {
@@ -51,6 +51,9 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
     }
   };
   const { state } = shown;
+  const here = shown.computers.find((c) => c.here);
+  const settle = (values: Record<string, string>) =>
+    void ctx.save("sync", values).then(() => load().then((v) => v && setShown(v))).catch((err: Error) => ctx.toast(err.message));
   const ticked = shown.projects.filter((p) => p.chosen).map((p) => p.key);
   const choose = (projects: string[]) => {
     if (!shown.all && projects.length === 0 && shown.projects.length > 0) return ctx.toast("Tick at least one project, or choose Every project.");
@@ -157,23 +160,63 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
           </ol>
         </>
       ) : null}
+      <h4>When two computers change the same thing</h4>
+      <p className="quiet">This applies to all your computers. Changes to different things are always both kept.</p>
+      <label className="option">
+        <input type="radio" name="sync-clash" checked={shown.clash === "newest"} onChange={() => settle({ clash: "newest" })} />
+        <span>
+          <b>Newest change wins</b>
+          <small>Whichever was changed last is kept.</small>
+        </span>
+      </label>
+      <label className="option">
+        <input type="radio" name="sync-clash" checked={shown.clash === "main"} disabled={!here} onChange={() => here && settle({ clash: "main", main: here.id })} />
+        <span>
+          <b>Main computer wins</b>
+          <small>One computer's change is kept, only for the thing changed on both.</small>
+        </span>
+      </label>
+      {shown.clash === "main" ? (
+        <p>
+          <select aria-label="Main computer" value={shown.main} onChange={(e) => settle({ main: e.target.value })}>
+            {shown.computers.some((c) => c.id === shown.main) ? null : <option value={shown.main}>Unknown computer</option>}
+            {shown.computers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+                {c.here ? " (this one)" : ""}
+              </option>
+            ))}
+          </select>
+        </p>
+      ) : null}
+      <label className="option">
+        <input type="radio" name="sync-clash" checked={shown.clash === "both"} onChange={() => settle({ clash: "both" })} />
+        <span>
+          <b>Keep both</b>
+          <small>The newer change stays, and the other wording is added beside it.</small>
+        </span>
+      </label>
       {state.conflicts.length > 0 ? (
         <>
-          <h4>When two computers changed the same thing</h4>
-          <p className="quiet">The newer change was kept. Here is the other one, so nothing is lost.</p>
-          <ul>
-            {[...state.conflicts].reverse().map((c, i) => (
-              <li key={i}>
+          <p className="quiet">Clashes so far, newest first. The other version of each is kept, so nothing is lost.</p>
+          <ol className="sync-projects numbered">
+            {[...state.conflicts].reverse().map((c) => (
+              <li key={`${c.short}-${c.at}`}>
                 <details>
                   <summary>
                     {c.project} · {c.file}
-                    {c.id ? ` · ${c.id}` : ""} · {when(c.at)} · {c.note ? "put back" : `kept the ${c.kept === "ours" ? `change from ${c.host}` : "change from another computer"}`}
+                    {c.id ? ` · ${c.id}` : ""} · {when(c.at)} · {c.note ? "put back" : c.copied ? "kept both" : `kept the ${c.kept === "ours" ? `change from ${c.host}` : "change from another computer"}`}
                   </summary>
                   {c.lost ? <pre>{c.lost}</pre> : <p className="quiet">{c.note ?? "The other side had deleted it."}</p>}
                 </details>
+                {c.usable ? (
+                  <button type="button" disabled={busy} onClick={() => void act("use", { id: c.short })}>
+                    Use this one instead
+                  </button>
+                ) : null}
               </li>
             ))}
-          </ul>
+          </ol>
         </>
       ) : null}
     </>

@@ -32,7 +32,7 @@ export interface MergedArchive {
 }
 
 /** Every goal archived on either side; the later one when both have it with different texts. */
-export function mergeArchives(base: Files, ours: Files, theirs: Files): MergedArchive {
+export function mergeArchives(base: Files, ours: Files, theirs: Files, prefer?: (rel: string) => "ours" | "theirs" | undefined): MergedArchive {
   const [b, o, t] = [entries(base), entries(ours), entries(theirs)];
   const merged = new Map<string, Entry>();
   const clashes: MergedArchive["clashes"] = [];
@@ -44,7 +44,7 @@ export function mergeArchives(base: Files, ours: Files, theirs: Files): MergedAr
     }
     const later = mine.archivedAt > other.archivedAt ? "ours" : "theirs";
     const was = b.get(id)?.text;
-    const kept = mine.text === other.text ? later : mine.text === was ? "theirs" : other.text === was ? "ours" : later;
+    const kept = mine.text === other.text ? later : mine.text === was ? "theirs" : other.text === was ? "ours" : (prefer?.(`archive/${other.year}.md`) ?? later);
     merged.set(id, kept === "ours" ? mine : other);
     if (mine.text !== other.text && mine.text !== was && other.text !== was) clashes.push({ id, kept, lost: (kept === "ours" ? other : mine).text });
   }

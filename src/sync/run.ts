@@ -22,9 +22,13 @@ import { HISTORY_DIR, recordEntry, tracked } from "../history.js";
 import { isArchivePath, mergeArchives, renameNew } from "./archives.js";
 import { type Run, isRefused, realRun } from "./connect.js";
 import { isChosen } from "./choice.js";
+import { type ClashChoice, computerId, computerName, giveChoice, readComputers, takeChoice, writeComputer } from "./computers.js";
+import { GOAL_FOLDERS, renameSameIds } from "./sameId.js";
+import { parsePlanFile } from "../planFile.js";
+import type { Actor } from "../dates.js";
 import { isLinked, oldKeys, syncKey, validKey } from "./identity.js";
 import { goalsOf, massLoss, samePlan } from "./match.js";
-import { mergePlanFolder } from "./merge.js";
+import { type MergeOptions, mergePlanFolder } from "./merge.js";
 
 export interface SyncDeps {
   settingsFile: string;
@@ -66,6 +70,8 @@ export interface StoredConflict {
   lost: string;
   /** What happened, when it was not two changes to one thing (many goals missing at once). */
   note?: string;
+  /** The loser was added to the plan (keep both), so there is nothing to bring back. */
+  copied?: boolean;
   project: string;
   host: string;
   at: string;
@@ -134,7 +140,21 @@ export function readSyncState(file: string): SyncState {
   }
 }
 
-function writeState(file: string, state: SyncState): void {
+/** Runs `body` while no other round or command changes the state file; when it stays busy, runs it anyway. */
+export function holdState<T>(file: string, body: () => T): T {
+  let ran = false;
+  try {
+    return withLock(file, () => {
+      ran = true;
+      return body();
+    });
+  } catch (e) {
+    if (ran) throw e;
+    return body();
+  }
+}
+
+export function writeState(file: string, state: SyncState): void {
   try {
     mkdirSync(dirname(file), { recursive: true });
     const text = `${JSON.stringify(state, null, 2)}\n`;
@@ -203,7 +223,7 @@ function collect(dir: string, talk: boolean, more = true): { files: Files; times
   return { files, times };
 }
 
-function writeWhole(path: string, data: Buffer): void {
+export function writeWhole(path: string, data: Buffer): void {
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.tmp`;
   writeFileSync(tmp, data);
@@ -309,8 +329,22 @@ function isMainCheckout(root: string): boolean {
   }
 }
 
+/** Notes in the plan's history what sync is about to change, so it can be undone on the History page. */
+export function keepBefore(settingsFile: string, plan: string, was: Files, changing: string[], at: Date, label = "sync", actor: Actor = "AI"): void {
+  const history = readSettings(settingsFile).history;
+  const files = Object.fromEntries(changing.filter(tracked).map((rel) => [rel, was.get(rel)?.toString("utf8") ?? null]));
+  if (!history.enabled || !hasPlan(was) || !Object.keys(files).length) return;
+  const ignore = join(plan, ".gitignore");
+  const lines = existsSync(ignore) ? readFileSync(ignore, "utf8") : "";
+  if (!/^(\*|\/?history\/?)\s*$/m.test(lines)) writeWhole(ignore, Buffer.from(`${lines && !lines.endsWith("\n") ? `${lines}\n` : lines}${HISTORY_DIR}/\n`));
+  recordEntry(join(plan, HISTORY_DIR), { at, actor, label, files }, history);
+}
+
+/** The computer a commit says it was made on. */
+const COMPUTER_LINE = /^Computer: ([a-f0-9]{8,32})\s*$/m;
+
 /** Of two folders with one key (a repo and its worktrees) the one to use: the main checkout, else the shorter path. */
-function preferred(a: string, b: string): string {
+export function preferred(a: string, b: string): string {
   const ma = isMainCheckout(a);
   if (ma !== isMainCheckout(b)) return ma ? a : b;
   return b.length < a.length ? b : a;
@@ -365,6 +399,12 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
   const branch = pickBranch(refs);
   const theirsSha = refs.get(branch);
   await checkout(theirsSha);
+
+  // Who this computer is, who else there is, and how a clash is settled; the later choice wins.
+  const me = computerId(deps.settingsFile);
+  const myName = computerName(host);
+  const computers = readComputers(plansDir);
+  const choice: ClashChoice = takeChoice(deps.settingsFile, plansDir, now());
 
   // Which folder each key is here. A folder's name is no proof: two projects can share one, and then the
   // plan of one must not be merged into the other, so they have to have a goal in common.
@@ -458,6 +498,7 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
   const base = new Map<string, Files>();
   let globalBase: Buffer | undefined;
   const baseFiles = (key: string): Files => collect(keyDir(baseKey(key)), talk && synced.talk.has(baseKey(key)), synced.more.has(baseKey(key))).files;
+  const baseSha = new Map([...bases].flatMap(([sha, keys]) => keys.map((key) => [key, sha] as const)));
   const older = [...bases].filter(([sha]) => sha !== theirsSha);
   for (const [sha, keys] of older) {
     await checkout(sha);
@@ -486,6 +527,25 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
     if (t > 0) theirTime.set(id, t);
     return t > 0 ? t : undefined;
   };
+
+  const repoPath = (key: string, rel: string): string => `${key === GLOBAL_KEY ? key : theirDirs.get(key)}/${rel}`;
+  /** Which side wins a clash in this file whatever the times: the main computer's, when it has one here. */
+  const preferFor = async (key: string, rel: string): Promise<MergeOptions["prefer"]> => {
+    if (choice.clash !== "main" || !choice.main) return undefined;
+    if (choice.main === me) return "ours";
+    if (!theirsSha) return undefined;
+    const since = baseSha.get(key);
+    const log = await g(["log", "--format=%B%x00", since ? `${since}..${theirsSha}` : theirsSha, "--", repoPath(key, rel)]).catch(() => "");
+    return log.split("\0").some((body) => COMPUTER_LINE.exec(body)?.[1] === choice.main) ? "theirs" : undefined;
+  };
+  /** Who last changed a file in the repo, by name. */
+  const nameOfTheirs = async (key: string, rel: string): Promise<string> => {
+    const body = theirsSha ? await g(["log", "-1", "--format=%B", theirsSha, "--", repoPath(key, rel)]).catch(() => "") : "";
+    return computers.get(COMPUTER_LINE.exec(body)?.[1] ?? "") ?? "another computer";
+  };
+
+  /** The goals that got a new ID here because another computer's had theirs, by project key. */
+  const newIds = new Map<string, Map<string, string>>();
 
   /** Merges one folder's three versions; the clone's folder is then made to match and the project's is returned. */
   const conflicts: StoredConflict[] = [];
@@ -521,8 +581,19 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
 
   async function mergeWith(key: string, agreed: Files, local: Files, t: Files, oursTimes: Map<string, number>): Promise<Files> {
     const b: Files = new Map(agreed);
-    const ours = renameNew(b, local, t);
-    const archive = mergeArchives(b, ours, t);
+    const apart = renameSameIds(b, local, t);
+    newIds.set(key, apart.ids);
+    for (const [id, to] of apart.ids) {
+      const at = oursTimes.get(`goals/${id}.md`);
+      if (at !== undefined) oursTimes.set(`goals/${to}.md`, at);
+    }
+    const ours = renameNew(b, apart.files, t);
+    const prefers = new Map<string, MergeOptions["prefer"]>();
+    for (const rel of new Set([...ours.keys(), ...t.keys()])) {
+      const [o, th, was] = [ours.get(rel), t.get(rel), b.get(rel)];
+      if (!same(o, th) && !same(o, was) && !same(th, was)) prefers.set(rel, await preferFor(key, rel));
+    }
+    const archive = mergeArchives(b, ours, t, (rel) => prefers.get(rel));
     // A goal's file that is missing though the Roadmap there still lists the goal, and that is in no archive, was lost.
     const listed = [goalsOf(textOf(ours, ROADMAP_FILE)), goalsOf(textOf(t, ROADMAP_FILE))];
     for (const rel of [...b.keys()]) {
@@ -558,7 +629,8 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
       } else if (o && th) {
         // two different versions of a message or picture: the newer file wins
         const tt = await timeOfTheirs(key, rel);
-        const keepOurs = (oursTimes.get(rel) ?? 0) >= (tt ?? 0);
+        const prefer = prefers.get(rel);
+        const keepOurs = prefer ? prefer === "ours" : (oursTimes.get(rel) ?? 0) >= (tt ?? 0);
         out.set(rel, keepOurs ? o : th);
         writeWhole(join(dirname(stateFile), KEPT_DIR, at.replace(/[:.]/g, "-"), ...key.split("/"), ...rel.split("/")), keepOurs ? th : o);
         conflicts.push({ file: rel, section: "", id: "", kept: keepOurs ? "ours" : "theirs", lost: "", project: label, host, at });
@@ -577,26 +649,25 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
         const tt = await timeOfTheirs(key, rel);
         if (tt !== undefined) theirsTimes.set(rel, tt);
       }
-      const merged = mergePlanFolder(textB, textO, textT, { oursTimes: oursTimesMap, theirsTimes });
+      const names = new Map<string, string>();
+      if (choice.clash === "both") for (const rel of both.keys()) names.set(rel, await nameOfTheirs(key, rel));
+      const each = (rel: string): MergeOptions => ({
+        prefer: prefers.get(rel),
+        ...(choice.clash === "both" ? { both: { ours: myName, theirs: names.get(rel)!, freeText: rel === "context.md" } } : {}),
+      });
+      const merged = mergePlanFolder(textB, textO, textT, { oursTimes: oursTimesMap, theirsTimes, each });
       for (const [rel, text] of merged.files) out.set(rel, Buffer.from(text, "utf8"));
-      for (const c of merged.conflicts) conflicts.push({ file: c.file, section: c.section, id: c.id, kept: c.kept, lost: c.lost, project: label, host, at });
+      for (const { goal, ...c } of merged.conflicts) {
+        const from = c.kept === "ours" ? names.get(c.file)! : myName;
+        const copied = c.copied || (goal !== undefined && noteOtherGoal(out, goal, from));
+        conflicts.push({ ...c, ...(copied ? { copied } : {}), project: label, host, at });
+      }
     }
     // a goal with a live file again (changed after it was archived) leaves the archive
     for (const [rel, data] of archive.files((id) => out.has(`goals/${id}.md`))) out.set(rel, data);
     for (const c of archive.clashes) if (!out.has(`goals/${c.id}.md`)) conflicts.push({ file: "archive", section: "", id: c.id, kept: c.kept, lost: c.lost, project: label, host, at });
     return out;
   }
-
-  /** Notes in the plan's history what this sync is about to change, so it can be undone on the History page. */
-  const keepBefore = (plan: string, was: Files, changing: string[]): void => {
-    const history = readSettings(deps.settingsFile).history;
-    const files = Object.fromEntries(changing.filter(tracked).map((rel) => [rel, was.get(rel)?.toString("utf8") ?? null]));
-    if (!history.enabled || !hasPlan(was) || !Object.keys(files).length) return;
-    const ignore = join(plan, ".gitignore");
-    const lines = existsSync(ignore) ? readFileSync(ignore, "utf8") : "";
-    if (!/^(\*|\/?history\/?)\s*$/m.test(lines)) writeWhole(ignore, Buffer.from(`${lines && !lines.endsWith("\n") ? `${lines}\n` : lines}${HISTORY_DIR}/\n`));
-    recordEntry(join(plan, HISTORY_DIR), { at: new Date(now()), actor: "AI", label: "sync", files }, history);
-  };
 
   let changedProject = false;
   for (const [key, root] of byKey) {
@@ -616,9 +687,11 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
         if (!sameFiles(collect(plan, talk).files, local.files)) return false;
         // a plan new to this folder stays out of the project's git until the Developer shares it
         if (!hasPlan(local.files) && !existsSync(join(plan, ".gitignore"))) writeWhole(join(plan, ".gitignore"), Buffer.from(PRIVATE_GITIGNORE));
-        keepBefore(plan, local.files, [...writes.map(([rel]) => rel), ...deletes]);
+        keepBefore(deps.settingsFile, plan, local.files, [...writes.map(([rel]) => rel), ...deletes], new Date(now()));
         for (const [rel, data] of writes) writeWhole(join(plan, ...rel.split("/")), data);
         for (const rel of deletes) rmSync(join(plan, ...rel.split("/")), { force: true });
+        // messages and pictures that stay on this computer follow their goal to its new ID
+        if (!talk) for (const [id, to] of newIds.get(key) ?? []) moveLocal(plan, id, to);
         return true;
       });
       if (written) {
@@ -654,7 +727,8 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
       else if (same(t, b)) result = o;
       else {
         const tt = (await timeOfTheirs(GLOBAL_KEY, GLOBAL_NAME)) ?? 0;
-        const keepOurs = (times.get(GLOBAL_NAME) ?? 0) >= tt;
+        const prefer = await preferFor(GLOBAL_KEY, GLOBAL_NAME);
+        const keepOurs = prefer ? prefer === "ours" : (times.get(GLOBAL_NAME) ?? 0) >= tt;
         result = keepOurs ? o : t;
         conflicts.push({ file: GLOBAL_NAME, section: "", id: "", kept: keepOurs ? "ours" : "theirs", lost: (keepOurs ? t : o)!.toString("utf8"), project: "Global rules", host, at });
       }
@@ -688,11 +762,14 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
   };
   agree(theirsSha);
 
+  writeComputer(plansDir, me, myName);
+  giveChoice(plansDir, choice, now());
+
   // Commit what changed in the clone.
   let committed = false;
   await g(["add", "-A"]);
   if ((await g(["status", "--porcelain"])).trim()) {
-    await g(["-c", "user.name=Progressor", "-c", "user.email=progressor@localhost", "commit", "-q", "-m", `Sync from ${host}`]);
+    await g(["-c", "user.name=Progressor", "-c", "user.email=progressor@localhost", "commit", "-q", "-m", `Sync from ${host}`, "-m", `Computer: ${me}`]);
     committed = true;
   }
 
@@ -719,6 +796,32 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
     }
   }
   return { offline: offline && !refused, changed: committed || changedProject, pushed, rejected, pending, conflicts, skipped, elsewhere, problem };
+}
+
+/** Keep both, for a goal: the other name and outcome as a note in its plan. False when it has no plan file. */
+function noteOtherGoal(files: Files, goal: { id: string; title: string; outcome: string }, from: string): boolean {
+  const rel = `goals/${goal.id}.md`;
+  const data = files.get(rel);
+  if (!data) return false;
+  const plan = parsePlanFile(data.toString("utf8"), goal.id);
+  const text = `Other wording from ${from}: ${goal.title}.${goal.outcome ? ` Done when: ${goal.outcome}` : ""}`;
+  if (!plan.notes.some((n) => n.text === text)) {
+    plan.addNote(text);
+    files.set(rel, Buffer.from(plan.toString(), "utf8"));
+  }
+  return true;
+}
+
+/** Renames a goal's messages and pictures in a project, when nothing is there under the new ID. */
+function moveLocal(plan: string, id: string, to: string): void {
+  for (const [from, next] of [[`talk/${id}.md`, `talk/${to}.md`], ...GOAL_FOLDERS.map((f) => [`${f}/${id}`, `${f}/${to}`])] as [string, string][]) {
+    const [a, b] = [join(plan, from), join(plan, next)];
+    try {
+      if (existsSync(a) && !existsSync(b)) renameSync(a, b);
+    } catch {
+      // held open: it stays where it is, and nothing is lost
+    }
+  }
 }
 
 // ---- the round, with its lock, retry and state file ----------------------------------------------
@@ -750,17 +853,20 @@ async function round(deps: SyncDeps): Promise<SyncResult> {
   const settings = readSettings(deps.settingsFile).sync;
   const finish = (r: SyncResult, pending: number, conflicts: StoredConflict[], left: Pick<SyncState, "skipped" | "elsewhere"> = prior): SyncResult => {
     logClashes(stateFile, conflicts);
-    writeState(stateFile, {
-      lastSync: r.ok ? attemptAt : prior.lastSync,
-      lastAttempt: attemptAt,
-      ok: r.ok,
-      problem: r.problem,
-      offline: r.offline,
-      pending,
-      conflicts: [...prior.conflicts, ...conflicts].slice(-KEEP_CONFLICTS),
-      skipped: left.skipped,
-      elsewhere: left.elsewhere,
-    });
+    // the clashes are read again: one may have been brought back (clashes.ts) since the round began
+    holdState(stateFile, () =>
+      writeState(stateFile, {
+        lastSync: r.ok ? attemptAt : prior.lastSync,
+        lastAttempt: attemptAt,
+        ok: r.ok,
+        problem: r.problem,
+        offline: r.offline,
+        pending,
+        conflicts: [...readSyncState(stateFile).conflicts, ...conflicts].slice(-KEEP_CONFLICTS),
+        skipped: left.skipped,
+        elsewhere: left.elsewhere,
+      }),
+    );
     return r;
   };
   if (!settings.enabled || !existsSync(join(deps.plansDir, ".git"))) {

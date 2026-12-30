@@ -63,6 +63,8 @@ export interface HubContext {
   tailscale?: () => TailscaleSelf | undefined;
   /** The port the dashboard is served on. */
   port?: number;
+  /** A plan was changed: sync it soon (sync/run.js). */
+  syncSoon?: () => void;
   /** The folder holding Claude Code's own settings (the user's hooks), when not the home folder (tests; setup.ts). */
   claudeHome?: string;
   /** How pull requests and CI checks are asked for (ci.ts), so a test can stand in for git, gh and the network. Undefined means the real ones. */

@@ -435,7 +435,8 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   const syncLine = (): string | undefined => {
     if (!updateFile) return undefined;
     try {
-      return takeSyncLine(syncStateFileFor(settingsFile), syncToldFileFor(settingsFile), readSettings(settingsFile).sync.enabled);
+      const { enabled, clash } = readSettings(settingsFile).sync;
+      return takeSyncLine(syncStateFileFor(settingsFile), syncToldFileFor(settingsFile), enabled, clash);
     } catch {
       return undefined;
     }

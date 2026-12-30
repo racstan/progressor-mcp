@@ -4,6 +4,9 @@ import { SYNC_SEEN_KEY, agoText, syncBadge } from "../src/ui/syncBadgeText.js";
 
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const view = (over: Partial<SyncView> = {}, state: Partial<SyncView["state"]> = {}): SyncView => ({
+  clash: "newest",
+  main: "",
+  computers: [],
   enabled: true,
   repo: "r",
   talk: false,
@@ -12,7 +15,7 @@ const view = (over: Partial<SyncView> = {}, state: Partial<SyncView["state"]> = 
   state: { ok: true, offline: false, pending: 0, conflicts: [], skipped: [], elsewhere: [], lastSync: new Date(NOW - 3 * 60_000).toISOString(), ...state },
   ...over,
 });
-const clash = (at: string) => ({ file: "f", section: "", id: "", kept: "ours" as const, lost: "", project: "p", host: "h", at });
+const clash = (at: string) => ({ file: "f", section: "", id: "", kept: "ours" as const, lost: "", project: "p", host: "h", at, short: at, usable: false });
 
 describe("agoText", () => {
   it("says it in plain words", () => {

@@ -1,14 +1,17 @@
 // Plan sync on this computer (sync/): Settings › Sync.
 //   GET  /api/sync       (?light=1: projects left empty) {enabled, repo, talk, state, all, projects}: whether it is on, with which repo, and how the last round went
 //   POST /api/sync/now   runs one round now and answers the same
+//   POST /api/sync/use   {id}: brings back what lost that clash (sync/clashes.ts), answers the view
 //   POST /api/sync/off   turns it off on this computer (turning it on needs `progressor-mcp sync connect`)
 import { hostname } from "node:os";
 import { readSettings, writeSettings } from "../../settings.js";
 import { defaultPlansDir } from "../../sync/connect.js";
 import { isChosen } from "../../sync/choice.js";
+import { shortId, usable, useOther } from "../../sync/clashes.js";
+import { type ClashWay, computerName, readComputerId, readComputers } from "../../sync/computers.js";
 import { projectFolders } from "../../sync/find.js";
 import { defaultLinksFile, syncKey } from "../../sync/identity.js";
-import { type SyncState, readSyncState, syncOnce, syncStateFileFor } from "../../sync/run.js";
+import { type StoredConflict, type SyncState, readSyncState, syncOnce, syncStateFileFor } from "../../sync/run.js";
 import { globalFileFor } from "../../globalRules.js";
 import type { FeatureRoute, RouteContext } from "../routes.js";
 import { registerProject } from "../registry.js";
@@ -18,7 +21,13 @@ export interface SyncView {
   enabled: boolean;
   repo: string;
   talk: boolean;
-  state: SyncState;
+  /** Each clash also has its short ID and whether the other version can be brought back. */
+  state: Omit<SyncState, "conflicts"> & { conflicts: (StoredConflict & { short: string; usable: boolean })[] };
+  /** How two changes to one thing are settled, and the main computer's ID ("" for none). */
+  clash: ClashWay;
+  main: string;
+  /** The computers that sync; empty with light. */
+  computers: { id: string; name: string; here: boolean }[];
   /** True when every project syncs (no choice made). */
   all: boolean;
   /** Every project on the dashboard, once per plan, and whether it syncs. */
@@ -29,7 +38,7 @@ export interface SyncView {
 
 /** What GET /api/sync answers; with light, what the `sync` event carries around each background round (projects left empty). */
 export function syncView(settingsFile: string, registryFile: string, syncing?: boolean, light = false): SyncView {
-  const { enabled, repo, talk, projects: list } = readSettings(settingsFile).sync;
+  const { enabled, repo, talk, projects: list, clash, main } = readSettings(settingsFile).sync;
   const links = defaultLinksFile(registryFile);
   const seen = new Set<string>();
   const projects: SyncView["projects"] = [];
@@ -40,7 +49,16 @@ export function syncView(settingsFile: string, registryFile: string, syncing?: b
     seen.add(key);
     projects.push({ name: p.name, key, chosen: isChosen(list, key) });
   }
-  return { enabled, repo, talk, state: readSyncState(syncStateFileFor(settingsFile)), all: list.length === 0, projects, ...(syncing ? { syncing } : {}) };
+  const state = readSyncState(syncStateFileFor(settingsFile));
+  const conflicts = state.conflicts.map((c) => ({ ...c, short: shortId(c), usable: usable(c) }));
+  return { enabled, repo, talk, state: { ...state, conflicts }, clash, main, computers: light ? [] : computersOf(settingsFile, registryFile), all: list.length === 0, projects, ...(syncing ? { syncing } : {}) };
+}
+
+function computersOf(settingsFile: string, registryFile: string): SyncView["computers"] {
+  const all = readComputers(defaultPlansDir(registryFile));
+  const here = readComputerId(settingsFile);
+  if (here && !all.has(here)) all.set(here, computerName(hostname()));
+  return [...all].map(([id, name]) => ({ id, name, here: id === here }));
 }
 
 function view(ctx: RouteContext): SyncView {
@@ -72,6 +90,26 @@ export const syncRoutes: FeatureRoute[] = [
         find: () => projectFolders(ctx.registryFile),
         onFound: (root) => void registerProject(root, ctx.registryFile),
       });
+      const out = view(ctx);
+      ctx.send("sync", out);
+      ctx.json(200, out);
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/sync\/use$/,
+    header: "sync",
+    async handle(ctx) {
+      const body = await ctx.body();
+      if (!body) return;
+      useOther(String(body.id), {
+        stateFile: syncStateFileFor(ctx.settingsFile),
+        settingsFile: ctx.settingsFile,
+        globalFile: globalFileFor(ctx.registryFile),
+        linksFile: defaultLinksFile(ctx.registryFile),
+        projects: allProjects(ctx.registryFile).map((p) => p.root),
+      });
+      ctx.syncSoon?.();
       const out = view(ctx);
       ctx.send("sync", out);
       ctx.json(200, out);

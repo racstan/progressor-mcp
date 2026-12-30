@@ -8,9 +8,13 @@ import { connectSync, defaultPlansDir, syncOff, syncSettings } from "./sync/conn
 import { type SyncState, readSyncState, syncOnce, syncStateFileFor } from "./sync/run.js";
 import { addChosen, isChosen, removeChosen } from "./sync/choice.js";
 import { projectFolders } from "./sync/find.js";
-import { linkProject, syncKey, unlinkProject } from "./sync/identity.js";
+import { defaultLinksFile, linkProject, syncKey, unlinkProject } from "./sync/identity.js";
+import { shortId, usable, useOther } from "./sync/clashes.js";
+import { type ClashWay, computerId, readComputers } from "./sync/computers.js";
+import { globalFileFor } from "./globalRules.js";
 
-const USAGE = `Usage: progressor-mcp sync <connect [owner/repo | URL] [--only-this] | now | off | status | add | remove | all | link <key> | unlink>
+const USAGE = `Usage: progressor-mcp sync <connect [owner/repo | URL] [--only-this] | now | off | status | add | remove | all | link <key> | unlink |
+                             clashes [newest|main|both] | use <id>>
 
 Keeps every project's plan in one private GitHub repo, the same on each of your computers.
   connect [repo]  turn sync on for this computer. With no repo, finds or makes your private
@@ -25,7 +29,32 @@ Keeps every project's plan in one private GitHub repo, the same on each of your 
   all             sync every project again (clears the choice)
   link <key>      sync this folder with the plan named <key> (such as github.com/owner/repo),
                   for a project whose git address differs between computers
-  unlink          forget this folder's link`;
+  unlink          forget this folder's link
+  clashes         list the times two computers changed the same thing, and how that is settled
+  clashes newest  the newer change wins (the default)
+  clashes main    this computer's change wins: it becomes the main computer
+  clashes both    keep both, the other one as a second item
+  use <id>        bring back the version that lost a clash (and the same again to swap back)`;
+
+/** How clashes are settled, in words. */
+function wayText(way: ClashWay, main: string, settingsFile: string): string {
+  if (way === "both") return "both are kept";
+  if (way !== "main") return "the newest change wins";
+  const name = main === computerId(settingsFile) ? "this computer" : (readComputers(defaultPlansDir(defaultRegistryFile())).get(main) ?? "another computer");
+  return `the main computer wins (${name})`;
+}
+
+function listClashes(settingsFile: string): void {
+  const { clash, main } = readSettings(settingsFile).sync;
+  console.log(`When two computers change the same thing, ${wayText(clash, main, settingsFile)} (on all your computers).`);
+  const all = [...readSyncState(syncStateFileFor(settingsFile)).conflicts].reverse();
+  if (!all.length) console.log("No clashes so far.");
+  all.forEach((c, i) => {
+    const what = `${c.project} ${c.file}${c.id ? ` ${c.id}` : ""}`;
+    const state = c.note ?? (c.copied ? "both are in the plan" : usable(c) ? `other version: ${c.lost.split("\n")[0]}` : "nothing to bring back");
+    console.log(`  ${i + 1}. ${shortId(c)} ${what}, ${c.at}: ${state}`);
+  });
+}
 
 /** What does not sync, and why, in lines to print. */
 function leftOut(state: SyncState): string[] {
@@ -65,7 +94,8 @@ export async function runSyncCommand(args: string[], cwd = process.cwd(), settin
         },
       });
       const state = readSyncState(syncStateFileFor(settingsFile));
-      const kept = r.conflicts ? ` ${r.conflicts} clash${r.conflicts === 1 ? "" : "es"} settled by keeping the newer change; the other is saved in sync-state.json.` : "";
+      const { clash, main } = readSettings(settingsFile).sync;
+      const kept = r.conflicts ? ` ${r.conflicts} clash${r.conflicts === 1 ? "" : "es"} settled: ${wayText(clash, main, settingsFile)}. See "sync clashes".` : "";
       if (r.ok) console.log(`Synced${r.changed ? "" : ": nothing new"}.${kept}`);
       if (found.length) console.log(`Plans brought in for: ${found.join(", ")}.`);
       if (!r.ok) console.log(`${r.problem ?? "Sync did not finish."}${state.pending ? ` (${state.pending} change${state.pending === 1 ? "" : "s"} waiting)` : ""}`);
@@ -80,6 +110,7 @@ export async function runSyncCommand(args: string[], cwd = process.cwd(), settin
     if (what === "status") {
       const s = syncSettings(settingsFile);
       console.log(s.enabled ? `Sync is on, with ${s.repo}.` : "Sync is off on this computer. Turn it on with: progressor-mcp sync connect");
+      console.log(`When two computers change the same thing, ${wayText(s.clash, s.main, settingsFile)}.`);
       const key = syncKey(cwd);
       if (s.projects.length === 0) console.log("Which projects sync: every project.");
       else console.log(`Which projects sync: only the ones chosen (${s.projects.join(", ")}).`);
@@ -87,6 +118,32 @@ export async function runSyncCommand(args: string[], cwd = process.cwd(), settin
       const state = readSyncState(syncStateFileFor(settingsFile));
       if (s.enabled && state.problem) console.log(state.problem);
       if (s.enabled) for (const line of leftOut(state)) console.log(line);
+      return 0;
+    }
+    if (what === "clashes") {
+      if (arg === undefined) listClashes(settingsFile);
+      else if (arg === "newest" || arg === "main" || arg === "both") {
+        const main = arg === "main" ? computerId(settingsFile) : "";
+        writeSettings(settingsFile, "sync", { clash: arg, ...(main ? { main } : {}) });
+        console.log(`From now on, when two computers change the same thing, ${wayText(arg, main, settingsFile)}. This reaches your other computers with the next sync.`);
+      } else {
+        console.error(USAGE);
+        return 1;
+      }
+      return 0;
+    }
+    if (what === "use" && arg) {
+      const registry = defaultRegistryFile();
+      // the folder asked from counts too, whether or not the dashboard knows it
+      const used = useOther(arg, {
+        stateFile: syncStateFileFor(settingsFile),
+        settingsFile,
+        globalFile: globalFileFor(registry),
+        linksFile: defaultLinksFile(registry),
+        projects: [...new Set([...allProjects(registry).map((p) => p.root), cwd])],
+      });
+      console.log(`Done: the other version is in ${used.project} ${used.file}${used.id ? ` ${used.id}` : ""} now. It reaches your other computers with the next sync.`);
+      if (usable(used)) console.log(`To swap back: progressor-mcp sync use ${shortId(used)}`);
       return 0;
     }
     if (what === "add") {
