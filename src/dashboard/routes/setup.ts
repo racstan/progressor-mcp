@@ -42,7 +42,7 @@ const cache = new Map<string, { at: number; items: Item[] }>();
 /** Reads every project's small files, a few at a time, so the one thread that also serves the AI chats is never held long. */
 function scanner(ctx: RouteContext) {
   const home = ctx.claudeHome ?? homedir();
-  const launch = currentLaunch();
+  const launch = currentLaunch(process.env, ctx.port);
   const config = readClaudeConfig(home) ?? null;
   const entries = listProjects(ctx.registryFile);
   const items: Item[] = [];

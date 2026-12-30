@@ -1742,6 +1742,8 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .network-tailscale { margin-top: var(--s2); }
 .network-tailscale .muted code { font-weight: 600; }
 .network-qr .choice { margin-bottom: var(--s1); }
+.port-form { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin: var(--s2) 0; }
+.port-form input { width: 7em; margin-left: var(--s1); }
 .network-pair { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; margin: var(--s2) 0 var(--s3); }
 .network-qr { margin: 0; display: grid; gap: var(--s1); max-width: 220px; }
 .network-qr-image { width: 200px; height: 200px; background: #fff; border: var(--heavy); border-radius: var(--r-s); padding: 6px; box-sizing: border-box; }

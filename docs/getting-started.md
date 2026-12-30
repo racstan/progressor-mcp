@@ -58,7 +58,7 @@ Your AI calls Progressor and tells you it's ready, with a link to the dashboard.
 
 ## 5. Open the dashboard
 
-Open the link your AI gave you, usually **http://localhost:4747**. Keep it beside your AI's window, or in a browser tab. It's empty for now: it fills in as soon as your AI plans something.
+Open the link your AI gave you, usually **http://localhost:23682**. Keep it beside your AI's window, or in a browser tab. It's empty for now: it fills in as soon as your AI plans something.
 
 ## 6. Ask for something
 

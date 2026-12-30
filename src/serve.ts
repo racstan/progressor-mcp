@@ -8,6 +8,7 @@ import { appRoots, createServer } from "./server.js";
 import { announceServer, defaultServersDir, lastCallOf, sessionOfProcess } from "./servers.js";
 import { endWithApp } from "./lifecycle.js";
 import { planRootFor } from "./worktree.js";
+import { forcedPort } from "./port.js";
 import { UI_DIR } from "./paths.js";
 
 // One server process serves one Agent conversation (and its sub-agents), so the
@@ -83,7 +84,7 @@ if (process.env.PROGRESSOR_DASHBOARD !== "off") {
   try {
     dashboard = await startDashboard({
       project,
-      port: process.env.PROGRESSOR_PORT ? Number(process.env.PROGRESSOR_PORT) : undefined,
+      port: forcedPort(),
       editor: process.env.PROGRESSOR_EDITOR || undefined,
       uiDir: UI_DIR,
     });

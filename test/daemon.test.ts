@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   DAEMON_NAME,
@@ -13,6 +16,7 @@ import {
   privateFromSmaps,
   vbsQuote,
 } from "../src/daemon.js";
+import { tempDir } from "./tmp.js";
 
 const win = {
   platform: "win32" as const,
@@ -49,6 +53,27 @@ describe("the background dashboard's files", () => {
     expect(src).toContain("PROGRESSOR_REGISTRY");
     expect(src).toContain('"daemon", "run"');
     expect(src).toContain("existsSync");
+  });
+});
+
+describe("the launcher's port", () => {
+  /** What a Progressor started by the launcher finds in its environment. */
+  const env = (state: object, kept?: string, own: Record<string, string> = {}) => {
+    const dir = tempDir();
+    const cli = join(dir, "cli.mjs");
+    writeFileSync(cli, "console.log(JSON.stringify([process.env.PROGRESSOR_PORT, process.env.PROGRESSOR_PORT_SAVED]))");
+    writeFileSync(join(dir, "launch.mjs"), launcherSource());
+    writeFileSync(join(dir, "daemon.json"), JSON.stringify({ cli, ...state }));
+    if (kept) writeFileSync(join(dir, "port"), kept);
+    const { PROGRESSOR_PORT: _p, PROGRESSOR_PORT_SAVED: _s, ...rest } = process.env;
+    return JSON.parse(execFileSync(process.execPath, [join(dir, "launch.mjs")], { encoding: "utf8", env: { ...rest, ...own } }));
+  };
+
+  it("is the kept one, else daemon.json's, and is marked as saved; a person's PROGRESSOR_PORT wins", () => {
+    expect(env({ port: 4747 }, "25000\n")).toEqual(["25000", "1"]);
+    expect(env({ port: 4747 })).toEqual(["4747", "1"]);
+    expect(env({ port: 4747 }, "25000\n", { PROGRESSOR_PORT: "4800" })).toEqual(["4800", null]);
+    expect(env({})).toEqual([null, null]);
   });
 });
 

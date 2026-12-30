@@ -1,6 +1,6 @@
 # The dashboard
 
-The dashboard is a page in your browser that shows what your AI is doing, live. Open **http://localhost:4747** while Progressor runs (`progressor-mcp start --at-login` keeps it running from login; see [running Progressor](#running-progressor)): your AI gives you the exact link when it starts, or ask it *"Where's the dashboard?"*. Keep it beside your AI's window, or in a tab. It updates by itself; you never need to refresh.
+The dashboard is a page in your browser that shows what your AI is doing, live. Open **http://localhost:23682** while Progressor runs (`progressor-mcp start --at-login` keeps it running from login; see [running Progressor](#running-progressor)): your AI gives you the exact link when it starts, or ask it *"Where's the dashboard?"*. Keep it beside your AI's window, or in a tab. It updates by itself; you never need to refresh.
 
 The dashboard shows the plan. The one thing you do on it yourself is mark the things your AI asks you to try by hand (see [Manual tests](#manual-tests)); to change anything else in the plan, tell your AI.
 
@@ -124,7 +124,7 @@ When manual tests pile up, **Inbox** on Home says how many there are and how old
 
 In a project, the sidebar's **Manual tests** lists every untried thing across its goals, the goal that has waited longest first, with how old each is. When there are many, the link turns bold and the page says so. Two buttons clear a pile, each asking first: **Won't test it / all** on a goal marks everything untried in that goal as won't test, and **Close old** does the same for everything untried for more than 30 days, in every goal. A goal that was only waiting on those finishes. Nothing here is required: your AI can try the things itself, and it is told when the pile has grown.
 
-A goal whose tasks are all done, left by a chat that ended, reads as built and waiting on your tests rather than paused. A link such as `http://localhost:4747/?project=<id>` opens that project's Dashboard page.
+A goal whose tasks are all done, left by a chat that ended, reads as built and waiting on your tests rather than paused. A link such as `http://localhost:23682/?project=<id>` opens that project's Dashboard page.
 
 ## Decisions and notes
 
@@ -309,7 +309,7 @@ You get a push when your AI asks a question, has something for you to try, finis
 
 In **Settings → Phone and network**, turn on **Open this dashboard on my phone, tablet or other computers** (it is off until you do). The dashboard then shows:
 
-- **The address** to open on the other device, such as `http://192.168.1.20:4747/`, marked **Home network**. Your phone or tablet must be on the same network (the same Wi-Fi) as this computer.
+- **The address** to open on the other device, such as `http://192.168.1.20:23682/`, marked **Home network**. Your phone or tablet must be on the same network (the same Wi-Fi) as this computer.
 - **A QR code.** Scan it with the phone's or tablet's camera: it opens the dashboard and signs the device in. With Tailscale on, a **Home network / Tailscale** switch above it picks which address the QR code opens.
 - **A code** such as `K7QM-2XRP`, for a device without a camera: open the address and type it.
 
@@ -328,9 +328,9 @@ On Android, an address that starts with plain `http://` (your home network) adds
 
 [Tailscale](https://tailscale.com) is a free app that puts your devices on one private network (a *tailnet*), wherever they are. With Tailscale on this computer and on your phone, the dashboard works away from home too, with nothing else to set up:
 
-- **This computer's Tailscale address**, such as `http://100.101.102.103:4747/`, is in the list, marked **Tailscale: works away from home**.
-- **This computer's Tailscale name**, such as `http://my-pc.tail1234.ts.net:4747/`, works too. Only this computer's own name is accepted; any other `.ts.net` name is refused.
-- **HTTPS:** run `tailscale serve --bg 4747` on this computer once (use your port if it is not 4747). The page then shows `https://my-pc.tail1234.ts.net/`, and the Tailscale QR code opens that. Until then the page shows that command.
+- **This computer's Tailscale address**, such as `http://100.101.102.103:23682/`, is in the list, marked **Tailscale: works away from home**.
+- **This computer's Tailscale name**, such as `http://my-pc.tail1234.ts.net:23682/`, works too. Only this computer's own name is accepted; any other `.ts.net` name is refused.
+- **HTTPS:** run `tailscale serve --bg 23682` on this computer once (use your port if it is not 23682). The page then shows `https://my-pc.tail1234.ts.net/`, and the Tailscale QR code opens that. Until then the page shows that command.
 
 Every device still signs in once, with the QR code or the code, on each address it uses. The dashboard never answers through Tailscale **Funnel**, which would put it on the public internet; if Funnel is on for that address, the page says so. Progressor looks Tailscale up in the background every few minutes while Phone and network is on, so a name or HTTPS address you just set up shows within about half a minute of opening this page.
 
@@ -355,7 +355,7 @@ The search box at the top (press `/` to jump to it) finds projects, goals and ta
 - **Sync**: [plan sync](sync.md) through a private GitHub repository: its switch, the repository, when it last synced and any clashes.
 - **Sharing**: [sharing the project's plan with your team](teams.md) through git, or keeping it on this computer.
 - **History & releases**: how long the plan's history is kept, when finished goals move to the archive, and which files a release updates.
-- **Advanced**: where the dashboard runs (with your AI sessions, or always, in the background), the code editor files open in, bringing back the manual tests you put off, and the Progressor servers running on your computer.
+- **Advanced**: the [port](#the-port), where the dashboard runs (with your AI sessions, or always, in the background), the code editor files open in, bringing back the manual tests you put off, and the Progressor servers running on your computer.
 - **About**: support Progressor, **Reset all settings to defaults** (after you confirm), and the note that Progressor is free: there is no paid version or subscription, and anyone selling one is not us.
 
 Every section has **Reset this section**. How the page looks is kept in your browser; settings for how Progressor works are kept on your computer, for all your projects, and a project can have its own. The old `#/stats` address of the Dashboard page still works; Settings is at `#/settings`.
@@ -384,7 +384,7 @@ With **File names** on, clicking a file opens it in VS Code by default. Pick ano
 
 Every Progressor server adds its project folder to a list for your user, `~/.progressor/projects.json` (`PROGRESSOR_REGISTRY` points it elsewhere). Whichever Progressor holds the port serves every project on that list; if it ends, the next one to start takes over. Projects whose folder has gone are not shown. To take a project off the dashboard, point at it in Home's sidebar and press **×**: it is removed from the list and hidden from Workspace scans (`hidden.json` beside the list) until a Progressor server starts in it again. Its folder and plan stay as they are.
 
-The dashboard listens only on your own computer (`127.0.0.1`, and `::1` where there is IPv6), unless [Phone and network](#on-your-phone-tablet-or-another-computer) is on, which adds this computer's network addresses for signed-in devices; on port 4747 (`PROGRESSOR_PORT` changes it). If that port is taken it uses the next free one; the `Dashboard:` line at the end of `get_status` always has the right address. `PROGRESSOR_DASHBOARD=off` runs Progressor without it.
+The dashboard listens only on your own computer (`127.0.0.1`, and `::1` where there is IPv6), unless [Phone and network](#on-your-phone-tablet-or-another-computer) is on, which adds this computer's network addresses for signed-in devices; on port 23682 (`PROGRESSOR_PORT` changes it). If that port is taken it uses the next free one; the `Dashboard:` line at the end of `get_status` always has the right address. `PROGRESSOR_DASHBOARD=off` runs Progressor without it.
 
 ### What the dashboard can change
 
@@ -392,7 +392,7 @@ Only a few things, all from the dashboard's own page: stopping a Progressor serv
 
 ### Running Progressor
 
-Progressor is one small process on your computer: it serves this dashboard and every AI app's connection (`http://localhost:4747/mcp`), for every project at once. Start it with:
+Progressor is one small process on your computer: it serves this dashboard and every AI app's connection (`http://localhost:23682/mcp`), for every project at once. Start it with:
 
 ```bash
 progressor-mcp start --at-login
@@ -414,6 +414,16 @@ It starts now and every time you log in, with no AI app open, and without admin 
 If it isn't running, the first AI chat that needs Progressor starts it in the background, so nothing breaks; it then runs until you log out. Choosing **With your AI sessions** in Settings does the same as `stop --at-login`.
 
 Switching in Settings takes up to about 20 seconds. The section says so and shows a spinner while it works; the page may lose touch for a moment (it says *Reconnecting…*), then it says when it's done. Afterwards the section says who serves the page and how many AI chats are connected. With two dozen projects it uses about 35 MB on Windows with no AI chat, and about 48 MB with two chats once it has settled, as Task Manager counts it (its own, private memory). While you use the dashboard it uses up to about 60 MB for a few minutes, and its heap is capped at 64 MB.
+
+### The port
+
+Progressor answers on one port, 23682, for the dashboard and every AI app. A computer that had Progressor before 1.7 stays on 4747. To change it, open **Settings › Advanced › Port**, or run `progressor-mcp port 25000`.
+
+- The change works at once, without a restart, and the page opens at the new address looking the same.
+- Your AI apps keep working. Their settings still name the old port, so Progressor answers there too for as long as one of them does. **Move them to port …** (or `progressor-mcp port --move`) puts the new port in those settings, and the old port is free once Progressor has restarted.
+- The same goes for a project that was set up on another computer: git carries its `.mcp.json`, and Progressor answers on the port it names, unless another program uses that port.
+- Phones, tablets, bookmarks and `tailscale serve` need the new address.
+- With `PROGRESSOR_PORT` set, that is the port, and Settings can't change it.
 
 ### The dashboard without an AI running
 

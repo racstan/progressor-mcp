@@ -22,6 +22,7 @@ import {
   planInit,
   stripJsonComments,
 } from "./init.js";
+import { withPort } from "./addresses.js";
 import { PROGRESSOR_DIR } from "./project.js";
 import { missingSteps } from "./setupFolder.js";
 
@@ -92,6 +93,9 @@ function globalFile(app: AppName, home: string): string | undefined {
   return undefined;
 }
 
+/** Whether an app's settings say the same once the address's port is put aside (spacing aside too). */
+const sameButPort = (now: string, wanted: string, port: number) => withPort(now, port).replace(/\s+/g, "") === wanted.replace(/\s+/g, "");
+
 const samePath = (a: string, b: string, platform: NodeJS.Platform) =>
   platform === "win32" ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b);
 
@@ -121,7 +125,10 @@ function otherApp(app: AppName, root: string, launch: Launch, opts: AppOptions):
   if (!launch.shared) return status(here || everywhere ? "connected" : "not connected", false, "Connect needs Progressor's background process.");
   let differs = false;
   try {
-    differs = here !== undefined && planApp(root, launch, target) !== undefined;
+    // another port than this computer's works too (addresses.ts), so it is no older setup
+    const change = here === undefined ? undefined : planApp(root, launch, target);
+    const port = Number(new URL(launch.hub).port);
+    differs = change !== undefined && !(change.contents !== null && existsSync(target.path) && sameButPort(readFileSync(target.path, "utf8"), change.contents, port));
   } catch (e) {
     return status("old", false, (e as Error).message);
   }

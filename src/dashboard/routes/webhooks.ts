@@ -110,7 +110,7 @@ export const webhookRoutes: FeatureRoute[] = [
       if (!local(ctx)) return;
       const t = await target(ctx);
       if (!t) return;
-      const origin = `http://${ctx.req.headers.host ?? "localhost:4747"}`;
+      const origin = `http://${ctx.req.headers.host ?? `localhost:${ctx.port}`}`;
       // one try only: the person is waiting for the answer
       const result = await sendTestWebhook(t.hooks[t.index]!, origin, { sleep: async () => undefined, tries: 1 });
       ctx.json(result.ok ? 200 : 502, result);

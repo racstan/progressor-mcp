@@ -257,15 +257,16 @@ It removes the project from `projects.json` and adds it to `hidden.json` beside 
 
 | Command | What it does |
 | --- | --- |
-| `progressor-mcp start [--background \| --at-login]` | Starts Progressor: the dashboard and every AI app's connection (`http://localhost:4747/mcp`), in one process. Without an option it runs in the terminal until Ctrl+C; `--background` runs it in a process of its own until you log out; `--at-login` starts it at every login, and now. See [running Progressor](dashboard.md#running-progressor). |
+| `progressor-mcp start [--background \| --at-login]` | Starts Progressor: the dashboard and every AI app's connection (`http://localhost:23682/mcp`), in one process. Without an option it runs in the terminal until Ctrl+C; `--background` runs it in a process of its own until you log out; `--at-login` starts it at every login, and now. See [running Progressor](dashboard.md#running-progressor). |
 | `progressor-mcp status` | Says whether Progressor runs, its address, version, memory and how many AI chats are connected. |
 | `progressor-mcp stop [--at-login]` | Stops it; `--at-login` also stops starting it at login. |
-| `progressor-mcp` | For apps that can only start a program: passes the app's messages on to the running Progressor (starting it if needed). Apps that can connect to an address should use `http://localhost:4747/mcp` instead, which saves a process per chat. |
+| `progressor-mcp` | For apps that can only start a program: passes the app's messages on to the running Progressor (starting it if needed). Apps that can connect to an address should use `http://localhost:23682/mcp` instead, which saves a process per chat. |
 | `progressor-mcp init [folder] [--yes] [--no-server]` | Sets a project up: the server in `.mcp.json` (left out with `--no-server`), Claude Code's hooks in `.claude/settings.json`, the note in `CLAUDE.md` and `AGENTS.md`, and an empty Roadmap. Lists the changes and asks first; `--yes` skips the question. Running it again changes nothing unless something is missing. |
 | `progressor-mcp init [folder] --remove [--yes]` | Takes all of that out again, leaving `.progressor/` alone. |
 | `progressor-mcp dashboard [folder] [--no-open] [--forget <folder>]` | Opens the dashboard on every project in a folder, with no AI app running. See [the dashboard](dashboard.md#the-dashboard-without-an-ai-running). |
 | `progressor-mcp daemon <start\|stop\|status\|install\|uninstall>` | The older spelling of `start --background`, `stop`, `status`, `start --at-login` and `stop --at-login`; it still works. |
 | `progressor-mcp sync <connect [repo] [--only-this]\|off\|status\|now\|add\|remove\|all\|link <key>\|unlink\|clashes [newest\|main\|both]\|use <id>>` | Keeps every project's plan in one private git repo shared by your computers: `connect` finds or makes `<you>/progressor-plans` with `gh` (or takes `owner/repo` or a URL), clones it to `~/.progressor/plans` and turns sync on; `now` syncs at once; `add`, `remove` and `all` choose which projects sync (run `add`/`remove` in a project's folder; `connect --only-this` starts with just that project); `link` ties this folder to a plan key such as `github.com/owner/repo`; `clashes` lists what two computers both changed and sets how that is settled; `use` brings back the version that lost. See [Plans on every computer](sync.md). |
+| `progressor-mcp port [number] [--move]` | Shows the port Progressor answers on (23682, or 4747 on a computer that had Progressor before 1.7) and what still connects to another one; with a number, changes it. A running Progressor moves by itself and goes on answering at the old address while an app or project still connects there; `--move` puts the new address in their settings. See [the port](dashboard.md#the-port). |
 | `progressor-mcp hook <session-start\|prompt>` | Claude Code's hooks: prints the plan for the AI. |
 | `progressor-mcp --version` | Prints the version. |
 
@@ -276,7 +277,7 @@ Set these in the `env` of the `progressor` server in your app's MCP settings.
 | Variable | What it does |
 | --- | --- |
 | `PROGRESSOR_ROOT` | The project folder for when no project folder is open. The folder the app reports as open (MCP roots) and then `CLAUDE_PROJECT_DIR` come first; without any of them, the folder the server starts in. A connection shared by chats in different folders (Claude Desktop's Code tab) doesn't use it: each call names its `project`. |
-| `PROGRESSOR_PORT` | The dashboard's port (default 4747; the next free one if taken). |
+| `PROGRESSOR_PORT` | The port, instead of the one kept on this computer (see `progressor-mcp port` above); it can then not be changed in Settings. If the port is taken, the next free one is used. |
 | `PROGRESSOR_HOST` | The address the dashboard listens on (default `127.0.0.1`). The Docker image sets `0.0.0.0` so the page can be reached from outside the container; requests must still be addressed to `localhost`. To open the dashboard from other devices, use **Settings › Phone and network** instead (not available while this is `0.0.0.0`). |
 | `PROGRESSOR_DASHBOARD` | `off` runs without the dashboard. |
 | `PROGRESSOR_EDITOR` | The editor files open in from the dashboard; see [choosing the code editor](dashboard.md#choosing-the-code-editor). |

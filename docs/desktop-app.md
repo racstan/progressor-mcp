@@ -1,6 +1,6 @@
 # The desktop app (optional)
 
-Progressor keeps working fully without it: the dashboard opens in any browser at `http://localhost:4747`, and
+Progressor keeps working fully without it: the dashboard opens in any browser at `http://localhost:23682`, and
 it can be installed from the browser as its own window (Settings › Phone and network › Install as an app).
 The desktop app is for people who would rather have a real app window.
 

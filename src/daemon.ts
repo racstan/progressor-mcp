@@ -48,7 +48,7 @@ export interface DaemonState {
   cli: string;
   /** Older CLIs, tried in turn if `cli` has been removed. */
   fallback?: string[];
-  /** The port asked for (PROGRESSOR_PORT when it was set up), else 4747. */
+  /** The port kept on this computer (port.ts), for older versions, which read it here. */
   port?: number;
   /** The login entry made by `install`: "startup", "launchagent", "systemd" or "autostart". */
   loginItem?: string;
@@ -83,7 +83,17 @@ if (!cli) {
   process.exit(1);
 }
 process.env.PROGRESSOR_REGISTRY ??= here("./projects.json");
-if (state.port && !process.env.PROGRESSOR_PORT) process.env.PROGRESSOR_PORT = String(state.port);
+if (!process.env.PROGRESSOR_PORT) {
+  // the port kept on this computer; an older Progressor reads it only from here
+  let port = state.port;
+  try {
+    port = Number(readFileSync(here("./port"), "utf8")) || port;
+  } catch {}
+  if (port) {
+    process.env.PROGRESSOR_PORT = String(port);
+    process.env.PROGRESSOR_PORT_SAVED = "1";
+  }
+}
 process.argv = [process.argv[0], cli, "daemon", "run"];
 await import(pathToFileURL(cli).href);
 `;

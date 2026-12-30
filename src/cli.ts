@@ -9,6 +9,7 @@
 // `progressor-mcp start [--background|--at-login]`, `status` and `stop [--at-login]` run Progressor on its
 // own: one process for the dashboard and every AI app (daemonCommand.ts). `daemon <...>` is the older spelling.
 // `progressor-mcp sync <connect|off|status|link|unlink>` keeps plans in one private git repo across computers.
+// `progressor-mcp port [number]` shows or changes the port Progressor answers on (port.ts).
 // `progressor-mcp --version` prints the version, for bug reports.
 // Each part is loaded only when needed, so the hook (which runs on every prompt) starts fast.
 if (process.argv[2] === "--version" || process.argv[2] === "-v") {
@@ -48,6 +49,9 @@ if (process.argv[2] === "--version" || process.argv[2] === "-v") {
   const { runDaemonCommand } = await import("./daemonCommand.js");
   // `daemon run` (the background process itself) returns only once it has been stopped
   process.exit(await runDaemonCommand(process.argv.slice(3)));
+} else if (process.argv[2] === "port") {
+  const { runPortCommand } = await import("./portCommand.js");
+  process.exit(await runPortCommand(process.argv.slice(3)));
 } else if (process.argv[2] === "sync") {
   const { runSyncCommand } = await import("./syncCommand.js");
   process.exit(await runSyncCommand(process.argv.slice(3)));
@@ -56,7 +60,7 @@ if (process.argv[2] === "--version" || process.argv[2] === "-v") {
   await import("./serve.js");
 } else {
   // The fallback for apps that can only start a program: apps that can connect by address use
-  // http://localhost:4747/mcp directly. Every chat shares one process (memory rule s11), so this one
+  // its address directly. Every chat shares one process (memory rule s11), so this one
   // only passes the app's messages to it (forward.ts), starting it when it isn't running. Only if that can't be done does this process serve by itself.
   const { forwardFromStdio } = await import("./forwardCommand.js");
   if ((await forwardFromStdio()) === "no hub") await import("./serve.js");

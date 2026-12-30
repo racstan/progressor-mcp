@@ -25,9 +25,10 @@ import {
   parseStartArgs,
   privateFromSmaps,
 } from "./daemon.js";
-import { DEFAULT_PORT, VERSION, hubInfo, startDashboard } from "./dashboard/http.js";
+import { VERSION, hubInfo, startDashboard } from "./dashboard/http.js";
 import { defaultRegistryFile } from "./dashboard/registry.js";
 import { announceServer, defaultServersDir, listServers, requestStop } from "./servers.js";
+import { chosenPort, forcedPort, keptPort, savePort } from "./port.js";
 import { ownMemory } from "./memoryUse.js";
 import { CLI_PATH, UI_DIR } from "./paths.js";
 
@@ -67,13 +68,23 @@ function prepare(registryFile: string, cli = CLI): DaemonState {
   const files = daemonFiles(registryFile);
   mkdirSync(files.dir, { recursive: true });
   writeFileSync(files.launcher, launcherSource());
+  // PROGRESSOR_PORT at a start or set-up is the port from now on; else the one kept, chosen before
+  // daemon.json is written, which would make a new computer look like one that had Progressor
+  const forced = forcedPort();
+  if (forced) savePort(files.dir, forced);
+  const port = forced ?? keptPort(files.dir);
   const old = readState(files.state);
-  const state: DaemonState = { ...old, cli };
+  const state: DaemonState = { ...old, cli, port };
   const fallback = [old?.cli, ...(old?.fallback ?? [])].filter((c): c is string => !!c && c !== cli && existsSync(c));
   state.fallback = [...new Set(fallback)].slice(0, 3);
-  if (process.env.PROGRESSOR_PORT) state.port = Number(process.env.PROGRESSOR_PORT);
   writeState(files.state, state);
   return state;
+}
+
+/** The background process's environment: without PROGRESSOR_PORT, which `prepare` has saved, so the port can be changed later. */
+function daemonEnv(registryFile: string): NodeJS.ProcessEnv {
+  const { PROGRESSOR_PORT: _port, PROGRESSOR_PORT_SAVED: _saved, ...env } = process.env;
+  return { ...env, ...DAEMON_ENV, PROGRESSOR_REGISTRY: registryFile };
 }
 
 /** Starts the background process from the launcher, detached, with its output in daemon.log. */
@@ -91,7 +102,7 @@ function spawnDetached(registryFile: string): void {
       detached: true,
       windowsHide: true,
       stdio: ["ignore", out, out],
-      env: { ...process.env, ...DAEMON_ENV, PROGRESSOR_REGISTRY: registryFile },
+      env: daemonEnv(registryFile),
     }).unref();
   } finally {
     closeSync(out);
@@ -106,8 +117,7 @@ export async function daemonStatus(registryFile = defaultRegistryFile()): Promis
   const r = record(registryFile);
   if (!r) return undefined;
   const sessions = listServers(defaultServersDir(registryFile)).filter((s) => s.kind === "session").length;
-  const state = readState(daemonFiles(registryFile).state);
-  const port = state?.port ?? DEFAULT_PORT;
+  const port = keptPort(dirname(registryFile));
   const info = await hubInfo(port);
   // every chat's relay (forward.ts) counts too: Progressor's memory is all its processes together
   const relayRecords = listServers(defaultServersDir(registryFile)).filter((s) => s.kind === "relay");
@@ -240,6 +250,9 @@ export async function runDaemon(): Promise<number> {
     // no such folder yet: the dashboard makes it; staying put only keeps that one folder busy
   }
   const files = daemonFiles(registryFile);
+  // a launcher from before the port could be changed passes the saved port on as if a person had set it
+  if (forcedPort() !== undefined && readState(files.state)?.port === forcedPort()) process.env.PROGRESSOR_PORT_SAVED = "1";
+  if (existsSync(files.launcher) && readFileSync(files.launcher, "utf8") !== launcherSource()) writeFileSync(files.launcher, launcherSource());
   const others = listServers(defaultServersDir(registryFile)).filter((s) => s.kind === "background" && s.pid !== process.pid);
   if (others.length > 0) {
     console.error(`progressor: a background dashboard already runs (process ${others[0]!.pid}).`);
@@ -252,7 +265,8 @@ export async function runDaemon(): Promise<number> {
 
   const dashboard = await startDashboard({
     registryFile,
-    port: process.env.PROGRESSOR_PORT ? Number(process.env.PROGRESSOR_PORT) : undefined,
+    port: forcedPort(),
+    oldAddresses: true,
     editor: process.env.PROGRESSOR_EDITOR || undefined,
     uiDir: UI_DIR,
     // it serves in place of the AI sessions' processes, which go on sharing it
@@ -330,14 +344,15 @@ const START_USAGE = `Usage: progressor-mcp start [--background | --at-login]
        progressor-mcp status
        progressor-mcp stop [--at-login]
 
-Starts Progressor: one process that serves the dashboard and every AI app, at http://localhost:4747.
+Starts Progressor: one process that serves the dashboard and every AI app, at one address.
   start               run it in this terminal until you press Ctrl+C
   start --background  run it in a process of its own, until you log out or stop it
   start --at-login    start it every time you log in, and now
   status              say whether it runs, its address, version and memory
   stop                stop it
   stop --at-login     stop starting it at login, and stop it
-AI apps connect to http://localhost:4747/mcp. Apps that can only start a program use: progressor-mcp`;
+"progressor-mcp port" shows the address and "progressor-mcp port 25000" changes its port. AI apps connect to it
+with /mcp at the end. Apps that can only start a program use: progressor-mcp`;
 
 /**
  * `progressor-mcp start` in the foreground: runs the same process the login entry starts (same
@@ -354,7 +369,7 @@ async function runForeground(registryFile = defaultRegistryFile()): Promise<numb
   console.log("Starting Progressor in this terminal. Press Ctrl+C to stop it.");
   const child = spawn(process.execPath, nodeArgs(files.launcher), {
     stdio: "inherit",
-    env: { ...process.env, ...DAEMON_ENV, PROGRESSOR_REGISTRY: registryFile },
+    env: daemonEnv(registryFile),
   });
   // Ctrl+C reaches the child too; this process only waits for it to finish.
   const ignore = () => undefined;
@@ -379,7 +394,7 @@ export async function runStartCommand(command: "start" | "stop" | "status", args
     console.error(`progressor: no option "${parsed.word}" for ${command}.\n\n${START_USAGE}`);
     return 1;
   }
-  const port = readState(daemonFiles(defaultRegistryFile()).state)?.port ?? (Number(process.env.PROGRESSOR_PORT) || DEFAULT_PORT);
+  const port = chosenPort();
   const connect = `AI apps connect to http://localhost:${port}/mcp (apps that can only start a program: progressor-mcp).`;
   if (parsed.action === "foreground") {
     console.log(connect);

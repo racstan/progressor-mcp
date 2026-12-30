@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fetchInChild } from "./childFetch.js";
 import { type EventKind, type Look, type LookProject, type PlanEvent, eventsBetween } from "./events.js";
 import { withLock } from "./lock.js";
+import { chosenPort } from "./port.js";
 import type { Project } from "./project.js";
 import type { Settings } from "./settings.js";
 
@@ -66,7 +67,7 @@ async function post(request: { url: string; headers: Record<string, string>; bod
 }
 
 /** Sends one event if phone notifications and that kind of event are on. True when it went out; never throws. */
-export async function send(settings: NtfySettings, event: PlanEvent, fetchFn: FetchFn = defaultFetch, dashboardUrl = "http://localhost:4747"): Promise<boolean> {
+export async function send(settings: NtfySettings, event: PlanEvent, fetchFn: FetchFn = defaultFetch, dashboardUrl = `http://localhost:${chosenPort()}`): Promise<boolean> {
   if (!settings.enabled || !settings.topic || !isPhoneKind(event.kind) || !settings.events[event.kind]) return false;
   return (await post(buildRequest(settings, event, dashboardUrl), fetchFn)).ok;
 }

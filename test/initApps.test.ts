@@ -67,14 +67,14 @@ describe("the shared process's address for each app", () => {
     write(join(root, ".vscode", "mcp.json"), JSON.stringify({ servers: { other: { type: "stdio", command: "x" } } }));
     expect(setUp("vscode")!.what).toMatch(/add.*VS Code.*shared background process/);
     expect(JSON.parse(read(join(root, ".vscode", "mcp.json")))).toEqual({
-      servers: { other: { type: "stdio", command: "x" }, progressor: { type: "http", url: "http://localhost:4747/mcp" } },
+      servers: { other: { type: "stdio", command: "x" }, progressor: { type: "http", url: "http://localhost:23682/mcp" } },
     });
   });
 
   it("Cursor: the address with the project folder Cursor fills in, so the shared file works on every computer", () => {
     setUp("cursor", sharedWindows);
     expect(JSON.parse(read(join(root, ".cursor", "mcp.json")))).toEqual({
-      mcpServers: { progressor: { url: "http://localhost:4747/mcp?root=${workspaceFolder}" } },
+      mcpServers: { progressor: { url: "http://localhost:23682/mcp?root=${workspaceFolder}" } },
     });
   });
 
@@ -83,16 +83,16 @@ describe("the shared process's address for each app", () => {
     write(file, JSON.stringify({ mcpServers: { progressor: { command: "progressor-mcp", args: [], env: { PROGRESSOR_ROOT: "C:\\work\\my app" } } } }));
     expect(setUp("windsurf")!.what).toMatch(/update/);
     expect(JSON.parse(read(file))).toEqual({
-      mcpServers: { progressor: { serverUrl: `http://localhost:4747/mcp?root=${encodeURIComponent("C:\\work\\my app")}` } },
+      mcpServers: { progressor: { serverUrl: `http://localhost:23682/mcp?root=${encodeURIComponent("C:\\work\\my app")}` } },
     });
     write(file, "{}");
     setUp("windsurf");
-    expect(JSON.parse(read(file))).toEqual({ mcpServers: { progressor: { serverUrl: "http://localhost:4747/mcp" } } });
+    expect(JSON.parse(read(file))).toEqual({ mcpServers: { progressor: { serverUrl: "http://localhost:23682/mcp" } } });
   });
 
   it("Codex: a url table in the project's .codex/config.toml, with this folder", () => {
     setUp("codex");
-    expect(read(join(root, ".codex", "config.toml"))).toBe(`[mcp_servers.progressor]\nurl = "http://localhost:4747/mcp?root=${encodeURIComponent(root)}"\n`);
+    expect(read(join(root, ".codex", "config.toml"))).toBe(`[mcp_servers.progressor]\nurl = "http://localhost:23682/mcp?root=${encodeURIComponent(root)}"\n`);
   });
 
   it("Codex: replaces an older command table and keeps the rest of the file", () => {
@@ -100,7 +100,7 @@ describe("the shared process's address for each app", () => {
     write(file, 'model = "o3"\n\n[mcp_servers.progressor]\ncommand = "progressor-mcp"\n\n[mcp_servers.progressor.env]\nPROGRESSOR_ROOT = "x"\n\n[mcp_servers.other]\ncommand = "other"\n');
     setUp("codex");
     expect(read(file)).toBe(
-      `model = "o3"\n\n[mcp_servers.progressor]\nurl = "http://localhost:4747/mcp?root=${encodeURIComponent(root)}"\n\n[mcp_servers.other]\ncommand = "other"\n`,
+      `model = "o3"\n\n[mcp_servers.progressor]\nurl = "http://localhost:23682/mcp?root=${encodeURIComponent(root)}"\n\n[mcp_servers.other]\ncommand = "other"\n`,
     );
   });
 

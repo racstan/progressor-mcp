@@ -8,7 +8,7 @@ import { appStatuses, connectPlan } from "../src/connectedApps.js";
 import { tempDir } from "./tmp.js";
 
 const launch = launchFor({ viaNpx: false, platform: "linux" });
-const ADDRESS = "http://localhost:4747/mcp";
+const ADDRESS = "http://localhost:23682/mcp";
 const write = (dir: string, file: string, text: string) => {
   mkdirSync(join(dir, file, ".."), { recursive: true });
   writeFileSync(join(dir, file), text);

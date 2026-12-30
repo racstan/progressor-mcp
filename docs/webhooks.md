@@ -44,7 +44,7 @@ A `POST` with `Content-Type: application/json` and a body like this:
   "sentAt": "2026-12-11T15:30:12.000Z",
   "text": "A goal is finished: \"Login page\" in Shop.",
   "project": { "id": "shop-1a2b3c", "name": "Shop" },
-  "goal": { "id": "login-page", "title": "Login page", "url": "http://localhost:4747/?project=shop-1a2b3c#/goal/login-page" },
+  "goal": { "id": "login-page", "title": "Login page", "url": "http://localhost:23682/?project=shop-1a2b3c#/goal/login-page" },
   "task": { "id": "t2", "title": "Sign-in form" }
 }
 ```

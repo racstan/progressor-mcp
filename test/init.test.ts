@@ -37,9 +37,9 @@ describe("how Progressor is started", () => {
 
   it("uses the global command, or npx, the same on every system for the shared server entry", () => {
     const plain = { command: "progressor-mcp", args: [] };
-    expect(global).toEqual({ server: plain, hook: "progressor-mcp hook", hub: "http://localhost:4747", shared: false, mcp: plain });
+    expect(global).toEqual({ server: plain, hook: "progressor-mcp hook", hub: "http://localhost:23682", shared: false, mcp: plain });
     const viaNpx = { command: "npx", args: ["-y", "progressor-mcp"] };
-    expect(npx).toEqual({ server: viaNpx, hook: "npx -y progressor-mcp hook", hub: "http://localhost:4747", shared: false, mcp: viaNpx });
+    expect(npx).toEqual({ server: viaNpx, hook: "npx -y progressor-mcp hook", hub: "http://localhost:23682", shared: false, mcp: viaNpx });
     expect(launchFor({ viaNpx: false, platform: "linux", port: 4800 }).hub).toBe("http://localhost:4800");
     expect(global.local).toBeUndefined();
     expect(windows.server).toEqual({ command: "progressor-mcp", args: [] });
@@ -61,7 +61,7 @@ describe("started from the Python package", () => {
   it("uses uvx for the server and the hooks, with no cmd /c on Windows", () => {
     const uvx = launchFor({ viaNpx: false, viaUvx: true, platform: "linux", shared: false });
     const server = { command: "uvx", args: ["progressor-mcp"] };
-    expect(uvx).toEqual({ server, hook: "uvx progressor-mcp hook", hub: "http://localhost:4747", shared: false, mcp: server });
+    expect(uvx).toEqual({ server, hook: "uvx progressor-mcp hook", hub: "http://localhost:23682", shared: false, mcp: server });
     expect(launchFor({ viaNpx: false, viaUvx: true, platform: "win32" }).local).toBeUndefined();
   });
 
@@ -101,7 +101,7 @@ describe("a hook that starts fast", () => {
     expect(json(".claude/settings.json").hooks.SessionStart[0].hooks[0].command).toBe("npx -y progressor-mcp hook session-start || exit 0");
     init(launchFor({ viaNpx: true, platform: "linux", installed: true }));
     const hooks = json(".claude/settings.json").hooks;
-    expect(hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "http", url: "http://localhost:4747/hook/prompt", timeout: 10 }] }]);
+    expect(hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "http", url: "http://localhost:23682/hook/prompt", timeout: 10 }] }]);
     expect(hooks.SessionStart).toEqual([{ hooks: [{ type: "command", command: "progressor-mcp hook session-start || exit 0" }] }]);
   });
 });
@@ -256,12 +256,12 @@ describe("hooks for the shared process (memory rule s11)", () => {
       }),
     );
     const changes = planInit(root, shared);
-    expect(changes.find((c) => c.file === ".claude/settings.json")?.what).toMatch(/update the UserPromptSubmit hook \(posting to http:\/\/localhost:4747\/hook\/prompt\)/);
+    expect(changes.find((c) => c.file === ".claude/settings.json")?.what).toMatch(/update the UserPromptSubmit hook \(posting to http:\/\/localhost:23682\/hook\/prompt\)/);
     applyChanges(changes);
     const hooks = json(".claude/settings.json").hooks;
     expect(hooks.UserPromptSubmit).toEqual([
       { hooks: [{ type: "command", command: "echo mine" }] },
-      { hooks: [{ type: "http", url: "http://localhost:4747/hook/prompt", timeout: 10 }] },
+      { hooks: [{ type: "http", url: "http://localhost:23682/hook/prompt", timeout: 10 }] },
     ]);
     expect(hooks.Stop).toEqual([{ hooks: [{ type: "command", command: "npx -y progressor-mcp hook stop" }] }]);
     expect(planInit(root, shared).map((c) => c.file)).not.toContain(".claude/settings.json");
@@ -295,9 +295,9 @@ describe("moving a project to the shared process (memory rule s11)", () => {
 
   it("writes the shared process's address to .mcp.json, the same on every system and with its port", () => {
     const changes = planInit(root, sharedWindows);
-    expect(changes.find((c) => c.file === ".mcp.json")?.what).toBe('add the "progressor" MCP server (connecting to the shared background process at http://localhost:4747/mcp)');
+    expect(changes.find((c) => c.file === ".mcp.json")?.what).toBe('add the "progressor" MCP server (connecting to the shared background process at http://localhost:23682/mcp)');
     applyChanges(changes);
-    expect(json(".mcp.json")).toEqual({ mcpServers: { progressor: { type: "http", url: "http://localhost:4747/mcp" } } });
+    expect(json(".mcp.json")).toEqual({ mcpServers: { progressor: { type: "http", url: "http://localhost:23682/mcp" } } });
     expect(planInit(root, shared)).toEqual([]);
     expect(launchFor({ viaNpx: false, platform: "linux", port: 4800 }).mcp).toEqual({ type: "http", url: "http://localhost:4800/mcp" });
   });
@@ -312,7 +312,7 @@ describe("moving a project to the shared process (memory rule s11)", () => {
     expect(usesSharedProcess(root, home)).toBe(true);
     const hooks = json(".claude/settings.json").hooks;
     expect(hooks.SessionStart).toEqual([{ hooks: [{ type: "command", command: "progressor-mcp hook session-start || exit 0" }] }]);
-    expect(hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "http", url: "http://localhost:4747/hook/prompt", timeout: 10 }] }]);
+    expect(hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "http", url: "http://localhost:23682/hook/prompt", timeout: 10 }] }]);
   });
 
   it("goes back to the old way where there is no shared process", () => {

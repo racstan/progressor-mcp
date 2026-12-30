@@ -38,9 +38,9 @@ claude mcp add --scope user progressor -- progressor-mcp
 
 Then type **/progressor:setup** in any project's chat: your AI adds the hooks, the notes and the empty plan to that folder for you. Use one way or the other, not both, or Claude Code starts two copies.
 
-All your chats share one small background process. `.mcp.json` gets its address (`http://localhost:4747/mcp`), the same on every system. On your computer only, Claude Code gets the same address with the project folder added, so each chat knows its project from the start. If you set up Progressor in a project before 1.7, run `progressor-mcp init` there once more to switch it: an older setup keeps working, but it uses several times the memory. Claude Desktop still starts `progressor-mcp`, through `cmd /c` on Windows, and that command now passes everything on to the shared process (see [What an app that starts a command costs](#what-an-app-that-starts-a-command-costs)).
+All your chats share one small background process. `.mcp.json` gets its address (`http://localhost:23682/mcp`), the same on every system. On your computer only, Claude Code gets the same address with the project folder added, so each chat knows its project from the start. If you set up Progressor in a project before 1.7, run `progressor-mcp init` there once more to switch it: an older setup keeps working, but it uses several times the memory. Claude Desktop still starts `progressor-mcp`, through `cmd /c` on Windows, and that command now passes everything on to the shared process (see [What an app that starts a command costs](#what-an-app-that-starts-a-command-costs)).
 
-**On Windows**, `init` uses the right command for you. If you add Progressor by hand, give Claude Code the address: `claude mcp add --scope user --transport http progressor http://localhost:4747/mcp` (and have Progressor running: `progressor-mcp start --at-login`). Only if you must use the command, put `cmd /c` before it: `claude mcp add --scope user progressor -- cmd /c progressor-mcp`.
+**On Windows**, `init` uses the right command for you. If you add Progressor by hand, give Claude Code the address: `claude mcp add --scope user --transport http progressor http://localhost:23682/mcp` (and have Progressor running: `progressor-mcp start --at-login`). Only if you must use the command, put `cmd /c` before it: `claude mcp add --scope user progressor -- cmd /c progressor-mcp`.
 
 ## Claude Desktop (the chat app)
 
@@ -73,7 +73,7 @@ On Windows, use `"command": "cmd", "args": ["/c", "progressor-mcp"]`. On macOS a
   "servers": {
     "progressor": {
       "type": "http",
-      "url": "http://localhost:4747/mcp"
+      "url": "http://localhost:23682/mcp"
     }
   }
 }
@@ -89,7 +89,7 @@ Note that VS Code calls the list `servers`, not `mcpServers`. Switch Copilot Cha
 {
   "mcpServers": {
     "progressor": {
-      "url": "http://localhost:4747/mcp?root=${workspaceFolder}"
+      "url": "http://localhost:23682/mcp?root=${workspaceFolder}"
     }
   }
 }
@@ -107,13 +107,13 @@ Then open **Cursor Settings → MCP** and check that `progressor` is on and show
 {
   "mcpServers": {
     "progressor": {
-      "serverUrl": "http://localhost:4747/mcp"
+      "serverUrl": "http://localhost:23682/mcp"
     }
   }
 }
 ```
 
-Windsurf calls the address `serverUrl`. Its MCP settings are for every project: Progressor asks Windsurf which folder is open. If Progressor says it cannot tell which folder is your project, put it at the end of the address: `http://localhost:4747/mcp?root=C:%5CUsers%5Cyou%5Cmy-app` (the folder with each `\` written as `%5C`, or `/home/you/my-app` as it is on Linux).
+Windsurf calls the address `serverUrl`. Its MCP settings are for every project: Progressor asks Windsurf which folder is open. If Progressor says it cannot tell which folder is your project, put it at the end of the address: `http://localhost:23682/mcp?root=C:%5CUsers%5Cyou%5Cmy-app` (the folder with each `\` written as `%5C`, or `/home/you/my-app` as it is on Linux).
 
 ## Codex
 
@@ -121,7 +121,7 @@ Windsurf calls the address `serverUrl`. Its MCP settings are for every project: 
 
 ```toml
 [mcp_servers.progressor]
-url = "http://localhost:4747/mcp?root=/home/you/my-app"
+url = "http://localhost:23682/mcp?root=/home/you/my-app"
 ```
 
 Codex reads a project's `.codex/config.toml` once you trust the project. If you added Progressor to `~/.codex/config.toml` before, with `command = "progressor-mcp"`, take it out there.
@@ -130,7 +130,7 @@ Codex reads a project's `.codex/config.toml` once you trust the project. If you 
 
 If your app can connect to an MCP server by its address (it may say HTTP, Streamable HTTP or remote server), give it:
 
-- **address:** `http://localhost:4747/mcp`, with `?root=` and your project's folder at the end if the app doesn't say which folder is open
+- **address:** `http://localhost:23682/mcp`, with `?root=` and your project's folder at the end if the app doesn't say which folder is open
 
 Otherwise give it the command:
 

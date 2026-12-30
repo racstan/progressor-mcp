@@ -1,4 +1,4 @@
-// The dashboard's web server: one address (localhost:4747) for every project that runs Progressor
+// The dashboard's web server: one address (localhost, port.ts) for every project that runs Progressor
 // (ADR 0001). Whichever Progressor process holds the port is the hub: it serves the built UI and a
 // JSON API for each project in the per-user registry or found in one of its Workspaces,
 // reading that project's .progressor/
@@ -8,7 +8,7 @@
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createRequire } from "node:module";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { type Origin, latestOrigin } from "../origin.js";
 import { ownTexts } from "../ownText.js";
 import { HAND_PRIORITIES, type Decision, type HandPriority, type HandResult, type HandTest, Message, Note, Question, TaskStatus } from "../planFile.js";
@@ -22,6 +22,7 @@ import { ownMemoryNow } from "../memoryUse.js";
 import { type ServerRecord, defaultServersDir, listServers, requestStop, sessionOfProcess } from "../servers.js";
 import { type SearchableProject, SearchIndex, compactProject, search } from "./search.js";
 import {
+  listProjects,
   type ProjectEntry,
   type WorkspaceEntry,
   addWorkspace,
@@ -33,9 +34,9 @@ import {
 } from "./registry.js";
 import { answerTooBig, dashboardToken, isCrossSite, isFromDashboardPage, json, markFromNetwork, networkOrigin, readBody, readBytes } from "./respond.js";
 import { PairGuard, deviceCookieHeader, isPaired, lanAddresses, networkHostAllowed, sameCode, sameKey, signInPage } from "./network.js";
-import { type HubContext, featureRoutes, runFeatureRoute } from "./routes.js";
+import { type HubContext, type PortControl, featureRoutes, runFeatureRoute } from "./routes.js";
 import { TailscaleWatch } from "./tailscale.js";
-import { hostname } from "node:os";
+import { homedir, hostname } from "node:os";
 import { runRoutinesIn } from "./routes/routines.js";
 import { buildInsights } from "./routes/insights.js";
 import { insightsFileFor, maybeSendInsights, noteApps } from "../insights.js";
@@ -65,6 +66,8 @@ import { costPrices, costView } from "./routes/cost.js";
 import { catchUpCost, catchUpNext } from "../costCatchUp.js";
 import { type StatsRange, insights as rangeInsights, parseRange } from "../statsInsights.js";
 import { type RevealRunner, insideProject, revealCommand, runReveal } from "./reveal.js";
+import { DEFAULT_PORT, keptPort, savePort } from "../port.js";
+import { type Places, moveAddresses, otherUses } from "../addresses.js";
 import { CLI_PATH, VERSION } from "../paths.js";
 import { collectWhenQuiet, growthGuard } from "../gcTrim.js";
 
@@ -86,7 +89,7 @@ export function createServer(): Server {
   return s;
 }
 
-export const DEFAULT_PORT = 4747;
+export { DEFAULT_PORT };
 /** The loopback address this process uses to reach a dashboard (its own or another Progressor's). */
 const HOST = "127.0.0.1";
 
@@ -109,8 +112,10 @@ export interface DashboardOptions {
   workspace?: string;
   /** The registry of projects; `~/.progressor/projects.json` unless set (see registry.ts). */
   registryFile?: string;
-  /** The port to try first; the next ones are tried when it is taken by something else. */
+  /** The port to try first (PROGRESSOR_PORT); the one kept on this computer (port.ts) unless set. The next ones are tried when it is taken by something else. */
   port?: number;
+  /** Also answer on the other ports this computer's AI apps and projects name (addresses.ts). */
+  oldAddresses?: boolean;
   /** Folder of the built UI. */
   uiDir?: string;
   /** Editor name or URL template for "Open in file" (see editor.ts). */
@@ -599,6 +604,8 @@ class Hub {
   private entries: ProjectEntry[] = [];
   /** The port this hub serves on, for the links in phone notifications. */
   port = DEFAULT_PORT;
+  /** Changing the port, and what still uses another one (routes/port.ts); set by startDashboard. */
+  ports: PortControl | undefined;
   /** Whether this is the background dashboard (daemonCommand.ts). */
   background = false;
   /** The network addresses the dashboard is open on now, when it is on the network (network.ts). */
@@ -1520,6 +1527,7 @@ class Hub {
         return this.tailscale?.current();
       },
       port: this.port,
+      ...(this.ports ? { ports: this.ports } : {}),
       refresh: () => void this.sync(),
       fetch: this.ntfyFetch,
       ...(this.ciDeps ? { ci: this.ciDeps } : {}),
@@ -1777,6 +1785,9 @@ class Hub {
   }
 }
 
+/** Ports answered on besides the dashboard's own, at most: a settings file with more is not a real one. */
+const MAX_OLD_ADDRESSES = 8;
+
 /** Listens on a port: "ok", "in use" (something may be serving there) or "unavailable" (reserved). */
 function listen(server: Server, port: number, host = HOST): Promise<"ok" | "in use" | "unavailable"> {
   return new Promise((done, fail) => {
@@ -1852,7 +1863,7 @@ async function askToStepDown(port: number, background = false): Promise<boolean>
 
 /**
  * Joins the dashboard: registers this Session's project and serves every registered project from
- * the first free port starting at 4747, or, when a Progressor hub of this version or a newer one
+ * the first free port starting at the one kept on this computer (port.ts), or, when a Progressor hub of this version or a newer one
  * already holds it, shares that. An older hub that can step down is asked to hand the port over;
  * past one that cannot (it is still running), and past anything else, the next port is used, and
  * the hub moves back to the first port once it is free again.
@@ -1861,13 +1872,18 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
   const { project, uiDir, editor = DEFAULT_EDITOR, attempts = 20, rescanMs = 5000, workspaceScanMs = 300_000, hubCheckMs = 5000, reveal = runReveal } = options;
   const registryFile = options.registryFile ?? defaultRegistryFile();
   const serversDir = defaultServersDir(registryFile);
-  const firstPort = options.port ?? DEFAULT_PORT;
+  const portFolder = dirname(registryFile);
+  let firstPort = options.port ?? keptPort(portFolder);
   const host = options.host ?? dashboardHost();
   const entry = project && registerProject(project.root, registryFile);
   const workspace: WorkspaceEntry | undefined = options.workspace ? addWorkspace(options.workspace, registryFile) : undefined;
   // The hub listens on IPv4 loopback, and on IPv6 loopback too where there is one: browsers try
   // "localhost" as ::1 first, and waiting for that to fail slowed every new connection.
   let servers: Server[] = [];
+  /** The listeners on other ports, for what still connects there (oldAddresses, or a port just changed). */
+  const also = new Map<number, Server[]>();
+  /** Ports left since this process started, because the port was changed: open chats and pages may still use them. */
+  const left = new Set<number>();
   let hub: Hub | undefined;
   let port = firstPort;
   let role: "serving" | "shared" = "shared";
@@ -1933,17 +1949,30 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
     hub?.close();
     hub = undefined;
     role = "shared";
-    const closing = servers;
+    const closing = [...servers, ...[...also.values()].flat()];
     servers = [];
+    also.clear();
     await closeServers(closing);
     await syncNetwork();
   };
 
-  /** Serves the dashboard on a port, moving there from the port it was served on before, if any. */
-  const serveOn = async (p: number): Promise<"ok" | "in use" | "unavailable"> => {
+  /** Listens on a port, on IPv4 and, where there is one, IPv6 loopback. */
+  const open = async (p: number): Promise<Server[] | "in use" | "unavailable"> => {
     const http = createServer();
     const result = await listen(http, p, host);
     if (result !== "ok") return result;
+    const ipv6 = createServer();
+    return (await listen(ipv6, p, "::1").catch(() => "unavailable")) === "ok" ? [http, ipv6] : [http];
+  };
+
+  /** Serves the dashboard on a port, moving there from the port it was served on before, if any. */
+  const serveOn = async (p: number): Promise<"ok" | "in use" | "unavailable"> => {
+    // a port answered on for old addresses is ours already
+    const mine = also.get(p);
+    const opened = mine ?? (await open(p));
+    if (!Array.isArray(opened)) return opened;
+    also.delete(p);
+    left.delete(p);
     hub ??= new Hub(registryFile, uiDir, editor, rescanMs, workspaceScanMs, serversDir, (toBackground) => {
       // the background dashboard takes the port a moment after this lets it go: don't take it back meanwhile
       if (toBackground) holdOffUntil = Date.now() + 4000;
@@ -1952,18 +1981,16 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
     hub.claudeHome = options.claudeHome;
     hub.tailscale = tailscale;
     hub.onSettings = () => void syncNetwork();
+    hub.ports = ports;
     hub.port = p;
     hub.background = !!options.background;
     hub.mcpTimings = options.mcp;
-    http.on("request", hub.handle);
-    const previous = servers;
-    [servers, port, role] = [[http], p, "serving"];
-    const ipv6 = createServer();
-    if ((await listen(ipv6, p, "::1").catch(() => "unavailable")) === "ok") {
-      ipv6.on("request", hub.handle);
-      servers.push(ipv6);
-    }
-    await closeServers(previous);
+    if (!mine) for (const s of opened) s.on("request", hub.handle);
+    const [previous, before] = [servers, port];
+    [servers, port, role] = [opened, p, "serving"];
+    // after a change of port, what is connected to the old one stays connected
+    if (previous.length > 0 && left.has(before)) also.set(before, previous);
+    else await closeServers(previous);
     await syncNetwork();
     return "ok";
   };
@@ -2026,27 +2053,109 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
     }
   };
 
+  // Old addresses (addresses.ts): the home folder's settings are looked at only for the user's own
+  // Progressor, never for one with another project list (a test's, say), which must not take its ports.
+  const own = pathKey(registryFile) === pathKey(join(homedir(), ".progressor", "projects.json"));
+  const places = (): Places => ({ projects: listProjects(registryFile), home: options.claudeHome ?? (own ? homedir() : undefined) });
+  let lookedAt = 0;
+  let lookedList = "";
+  let wanted: number[] = [];
+  /** Answers on the other ports still in use, and lets go of those nothing names any more. Looks at the files every minute, or when the project list changed. */
+  const syncAlso = async (now = false) => {
+    if (role !== "serving" || !hub) return;
+    if (options.oldAddresses) {
+      const list = String(statSync(registryFile, { throwIfNoEntry: false })?.mtimeMs);
+      if (now || list !== lookedList || Date.now() - lookedAt > 60_000) {
+        [lookedAt, lookedList] = [Date.now(), list];
+        wanted = [...new Set(otherUses(places(), port).map((u) => u.port))].slice(0, MAX_OLD_ADDRESSES);
+      }
+    }
+    const want = new Set([...left, ...wanted].filter((p) => p !== port && p !== firstPort));
+    for (const [p, s] of also)
+      if (!want.has(p)) {
+        also.delete(p);
+        await closeServers(s);
+      }
+    for (const p of want) {
+      if (also.has(p)) continue;
+      const opened = await open(p).catch(() => "unavailable" as const);
+      if (!Array.isArray(opened)) continue; // another program's now, or an older Progressor's: tried again later
+      for (const s of opened) s.on("request", hub.handle);
+      also.set(p, opened);
+    }
+  };
+
+  /** One change of the listeners at a time: the regular check, or a change of port. */
+  let checking = false;
+  const ports: PortControl = {
+    forced: options.port !== undefined,
+    answering: () => [...also.keys()],
+    uses: () => otherUses(places(), port),
+    async change(p) {
+      while (checking) await new Promise((r) => setTimeout(r, 50));
+      checking = true;
+      const before = port;
+      try {
+        if (p !== port) {
+          left.add(before);
+          const result = await serveOn(p).catch(() => "unavailable" as const);
+          if (result !== "ok") {
+            left.delete(before);
+            return `Port ${p} is used by another program on this computer. Pick another.`;
+          }
+        }
+        try {
+          savePort(portFolder, p);
+        } catch (e) {
+          if (p !== before) await serveOn(before);
+          return `The port could not be saved: ${(e as Error).message}`;
+        }
+        firstPort = p;
+        blocker = undefined;
+        updateNotice();
+        await syncAlso(true);
+        return undefined;
+      } finally {
+        checking = false;
+      }
+    },
+    async moveFiles() {
+      const result = await moveAddresses(places(), port);
+      await syncAlso(true);
+      return result;
+    },
+  };
+
   await claimPort();
+  await syncAlso(true).catch(() => undefined);
 
   // Now and then: while another process serves the dashboard, check that it still does, and take
   // over when it has gone (stopped from the dashboard, or its Session ended), so the page stays up.
   // While this one serves it on another port than the first, move back to the first port as soon as
   // it is free, or share the hub there, so the dashboard's address goes back to the usual one.
-  let checking = false;
   const refresh = async () => {
     if (checking) return;
     checking = true;
     try {
+      // the port was changed from outside, with `progressor-mcp port`
+      const kept = options.port ?? keptPort(portFolder);
+      if (kept !== firstPort) {
+        firstPort = kept;
+        if (role === "serving") left.add(port);
+      }
       if (role === "serving") {
         if (port !== firstPort) {
           blocker = undefined;
           await tryPort(firstPort);
           updateNotice();
         }
+        await syncAlso();
       } else {
         const info = await hubInfo(port);
         if (canShare(info)) {
           holdOffUntil = 0;
+          // the hub moved to another port and still answers here for a while: follow it
+          if (port !== firstPort && canShare(await hubInfo(firstPort))) port = firstPort;
           // the background dashboard takes over from an AI session's process that got the port while it was away
           if (options.background && info?.hub === HUB_VERSION && !info.background) await tryPort(port);
         } else if (Date.now() >= holdOffUntil) await claimPort();

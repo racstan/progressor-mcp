@@ -7,6 +7,7 @@ import { VERSION, startDashboard } from "./dashboard/http.js";
 import { forgetWorkspace, listWorkspaces, projectEntry } from "./dashboard/registry.js";
 import { findProjects } from "./dashboard/workspace.js";
 import { announceServer } from "./servers.js";
+import { forcedPort } from "./port.js";
 import { UI_DIR } from "./paths.js";
 
 const USAGE = `Usage: progressor-mcp dashboard [folder] [--no-open]
@@ -46,7 +47,7 @@ export async function runDashboardCommand(args: string[]): Promise<number> {
   const known = listWorkspaces().some((w) => w.id === projectEntry(folder).id);
   const dashboard = await startDashboard({
     workspace: folder,
-    port: process.env.PROGRESSOR_PORT ? Number(process.env.PROGRESSOR_PORT) : undefined,
+    port: forcedPort(),
     editor: process.env.PROGRESSOR_EDITOR || undefined,
     uiDir: UI_DIR,
   });
