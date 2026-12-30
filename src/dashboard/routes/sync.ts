@@ -2,16 +2,18 @@
 //   GET  /api/sync       (?light=1: projects left empty) {enabled, repo, talk, state, all, projects}: whether it is on, with which repo, and how the last round went
 //   POST /api/sync/now   runs one round now and answers the same
 //   POST /api/sync/use   {id}: brings back what lost that clash (sync/clashes.ts), answers the view
-//   POST /api/sync/off   turns it off on this computer (turning it on needs `progressor-mcp sync connect`)
+//   POST /api/sync/folder {folder}: syncs through that folder from now on, runs one round and answers the view
+//   POST /api/sync/off   turns it off on this computer (turning it on with GitHub needs `progressor-mcp sync connect`)
 import { hostname } from "node:os";
 import { readSettings, writeSettings } from "../../settings.js";
-import { defaultPlansDir } from "../../sync/connect.js";
+import { cloudFolders, type CloudFolder } from "../../sync/clouds.js";
+import { connectFolder, defaultPlansDir } from "../../sync/connect.js";
 import { isChosen } from "../../sync/choice.js";
 import { shortId, usable, useOther } from "../../sync/clashes.js";
 import { type ClashWay, computerName, readComputerId, readComputers } from "../../sync/computers.js";
 import { projectFolders } from "../../sync/find.js";
 import { defaultLinksFile, syncKey } from "../../sync/identity.js";
-import { type StoredConflict, type SyncState, readSyncState, syncOnce, syncStateFileFor } from "../../sync/run.js";
+import { type StoredConflict, type SyncState, readSyncState, syncOnce, syncStateFileFor, workDir } from "../../sync/run.js";
 import { globalFileFor } from "../../globalRules.js";
 import type { FeatureRoute, RouteContext } from "../routes.js";
 import { registerProject } from "../registry.js";
@@ -20,6 +22,10 @@ import { allProjects } from "../workspace.js";
 export interface SyncView {
   enabled: boolean;
   repo: string;
+  /** The shared folder used in place of the repo; "" for none. */
+  folder: string;
+  /** Folders of cloud apps found on this computer; empty with light. */
+  places: CloudFolder[];
   talk: boolean;
   /** Each clash also has its short ID and whether the other version can be brought back. */
   state: Omit<SyncState, "conflicts"> & { conflicts: (StoredConflict & { short: string; usable: boolean })[] };
@@ -38,7 +44,7 @@ export interface SyncView {
 
 /** What GET /api/sync answers; with light, what the `sync` event carries around each background round (projects left empty). */
 export function syncView(settingsFile: string, registryFile: string, syncing?: boolean, light = false): SyncView {
-  const { enabled, repo, talk, projects: list, clash, main } = readSettings(settingsFile).sync;
+  const { enabled, repo, folder, talk, projects: list, clash, main } = readSettings(settingsFile).sync;
   const links = defaultLinksFile(registryFile);
   const seen = new Set<string>();
   const projects: SyncView["projects"] = [];
@@ -51,11 +57,11 @@ export function syncView(settingsFile: string, registryFile: string, syncing?: b
   }
   const state = readSyncState(syncStateFileFor(settingsFile));
   const conflicts = state.conflicts.map((c) => ({ ...c, short: shortId(c), usable: usable(c) }));
-  return { enabled, repo, talk, state: { ...state, conflicts }, clash, main, computers: light ? [] : computersOf(settingsFile, registryFile), all: list.length === 0, projects, ...(syncing ? { syncing } : {}) };
+  return { enabled, repo, folder, places: light ? [] : cloudFolders(), talk, state: { ...state, conflicts }, clash, main, computers: light ? [] : computersOf(settingsFile, registryFile), all: list.length === 0, projects, ...(syncing ? { syncing } : {}) };
 }
 
 function computersOf(settingsFile: string, registryFile: string): SyncView["computers"] {
-  const all = readComputers(defaultPlansDir(registryFile));
+  const all = readComputers(workDir(defaultPlansDir(registryFile), readSettings(settingsFile).sync.folder));
   const here = readComputerId(settingsFile);
   if (here && !all.has(here)) all.set(here, computerName(hostname()));
   return [...all].map(([id, name]) => ({ id, name, here: id === here }));
@@ -63,6 +69,23 @@ function computersOf(settingsFile: string, registryFile: string): SyncView["comp
 
 function view(ctx: RouteContext): SyncView {
   return syncView(ctx.settingsFile, ctx.registryFile);
+}
+
+/** One round now; the page then shows how it went. */
+async function round(ctx: RouteContext): Promise<void> {
+  await syncOnce({
+    settingsFile: ctx.settingsFile,
+    plansDir: defaultPlansDir(ctx.registryFile),
+    linksFile: defaultLinksFile(ctx.registryFile),
+    globalFile: globalFileFor(ctx.registryFile),
+    projects: allProjects(ctx.registryFile).map((p) => p.root),
+    host: hostname(),
+    find: () => projectFolders(ctx.registryFile),
+    onFound: (root) => void registerProject(root, ctx.registryFile),
+  });
+  const out = view(ctx);
+  ctx.send("sync", out);
+  ctx.json(200, out);
 }
 
 export const syncRoutes: FeatureRoute[] = [
@@ -79,20 +102,19 @@ export const syncRoutes: FeatureRoute[] = [
     pattern: /^\/api\/sync\/now$/,
     header: "sync",
     async handle(ctx) {
-      if (!readSettings(ctx.settingsFile).sync.enabled) throw new Error("Plan sync is off on this computer. Ask your AI to turn it on.");
-      await syncOnce({
-        settingsFile: ctx.settingsFile,
-        plansDir: defaultPlansDir(ctx.registryFile),
-        linksFile: defaultLinksFile(ctx.registryFile),
-        globalFile: globalFileFor(ctx.registryFile),
-        projects: allProjects(ctx.registryFile).map((p) => p.root),
-        host: hostname(),
-        find: () => projectFolders(ctx.registryFile),
-        onFound: (root) => void registerProject(root, ctx.registryFile),
-      });
-      const out = view(ctx);
-      ctx.send("sync", out);
-      ctx.json(200, out);
+      if (!readSettings(ctx.settingsFile).sync.enabled) throw new Error("Plan sync is off on this computer. Choose a folder in Settings › Sync, or ask your AI to turn it on.");
+      await round(ctx);
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/sync\/folder$/,
+    header: "sync",
+    async handle(ctx) {
+      const body = await ctx.body();
+      if (!body) return;
+      connectFolder(String(body.folder ?? ""), { settingsFile: ctx.settingsFile });
+      await round(ctx);
     },
   },
   {

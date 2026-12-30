@@ -47,6 +47,12 @@ export function computerId(settingsFile: string): string {
   return id;
 }
 
+/** A new ID in place of the one another computer turned out to use too. */
+export function newComputerId(settingsFile: string): string {
+  writeFileSync(computerIdFile(settingsFile), `${randomBytes(8).toString("hex")}\n`);
+  return computerId(settingsFile);
+}
+
 /** A name from anywhere, fit to stand in a plan's line. */
 const clean = (name: string) => name.replace(/[\^[\]\p{Cc}]/gu, "").trim().slice(0, 80);
 

@@ -40,6 +40,24 @@ describe("Settings › Sync on the dashboard", () => {
     expect(readSettings(settingsFile).sync).toMatchObject({ enabled: false, repo: "/nowhere/plans.git" });
   });
 
+  it("turns sync on through a folder, only from the dashboard's own page, and refuses one that isn't there", async () => {
+    const settingsFile = join(tempDir("progressor-set-"), "settings.json");
+    const cloud = tempDir("cloud-");
+    const d = await start(settingsFile);
+    const use = (folder: string, header = "sync") =>
+      fetch(new URL("/api/sync/folder", d.url), { method: "POST", headers: { origin: new URL(d.url).origin, "x-progressor": header, "content-type": "application/json" }, body: JSON.stringify({ folder }) });
+    expect((await use(cloud, "other")).status).toBeGreaterThanOrEqual(400);
+    expect((await use("Dropbox")).status).toBe(400);
+    expect((await use(join(cloud, "none", "x"))).status).toBe(400);
+    expect(readSettings(settingsFile).sync.enabled).toBe(false);
+    const res = await use(cloud);
+    expect(res.status).toBe(200);
+    const view = (await res.json()) as { state: { lastSync?: string; problem?: string } };
+    expect(view).toMatchObject({ enabled: true, folder: join(cloud, "Progressor plans") });
+    expect(view.state.lastSync).toBeTruthy();
+    expect(view.state.problem).toBeUndefined();
+  });
+
   it("says plainly that Sync now needs sync turned on", async () => {
     const d = await start(join(tempDir("progressor-set-"), "settings.json"));
     const res = await post(d, "/api/sync/now");

@@ -68,7 +68,7 @@ export async function computer(name: string, bare: string, options: { talk?: boo
   git(root, "init", "-q");
   git(root, "remote", "add", "origin", options.remote ?? "https://github.com/acme/app.git");
   const linksFile = join(home, "sync-links.json");
-  const deps = (): SyncDeps => ({ settingsFile, plansDir, projects: [root], host: name, linksFile });
+  const deps = (): SyncDeps => ({ settingsFile, plansDir, projects: [root], host: name, linksFile, retryMs: 0 });
   const path = (rel: string) => join(root, ".progressor", rel);
   return {
     name,

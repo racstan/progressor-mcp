@@ -1,6 +1,6 @@
 # Keeping your plans the same on every computer
 
-If you work on the same projects from more than one computer (say a Windows desktop and a Linux laptop), Progressor can keep every project's plan in one **private GitHub repository** of yours, so each computer shows the same goals and tasks.
+If you work on the same projects from more than one computer (say a Windows desktop and a Linux laptop), Progressor can keep every project's plan the same on all of them. It does this through **a folder your computers already share**: one that Dropbox, OneDrive, MEGA, Proton Drive, Google Drive, Nextcloud, Syncthing or a network drive keeps on each of them. Progressor needs no account and no sign-in for it.
 
 It is **off until you turn it on**, and nothing else changes when it is off.
 
@@ -8,21 +8,35 @@ This is for *your own* computers. To share a plan with the other people on a pro
 
 ## Turn it on
 
-Ask your AI:
+1. Install the cloud app you like on each computer and sign in to it there. Any app that keeps a real folder on your disk will do.
+2. In Progressor, open **Settings › Sync**. It lists the apps' folders it found; press **Use Dropbox** (or the one you have), or type another folder's path.
+3. Do the same on each of your other computers, with that computer's copy of the same folder.
 
-> Turn on plan sync for this computer.
+Or ask your AI: *"Turn on plan sync through my Dropbox folder."* It runs `npx progressor-mcp sync folder <path>`; without a path the command uses the folder that already holds your plans, or lists the ones it found.
 
-It runs one command:
+Progressor makes a folder called **Progressor plans** in it. Leave the files in there alone: they are packed copies, and your real plans stay in each project. There is no step per project: by default every project on the computer syncs (to pick only some, see below).
+
+**Before you switch off or change to another system**, give the cloud app a moment to finish uploading; it shows when it is done. The same goes for Progressor's few seconds after a change.
+
+The cloud app's company can read what is in that folder, unless the app encrypts it so that they can't (MEGA, Proton Drive) or there is no company in between (Syncthing).
+
+### How it stays safe
+
+Each computer writes only to its own part of the folder, so the cloud app never has two computers changing one file, which is what makes "conflicted copies". Files that are still arriving are waited for and checked, damaged ones are never used, and when the folder is missing (a drive that isn't connected, an app that isn't running) nothing is written or deleted.
+
+## Or through GitHub
+
+If you would rather use a **private GitHub repository** of yours, ask your AI to *"sync my plans through GitHub"*. It runs:
 
 ```
 npx progressor-mcp sync connect
 ```
 
-That command uses the [GitHub CLI](https://cli.github.com) (`gh`) to find your private repository called `progressor-plans`, or makes it the first time. If `gh` isn't installed or signed in, it says so: install it and run `gh auth login`, then try again.
+That command uses the [GitHub CLI](https://cli.github.com) (`gh`) to find your private repository called `progressor-plans`, or makes it the first time. If `gh` isn't installed or signed in, it says so: install it and run `gh auth login`, then try again. Prefer a repository you already have? Give it instead: `npx progressor-mcp sync connect your-name/your-repo` (or its full address). Do the same on each of your other computers.
 
-Do the same on each of your other computers. There is no step per project: by default every project on the computer syncs (to pick only some, see below).
+### Moving from GitHub to a folder
 
-Prefer a repository you already have? Give it instead: `npx progressor-mcp sync connect your-name/your-repo` (or its full address).
+Choose the folder as above, **on every computer**: one on GitHub and one on a folder don't see each other's changes. Your plans move over by themselves, including those of projects that aren't on this computer. The GitHub repository stays as it is; delete it yourself when you no longer want it.
 
 ## How a project is matched between computers
 
@@ -32,11 +46,11 @@ When a project gets a GitHub address later, its plan moves to that address by it
 
 If a project's address differs between your computers, link it by hand from its folder: `npx progressor-mcp sync link github.com/your-name/app`.
 
-**A project that has no plan on this computer yet gets it by itself**, when its folder's GitHub address matches a plan in the repository. Progressor looks among your projects, the folders beside them, your Workspaces and the folders you have used Claude Code in. It never does this by folder name alone, and it leaves out projects you removed from the dashboard. The plan is kept out of the project's own git.
+**A project that has no plan on this computer yet gets it by itself**, when its folder's GitHub address matches a plan your other computers share. Progressor looks among your projects, the folders beside them, your Workspaces and the folders you have used Claude Code in. It never does this by folder name alone, and it leaves out projects you removed from the dashboard. The plan is kept out of the project's own git.
 
 ## A sync never deletes a plan
 
-If a plan's files go missing on one computer, or the plans repository is emptied or replaced, the next sync puts the plan back from the side that still has it. To stop using a plan on one computer, remove the project from the dashboard rather than deleting its `.progressor` folder.
+If a plan's files go missing on one computer, or the shared folder or plans repository is emptied or replaced, the next sync puts the plan back from the side that still has it. To stop using a plan on one computer, remove the project from the dashboard rather than deleting its `.progressor` folder.
 
 The same goes for goals: when more than half of a plan's goals (three or more) are missing on one computer all at once, they are put back, not removed from the others.
 
@@ -55,7 +69,7 @@ A project you stop syncing and later sync again is compared with what it last ha
 
 ## When it syncs
 
-While Progressor or the background dashboard is running, it fetches other computers' changes when it starts and every few minutes, and sends yours a few seconds after the plan changes. With no internet, changes wait and go through once you're back online. Run `npx progressor-mcp sync now` to sync at once.
+While Progressor or the background dashboard is running, it takes in other computers' changes when it starts and every few minutes (with a folder, within seconds of their arriving), and sends yours a few seconds after the plan changes. With no internet, changes wait and go through once you're back online. Run `npx progressor-mcp sync now` to sync at once.
 
 ## When two computers change the same thing
 
@@ -84,7 +98,7 @@ By default every project syncs. To sync only some, use **Settings › Sync › W
 - `npx progressor-mcp sync all` goes back to every project.
 - `npx progressor-mcp sync connect --only-this` turns sync on with just this project.
 
-A project that isn't chosen is left completely alone: Progressor doesn't read, change or upload it, and anything of it already in the repository stays there as it is. Your rules for every project always sync. `sync status` shows which projects sync and whether this folder does.
+A project that isn't chosen is left completely alone: Progressor doesn't read, change or upload it, and what was already shared of it stays there as it is. Your rules for every project always sync. `sync status` shows which projects sync and whether this folder does.
 
 If a project and its git worktrees (extra folders of the same repository) are all on the dashboard, they share one plan, and Progressor syncs the main folder's copy.
 
@@ -94,12 +108,14 @@ While sync is on, a small grey badge sits in the top bar of the dashboard: *Sync
 
 ## A project that doesn't sync
 
-**Settings › Sync** and `npx progressor-mcp sync status` list the projects on this computer that are left out, with the reason and what to do, and the plans in the repository whose project isn't on this computer.
+**Settings › Sync** and `npx progressor-mcp sync status` list the projects on this computer that are left out, with the reason and what to do, and the plans of your other computers whose project isn't on this one.
+
+With a folder, a plan that is still on its way after ten minutes is said too: check that the cloud app is running on both computers.
 
 If GitHub turns this computer down, both say so: run `gh auth login`, then `gh auth setup-git`, and sync again.
 
 ## Check it or turn it off
 
-- **Settings › Sync** on the dashboard shows whether sync is on, the repository, when it last synced and any problem.
+- **Settings › Sync** on the dashboard shows whether sync is on, the folder or repository, when it last synced and any problem.
 - `npx progressor-mcp sync status` says the same in the terminal, and which plan the current folder is.
 - `npx progressor-mcp sync off` turns it off on this computer. Your plans stay in each project as they are.

@@ -47,6 +47,6 @@ Each chat claims the Goal it works on, and a claim records the computer it was m
 ## Sharing and plan sync are different
 
 - **Sharing with your team** puts the plan in the project's own git repository, for everyone who works on the project.
-- **[Plan sync](sync.md)** keeps *your* plans the same on *your* computers, through one private GitHub repository of your own. It works whether or not a plan is shared, and it is off until you turn it on.
+- **[Plan sync](sync.md)** keeps *your* plans the same on *your* computers, through a folder such as Dropbox's or a private GitHub repository of your own. It works whether or not a plan is shared, and it is off until you turn it on.
 
 You can use either, both or neither. Turn the sharing feature off entirely under **Settings › Features › Share with your team**; the plan then stays as it is.

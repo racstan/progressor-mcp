@@ -6,11 +6,17 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 
 ### Added
 
+- **Sync your plans through any folder, such as Dropbox.** In Settings › Sync, pick a folder that Dropbox, OneDrive, MEGA, Proton Drive, Syncthing or the like keeps on your computers, and every project's plan is the same on each of them: no GitHub, git or sign-in in Progressor. Or `progressor-mcp sync folder`. Plans move over from GitHub by themselves, and GitHub still works as before.
 - **Choose the port.** Settings › Advanced › Port, or `progressor-mcp port 25000`, changes the port Progressor answers on, at once and without a restart. AI apps set up with the old address keep working, because Progressor goes on answering there while any of them needs it; one button moves them all to the new address.
 
 ### Changed
 
 - **A new default port, 23682**, on computers new to Progressor. A computer that already has it stays on 4747 until you change it. A project set up on a computer with another port works too: Progressor answers on the port its settings name.
+
+### Fixed
+
+- **A short network drop is no longer "Offline".** GitHub sync tries once more first, and says why it failed.
+- **Three or more computers no longer double a task** whose number was changed on one of them while syncing.
 
 ## 1.6.6 · Plan sync you can trust
 

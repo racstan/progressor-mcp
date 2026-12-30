@@ -45,6 +45,25 @@ describe("two new items that got the same ID", () => {
     expect(a.read("goals/login.md")).toBe(b.read("goals/login.md"));
   });
 
+  it("one that got another number elsewhere is still one item, also when both changed it", () => {
+    const at = ["2026-04-01T10:00:01.000Z", "2026-04-01T10:00:02.000Z", "2026-04-01T10:00:03.000Z"];
+    const item = (title: string, n: number, when: string) => `- [ ] ${title} ^t${n}\n  - added: ${when} by AI\n`;
+    const file = (...items: string[]) => `## Tasks\n\n${items.join("")}`;
+    const [x, y, z] = at as [string, string, string];
+    // merged the other way round on two computers
+    const swapped = mergePlanFile(undefined, file(item("X", 1, x), item("Y", 2, y)), file(item("Y", 1, y), item("X", 2, x)));
+    expect(swapped.conflicts).toEqual([]);
+    expect(swapped.text.match(/\[ \] X/g)).toHaveLength(1);
+    expect(swapped.text.match(/\[ \] Y/g)).toHaveLength(1);
+    // with a version both had, in which X was still t1: changed here, only renumbered there
+    const moved = mergePlanFile(file(item("X", 1, x)), file(item("X better", 1, x)), file(item("Z", 1, z), item("X", 2, x)));
+    expect(moved.conflicts).toEqual([]);
+    expect(moved.text).toBe(file(item("Z", 1, z), item("X better", 2, x)));
+    // several added at once share one time
+    const batch = mergePlanFile(undefined, file(item("A", 1, x), item("B", 2, x)), file(item("Z", 1, z), item("A", 2, x), item("B", 3, x)));
+    expect(batch.text).toBe(file(item("Z", 1, z), item("A", 2, x), item("B", 3, x)));
+  });
+
   it("one item changed on both sides is still one item", () => {
     const item = (title: string, at: string) => `## Tasks\n\n- [ ] ${title} ^t1\n  - added: ${T1} by AI\n  - updated: ${at} by AI\n`;
     const r = mergePlanFile(undefined, item("old wording", T2), item("new wording", T3));

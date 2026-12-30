@@ -61,11 +61,12 @@ const SCHEMA = {
   // Asking npm once a day whether a newer Progressor is out (updateCheck.ts); off asks nothing.
   updates: z.object({ check: flag }),
   // Keeping every project's plan in one private git repo, shared by the Developer's computers (sync/).
+  // folder is a folder a cloud app keeps on every computer (sync/folder.ts), used in place of the repo when set.
   // repo is that repo's address; talk also syncs messages and screenshots, which stay local unless on;
   // projects are the sync keys of the projects to sync (empty = every project).
   // clash is how two changes to one thing are settled (sync/computers.ts), main the main computer's ID,
   // clashAt when that was chosen: the later choice wins between computers.
-  sync: z.object({ enabled: flag, repo: z.string(), talk: flag, projects: z.array(z.string()), clash: z.enum(["newest", "main", "both"]), main: z.string(), clashAt: z.string() }),
+  sync: z.object({ enabled: flag, repo: z.string(), folder: z.string(), talk: flag, projects: z.array(z.string()), clash: z.enum(["newest", "main", "both"]), main: z.string(), clashAt: z.string() }),
   // The dashboard on this computer's network too, for a phone, tablet or other computer (dashboard/network.ts).
   // key is behind the sign-in link, the code and the device cookie; a new one signs every device out.
   network: z.object({ enabled: flag, key: z.string().regex(/^(?:[0-9a-f]{48})?$/) }),
@@ -120,7 +121,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   cost: { inputPrice: 0, outputPrice: 0, monthlyLimit: 0 },
   ci: { enabled: true },
   updates: { check: true },
-  sync: { enabled: false, repo: "", talk: false, projects: [], clash: "newest", main: "", clashAt: "" },
+  sync: { enabled: false, repo: "", folder: "", talk: false, projects: [], clash: "newest", main: "", clashAt: "" },
   network: { enabled: false, key: "" },
   anyFolder: { enabled: true },
   insights: { send: false, destination: INSIGHTS_DESTINATION },
