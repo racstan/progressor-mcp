@@ -19,7 +19,7 @@ export const SETTINGS_GROUPS: { id: SettingsGroupId; title: string; blurb: strin
   { id: "checks", title: "Checks", blurb: "Commits and tests on finished tasks, the Health check, and pull requests." },
   { id: "github", title: "GitHub", blurb: "Whether Progressor can reach your GitHub, and how to connect it. Optional." },
   { id: "manual-tests", title: "Manual tests", blurb: "Your AI tries the manual tests itself; only what truly needs you waits for you." },
-  { id: "sync", title: "Sync", blurb: "Keeping the plan the same on your computers through a private GitHub repository." },
+  { id: "sync", title: "Sync", blurb: "Keeping the plan the same on your computers, through a folder such as Dropbox or a private GitHub repository." },
   { id: "sharing", title: "Sharing", blurb: "Putting the plan in git so everyone working on the project sees it." },
   { id: "history", title: "History & releases", blurb: "Undoing changes to the plan, finished goals, and turning them into releases." },
   { id: "memory", title: "Memory", blurb: "How much memory Progressor uses on this computer, and what is running." },

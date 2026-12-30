@@ -4,6 +4,7 @@ import type { SyncView } from "../../dashboard/routes/sync.js";
 
 export function SyncWhere({ shown, busy, choose }: { shown: SyncView; busy: boolean; choose: (folder: string) => void }) {
   const [typed, setTyped] = useState("");
+  const inUse = (path: string) => shown.folder.startsWith(path);
   return (
     <>
       <p className="quiet">
@@ -15,13 +16,15 @@ export function SyncWhere({ shown, busy, choose }: { shown: SyncView; busy: bool
           {shown.places.map((p) => (
             <li key={p.path}>
               <b>{p.name}</b>
-              {p.used ? " · your plans are here" : ""}
+              {inUse(p.path) ? " · in use now" : p.used ? " · your plans are here" : ""}
               <br />
               <small>{p.path}</small>
               <br />
-              <button type="button" disabled={busy} onClick={() => choose(p.path)}>
-                Use {p.name}
-              </button>
+              {inUse(p.path) ? null : (
+                <button type="button" disabled={busy} onClick={() => choose(p.path)}>
+                  Use {p.name}
+                </button>
+              )}
             </li>
           ))}
         </ol>
