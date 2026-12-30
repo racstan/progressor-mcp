@@ -9,7 +9,8 @@ import { withLock } from "../lock.js";
 import { PROGRESSOR_DIR, ROADMAP_FILE } from "../project.js";
 import { isLinked, oldKeys, syncKey } from "./identity.js";
 import { replaceUnit } from "./merge.js";
-import { type StoredConflict, holdState, keepBefore, preferred, readSyncState, writeState, writeWhole } from "./run.js";
+import { writeWhole } from "./files.js";
+import { type StoredConflict, holdState, keepBefore, preferred, readSyncState, writeState } from "./run.js";
 
 /** What names a clash in a list or a command; it changes when the two versions are swapped. */
 export const shortId = (c: StoredConflict): string => createHash("sha1").update([c.at, c.project, c.file, c.section, c.id, c.lost].join("\0")).digest("hex").slice(0, 8);

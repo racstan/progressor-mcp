@@ -5,8 +5,10 @@
 // `sync off` turns it off again (the clone stays, so turning it back on is quick).
 import { execFile } from "node:child_process";
 import { existsSync, renameSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { defaultRegistryFile } from "../dashboard/registry.js";
+import { readComputerId } from "./computers.js";
+import { folderComputers, openPlansFolder } from "./folder.js";
 import { type Settings, defaultSettingsFile, readSettings, writeSettings } from "../settings.js";
 
 /** Runs a command and gives its output; rejects when it fails. Tests pass their own. */
@@ -100,7 +102,7 @@ export async function connectSync(given: string | undefined, places: SyncPlaces 
     }
     cloned = true;
   }
-  writeSettings(settingsFile, "sync", { enabled: true, repo });
+  writeSettings(settingsFile, "sync", { enabled: true, repo, folder: "" });
   return { repo, created, cloned, plansDir };
 }
 
@@ -117,3 +119,12 @@ export function syncSettings(settingsFile = defaultSettingsFile()): Settings["sy
 /** Whether git's answer means GitHub turned this computer down, not that it couldn't be reached. */
 export const isRefused = (message: string): boolean =>
   /authentication failed|could not read (username|password)|terminal prompts disabled|permission denied|permission to .* denied|invalid username|repository not found|repository '.*' not found|error: 40[13]|host key verification failed|write access to repository not granted/i.test(message);
+
+/** Connects this computer to a folder that a cloud app keeps on every computer, and turns sync on. The clone of a repo used before stays. */
+export function connectFolder(picked: string, places: SyncPlaces = {}): { folder: string; created: boolean; computers: string[] } {
+  const settingsFile = places.settingsFile ?? defaultSettingsFile();
+  const { folder, created } = openPlansFolder(resolve(picked));
+  const me = readComputerId(settingsFile);
+  writeSettings(settingsFile, "sync", { enabled: true, folder });
+  return { folder, created, computers: folderComputers(folder).filter((c) => c.id !== me).map((c) => c.name) };
+}

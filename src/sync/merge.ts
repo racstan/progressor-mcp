@@ -306,28 +306,70 @@ const idsIn = (lines: string[]): Set<string> => new Set((lines.join("\n").match(
 
 const addedAt = (b: Block): string | undefined => b.lines.map((l) => /^ {2}- added:\s*(\S+)/.exec(l)?.[1]).find(Boolean);
 
+type Placed = Block & { section?: string };
+
+/** The one of `others` that is the same item as each of `items`, by when they were added, whatever their numbers are now. */
+function pairUp(items: Placed[], others: Placed[]): Map<Placed, Placed> {
+  const pairs = new Map<Placed, Placed>();
+  const taken = new Set<Placed>();
+  const title = (b: Block) => b.lines[0]!.replace(/^- \[.\] /, "").replace(ID_AT_END, "").trim();
+  const free = (list: Placed[], x: Placed, used: (b: Placed) => boolean) => list.filter((b) => !used(b) && b.section === x.section && addedAt(b) === addedAt(x));
+  const pass = (pick: (x: Placed, found: Placed[]) => Placed | undefined): void => {
+    for (const x of items) {
+      if (pairs.has(x) || !addedAt(x)) continue;
+      const y = pick(x, free(others, x, (b) => taken.has(b)));
+      if (!y) continue;
+      pairs.set(x, y);
+      taken.add(y);
+    }
+  };
+  // several added at once have one time, so the wording is looked at first
+  pass((x, found) => found.find((y) => y.key === x.key && title(y) === title(x)) ?? found.find((y) => title(y) === title(x)));
+  pass((x, found) => found.find((y) => y.key === x.key));
+  pass((x, found) => (found.length === 1 && free(items, x, (b) => pairs.has(b)).length === 1 ? found[0] : undefined));
+  return pairs;
+}
+
 /**
- * Ours with new IDs for the items that only share an ID with one of theirs: each computer gives a new
- * Task the next number, so two Tasks added apart are both t3. They are told from one item changed on
- * both sides by when they were added. Theirs keeps the ID, as other computers may already have it.
+ * Ours, and the version both had, with theirs' IDs: each computer gives a new Task the next number, so two
+ * Tasks added apart are both t3, and one of them got another number on whichever computer merged them first.
+ * Items are told apart by when they were added. Theirs keeps its IDs, as other computers may already have them.
  */
-function renumber(base: Section[], ours: string, os: Section[], ts: Section[]): string {
-  const all = (list: Section[]) => list.flatMap((s) => s.blocks.map((b) => ({ ...b, section: s.heading?.trim() })));
-  const known = all(base);
-  const theirs = all(ts);
-  const mine = all(os);
-  const used = idsIn([ours, ...[...base, ...ts].flatMap(sectionLines)]);
-  const renamed = new Map<string, string>();
+function renumber(base: string | undefined, ours: string, ts: Section[]): { base: string | undefined; ours: string } {
+  const all = (list: Section[]): Placed[] =>
+    list.filter((s) => s.heading?.trim() !== "## Goals").flatMap((s) => s.blocks.filter((b) => NUMBERED.test(b.id) && !GOAL_LINK.test(b.lines[0]!)).map((b) => ({ ...b, section: s.heading?.trim() })));
+  const [bs, os] = [parse(base ?? ""), parse(ours)];
+  const [was, mine, theirs] = [all(bs), all(os), all(ts)];
+  const used = idsIn([...bs, ...os, ...ts].flatMap(sectionLines));
+  const change = (text: string, ids: Map<string, string>) => (ids.size ? text.replace(/\^([a-z]+\d+)(?![A-Za-z0-9_-])/g, (whole, id: string) => (ids.has(id) ? `^${ids.get(id)}` : whole)) : text);
+
+  const pairs = pairUp(mine, theirs);
+  const taken = new Set([...pairs.values()].map((t) => t.id));
+  const oursNow = new Map<string, string>();
   for (const o of mine) {
-    const m = NUMBERED.exec(o.id);
-    // a goal's ID also names its file, so goals keep theirs
-    if (!m || /\]\(goals\//.test(o.lines[0]!) || o.section === "## Goals" || known.some((b) => b.key === o.key && b.section === o.section)) continue;
-    const t = theirs.find((x) => x.key === o.key && x.section === o.section);
-    const [at, other] = [addedAt(o), t && addedAt(t)];
-    if (!at || !other || at === other) continue;
-    renamed.set(o.id, nextFree(used, o.id));
+    const same = pairs.get(o);
+    const there = theirs.find((t) => t.id === o.id);
+    const [at, other] = [addedAt(o), there && addedAt(there)];
+    if (same) {
+      if (same.id !== o.id) oursNow.set(o.id, same.id);
+    } else if (there && (taken.has(o.id) || (at && other && at !== other && there.section === o.section))) oursNow.set(o.id, nextFree(used, o.id));
   }
-  return renamed.size ? ours.replace(/\^([a-z]+\d+)(?![A-Za-z0-9_-])/g, (all, id: string) => (renamed.has(id) ? `^${renamed.get(id)}` : all)) : ours;
+
+  const [toOurs, toTheirs] = [pairUp(was, mine), pairUp(was, theirs)];
+  const wasNow = new Map<string, string>();
+  for (const b of was) {
+    const o = toOurs.get(b);
+    const to = toTheirs.get(b)?.id ?? (o && (oursNow.get(o.id) ?? o.id));
+    if (to) {
+      if (to !== b.id) wasNow.set(b.id, to);
+      continue;
+    }
+    // gone on both sides: its number may be another item's now
+    const at = addedAt(b);
+    const others = [...mine.filter((x) => (oursNow.get(x.id) ?? x.id) === b.id), ...theirs.filter((x) => x.id === b.id)];
+    if (at && others.some((x) => addedAt(x) && addedAt(x) !== at)) wasNow.set(b.id, nextFree(used, b.id));
+  }
+  return { base: base === undefined ? undefined : change(base, wasNow), ours: change(ours, oursNow) };
 }
 
 /**
@@ -336,9 +378,10 @@ function renumber(base: Section[], ours: string, os: Section[], ts: Section[]): 
  */
 export function mergePlanFile(base: string | undefined, ours: string, theirs: string, opts: MergeOptions = {}): { text: string; conflicts: MergeConflict[] } {
   const conflicts: MergeConflict[] = [];
-  const bs = base === undefined ? [] : parse(base);
   const ts = parse(theirs);
-  const os = parse(renumber(bs, ours, parse(ours), ts));
+  const named = renumber(base, ours, ts);
+  const bs = named.base === undefined ? [] : parse(named.base);
+  const os = parse(named.ours);
   const m: Merging = { opts, conflicts, used: idsIn([...bs, ...os, ...ts].flatMap(sectionLines)) };
   const header = mergeSection(bs[0], os[0]!, ts[0]!, m);
   const sectionItems = (list: Section[]): Item<Section>[] => list.slice(1).map((s) => ({ key: s.heading!.trim(), val: s }));

@@ -9,7 +9,8 @@
 //   LOCAL  = the project's own plan files,
 //   THEIRS = the repo's files after fetching.
 // merge.ts merges the three goal by goal; the result is written to the clone and, where it differs,
-// back into the project; then it is committed and pushed. Offline, the round still merges and commits,
+// back into the project; then it is committed and pushed. (That is store.ts; with a shared folder
+// such as Dropbox's in place of the repo, folder.ts does the same with a version per plan.) Offline, the round still merges and commits,
 // and the push happens in a later round. Nothing is ever lost silently: what lost a clash is kept in
 // sync-state.json (the last 50). A plan whose files are missing on one side is put back, never deleted on the other.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -20,9 +21,12 @@ import { PRIVATE_GITIGNORE, PROGRESSOR_DIR, ROADMAP_FILE } from "../project.js";
 import { readSettings, writeSettings } from "../settings.js";
 import { HISTORY_DIR, recordEntry, tracked } from "../history.js";
 import { isArchivePath, mergeArchives, renameNew } from "./archives.js";
-import { type Run, isRefused, realRun } from "./connect.js";
+import { type Run, realRun } from "./connect.js";
+import { writeWhole } from "./files.js";
+import { folderStamp, folderStore } from "./folder.js";
+import { SyncStop, gitStore } from "./store.js";
 import { isChosen } from "./choice.js";
-import { type ClashChoice, computerId, computerName, giveChoice, readComputers, takeChoice, writeComputer } from "./computers.js";
+import { type ClashChoice, computerId, computerName, readComputerId, giveChoice, readComputers, takeChoice, writeComputer } from "./computers.js";
 import { GOAL_FOLDERS, renameSameIds } from "./sameId.js";
 import { parsePlanFile } from "../planFile.js";
 import type { Actor } from "../dates.js";
@@ -37,6 +41,8 @@ export interface SyncDeps {
   projects: string[];
   host: string;
   run?: Run;
+  /** How long to wait before a failed connection to the repo is tried once more (3 s). */
+  retryMs?: number;
   now?: () => number;
   linksFile?: string;
   /** The rules for every project; `global.json` beside the settings file unless set. */
@@ -59,6 +65,8 @@ export interface SyncResult {
   pushed: boolean;
   conflicts: number;
   problem?: string;
+  /** Worth looking again within the minute: another computer is merging, or a connection failed. */
+  soon?: boolean;
 }
 
 export interface StoredConflict {
@@ -109,15 +117,14 @@ const KEPT_DIR = "sync-kept";
 const MOVED_FILE = "moved.json";
 /** How often a plan that changed while it was being merged is merged again before the round is left for later. */
 const MERGE_TRIES = 5;
+/** How many other computers' news one round takes in, one after another. */
+const MAX_TURNS = 12;
 const GLOBAL_KEY = ".global";
 const GLOBAL_NAME = "global.json";
-/** The repo's commit each project here was last merged with, by key, kept inside the clone's .git folder. */
-const SYNCED_FILE = "progressor-synced.json";
 const NOT_SET_UP = "Plan sync isn't set up on this computer. Run: progressor-mcp sync connect";
-const OFFLINE = "Can't reach GitHub; your changes will sync when you're back online.";
-const REFUSED =
-  "GitHub didn't let this computer into your plans repository. Sign in with `gh auth login`, then `gh auth setup-git`, and sync again. " +
-  "If you are signed in, check that the repository still exists and that this account may change it.";
+
+/** The folder a round works in: the clone of the plans repo, or beside it the one for a shared folder. */
+export const workDir = (plansDir: string, folder: string): string => (folder ? `${plansDir}-folder` : plansDir);
 
 export const syncStateFileFor = (settingsFile: string) => join(dirname(settingsFile), "sync-state.json");
 
@@ -223,18 +230,6 @@ function collect(dir: string, talk: boolean, more = true): { files: Files; times
   return { files, times };
 }
 
-export function writeWhole(path: string, data: Buffer): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, data);
-  try {
-    renameSync(tmp, path);
-  } catch {
-    writeFileSync(path, data);
-    rmSync(tmp, { force: true });
-  }
-}
-
 /** Whether two readings of a folder hold the same files with the same text. */
 const sameFiles = (a: Files, b: Files): boolean => a.size === b.size && [...a].every(([rel, data]) => b.get(rel)?.equals(data) === true);
 
@@ -247,28 +242,13 @@ interface Round {
   changed: boolean;
   pushed: boolean;
   rejected: boolean;
+  /** Another computer is merging the same change right now: look again soon. */
+  waiting?: boolean;
   pending: number;
   conflicts: StoredConflict[];
   skipped: Skipped[];
   elsewhere: string[];
   problem?: string;
-}
-
-/** The remote branch to use: main, else the only one there is. */
-function pickBranch(refs: Map<string, string>): string {
-  if (refs.has("main")) return "main";
-  const names = [...refs.keys()];
-  return names.length === 1 ? names[0]! : "main";
-}
-
-async function remoteRefs(g: (args: string[]) => Promise<string>): Promise<Map<string, string>> {
-  const refs = new Map<string, string>();
-  const out = await g(["for-each-ref", "--format=%(refname:short) %(objectname)", "refs/remotes/origin"]).catch(() => "");
-  for (const line of out.split("\n")) {
-    const m = /^origin\/(\S+) ([0-9a-f]+)$/.exec(line.trim());
-    if (m && m[1] !== "HEAD") refs.set(m[1]!, m[2]!);
-  }
-  return refs;
 }
 
 interface Synced {
@@ -282,9 +262,9 @@ interface Synced {
 
 const strings = (list: unknown): string[] => (Array.isArray(list) ? list.filter((k): k is string => typeof k === "string") : []);
 
-function readSynced(plansDir: string): Synced {
+function readSynced(file: string): Synced {
   try {
-    const d = JSON.parse(readFileSync(join(plansDir, ".git", SYNCED_FILE), "utf8")) as unknown;
+    const d = JSON.parse(readFileSync(file, "utf8")) as unknown;
     if (Array.isArray(d)) return { agreed: new Map(strings(d).map((k) => [k, ""])), talk: new Set(), more: new Set() };
     const { agreed, talk, more } = d as { agreed?: unknown; talk?: unknown; more?: unknown };
     const commits = new Map(Object.entries(agreed && typeof agreed === "object" ? agreed : {}).filter((e): e is [string, string] => /^[0-9a-f]{40,64}$/.test(String(e[1]))));
@@ -311,15 +291,6 @@ function readRoadmap(plan: string): string {
 const GROUPS = ["reports/", "handoffs/", "talk/", "pictures/", "attachments/"];
 const MANY_FILES = 3;
 
-/** The commits this clone made itself, newest first, with the files each changed. One pass for every key: its own log grows by a few lines a round, so a search per key took half a minute each. */
-async function madeHere(g: (args: string[]) => Promise<string>): Promise<{ sha: string; files: string[] }[]> {
-  const out = await g(["log", "-g", "--format=%x00%H", "--name-only", "--grep-reflog=^commit", "HEAD"]).catch(() => "");
-  return out.split("\0").slice(1).map((c) => {
-    const [sha = "", ...files] = c.split("\n").filter(Boolean);
-    return { sha, files };
-  });
-}
-
 /** Whether a folder is a main checkout (its .git is a folder), not a git worktree (its .git is a file). */
 function isMainCheckout(root: string): boolean {
   try {
@@ -340,9 +311,6 @@ export function keepBefore(settingsFile: string, plan: string, was: Files, chang
   recordEntry(join(plan, HISTORY_DIR), { at, actor, label, files }, history);
 }
 
-/** The computer a commit says it was made on. */
-const COMPUTER_LINE = /^Computer: ([a-f0-9]{8,32})\s*$/m;
-
 /** Of two folders with one key (a repo and its worktrees) the one to use: the main checkout, else the shorter path. */
 export function preferred(a: string, b: string): string {
   const ma = isMainCheckout(a);
@@ -351,16 +319,18 @@ export function preferred(a: string, b: string): string {
 }
 
 async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: string, now: () => number, stateFile: string): Promise<Round> {
-  const run = deps.run ?? realRun;
-  const plansDir = deps.plansDir;
-  const g = (args: string[]) => run("git", ["-c", "core.autocrlf=false", "-c", "core.safecrlf=false", ...args], plansDir);
+  const at0 = readSettings(deps.settingsFile).sync;
+  const plansDir = workDir(deps.plansDir, at0.folder);
+  const store = at0.folder
+    ? folderStore({ folder: at0.folder, dir: plansDir, settingsFile: deps.settingsFile, name: computerName(host), now, before: deps.plansDir })
+    : gitStore(plansDir, deps.run ?? realRun, deps.retryMs);
   const globalFile = deps.globalFile ?? join(dirname(deps.settingsFile), GLOBAL_NAME);
   const at = new Date(now()).toISOString();
 
   // Every chosen project, by key. A project that is not chosen is left out entirely: its folder in the clone stays as it is.
   const skipped: Skipped[] = [];
   const roots = new Map<string, string[]>();
-  const synced = readSynced(plansDir);
+  const synced = readSynced(store.synced);
   for (const root of deps.projects) {
     if (!existsSync(root)) continue; // moved, deleted or on a drive that is not there: its plan stays as it is
     const key = syncKey(root, { links: deps.linksFile, remote: deps.remote });
@@ -378,27 +348,8 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
     const f = join(keyDir(GLOBAL_KEY), GLOBAL_NAME);
     return existsSync(f) ? readFileSync(f) : undefined;
   };
-  /** Puts the clone's files as they are in a commit; with none, there are no files. */
-  const checkout = async (sha: string | undefined): Promise<void> => {
-    if (sha) await g(["reset", "--hard", "-q", sha]);
-    else await g(["rm", "-r", "-f", "-q", "--ignore-unmatch", "."]).catch(() => "");
-    await g(["clean", "-f", "-d", "-q"]).catch(() => "");
-  };
-
-  // THEIRS: the repo as it is now, or as last fetched when it can't be reached.
-  const before = await remoteRefs(g);
-  let offline = false;
-  let refused = false;
-  try {
-    await g(["fetch", "--quiet", "origin"]);
-  } catch (e) {
-    offline = true;
-    refused = isRefused((e as Error).message);
-  }
-  const refs = offline ? before : await remoteRefs(g);
-  const branch = pickBranch(refs);
-  const theirsSha = refs.get(branch);
-  await checkout(theirsSha);
+  // THEIRS: what the others have now, or as last known when it can't be reached.
+  await store.open();
 
   // Who this computer is, who else there is, and how a clash is settled; the later choice wins.
   const me = computerId(deps.settingsFile);
@@ -465,7 +416,7 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
 
   // Plans in the repo that no project here has: a folder with that git address and no plan yet gets it.
   const found = new Set<string>();
-  const plans = !theirsSha ? [] : (await g(["ls-files", "-z", "--", `:(glob)**/${ROADMAP_FILE}`])).split("\0").map((f) => f.slice(0, -ROADMAP_FILE.length - 1)).filter((key) => key && !movedTo(key));
+  const plans = (await store.plans()).filter((key) => !movedTo(key));
   if (deps.find) {
     // never by a folder's name alone: two unrelated projects can share one
     const without = new Set(plans.filter((key) => !key.startsWith("folder/") && !byKey.has(key) && isChosen(chosen, key)));
@@ -481,68 +432,54 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
   // BASE: per key, the repo as it was when this computer last merged it. A key never merged here, or
   // whose commit the repo's history no longer holds (a replaced repo), has none: what the repo holds and
   // what is here are then merged as two versions, so neither side is overwritten or deleted.
-  const inHistory = async (sha: string) => theirsSha !== undefined && (sha === theirsSha || (await g(["merge-base", "--is-ancestor", sha, theirsSha]).then(() => true, () => false)));
-  const good = new Map<string, boolean>();
-  let made: { sha: string; files: string[] }[] | undefined;
   const bases = new Map<string, string[]>();
   /** The key a project's base is kept under: its old one in the round that moves it. */
   const baseKey = (key: string): string => (synced.agreed.has(key) ? key : (from.get(key) ?? key));
   for (const key of [...byKey.keys(), GLOBAL_KEY]) {
-    let sha = synced.agreed.get(baseKey(key));
-    // An older version noted no commit per key: the last one this clone made for it is one both sides had.
-    if (sha === "") sha = (made ??= await madeHere(g)).find((c) => c.files.some((f) => f.startsWith(`${baseKey(key)}/`)))?.sha;
-    if (!sha) continue;
-    if (!good.has(sha)) good.set(sha, await inHistory(sha));
-    if (good.get(sha)) bases.set(sha, [...(bases.get(sha) ?? []), key]);
+    const last = synced.agreed.get(baseKey(key));
+    const version = last === undefined ? undefined : await store.base(baseKey(key), last);
+    if (version) bases.set(version, [...(bases.get(version) ?? []), key]);
   }
   const base = new Map<string, Files>();
   let globalBase: Buffer | undefined;
   const baseFiles = (key: string): Files => collect(keyDir(baseKey(key)), talk && synced.talk.has(baseKey(key)), synced.more.has(baseKey(key))).files;
   const baseSha = new Map([...bases].flatMap(([sha, keys]) => keys.map((key) => [key, sha] as const)));
-  const older = [...bases].filter(([sha]) => sha !== theirsSha);
-  for (const [sha, keys] of older) {
-    await checkout(sha);
-    for (const key of keys) {
+  /** Whether a key's base is what the others have now: then its files are in the folder already. */
+  const isTheirs = (key: string, version: string): boolean => store.theirs(baseKey(key)) === version;
+  let older = false;
+  for (const [version, keys] of bases) {
+    const old = keys.filter((key) => !isTheirs(key, version));
+    if (!old.length) continue;
+    older = true;
+    await store.show(version, old.map(baseKey));
+    for (const key of old) {
       if (key === GLOBAL_KEY) globalBase = cloneGlobal();
       else base.set(key, baseFiles(key));
     }
   }
-  if (older.length) await checkout(theirsSha);
+  if (older) await store.back();
   const globalTheirs = cloneGlobal();
   const theirs = new Map<string, Files>();
   for (const key of byKey.keys()) theirs.set(key, collect(keyDir(theirDir(key)), talk).files);
-  for (const key of bases.get(theirsSha ?? "") ?? []) {
+  for (const [key, version] of baseSha) {
+    if (!isTheirs(key, version)) continue;
     // the same files as theirs, so not read (and held) twice
     if (key === GLOBAL_KEY) globalBase = globalTheirs;
     else if (baseKey(key) !== theirDir(key)) base.set(key, baseFiles(key));
     else base.set(key, new Map([...theirs.get(key)!].filter(([rel]) => syncable(rel, synced.talk.has(baseKey(key)), synced.more.has(baseKey(key))))));
   }
   const theirDirs = new Map([...byKey.keys()].map((key) => [key, theirDir(key)])); // as they are now: a merge fills the new folder
-  const theirTime = new Map<string, number>();
-  const timeOfTheirs = async (key: string, rel: string): Promise<number | undefined> => {
-    const id = `${key === GLOBAL_KEY ? key : theirDirs.get(key)}/${rel}`;
-    if (theirTime.has(id)) return theirTime.get(id);
-    const out = await g(["log", "-1", "--format=%ct", theirsSha!, "--", id]).catch(() => "");
-    const t = Number(out.trim()) * 1000;
-    if (t > 0) theirTime.set(id, t);
-    return t > 0 ? t : undefined;
-  };
-
-  const repoPath = (key: string, rel: string): string => `${key === GLOBAL_KEY ? key : theirDirs.get(key)}/${rel}`;
+  /** The key a file of the others' is under now. */
+  const shownKey = (key: string): string => (key === GLOBAL_KEY ? key : theirDirs.get(key)!);
+  const timeOfTheirs = (key: string, rel: string): Promise<number | undefined> => store.time(shownKey(key), rel);
   /** Which side wins a clash in this file whatever the times: the main computer's, when it has one here. */
   const preferFor = async (key: string, rel: string): Promise<MergeOptions["prefer"]> => {
     if (choice.clash !== "main" || !choice.main) return undefined;
     if (choice.main === me) return "ours";
-    if (!theirsSha) return undefined;
-    const since = baseSha.get(key);
-    const log = await g(["log", "--format=%B%x00", since ? `${since}..${theirsSha}` : theirsSha, "--", repoPath(key, rel)]).catch(() => "");
-    return log.split("\0").some((body) => COMPUTER_LINE.exec(body)?.[1] === choice.main) ? "theirs" : undefined;
+    return (await store.changedBy(shownKey(key), rel, baseSha.get(key), choice.main)) ? "theirs" : undefined;
   };
   /** Who last changed a file in the repo, by name. */
-  const nameOfTheirs = async (key: string, rel: string): Promise<string> => {
-    const body = theirsSha ? await g(["log", "-1", "--format=%B", theirsSha, "--", repoPath(key, rel)]).catch(() => "") : "";
-    return computers.get(COMPUTER_LINE.exec(body)?.[1] ?? "") ?? "another computer";
-  };
+  const nameOfTheirs = async (key: string, rel: string): Promise<string> => computers.get((await store.last(shownKey(key), rel)) ?? "") ?? "another computer";
 
   /** The goals that got a new ID here because another computer's had theirs, by project key. */
   const newIds = new Map<string, Map<string, string>>();
@@ -580,8 +517,8 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
   }
 
   async function mergeWith(key: string, agreed: Files, local: Files, t: Files, oursTimes: Map<string, number>): Promise<Files> {
-    const b: Files = new Map(agreed);
-    const apart = renameSameIds(b, local, t);
+    const apart = renameSameIds(agreed, local, t);
+    const b: Files = new Map(apart.base);
     newIds.set(key, apart.ids);
     for (const [id, to] of apart.ids) {
       const at = oursTimes.get(`goals/${id}.md`);
@@ -746,56 +683,31 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
 
   // Every key here is merged with this commit now, so it is their base from here on. Keys left out of
   // this round keep theirs.
-  const agree = (sha: string | undefined): void => {
+  const agree = (versionOf: (key: string) => string | undefined): void => {
     for (const key of [...byKey.keys(), GLOBAL_KEY]) {
-      if (sha) synced.agreed.set(key, sha);
+      const version = versionOf(key);
+      if (version) synced.agreed.set(key, version);
       else synced.agreed.delete(key);
       if (talk) synced.talk.add(key);
       else synced.talk.delete(key);
       synced.more.add(key);
     }
     try {
-      writeWhole(join(plansDir, ".git", SYNCED_FILE), Buffer.from(JSON.stringify({ agreed: Object.fromEntries([...synced.agreed].filter(([, sha]) => sha)), talk: [...synced.talk], more: [...synced.more] })));
+      writeWhole(store.synced, Buffer.from(JSON.stringify({ agreed: Object.fromEntries([...synced.agreed].filter(([, version]) => version)), talk: [...synced.talk], more: [...synced.more] })));
     } catch {
       // without the note the next round merges with an older base or none, which loses nothing
     }
   };
-  agree(theirsSha);
+  agree(store.theirs);
 
   writeComputer(plansDir, me, myName);
   giveChoice(plansDir, choice, now());
 
-  // Commit what changed in the clone.
-  let committed = false;
-  await g(["add", "-A"]);
-  if ((await g(["status", "--porcelain"])).trim()) {
-    await g(["-c", "user.name=Progressor", "-c", "user.email=progressor@localhost", "commit", "-q", "-m", `Sync from ${host}`, "-m", `Computer: ${me}`]);
-    committed = true;
-  }
-
-  // Push, unless offline.
-  const unpushed = async (): Promise<number> => {
-    const range = theirsSha ? `origin/${branch}..HEAD` : "HEAD";
-    const n = await g(["rev-list", "--count", range]).catch(() => "0");
-    return Number(n.trim()) || 0;
-  };
-  let pushed = false;
-  let rejected = false;
-  let problem: string | undefined;
-  let pending = await unpushed();
-  if (offline) problem = refused ? REFUSED : OFFLINE;
-  else if (pending > 0) {
-    try {
-      await g(["push", "--quiet", "origin", `HEAD:${branch}`]);
-      pushed = true;
-      pending = 0;
-      agree((await g(["rev-parse", "HEAD"])).trim());
-    } catch (e) {
-      rejected = !isRefused((e as Error).message);
-      problem = !rejected ? REFUSED : "Couldn't upload your plan changes just now; Progressor will try again shortly.";
-    }
-  }
-  return { offline: offline && !refused, changed: committed || changedProject, pushed, rejected, pending, conflicts, skipped, elsewhere, problem };
+  // This computer's version, for the others: also of a key a project moved away from, which now says where to.
+  const committed = await store.save([...new Set([...byKey.keys(), ...from.values(), GLOBAL_KEY])], { host, id: me, talk });
+  const sent = await store.send();
+  if (sent.pushed) agree(store.mine);
+  return { offline: store.offline, changed: committed || changedProject, pushed: sent.pushed, rejected: sent.again, waiting: sent.waiting, pending: sent.pending, conflicts, skipped, elsewhere, problem: sent.problem };
 }
 
 /** Keep both, for a goal: the other name and outcome as a note in its plan. False when it has no plan file. */
@@ -869,7 +781,7 @@ async function round(deps: SyncDeps): Promise<SyncResult> {
     );
     return r;
   };
-  if (!settings.enabled || !existsSync(join(deps.plansDir, ".git"))) {
+  if (!settings.enabled || (!settings.folder && !existsSync(join(deps.plansDir, ".git")))) {
     return finish({ ok: false, offline: false, changed: false, pushed: false, conflicts: 0, problem: NOT_SET_UP }, prior.pending, []);
   }
   const host = deps.host || hostname();
@@ -881,10 +793,15 @@ async function round(deps: SyncDeps): Promise<SyncResult> {
         const found = [...r.conflicts];
         const seen = new Set(found.map((c) => `${c.project}|${c.file}|${c.section}|${c.id}|${c.lost}`));
         let changed = r.changed;
-        if (r.rejected) {
-          // another computer pushed between our fetch and our push: merge with what it pushed and try once more
+        // Another computer pushed between our fetch and our push: merge with what it pushed and try once more.
+        // In a shared folder each other computer's news is merged in turn.
+        for (let more = settings.folder ? MAX_TURNS : 1; r.rejected && more > 0; more--) {
           r = await oneRound(deps, settings.talk, readSettings(deps.settingsFile).sync.projects, host, now, stateFile);
-          found.push(...r.conflicts.filter((c) => !seen.has(`${c.project}|${c.file}|${c.section}|${c.id}|${c.lost}`)));
+          for (const c of r.conflicts) {
+            const id = `${c.project}|${c.file}|${c.section}|${c.id}|${c.lost}`;
+            if (!seen.has(id)) found.push(c);
+            seen.add(id);
+          }
           changed ||= r.changed;
         }
         return { ...r, conflicts: found, changed };
@@ -898,10 +815,11 @@ async function round(deps: SyncDeps): Promise<SyncResult> {
       pushed: last.pushed,
       conflicts: last.conflicts.length,
       problem: last.problem,
+      ...(last.waiting || last.offline ? { soon: true } : {}),
     };
     return finish(result, last.pending, last.conflicts, last);
   } catch (e) {
-    const problem = `Plan sync hit a problem and will try again shortly: ${(e as Error).message}`;
+    const problem = e instanceof SyncStop ? e.message : `Plan sync hit a problem and will try again shortly: ${(e as Error).message}`;
     return finish({ ok: false, offline: false, changed: false, pushed: false, conflicts: 0, problem }, prior.pending, []);
   }
 }
@@ -913,6 +831,10 @@ export interface BackgroundOptions extends Omit<SyncDeps, "projects" | "host"> {
   host?: string;
   /** How long after the last plan change to sync (default 5 s). */
   debounceMs?: number;
+  /** How soon to look again after a round that wasn't through (default 45 s). */
+  soonMs?: number;
+  /** How often to look whether something arrived in a shared folder (default 10 s). */
+  watchMs?: number;
   /** How often to look for other computers' changes (default 5 minutes). */
   everyMs?: number;
   onRound?: (result: SyncResult) => void;
@@ -935,6 +857,7 @@ export function startBackgroundSync(options: BackgroundOptions): Background {
   const everyMs = options.everyMs ?? 5 * 60_000;
   let stopped = false;
   let debounce: NodeJS.Timeout | undefined;
+  let again: NodeJS.Timeout | undefined;
   let inflight: Promise<void> = Promise.resolve();
 
   const go = (): Promise<void> => {
@@ -946,6 +869,11 @@ export function startBackgroundSync(options: BackgroundOptions): Background {
         options.onStart?.();
         const result = await syncOnce({ ...options, host: options.host ?? hostname(), projects: options.projects() });
         options.onRound?.(result);
+        if (result.soon && !stopped) {
+          clearTimeout(again);
+          again = setTimeout(() => void go(), options.soonMs ?? 45_000);
+          again.unref();
+        }
       } catch {
         // never into the hub; syncOnce has already put the problem in the state file
       }
@@ -956,6 +884,23 @@ export function startBackgroundSync(options: BackgroundOptions): Background {
   const every = setInterval(() => void go(), everyMs);
   every.unref();
   void go();
+
+  // A shared folder tells when another computer's plans arrived: a glance at a few file times, not a round.
+  let seen: string | undefined;
+  const watch = setInterval(() => {
+    let sync;
+    try {
+      sync = readSettings(options.settingsFile).sync;
+    } catch {
+      return;
+    }
+    if (!sync.enabled || !sync.folder) return;
+    void folderStamp(sync.folder, readComputerId(options.settingsFile)).then((stamp) => {
+      if (seen !== undefined && stamp !== seen) void go();
+      seen = stamp;
+    });
+  }, options.watchMs ?? 10_000);
+  watch.unref();
 
   return {
     changed() {
@@ -975,6 +920,8 @@ export function startBackgroundSync(options: BackgroundOptions): Background {
     stop() {
       stopped = true;
       clearInterval(every);
+      clearInterval(watch);
+      clearTimeout(again);
       clearTimeout(debounce);
     },
   };

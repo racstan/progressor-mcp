@@ -60,21 +60,49 @@ function rewrite(roadmap: string, ids: Map<string, string>): string {
     .join("\n");
 }
 
-/** Ours, with a new ID for each goal that both added apart under one ID (told by when each was added). */
-export function renameSameIds(base: Files, ours: Files, theirs: Files): { files: Files; ids: Map<string, string> } {
+/** An ID without the number it got when another goal had it too (`login-2`). */
+const stem = (id: string): string => id.replace(/-\d+$/, "");
+
+function renamed(files: Files, ids: Map<string, string>): Files {
+  if (!ids.size) return files;
+  const out: Files = new Map();
+  for (const [rel, data] of files) out.set(moved(rel, ids), rel === ROADMAP_FILE ? Buffer.from(rewrite(data.toString("utf8"), ids), "utf8") : data);
+  return out;
+}
+
+/**
+ * Ours, with a new ID for each goal that both added apart under one ID (told by when each was added), and
+ * theirs' ID for one that already got another there; and the version both had, under the same IDs as ours.
+ */
+export function renameSameIds(base: Files, ours: Files, theirs: Files): { base: Files; files: Files; ids: Map<string, string> } {
   const [b, o, t] = [base, ours, theirs].map((f) => goalsOf(goalLines(text(f, ROADMAP_FILE)))) as [Map<string, string>, Map<string, string>, Map<string, string>];
   const ids = new Map<string, string>();
   const used = new Set([...b.keys(), ...o.keys(), ...t.keys()]);
   for (const files of [base, ours, theirs]) for (const rel of files.keys()) used.add(rel.split("/")[1]?.replace(/\.md$/, "") ?? "");
+  /** The ID a goal has in theirs, when it is another one there. */
+  const there = (id: string, at: string): string | undefined => {
+    if (!at || t.get(id) === at) return undefined;
+    const found = [...t].filter(([other, when]) => when === at && stem(other) === stem(id) && o.get(other) !== at);
+    return found.length === 1 ? found[0]![0] : undefined;
+  };
   for (const [id, at] of o) {
+    const to = there(id, at);
+    if (to && (!o.has(to) || (o.get(to) && o.get(to) !== t.get(to)))) {
+      ids.set(id, to);
+      continue;
+    }
     const other = t.get(id);
-    if (b.has(id) || !at || !other || at === other) continue;
+    if (!at || !other || at === other || (b.has(id) && b.get(id) !== at)) continue;
     const next = freeId(id, used);
     used.add(next);
     ids.set(id, next);
   }
-  if (!ids.size) return { files: ours, ids };
-  const files: Files = new Map();
-  for (const [rel, data] of ours) files.set(moved(rel, ids), rel === ROADMAP_FILE ? Buffer.from(rewrite(data.toString("utf8"), ids), "utf8") : data);
-  return { files, ids };
+  // a goal that had to make room for one that took its ID
+  for (const id of new Set(ids.values())) if (o.has(id) && !ids.has(id)) ids.set(id, freeId(id, used));
+  const was = new Map([...ids].filter(([id]) => b.has(id) && b.get(id) === o.get(id)));
+  for (const [id, at] of b) {
+    const to = o.has(id) ? undefined : there(id, at);
+    if (to && !b.has(to)) was.set(id, to);
+  }
+  return { base: renamed(base, was), files: renamed(ours, ids), ids };
 }
