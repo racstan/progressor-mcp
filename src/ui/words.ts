@@ -587,6 +587,7 @@ const HISTORY_TOOLS: Record<string, string> = {
   ask_developer: "Asked you a question",
   reply_to_developer: "Replied to you",
   attach_picture: "Showed you a picture",
+  sync: "Synced from another computer",
   get_status: "Tidied the plan",
   plan_history: "Went back in the history",
 };

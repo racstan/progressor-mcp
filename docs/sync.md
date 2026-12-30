@@ -26,7 +26,9 @@ Prefer a repository you already have? Give it instead: `npx progressor-mcp sync 
 
 ## How a project is matched between computers
 
-Each project is matched by its GitHub address (the `origin` remote), so the same project in `C:\Work\app` on one computer and `~/code/app` on another shares one plan. A project with no GitHub address is matched by its folder name.
+Each project is matched by its GitHub address (the `origin` remote; without one, or when it points to a server on your own computer, another remote such as `github`), so the same project in `C:\Work\app` on one computer and `~/code/app` on another shares one plan. A project with no GitHub address is matched by its folder name, and only when the two plans have a goal in common: two unrelated projects in folders of the same name stay apart, and Settings › Sync says so.
+
+When a project gets a GitHub address later, its plan moves to that address by itself.
 
 If a project's address differs between your computers, link it by hand from its folder: `npx progressor-mcp sync link github.com/your-name/app`.
 
@@ -36,13 +38,18 @@ If a project's address differs between your computers, link it by hand from its 
 
 If a plan's files go missing on one computer, or the plans repository is emptied or replaced, the next sync puts the plan back from the side that still has it. To stop using a plan on one computer, remove the project from the dashboard rather than deleting its `.progressor` folder.
 
+The same goes for goals: when more than half of a plan's goals (three or more) are missing on one computer all at once, they are put back, not removed from the others.
+
+What a sync changes in a plan is noted on the plan's **History** page first, on the computer where it is changed, so you can go back to before it.
+
 A project you stop syncing and later sync again is compared with what it last had, so the newer changes made elsewhere are kept.
 
 ## What syncs, and what stays on this computer
 
 | Syncs | Stays on this computer |
 | --- | --- |
-| Goals, tasks, decisions, notes, manual tests, your Project rules, its Project context and the Ideas | The plan's history (for going back), cost and token counts, the last Health check |
+| Goals, tasks, decisions, notes, manual tests, your Project rules, its Project context and the Ideas |
+| Archived goals, reports on tasks, handoffs | | The plan's history (for going back), cost and token counts, the last Health check |
 | Your rules for every project | Settings, including your phone-notification token |
 | | Messages with your AI and screenshots, **unless** you turn on *Sync messages and screenshots* in Settings › Sync |
 
@@ -52,7 +59,7 @@ While Progressor or the background dashboard is running, it fetches other comput
 
 ## When two computers change the same thing
 
-Changes to different goals, or different tasks of one goal, are both kept. If the same task was changed on both computers before they synced, the newer change is kept, and the other one is saved under Settings › Sync so nothing is lost. If both computers added a new task before they synced, both are kept, and one gets a new number.
+Changes to different goals, or different tasks of one goal, are both kept. If the same task was changed on both computers before they synced, the newer change is kept, and the other one is saved under Settings › Sync so nothing is lost. Settings lists the last 50; all of them are in `~/.progressor/sync-clashes.jsonl`. If both computers added a new task before they synced, both are kept, and one gets a new number.
 
 ## Choose which projects sync
 
@@ -70,6 +77,12 @@ If a project and its git worktrees (extra folders of the same repository) are al
 ## The sync badge
 
 While sync is on, a small grey badge sits in the top bar of the dashboard: *Synced 3 min ago*, *Syncing…*, *Offline · 2 waiting*, *Sync problem*, or *1 new clash* (a clash settled since you last opened Settings › Sync). Click it to open Settings › Sync. Problems are shown with a heavier border and bold text; in the Light theme they are amber.
+
+## A project that doesn't sync
+
+**Settings › Sync** and `npx progressor-mcp sync status` list the projects on this computer that are left out, with the reason and what to do, and the plans in the repository whose project isn't on this computer.
+
+If GitHub turns this computer down, both say so: run `gh auth login`, then `gh auth setup-git`, and sync again.
 
 ## Check it or turn it off
 

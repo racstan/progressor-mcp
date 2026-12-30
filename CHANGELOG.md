@@ -8,6 +8,14 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 
 - **Plan sync no longer loses plans.** A sync used to delete a plan on every computer when its files went missing on one, or when the plans repository was emptied or replaced; it now puts the plan back. A project taken out of sync and put back no longer overwrites newer changes with its old plan. Two new Tasks that got the same number on two computers are both kept. Turning on *Sync messages and screenshots* later no longer deletes the ones shared before.
 - **A second computer gets its plans.** A project whose folder has no plan yet was skipped, so nothing ever arrived. Its plan now comes in by itself when the folder's GitHub address matches.
+- **Archived goals, reports and handoffs sync too.** A goal that was archived on one computer used to disappear on the other.
+- **Projects are recognised by any GitHub address**, not only the remote called `origin`. A plan kept under the folder's name moves to the address by itself, and two unrelated projects whose folders have the same name no longer share a plan.
+- **Refused by GitHub is no longer shown as offline.** It now says to sign in, and how.
+
+### Added
+
+- **Undo for a sync.** What a sync changes in a plan is noted on its History page first, so it can be taken back. When more than half of a plan's goals (three or more) go missing at once, they are put back instead of removed everywhere. Every clash is kept in `sync-clashes.jsonl`, not only the last 50.
+- **See what doesn't sync, and why**, in Settings › Sync and with `progressor-mcp sync status`: projects left out, and plans whose project isn't on this computer.
 
 ## 1.6.5 · A status and health check you can trust
 
