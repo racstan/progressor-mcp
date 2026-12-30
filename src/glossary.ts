@@ -142,7 +142,7 @@ export const SETTING_TEXT: Record<string, string> = {
   "any-folder": "Whether the dashboard also shows plans from folders your AI used without setting up Progressor there.",
   "folder-setup": "The projects whose optional Set up hint you chose to ignore, each with Show again. Set up adds the hooks and a short note to a project's folder so your AI gets the plan and your messages a little sooner.",
   github: "Shows whether the GitHub tool (gh) is installed and signed in on this computer and whether the project is on GitHub, with the steps to connect it. Optional.",
-  sync: "Keep your plans in one private online repository so every computer you use has them.",
+  sync: "Keep your plans the same on every computer you use, through a shared folder such as Dropbox.",
   sharing: "Keep a project's plan on this computer, or put it in git so your team shares it; each person's messages, pictures, cost and history stay their own.",
   port: "The port in the dashboard's address. You can change it at any time; AI apps set up with the old one keep working, and one button moves them to the new one.",
   "where-dashboard": "Whether the dashboard runs in the background all the time, and where to find it.",
@@ -213,7 +213,7 @@ export const COMMAND_TEXT: Record<string, string> = {
   stop: "Stops Progressor; with --at-login it also stops starting it at login.",
   daemon: "The older name for start --background, stop, status, start --at-login (install) and stop --at-login (uninstall).",
   port: "Shows the port Progressor answers on, or changes it; --move puts the new address in your AI apps' settings.",
-  sync: "Keeps your plans in one private git repository so every computer has them: connect, off, status, link or unlink.",
+  sync: "Keeps your plans the same on every computer, through a shared folder or a private GitHub repo: folder, connect, off, status, link or unlink.",
   serve: "Runs Progressor's own server inside this one terminal instead of sharing one background process.",
 };
 

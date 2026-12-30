@@ -20,7 +20,7 @@ import { basename, dirname, join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { ROADMAP_FILE } from "../project.js";
 import { type ClashChoice, COMPUTER_ID, computerId, newComputerId, readRepoChoice } from "./computers.js";
-import { writeWhole } from "./files.js";
+import { breathe, writeWhole } from "./files.js";
 import { validKey } from "./identity.js";
 import { type Store, SyncStop } from "./store.js";
 
@@ -37,6 +37,8 @@ const TURN_MS = 120_000;
 const READ_MS = 60_000;
 /** Versions of a plan kept on this computer to compare with. */
 const KEEP_VERSIONS = 30;
+/** How long another computer's files may be on their way before it is called a problem. */
+const LATE_MS = 10 * 60_000;
 const MAX_PACK = 256 * 1024 * 1024;
 
 type Counts = Record<string, number>;
@@ -206,6 +208,7 @@ export function folderStore(o: FolderOptions): Store {
   const bigs = join(own, "big");
   const ownFile = join(own, "own.json");
   const versionsFile = join(own, "versions.json");
+  const lateFile = join(own, "late.json");
   const shownFile = join(own, "shown.json");
   const keyDir = (key: string) => join(o.dir, ...key.split("/"));
   const computerDir = (id: string) => join(o.folder, "computers", id);
@@ -222,6 +225,8 @@ export function folderStore(o: FolderOptions): Store {
   const loaded = new Map<string, Pack>();
   /** Plans on their way: named by a computer's head, but not here yet. */
   let arriving = 0;
+  /** Since when something has been on its way, by the last rounds. */
+  let since: number | undefined;
   let waiting = false;
   let seeds: string[] = [];
   let done: string[] = [];
@@ -427,6 +432,7 @@ export function folderStore(o: FolderOptions): Store {
         const v = await choose(key);
         if (!v) continue;
         their.set(key, v);
+        await breathe();
         if (shown[key] !== nameOf(v)) await put(key, v);
       }
       // who syncs here, and how clashes are settled, as run.ts and Settings read them (computers.ts)
@@ -448,7 +454,11 @@ export function folderStore(o: FolderOptions): Store {
           .filter((f) => f.endsWith(`/${ROADMAP_FILE}`) && !f.startsWith(".git/"))
           .map((f) => f.slice(0, -ROADMAP_FILE.length - 1))
           .filter((key) => validKey(key) && !their.has(key) && !existsSync(join(o.before!, ...key.split("/"), "moved.json")));
-      if (arriving) store.problem = "Some plans from another computer are still arriving in your plans folder. If this stays, check that your cloud app is running and up to date on both computers.";
+      since = arriving ? (readJson<{ since: number }>(lateFile)?.since ?? o.now()) : undefined;
+      if (since === undefined) rmSync(lateFile, { force: true });
+      else writeWhole(lateFile, Buffer.from(JSON.stringify({ since })));
+      // a cloud app needs its time: only said once it takes long
+      if (since !== undefined && o.now() - since >= LATE_MS) store.problem = "Some plans from another computer are still arriving in your plans folder. If this stays, check that your cloud app is running and up to date on both computers.";
     },
     plans: async () => [...their.keys()].filter((key) => key !== GLOBAL_KEY && existsSync(join(keyDir(key), ROADMAP_FILE))),
     theirs: (key) => (their.has(key) ? nameOf(their.get(key)!) : undefined),
@@ -487,6 +497,7 @@ export function folderStore(o: FolderOptions): Store {
       }
       done = [...here];
       for (const key of here) {
+        await breathe();
         const [theirs, ours] = [their.get(key), mine.keys[key]];
         if (ours && theirs === ours && treeOf(key) === ours.tree) {
           shown[key] = nameOf(ours);
@@ -564,7 +575,7 @@ export function folderStore(o: FolderOptions): Store {
         if (v && v !== mine.keys[key]) again = true;
       }
       [waiting, arriving] = [w, a];
-      return { pushed, again, pending: 0, problem: store.problem, ...(waiting ? { waiting: true } : {}) };
+      return { pushed, again, pending: 0, problem: store.problem, ...(waiting || since !== undefined ? { waiting: true } : {}) };
     },
     mine: (key) => (mine.keys[key] ? nameOf(mine.keys[key]) : undefined),
   };

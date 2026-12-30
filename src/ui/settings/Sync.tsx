@@ -1,9 +1,10 @@
-// Plan sync (routes/sync.ts): whether this computer keeps its plans in the private plans repo, how the
-// last sync went, the switch for messages and screenshots, how clashes are settled and what lost one. Your AI turns it on
-// with one command; nothing here is needed for it to work.
+// Plan sync (routes/sync.ts): where this computer shares its plans (SyncWhere.tsx), how the
+// last sync went, the switch for messages and screenshots, how clashes are settled and what lost one.
+// Your AI can do all of it with commands; nothing here is needed for it to work.
 import { useEffect, useState } from "react";
 import type { SyncView } from "../../dashboard/routes/sync.js";
 import { markSyncSeen } from "../SyncBadge.js";
+import { SyncWhere } from "./SyncWhere.js";
 import type { SettingsContext, SettingsSection } from "./types.js";
 
 async function load(): Promise<SyncView | null | undefined> {
@@ -15,7 +16,7 @@ async function load(): Promise<SyncView | null | undefined> {
   }
 }
 
-async function post(what: "now" | "off" | "use", body: Record<string, string> = {}): Promise<SyncView> {
+async function post(what: "now" | "off" | "use" | "folder", body: Record<string, string> = {}): Promise<SyncView> {
   const res = await fetch(`/api/sync/${what}`, { method: "POST", headers: { "x-progressor": "sync", "content-type": "application/json" }, body: JSON.stringify(body) });
   const answer = (await res.json().catch(() => ({}))) as SyncView & { error?: string };
   if (!res.ok) throw new Error(answer.error ?? `The server answered ${res.status}.`);
@@ -40,7 +41,7 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
   }, []);
   if (shown === null) return <p className="empty">The Progressor serving this page is older and can't sync plans. It can once it's updated.</p>;
   if (shown === undefined) return <p className="quiet">Loading…</p>;
-  const act = async (what: "now" | "off" | "use", body?: Record<string, string>) => {
+  const act = async (what: "now" | "off" | "use" | "folder", body?: Record<string, string>) => {
     setBusy(true);
     try {
       setShown(await post(what, body));
@@ -51,6 +52,7 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
     }
   };
   const { state } = shown;
+  const useFolder = (folder: string) => void act("folder", { folder });
   const here = shown.computers.find((c) => c.here);
   const settle = (values: Record<string, string>) =>
     void ctx.save("sync", values).then(() => load().then((v) => v && setShown(v))).catch((err: Error) => ctx.toast(err.message));
@@ -63,20 +65,21 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
     return (
       <>
         <p>
-          <b>Off on this computer.</b> Turn it on to keep every project's plan the same on all your computers, through one private GitHub repository of
-          yours.
+          <b>Off on this computer.</b> Turn it on to keep every project's plan the same on all your computers.
         </p>
-        <p className="quiet">
-          Ask your AI: <i>“Turn on plan sync for this computer.”</i> It runs <code>npx progressor-mcp sync connect</code>, which finds or makes your
-          private <code>progressor-plans</code> repository. Do the same on each computer.
-        </p>
+        <SyncWhere shown={shown} busy={busy} choose={useFolder} />
       </>
     );
   return (
     <>
       <p>
-        <b>On</b>, with <code>{shown.repo}</code>.
+        <b>On</b>, through {shown.folder ? "the folder" : "GitHub:"} <code>{shown.folder || shown.repo}</code>.
       </p>
+      <details>
+        <summary>{shown.folder ? "Use another folder" : "Sync through a folder instead (Dropbox, OneDrive and others)"}</summary>
+        {shown.folder ? null : <p className="quiet">Your plans move over by themselves, and your GitHub repository stays as it is. Do this on each of your computers.</p>}
+        <SyncWhere shown={shown} busy={busy} choose={useFolder} />
+      </details>
       <p className="quiet">
         Last synced: {when(state.lastSync)}
         {state.pending > 0 ? ` · ${state.pending} change${state.pending === 1 ? "" : "s"} waiting to upload` : ""}
@@ -114,7 +117,7 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
         <input type="radio" name="sync-which" checked={!shown.all} onChange={() => choose(shown.projects.slice(0, 1).map((p) => p.key))} />
         <span>
           <b>Only the ones ticked</b>
-          <small>The others stay on this computer and are left alone in the repository.</small>
+          <small>The others stay on this computer, and what was shared of them is left alone.</small>
         </span>
       </label>
       {!shown.all ? (
@@ -148,7 +151,7 @@ function Sync({ ctx }: { ctx: SettingsContext }) {
       ) : null}
       {state.elsewhere.length > 0 ? (
         <>
-          <h4>In your plans repository, but not on this computer</h4>
+          <h4>On your other computers, but not on this one</h4>
           <p className="quiet">
             Each plan arrives by itself once its project's folder is on this computer with the same GitHub address. One that starts with <code>folder/</code> has no address: run{" "}
             <code>progressor-mcp sync link</code> with its name in the project's folder.

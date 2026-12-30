@@ -1,11 +1,13 @@
 // `progressor-mcp sync <connect | now | off | status | link | unlink>`: plan sync from the command line,
 // so the Developer's AI can turn it on with one command on each computer (see sync/connect.ts).
 import { hostname } from "node:os";
+import { resolve } from "node:path";
 import { defaultRegistryFile, registerProject } from "./dashboard/registry.js";
 import { allProjects } from "./dashboard/workspace.js";
 import { defaultSettingsFile, readSettings, writeSettings } from "./settings.js";
-import { connectSync, defaultPlansDir, syncOff, syncSettings } from "./sync/connect.js";
-import { type SyncState, readSyncState, syncOnce, syncStateFileFor } from "./sync/run.js";
+import { cloudFolders } from "./sync/clouds.js";
+import { connectFolder, connectSync, defaultPlansDir, syncOff, syncSettings } from "./sync/connect.js";
+import { type SyncState, readSyncState, syncOnce, syncStateFileFor, workDir } from "./sync/run.js";
 import { addChosen, isChosen, removeChosen } from "./sync/choice.js";
 import { projectFolders } from "./sync/find.js";
 import { defaultLinksFile, linkProject, syncKey, unlinkProject } from "./sync/identity.js";
@@ -13,11 +15,16 @@ import { shortId, usable, useOther } from "./sync/clashes.js";
 import { type ClashWay, computerId, readComputers } from "./sync/computers.js";
 import { globalFileFor } from "./globalRules.js";
 
-const USAGE = `Usage: progressor-mcp sync <connect [owner/repo | URL] [--only-this] | now | off | status | add | remove | all | link <key> | unlink |
+const USAGE = `Usage: progressor-mcp sync <folder [path] | connect [owner/repo | URL] [--only-this] | now | off | status | add | remove | all | link <key> | unlink |
                              clashes [newest|main|both] | use <id>>
 
-Keeps every project's plan in one private GitHub repo, the same on each of your computers.
-  connect [repo]  turn sync on for this computer. With no repo, finds or makes your private
+Keeps every project's plan the same on each of your computers, through a folder that Dropbox,
+OneDrive, MEGA, Syncthing or the like keeps on all of them, or through a private GitHub repo.
+  folder [path]   turn sync on through that folder (the cloud app's own folder will do); run it
+                  once on each computer. With no path, uses the one that already holds your
+                  plans, else lists the folders found. Moves over from GitHub too.
+                  Add --only-this to sync just the project in this folder
+  connect [repo]  turn sync on through GitHub. With no repo, finds or makes your private
                   progressor-plans repo with the GitHub CLI (gh); run it once on each computer.
                   Add --only-this to sync just the project in this folder
   now             sync once right now (it also runs by itself while Progressor is open)
@@ -40,7 +47,7 @@ Keeps every project's plan in one private GitHub repo, the same on each of your 
 function wayText(way: ClashWay, main: string, settingsFile: string): string {
   if (way === "both") return "both are kept";
   if (way !== "main") return "the newest change wins";
-  const name = main === computerId(settingsFile) ? "this computer" : (readComputers(defaultPlansDir(defaultRegistryFile())).get(main) ?? "another computer");
+  const name = main === computerId(settingsFile) ? "this computer" : (readComputers(workDir(defaultPlansDir(defaultRegistryFile()), readSettings(settingsFile).sync.folder)).get(main) ?? "another computer");
   return `the main computer wins (${name})`;
 }
 
@@ -60,7 +67,7 @@ function listClashes(settingsFile: string): void {
 function leftOut(state: SyncState): string[] {
   const out: string[] = [];
   if (state.skipped.length) out.push("Not syncing:", ...state.skipped.map((s, i) => `  ${i + 1}. ${s.root}: ${s.why}`));
-  if (state.elsewhere.length) out.push("In the plans repository, with no project folder on this computer:", ...state.elsewhere.map((k, i) => `  ${i + 1}. ${k}`));
+  if (state.elsewhere.length) out.push("On your other computers, with no project folder on this one:", ...state.elsewhere.map((k, i) => `  ${i + 1}. ${k}`));
   return out;
 }
 
@@ -78,6 +85,23 @@ export async function runSyncCommand(args: string[], cwd = process.cwd(), settin
       console.log(`${c.created ? "Made your private plans repo and connected" : "Connected"} this computer to ${c.repo}. Sync is on.`);
       console.log("Plans sync while Progressor or its background dashboard runs. Run the same command on your other computers.");
       return 0;
+    }
+    if (what === "folder") {
+      const found = cloudFolders();
+      const used = found.filter((f) => f.used);
+      const path = arg ?? (used.length === 1 ? used[0]!.path : undefined);
+      if (!path) {
+        console.log(found.length ? "Which folder? Run this again with one of these, or with another folder your computers share:" : "No Dropbox, OneDrive, MEGA or similar folder was found. Give the folder: progressor-mcp sync folder <path>");
+        found.forEach((f, i) => console.log(`  ${i + 1}. ${f.name}${f.used ? " (holds your plans)" : ""}: progressor-mcp sync folder "${f.path}"`));
+        return 1;
+      }
+      if (onlyThis) save([syncKey(cwd)]);
+      const c = connectFolder(/^(~|[A-Za-z]:|[\\/])/.test(path) ? path : resolve(cwd, path), { settingsFile });
+      console.log(`${c.created ? "Made" : "Found"} your plans folder: ${c.folder}. Sync is on.`);
+      if (c.computers.length) console.log(`Already syncing there: ${c.computers.join(", ")}.`);
+      if (onlyThis) console.log(`Only this project (${syncKey(cwd)}) will sync.`);
+      console.log("Run the same command on your other computers, with that computer's copy of the folder.");
+      return runSyncCommand(["now"], cwd, settingsFile);
     }
     if (what === "now") {
       const registry = defaultRegistryFile();
@@ -109,7 +133,7 @@ export async function runSyncCommand(args: string[], cwd = process.cwd(), settin
     }
     if (what === "status") {
       const s = syncSettings(settingsFile);
-      console.log(s.enabled ? `Sync is on, with ${s.repo}.` : "Sync is off on this computer. Turn it on with: progressor-mcp sync connect");
+      console.log(s.enabled ? `Sync is on, through ${s.folder ? `the folder ${s.folder}` : s.repo}.` : "Sync is off on this computer. Turn it on with: progressor-mcp sync folder");
       console.log(`When two computers change the same thing, ${wayText(s.clash, s.main, settingsFile)}.`);
       const key = syncKey(cwd);
       if (s.projects.length === 0) console.log("Which projects sync: every project.");
@@ -168,7 +192,7 @@ export async function runSyncCommand(args: string[], cwd = process.cwd(), settin
         return 0;
       }
       save(removeChosen(list, key));
-      console.log(`This project (${key}) no longer syncs. Its plan stays in the plans repo as it is.`);
+      console.log(`This project (${key}) no longer syncs. What was shared of its plan stays as it is.`);
       return 0;
     }
     if (what === "all") {

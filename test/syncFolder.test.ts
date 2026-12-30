@@ -4,6 +4,7 @@ import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSy
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readSettings, writeSettings } from "../src/settings.js";
+import { cloudFolders } from "../src/sync/clouds.js";
 import { connectFolder } from "../src/sync/connect.js";
 import { readComputerId, readComputers } from "../src/sync/computers.js";
 import { FOLDER_NAME, MARKER, folderComputers, folderStamp, openPlansFolder, parseHead } from "../src/sync/folder.js";
@@ -105,6 +106,21 @@ describe("choosing the folder", () => {
     connectFolder(tempDir(), { settingsFile: a.settingsFile });
     expect(readSettings(a.settingsFile).sync).toMatchObject({ enabled: true, repo: bare });
     expect(existsSync(join(a.plansDir, ".git"))).toBe(true);
+  });
+});
+
+describe("the folders offered", () => {
+  it("are those of cloud apps found here, once each, saying which holds the plans", () => {
+    const home = tempDir();
+    const elsewhere = tempDir();
+    for (const d of [".dropbox", "OneDrive", "MEGA"]) mkdirSync(join(home, d));
+    writeFileSync(join(home, ".dropbox", "info.json"), JSON.stringify({ personal: { path: elsewhere } }));
+    openPlansFolder(join(home, "MEGA"));
+    expect(cloudFolders(home, { OneDrive: join(home, "OneDrive") }, "linux")).toEqual([
+      { name: "Dropbox", path: elsewhere, used: false },
+      { name: "OneDrive", path: join(home, "OneDrive"), used: false },
+      { name: "MEGA", path: join(home, "MEGA"), used: true },
+    ]);
   });
 });
 
@@ -245,8 +261,9 @@ describe("what a cloud app can do to the folder", () => {
     a.write(GOAL, goalFile("New", "Add tests", T2));
     await a.sync();
     copyFileSync(join(a.folder, "computers", a.id(), "head.json"), join(b.folder, "computers", a.id(), "head.json"));
-    const r = await b.sync();
-    expect(r.problem).toMatch(/still arriving/);
+    expect(await b.sync()).toMatchObject({ ok: true, soon: true });
+    skew += 11 * 60_000;
+    expect((await b.sync()).problem).toMatch(/still arriving/);
     expect(b.read(GOAL)).toBe(goalFile());
     carry(a, b);
     expect(await b.sync()).toMatchObject({ ok: true });
@@ -263,7 +280,7 @@ describe("what a cloud app can do to the folder", () => {
     for (const f of readdirSync(join(dir, "packs"))) appendFileSync(join(dir, "packs", f), "x");
     writeFileSync(join(dir, "head (conflicted copy).json"), "{}");
     mkdirSync(join(b.folder, "computers", "..odd"), { recursive: true });
-    expect((await b.sync()).ok).toBe(false);
+    expect(await b.sync()).toMatchObject({ soon: true });
     expect(b.read(GOAL)).toBe(goalFile());
     carry(a, b);
     await b.sync();

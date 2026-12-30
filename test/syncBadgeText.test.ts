@@ -8,7 +8,7 @@ const view = (over: Partial<SyncView> = {}, state: Partial<SyncView["state"]> = 
   main: "",
   computers: [],
   enabled: true,
-  repo: "r",
+  folder: "", places: [], repo: "r",
   talk: false,
   all: true,
   projects: [],

@@ -22,7 +22,7 @@ import { readSettings, writeSettings } from "../settings.js";
 import { HISTORY_DIR, recordEntry, tracked } from "../history.js";
 import { isArchivePath, mergeArchives, renameNew } from "./archives.js";
 import { type Run, realRun } from "./connect.js";
-import { writeWhole } from "./files.js";
+import { breathe, writeWhole } from "./files.js";
 import { folderStamp, folderStore } from "./folder.js";
 import { SyncStop, gitStore } from "./store.js";
 import { isChosen } from "./choice.js";
@@ -373,7 +373,7 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
       fits = all.filter(related);
       for (const root of all) {
         if (fits.includes(root)) continue;
-        skipped.push({ root, key, why: `Your plans repository already holds the plan of a different project whose folder has the same name. Give this project a GitHub address, or run \`progressor-mcp sync link folder/<another name>\` in its folder. If it is the same project, run \`progressor-mcp sync link ${key}\`.` });
+        skipped.push({ root, key, why: `Another of your computers already syncs the plan of a different project whose folder has the same name. Give this project a GitHub address, or run \`progressor-mcp sync link folder/<another name>\` in its folder. If it is the same project, run \`progressor-mcp sync link ${key}\`.` });
       }
     }
     if (!fits.length) continue;
@@ -460,9 +460,13 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
   if (older) await store.back();
   const globalTheirs = cloneGlobal();
   const theirs = new Map<string, Files>();
-  for (const key of byKey.keys()) theirs.set(key, collect(keyDir(theirDir(key)), talk).files);
+  for (const key of byKey.keys()) {
+    await breathe();
+    theirs.set(key, collect(keyDir(theirDir(key)), talk).files);
+  }
   for (const [key, version] of baseSha) {
     if (!isTheirs(key, version)) continue;
+    await breathe();
     // the same files as theirs, so not read (and held) twice
     if (key === GLOBAL_KEY) globalBase = globalTheirs;
     else if (baseKey(key) !== theirDir(key)) base.set(key, baseFiles(key));
@@ -612,6 +616,7 @@ async function oneRound(deps: SyncDeps, talk: boolean, chosen: string[], host: s
     // The plan is read here and written only after git was asked for times, so an AI may have changed it
     // in between: it is read again under its lock, and merged again when it did, so no change is lost.
     for (let tries = 1; ; tries++) {
+      await breathe();
       const local = collect(plan, talk);
       if (!local.files.size && !theirs.get(key)!.size) break;
       const known = conflicts.length;

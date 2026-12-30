@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { writeSettings } from "../src/settings.js";
-import { connectFolder, connectSync } from "../src/sync/connect.js";
+import { connectSync } from "../src/sync/connect.js";
 import { type SyncDeps, syncOnce } from "../src/sync/run.js";
 import { tempDir } from "./tmp.js";
 
@@ -62,9 +62,7 @@ export async function computer(name: string, bare: string, options: { talk?: boo
   const home = tempDir(`progressor-${name}-`);
   const settingsFile = join(home, "settings.json");
   const plansDir = join(home, "plans");
-  // the same tests run through a shared folder too (syncFolderSame.test.ts): it lies where the repo would
-  if (process.env.SYNC_THROUGH_FOLDER) connectFolder(dirname(bare), { settingsFile });
-  else await connectSync(bare, { settingsFile, plansDir });
+  await connectSync(bare, { settingsFile, plansDir });
   if (options.talk) writeSettings(settingsFile, "sync", { talk: true });
   const root = tempDir(`progressor-${name}-project-`);
   git(root, "init", "-q");
