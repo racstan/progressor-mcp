@@ -57,7 +57,7 @@ function Port({ ctx }: { ctx: SettingsContext }) {
         <label>
           Port <input type="number" min={1024} max={65535} value={typed} disabled={locked || !!busy} onChange={(e) => setText(e.target.value)} />
         </label>
-        <button className="btn small" disabled={locked || !!busy || typed === String(view.port) || typed === ""}>{busy === "port" ? "Changing…" : "Change port"}</button>
+        <button type="submit" className="btn small" disabled={locked || !!busy || typed === String(view.port) || typed === ""}>{busy === "port" ? "Changing…" : "Change port"}</button>
         {view.suggestion && !locked && (
           <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => setText(String(view.suggestion))}>Suggest a free one</button>
         )}
