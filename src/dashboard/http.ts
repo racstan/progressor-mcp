@@ -1500,6 +1500,7 @@ class Hub {
       },
       settingsFile: this.settingsFile,
       registryFile: this.registryFile,
+      syncSoon: () => this.planSync.changed(),
       send: (event, data) => {
         this.send(event, data);
         if (event === "settings") this.onSettings?.();

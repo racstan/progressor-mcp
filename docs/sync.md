@@ -59,7 +59,21 @@ While Progressor or the background dashboard is running, it fetches other comput
 
 ## When two computers change the same thing
 
-Changes to different goals, or different tasks of one goal, are both kept. If the same task was changed on both computers before they synced, the newer change is kept, and the other one is saved under Settings › Sync so nothing is lost. Settings lists the last 50; all of them are in `~/.progressor/sync-clashes.jsonl`. If both computers added a new task before they synced, both are kept, and one gets a new number.
+Changes to different goals, or different tasks of one goal, are both kept. If both computers added a new task or goal before they synced, both are kept, and one gets a new number or name (`login-2`).
+
+A clash is when the *same* thing was changed on both computers before they synced. You choose how it is settled, in **Settings › Sync** or with a command, and the choice holds on all your computers (the later choice wins):
+
+| Way | What happens | Command |
+| --- | --- | --- |
+| **Newest change wins** (the default) | The change made last is kept. | `npx progressor-mcp sync clashes newest` |
+| **Main computer wins** | The main computer's change is kept. It wins **only the clashing item**: everything else, such as goals and tasks that exist only on another computer, is still merged. Where the main computer has not saved that file since your last sync, the newest wins. | `npx progressor-mcp sync clashes main` (run on the computer that should be main) |
+| **Keep both** | The newer change stays and the other wording is added right after it as a new task, decision or note, ending in *(from laptop (Windows))*. For a goal's name or Done when, a note is added to the goal. In the Project context, the other lines are added below. Status and times are not copied; global rules and pictures use the newest. | `npx progressor-mcp sync clashes both` |
+
+In every way, a thing removed on one computer and changed on another is kept.
+
+### Use this one instead
+
+The version that lost is saved, so nothing is lost. **Settings › Sync** lists the last 50 clashes, each with **Use this one instead**, which puts that version back and keeps the one it replaced, so you can swap again. From a terminal: `npx progressor-mcp sync clashes` lists them with their IDs, and `npx progressor-mcp sync use <id>` brings one back. The change is noted on the plan's History page first and reaches your other computers with the next sync. All clashes are also in `~/.progressor/sync-clashes.jsonl`.
 
 ## Choose which projects sync
 

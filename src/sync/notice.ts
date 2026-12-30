@@ -1,8 +1,9 @@
-// The one line get_status adds when plan sync has a problem, or kept the newer of two clashing
+// The one line get_status adds when plan sync has a problem, or settled two clashing
 // changes or put lost goals back: each problem and each new clash is told once (what was told is kept in sync-told.json).
 // Being offline is not told: changes simply wait.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { ClashWay } from "./computers.js";
 import { readSyncState } from "./run.js";
 
 export const syncToldFileFor = (settingsFile: string) => join(dirname(settingsFile), "sync-told.json");
@@ -21,7 +22,13 @@ function readTold(file: string): Told {
   }
 }
 
-export function takeSyncLine(stateFile: string, toldFile: string, enabled: boolean): string | undefined {
+const HOW: Record<ClashWay, string> = {
+  newest: "the newer change was kept",
+  main: "the main computer's change was kept (else the newer one)",
+  both: "both were kept where they could be",
+};
+
+export function takeSyncLine(stateFile: string, toldFile: string, enabled: boolean, way: ClashWay = "newest"): string | undefined {
   if (!enabled) return undefined;
   const state = readSyncState(stateFile);
   const told = readTold(toldFile);
@@ -38,8 +45,8 @@ export function takeSyncLine(stateFile: string, toldFile: string, enabled: boole
   if (all.length > 0) next.clashesTo = all.map((c) => c.at).sort().at(-1);
   if (fresh.length > 0) {
     lines.push(
-      `Plan sync: another computer changed the same thing as this one; the newer change was kept for ${fresh.length} change${fresh.length === 1 ? "" : "s"} ` +
-        `(${[...new Set(fresh.map((c) => `${c.project} ${c.file}${c.id ? ` ${c.id}` : ""}`))].slice(0, 3).join(", ")}). The other versions are in Settings › Sync; tell the Developer if one mattered.`,
+      `Plan sync: another computer changed the same thing as this one; ${HOW[way]} for ${fresh.length} change${fresh.length === 1 ? "" : "s"} ` +
+        `(${[...new Set(fresh.map((c) => `${c.project} ${c.file}${c.id ? ` ${c.id}` : ""}`))].slice(0, 3).join(", ")}). The other versions are in Settings › Sync; tell the Developer if one mattered. \`progressor-mcp sync clashes\` lists them and \`progressor-mcp sync use <id>\` brings one back.`,
     );
   }
 

@@ -16,12 +16,28 @@ export interface MergeConflict {
   kept: "ours" | "theirs";
   /** The text of the version that lost; "" when the other side deleted it. */
   lost: string;
+  /** The loser was added to the plan, so there is nothing to bring back. */
+  copied?: boolean;
+  /** A goal whose name or outcome was changed on both sides, with the wording that lost (keep both). */
+  goal?: { id: string; title: string; outcome: string };
 }
 
 export interface MergeOptions {
   /** When the caller's version of the file last changed (ms since 1970); breaks ties when no block carries a time. */
   oursTime?: number;
   theirsTime?: number;
+  /** Which side wins a clash whatever the times (one computer is the main one); unset: the newer. */
+  prefer?: "ours" | "theirs";
+  /** Keep both: what lost is added beside what won, under these computers' names. */
+  both?: { ours: string; theirs: string; freeText?: boolean };
+}
+
+/** What one file's merge collects as it goes. */
+interface Merging {
+  opts: MergeOptions;
+  conflicts: MergeConflict[];
+  /** Every ID number taken in any of the three versions. */
+  used: Set<string>;
 }
 
 interface Block {
@@ -114,6 +130,7 @@ function latestTime(lines: string[]): number | undefined {
 }
 
 function newer(o: string[], t: string[], opts: MergeOptions): "ours" | "theirs" {
+  if (opts.prefer) return opts.prefer;
   const ot = latestTime(o);
   const tt = latestTime(t);
   if (ot !== undefined && tt === undefined) return "ours";
@@ -188,30 +205,105 @@ function mergeOrdered<V>(
 const nameOf = (s: Section): string => (s.heading === undefined ? "" : s.heading.replace(/^##\s+/, "").trim());
 const EMPTY = (heading: string | undefined): Section => ({ heading, pre: [], blocks: [], tail: [] });
 
-function mergeSection(base: Section | undefined, o: Section, t: Section, opts: MergeOptions, conflicts: MergeConflict[]): Section {
+const NUMBERED = /^([a-z]+)(\d+)$/;
+const GOAL_LINK = /\]\(goals\//;
+
+/** The next number for an ID like `t3` that no version has, taken from then on. */
+function nextFree(used: Set<string>, id: string): string {
+  const m = NUMBERED.exec(id)!;
+  let n = Number(m[2]) + 1;
+  while (used.has(`${m[1]}${n}`)) n++;
+  used.add(`${m[1]}${n}`);
+  return `${m[1]}${n}`;
+}
+
+const titleOf = (line: string): string => line.replace(/^- (\[.\] )?/, "").replace(/\s*\^[A-Za-z0-9_-]+\s*$/, "");
+/** What a person wrote of an item: its first line and its summary or outcome, not its status or times. */
+const wording = (lines: string[]): string => [titleOf(lines[0]!), ...lines.filter((l) => /^ {2}- (summary|outcome):/.test(l)).map((l) => l.trim())].join("\n");
+
+/** The loser as a new item of its own: not under way, whatever it was. */
+function copyOf(b: Block, id: string, from: string): Block {
+  const started = b.lines[0]!.startsWith("- [/]");
+  const marker = /^- (\[.\] )?/.exec(b.lines[0]!)![0].replace("[/]", "[ ]");
+  const rest = b.lines.slice(1).filter((l) => !(started && /^ {2}- (state|timing since):/.test(l)));
+  while (rest.length && blank(rest.at(-1)!)) rest.pop();
+  return { key: `id:${id}`, id, lines: [`${marker}${titleOf(b.lines[0]!)} (from ${from}) ^${id}`, ...rest] };
+}
+
+/** The winner's lines with, under the other computer's name, those only the loser has. */
+function withOthers(kept: string[], lost: string[], from: string): string[] {
+  const extra = lost.filter((l) => !blank(l) && !kept.includes(l));
+  if (!extra.length) return kept;
+  let end = kept.length;
+  while (end > 0 && blank(kept[end - 1]!)) end--;
+  return [...kept.slice(0, end), ...(end ? [""] : []), `From ${from}:`, ...extra, ...kept.slice(end)];
+}
+
+function mergeSection(base: Section | undefined, o: Section, t: Section, m: Merging): Section {
+  const { opts, conflicts } = m;
   const name = nameOf(o);
   const b = base ?? EMPTY(o.heading);
-  const pre = mergeLines(b.pre, o.pre, t.pre, opts, (kept, lost) => conflicts.push({ section: name, id: "(intro)", kept, lost: lost.join("\n") }));
+  const loserName = (kept: "ours" | "theirs") => (kept === "ours" ? opts.both!.theirs : opts.both!.ours);
+  let other: { kept: "ours" | "theirs"; lost: string[] } | undefined;
+  let pre = mergeLines(b.pre, o.pre, t.pre, opts, (kept, lost) => {
+    other = { kept, lost };
+    conflicts.push({ section: name, id: "(intro)", kept, lost: lost.join("\n") });
+  });
+  if (other && opts.both?.freeText) {
+    pre = withOthers(pre, other.lost, loserName(other.kept));
+    conflicts.at(-1)!.copied = true;
+  }
+  const copies: { after: string; block: Block }[] = [];
+  /** Keep both, for one item: the block to keep, with what lost noted or set aside to be added after it. */
+  const keepBoth = (before: Block | undefined, winner: Block, loser: Block, conflict: MergeConflict): Block => {
+    if (!opts.both) return winner;
+    const from = loserName(conflict.kept);
+    const goal = GOAL_LINK.test(winner.lines[0]!) || name === "Goals";
+    if (wording(winner.lines) === wording(loser.lines)) return winner;
+    if (goal) {
+      if (before) {
+        const title = titleOf(loser.lines[0]!);
+        const outcome = loser.lines.map((l) => /^ {2}- outcome:\s*(.*)$/.exec(l)?.[1]).find(Boolean) ?? "";
+        conflict.goal = { id: winner.id, title: /^\[(.*)\]\(goals\/[^)]*\)$/.exec(title)?.[1] ?? title, outcome };
+      }
+      return winner;
+    }
+    if (!NUMBERED.test(winner.id)) {
+      if (!opts.both.freeText) return winner;
+      conflict.copied = true;
+      return { ...winner, lines: withOthers(winner.lines, loser.lines, from) };
+    }
+    conflict.copied = true;
+    const copy = copyOf(loser, winner.id, from);
+    // copied before (by a computer that had no record of it): not again
+    if (![...o.blocks, ...t.blocks].some((x) => wording(x.lines) === wording(copy.lines))) copies.push({ after: winner.key, block: copyOf(loser, nextFree(m.used, winner.id), from) });
+    return winner;
+  };
   const tail = mergeLines(b.tail, o.tail, t.tail, opts);
   const blocks = mergeOrdered<Block>(
     b.blocks.map((x) => ({ key: x.key, val: x })),
     o.blocks.map((x) => ({ key: x.key, val: x })),
     t.blocks.map((x) => ({ key: x.key, val: x })),
     (x, y) => same(x.lines, y.lines),
-    (_b, x, y) => {
+    (before, x, y) => {
       const kept = newer(x.lines, y.lines, opts);
-      conflicts.push({ section: name, id: x.id, kept, lost: (kept === "ours" ? y : x).lines.join("\n") });
-      return kept === "ours" ? x : y;
+      const [winner, loser] = kept === "ours" ? [x, y] : [y, x];
+      const conflict: MergeConflict = { section: name, id: x.id, kept, lost: loser.lines.join("\n") };
+      conflicts.push(conflict);
+      return keepBoth(before, winner, loser, conflict);
     },
     (key, kept) => {
       const src = (kept === "ours" ? o : t).blocks.find((x) => x.key === key)!;
       conflicts.push({ section: name, id: src.id, kept, lost: "" });
     },
   ).map((i) => i.val);
+  for (const c of copies) blocks.splice(blocks.findIndex((x) => x.key === c.after) + 1, 0, c.block);
   return { heading: o.heading, pre, blocks, tail };
 }
 
-const NUMBERED = /^([a-z]+)(\d+)$/;
+/** Every ID in these texts, without the `^`. */
+const idsIn = (lines: string[]): Set<string> => new Set((lines.join("\n").match(/\^[a-z]+\d+/g) ?? []).map((id) => id.slice(1)));
+
 const addedAt = (b: Block): string | undefined => b.lines.map((l) => /^ {2}- added:\s*(\S+)/.exec(l)?.[1]).find(Boolean);
 
 /**
@@ -224,8 +316,7 @@ function renumber(base: Section[], ours: string, os: Section[], ts: Section[]): 
   const known = all(base);
   const theirs = all(ts);
   const mine = all(os);
-  const ids = [ours, ...[...base, ...ts].flatMap(sectionLines)].join("\n").match(/\^[a-z]+\d+/g) ?? [];
-  const used = new Set(ids.map((id) => id.slice(1)));
+  const used = idsIn([ours, ...[...base, ...ts].flatMap(sectionLines)]);
   const renamed = new Map<string, string>();
   for (const o of mine) {
     const m = NUMBERED.exec(o.id);
@@ -234,10 +325,7 @@ function renumber(base: Section[], ours: string, os: Section[], ts: Section[]): 
     const t = theirs.find((x) => x.key === o.key && x.section === o.section);
     const [at, other] = [addedAt(o), t && addedAt(t)];
     if (!at || !other || at === other) continue;
-    let n = Number(m[2]) + 1;
-    while (used.has(`${m[1]}${n}`)) n++;
-    used.add(`${m[1]}${n}`);
-    renamed.set(o.id, `${m[1]}${n}`);
+    renamed.set(o.id, nextFree(used, o.id));
   }
   return renamed.size ? ours.replace(/\^([a-z]+\d+)(?![A-Za-z0-9_-])/g, (all, id: string) => (renamed.has(id) ? `^${renamed.get(id)}` : all)) : ours;
 }
@@ -251,15 +339,15 @@ export function mergePlanFile(base: string | undefined, ours: string, theirs: st
   const bs = base === undefined ? [] : parse(base);
   const ts = parse(theirs);
   const os = parse(renumber(bs, ours, parse(ours), ts));
-  const bHead = bs[0];
-  const header = mergeSection(bHead, os[0]!, ts[0]!, opts, conflicts);
+  const m: Merging = { opts, conflicts, used: idsIn([...bs, ...os, ...ts].flatMap(sectionLines)) };
+  const header = mergeSection(bs[0], os[0]!, ts[0]!, m);
   const sectionItems = (list: Section[]): Item<Section>[] => list.slice(1).map((s) => ({ key: s.heading!.trim(), val: s }));
   const rest = mergeOrdered<Section>(
     sectionItems(bs),
     sectionItems(os),
     sectionItems(ts),
     (x, y) => same(sectionLines(x), sectionLines(y)),
-    (b, x, y) => mergeSection(b, x, y, opts, conflicts),
+    (b, x, y) => mergeSection(b, x, y, m),
     (key, kept) => conflicts.push({ section: key.replace(/^##\s+/, "").trim(), id: "", kept, lost: "" }),
   ).map((i) => i.val);
   return { text: serialise([header, ...rest]), conflicts };
@@ -268,6 +356,8 @@ export function mergePlanFile(base: string | undefined, ours: string, theirs: st
 export interface FolderTimes {
   oursTimes?: Map<string, number>;
   theirsTimes?: Map<string, number>;
+  /** How each file's clashes are settled. */
+  each?: (file: string) => MergeOptions;
 }
 
 /** Merge every plan file in a project's plan folder, keyed by path inside it (`roadmap.md`, `goals/x.md`). */
@@ -285,7 +375,7 @@ export function mergePlanFolder(
     const o = ours.get(file);
     const t = theirs.get(file);
     if (o !== undefined && t !== undefined) {
-      const r = mergePlanFile(b, o, t, { oursTime: times.oursTimes?.get(file), theirsTime: times.theirsTimes?.get(file) });
+      const r = mergePlanFile(b, o, t, { ...times.each?.(file), oursTime: times.oursTimes?.get(file), theirsTime: times.theirsTimes?.get(file) });
       files.set(file, r.text);
       for (const c of r.conflicts) conflicts.push({ file, ...c });
       continue;
@@ -300,4 +390,33 @@ export function mergePlanFolder(
     }
   }
   return { files, conflicts };
+}
+
+/**
+ * A plan file with one unit's text put in place of what it has now: an item by its ID (or first line),
+ * or the text above a section's first item (`(intro)`). An item that is gone is added to its section.
+ * `was` is what stood there, "" when nothing did.
+ */
+export function replaceUnit(text: string, section: string, id: string, next: string): { text: string; was: string } {
+  const sections = parse(text);
+  let s = sections.find((x) => nameOf(x) === section);
+  if (!s) {
+    const last = sections.at(-1)!;
+    if (last.tail.length < 1) last.tail = [""];
+    s = { heading: `## ${section}`, pre: [""], blocks: [], tail: [""] };
+    sections.push(s);
+  }
+  const lines = next.split("\n");
+  let was = "";
+  if (id === "(intro)") {
+    was = s.pre.join("\n");
+    s.pre = lines;
+  } else {
+    const i = s.blocks.findIndex((b) => b.id === id);
+    if (i >= 0) {
+      was = s.blocks[i]!.lines.join("\n");
+      s.blocks[i] = { ...s.blocks[i]!, lines };
+    } else s.blocks.push({ key: `id:${id}`, id, lines });
+  }
+  return { text: serialise(sections), was };
 }

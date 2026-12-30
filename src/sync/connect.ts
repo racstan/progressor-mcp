@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { existsSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { defaultRegistryFile } from "../dashboard/registry.js";
-import { defaultSettingsFile, readSettings, writeSettings } from "../settings.js";
+import { type Settings, defaultSettingsFile, readSettings, writeSettings } from "../settings.js";
 
 /** Runs a command and gives its output; rejects when it fails. Tests pass their own. */
 export type Run = (cmd: string, args: string[], cwd?: string) => Promise<string>;
@@ -110,7 +110,7 @@ export function syncOff(places: SyncPlaces = {}): void {
 }
 
 /** Whether sync is on, and with which repo. */
-export function syncSettings(settingsFile = defaultSettingsFile()): { enabled: boolean; repo: string; talk: boolean; projects: string[] } {
+export function syncSettings(settingsFile = defaultSettingsFile()): Settings["sync"] {
   return readSettings(settingsFile).sync;
 }
 

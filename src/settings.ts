@@ -63,7 +63,9 @@ const SCHEMA = {
   // Keeping every project's plan in one private git repo, shared by the Developer's computers (sync/).
   // repo is that repo's address; talk also syncs messages and screenshots, which stay local unless on;
   // projects are the sync keys of the projects to sync (empty = every project).
-  sync: z.object({ enabled: flag, repo: z.string(), talk: flag, projects: z.array(z.string()) }),
+  // clash is how two changes to one thing are settled (sync/computers.ts), main the main computer's ID,
+  // clashAt when that was chosen: the later choice wins between computers.
+  sync: z.object({ enabled: flag, repo: z.string(), talk: flag, projects: z.array(z.string()), clash: z.enum(["newest", "main", "both"]), main: z.string(), clashAt: z.string() }),
   // The dashboard on this computer's network too, for a phone, tablet or other computer (dashboard/network.ts).
   // key is behind the sign-in link, the code and the device cookie; a new one signs every device out.
   network: z.object({ enabled: flag, key: z.string().regex(/^(?:[0-9a-f]{48})?$/) }),
@@ -118,7 +120,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   cost: { inputPrice: 0, outputPrice: 0, monthlyLimit: 0 },
   ci: { enabled: true },
   updates: { check: true },
-  sync: { enabled: false, repo: "", talk: false, projects: [] },
+  sync: { enabled: false, repo: "", talk: false, projects: [], clash: "newest", main: "", clashAt: "" },
   network: { enabled: false, key: "" },
   anyFolder: { enabled: true },
   insights: { send: false, destination: INSIGHTS_DESTINATION },
@@ -325,6 +327,8 @@ const hold = <T>(file: string, body: () => T): T => withLock(dirname(file), body
 export function writeSettings(file: string, section: string, values: Json, projectRoot?: string): Settings {
   const name = sectionOf(section);
   check(SCHEMA[name], values, name);
+  // a choice of how clashes are settled is dated, so it wins over the older ones on other computers
+  if (name === "sync" && !projectRoot && ("clash" in values || "main" in values) && !("clashAt" in values)) values = { ...values, clashAt: new Date().toISOString() };
   return hold(file, () => {
     const data = readForChange(file);
     let target = data;
@@ -375,6 +379,7 @@ export function resetSettings(file: string, section?: string, projectRoot?: stri
     const data = whole ? readRaw(file) : readForChange(file);
     const projects = projectsOf(data);
     const own = projectRoot ? projects[pathKey(projectRoot)] : undefined;
+    const chose = !projectRoot && (name === undefined || name === "sync") && isObject(data.sync) && !!data.sync.clashAt;
     if (projectRoot) {
       if (isObject(own)) {
         if (name) delete own[name];
@@ -386,6 +391,8 @@ export function resetSettings(file: string, section?: string, projectRoot?: stri
     } else {
       for (const key of Object.keys(data)) delete data[key];
     }
+    // putting the choice back to its default is a choice too, or the other computers' would come back
+    if (chose) data.sync = { clashAt: new Date().toISOString() };
     if (isObject(data.projects)) {
       for (const [k, p] of Object.entries(projects)) if (isObject(p) && Object.keys(p).length === 0) delete projects[k];
       if (Object.keys(projects).length === 0) delete data.projects;

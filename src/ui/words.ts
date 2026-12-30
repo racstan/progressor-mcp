@@ -588,6 +588,7 @@ const HISTORY_TOOLS: Record<string, string> = {
   reply_to_developer: "Replied to you",
   attach_picture: "Showed you a picture",
   sync: "Synced from another computer",
+  sync_use: "Used the other version of a clash",
   get_status: "Tidied the plan",
   plan_history: "Went back in the history",
 };

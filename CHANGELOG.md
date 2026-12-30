@@ -14,6 +14,9 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 
 ### Added
 
+- **Choose how clashes are settled**, the same on all your computers: the newest change wins, one main computer wins, or both are kept. The main computer wins only the clashing item; everything else is still merged. In Settings › Sync, or `progressor-mcp sync clashes`.
+- **Use this one instead.** Bring back the version that lost a clash, and swap back again, with a button in Settings › Sync or `progressor-mcp sync use <id>`.
+- **Two different goals with one name** added on two computers are both kept; one gets a new ID, such as `login-2`.
 - **Undo for a sync.** What a sync changes in a plan is noted on its History page first, so it can be taken back. When more than half of a plan's goals (three or more) go missing at once, they are put back instead of removed everywhere. Every clash is kept in `sync-clashes.jsonl`, not only the last 50.
 - **See what doesn't sync, and why**, in Settings › Sync and with `progressor-mcp sync status`: projects left out, and plans whose project isn't on this computer.
 
