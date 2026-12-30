@@ -58,6 +58,14 @@ Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this pro
   <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/demo.gif" alt="An AI works through &quot;Shopping list from recipes&quot;: the task it is on is highlighted, tasks tick off, a detour opens and comes back" width="900">
 </p>
 
+**New in 1.6.6:** plan sync, reworked.
+- **It never loses a plan:** missing files are put back instead of deleted everywhere, and a sync can be undone on the History page.
+- **A second computer gets its plans by itself**, matched by any GitHub address.
+- **You choose what happens when two computers change the same thing:** the newest change wins, your main computer wins, or both are kept. **Use this one instead** brings the other version back.
+- **It says what doesn't sync, and why**, in **Settings › Sync**.
+
+Update every computer you sync: one still on an older version can remove or overwrite plans.
+
 **New in 1.6.5:** the status no longer contradicts itself, the Health check is short and stops guessing that untouched work is done, and your AI is never pointed to a tool you switched off.
 
 **New in 1.6.4:**
