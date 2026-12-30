@@ -4,6 +4,7 @@
 //                                sign-in links, their QR codes and the code to type
 //   POST /api/network/new-key    a new code, which signs every device out (this computer only)
 import { readSettings, renewNetworkKey } from "../../settings.js";
+import { DEFAULT_PORT } from "../../port.js";
 import { pairCode, qrSvg } from "../network.js";
 import { isTailscaleAddress } from "../tailscale.js";
 import { isFromNetwork } from "../respond.js";
@@ -23,7 +24,7 @@ function view(ctx: RouteContext) {
   const signInLink = (url: string | undefined) => (here && enabled && key && url ? `${url}pair?key=${key}` : undefined);
   const link = signInLink(addresses.find((a) => a.kind === "home")?.url);
   // on Tailscale: its HTTPS address when tailscale serve is set up (not through Funnel), else its 100.x address
-  const tsUrl = ts?.name ? `http://${ts.name}:${ctx.port ?? 4747}/` : undefined;
+  const tsUrl = ts?.name ? `http://${ts.name}:${ctx.port ?? DEFAULT_PORT}/` : undefined;
   const tsLink = signInLink((ts?.https && !ts.funnel ? ts.https : undefined) ?? addresses.find((a) => a.kind === "tailscale")?.url ?? tsUrl);
   return {
     enabled,

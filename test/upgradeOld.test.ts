@@ -12,7 +12,7 @@ import { tempDir } from "./tmp.js";
 const launch = launchFor({ viaNpx: false, platform: "linux" });
 const unshared = launchFor({ viaNpx: false, platform: "linux", shared: false });
 const old = launchFor({ viaNpx: true, platform: "linux", shared: false });
-const ADDRESS = "http://localhost:4747/mcp";
+const ADDRESS = "http://localhost:23682/mcp";
 
 function plan(): string {
   const root = tempDir("progressor-upgrade-");
@@ -49,7 +49,7 @@ describe("Set up upgrades an old project setup", () => {
     expect(change.what).not.toContain("SessionStart");
     const hooks = JSON.parse(change.contents!).hooks;
     expect(hooks.SessionStart).toEqual([{ hooks: [oldStart] }]);
-    expect(hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "http", url: "http://localhost:4747/hook/prompt", timeout: 10 }] }]);
+    expect(hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "http", url: "http://localhost:23682/hook/prompt", timeout: 10 }] }]);
   });
 
   it("upgrades an old prompt hook where it lives, in the local settings, without adding one to the project's", () => {
@@ -126,7 +126,7 @@ describe("init upgrades old global entries", () => {
     expect(changes).toHaveLength(1);
     expect(changes[0]!.path).toBe(join(h, ".claude", "settings.json"));
     expect(changes[0]!.contents).toContain("// my settings");
-    expect(changes[0]!.contents).toContain("http://localhost:4747/hook/prompt");
+    expect(changes[0]!.contents).toContain("http://localhost:23682/hook/prompt");
     applyChanges(changes);
     expect(planGlobal(launch, { home: h, config: undefined }).changes).toEqual([]);
   });

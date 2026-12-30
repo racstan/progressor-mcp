@@ -144,6 +144,7 @@ export const SETTING_TEXT: Record<string, string> = {
   github: "Shows whether the GitHub tool (gh) is installed and signed in on this computer and whether the project is on GitHub, with the steps to connect it. Optional.",
   sync: "Keep your plans in one private online repository so every computer you use has them.",
   sharing: "Keep a project's plan on this computer, or put it in git so your team shares it; each person's messages, pictures, cost and history stay their own.",
+  port: "The port in the dashboard's address. You can change it at any time; AI apps set up with the old one keep working, and one button moves them to the new one.",
   "where-dashboard": "Whether the dashboard runs in the background all the time, and where to find it.",
   advanced: "Which code editor file names open in.",
   memory: "How much memory Progressor uses on this computer, against its 50 MB budget. The connectors that apps such as Claude Desktop start are listed separately.",
@@ -211,6 +212,7 @@ export const COMMAND_TEXT: Record<string, string> = {
   status: "Says whether Progressor runs, its address, version, memory and how many AI chats are connected.",
   stop: "Stops Progressor; with --at-login it also stops starting it at login.",
   daemon: "The older name for start --background, stop, status, start --at-login (install) and stop --at-login (uninstall).",
+  port: "Shows the port Progressor answers on, or changes it; --move puts the new address in your AI apps' settings.",
   sync: "Keeps your plans in one private git repository so every computer has them: connect, off, status, link or unlink.",
   serve: "Runs Progressor's own server inside this one terminal instead of sharing one background process.",
 };
@@ -244,7 +246,7 @@ const SETTING_NAMES: Record<string, string> = {
   phone: "Phone notifications", webhooks: "Webhooks", updates: "New versions", network: "Phone, tablet and other computers", install: "Install as an app", estimates: "Estimates", evidence: "Commits and tests",
   dependencies: "Goals that wait", checkup: "Health check", history: "History", release: "Releases", handoffs: "Handoffs", routines: "Goals that come back",
   alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Manual tests", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks", github: "GitHub",
-  "any-folder": "Other projects", "folder-setup": "Folder setup", sync: "Sync", sharing: "Share with your team", "where-dashboard": "Where the dashboard runs", advanced: "Code editor", memory: "Memory in use", servers: "Running servers",
+  "any-folder": "Other projects", "folder-setup": "Folder setup", sync: "Sync", sharing: "Share with your team", port: "Port", "where-dashboard": "Where the dashboard runs", advanced: "Code editor", memory: "Memory in use", servers: "Running servers",
 };
 
 const GOAL_TEXT: Record<string, string> = {

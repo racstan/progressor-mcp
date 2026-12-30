@@ -1,5 +1,5 @@
 //! The optional Progressor desktop app: the dashboard in its own window.
-//! Progressor itself (the background process on port 4747) is separate and works without this app.
+//! Progressor itself (the background process, on the port kept in ~/.progressor/port) is separate and works without this app.
 //! Phones use the dashboard itself, installed from the browser to the home screen; there is no phone app.
 
 mod start;
@@ -11,9 +11,6 @@ use tauri::{AppHandle, Manager, Url, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_updater::UpdaterExt;
 
-/// Where the dashboard is served.
-const DASHBOARD: &str = "http://localhost:4747";
-
 /// Turns the dashboard's pop-ups into native notifications.
 const NOTIFY_JS: &str = include_str!("notify.js");
 
@@ -22,7 +19,7 @@ fn open_dashboard(app: AppHandle) {
     std::thread::spawn(move || {
         let Some(window) = app.get_webview_window("main") else { return };
         if start::ensure_running(Duration::from_secs(20)) {
-            let _ = window.navigate(Url::parse(DASHBOARD).expect("dashboard url"));
+            let _ = window.navigate(Url::parse(&format!("http://localhost:{}", start::port())).expect("dashboard url"));
         } else {
             let _ = window.eval("show('failed')");
         }

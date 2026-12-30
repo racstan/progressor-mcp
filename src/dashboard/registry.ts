@@ -1,5 +1,5 @@
 // The per-user list of projects that run Progressor, and of the Workspaces the Developer pointed the
-// dashboard at, so the one dashboard at localhost:4747 can show all of them (ADR 0001). Each entry
+// dashboard at, so the one dashboard can show all of them (ADR 0001). Each entry
 // only says where a folder is; the dashboard reads each project's own .progressor/ markdown, which
 // stays the source of truth.
 import { createHash } from "node:crypto";

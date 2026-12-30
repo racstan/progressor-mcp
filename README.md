@@ -19,7 +19,7 @@ npm install -g progressor-mcp
 progressor-mcp start --at-login
 ```
 
-That starts it now and every time you log in; the dashboard is at **http://localhost:4747** and AI apps connect to **http://localhost:4747/mcp**. `progressor-mcp start` runs it in the terminal instead, `progressor-mcp status` says whether it runs, and `progressor-mcp stop` stops it.
+That starts it now and every time you log in; the dashboard is at **http://localhost:23682** and AI apps connect to **http://localhost:23682/mcp**. `progressor-mcp start` runs it in the terminal instead, `progressor-mcp status` says whether it runs, and `progressor-mcp stop` stops it. A computer that had Progressor before 1.7 stays on port 4747; change it in Settings › Advanced › Port, or with `progressor-mcp port`.
 
 **Then set up your project in one paste.** Copy this into your AI's chat (Claude Code, Cursor, Codex, VS Code, any app with MCP), in the project you're working on. It installs and starts Progressor if needed, and sets everything up for you:
 
@@ -324,7 +324,7 @@ Tell it what you want to build, as you would anyway: *"Add a login page with Goo
 
 ## On the dashboard
 
-Open **http://localhost:4747** (your AI gives you the link). Everything on it is optional: your AI runs the plan by itself, and the page lets you watch and step in when you want to.
+Open **http://localhost:23682** (your AI gives you the link). Everything on it is optional: your AI runs the plan by itself, and the page lets you watch and step in when you want to.
 
 **Where it runs.** Progressor is one small process on your computer that serves the dashboard and every AI app. `progressor-mcp start --at-login` starts it now and at every login, with no AI app open (or choose **Always, in the background** under Settings › Advanced); `progressor-mcp stop --at-login` undoes that. Without it, the first AI chat that needs Progressor starts it, and it stops when you log out.
 

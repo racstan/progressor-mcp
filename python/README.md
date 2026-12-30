@@ -34,7 +34,7 @@ Prefer pip? `pip install progressor-mcp` (or `uv tool install progressor-mcp`) g
 
 ## The dashboard
 
-It opens at **http://localhost:4747** while your AI app is running, and shows every project at once. To keep it up all the time: `progressor-mcp daemon install`.
+It opens at **http://localhost:23682** while your AI app is running, and shows every project at once. To keep it up all the time: `progressor-mcp daemon install`.
 
 ## Update it
 

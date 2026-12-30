@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
 import { ErrorBoundary } from "./ErrorBoundary.js";
 import { applyMotion, readMotion } from "./motion.js";
+import { takeLook } from "./carryLook.js";
 import { installWriteToken } from "./writeToken.js";
 
 installWriteToken();
@@ -12,10 +13,14 @@ try {
   // no storage: full motion
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ErrorBoundary scope="page">
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
-);
+const show = () =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <ErrorBoundary scope="page">
+        <App />
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+// opened after a change of port: the look comes along first (carryLook.ts)
+if (new URL(location.href).searchParams.has("moved")) void takeLook(location, localStorage).catch(show);
+else show();

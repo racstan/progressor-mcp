@@ -1,15 +1,17 @@
 // `progressor-mcp` started on stdio by an app without HTTP MCP: the fallback relay. Apps connect to
-// the shared process by address (http://localhost:4747/mcp); one that can only start a program gets
+// the shared process by address (http://localhost:<port>/mcp); one that can only start a program gets
 // this small process per chat, which forwards to it (forward.ts) and starts it when it isn't running. Kept apart from the
 // dashboard's code so this process loads only node:http and a few small files.
 import { spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { homedir } from "node:os";
 import { hubServesMcp, runForwarder } from "./forward.js";
 import { unsafeRoot } from "./root.js";
 import { CLI_PATH } from "./paths.js";
+import { portsIn } from "./addresses.js";
+import { chosenPort } from "./port.js";
 import { announceRelay } from "./relayRecord.js";
-
-const DEFAULT_PORT = 4747;
 
 /**
  * The folder to send. `root` is the project: CLAUDE_PROJECT_DIR, else the start folder, and none when that is
@@ -48,16 +50,27 @@ export const relayNotice = (port: number) =>
   `progressor: relaying this chat to http://localhost:${port}/mcp. Apps that can connect to an address should use it directly; it saves a process per chat.\n`;
 
 export async function forwardFromStdio(): Promise<"ended" | "no hub"> {
-  const port = process.env.PROGRESSOR_PORT ? Number(process.env.PROGRESSOR_PORT) : DEFAULT_PORT;
+  const port = chosenPort();
   process.stderr.write(relayNotice(port));
   const { root, pin } = forwardRoot(process.env, process.cwd());
   // reports in, so the dashboard and `status` can count this process's memory with the rest of Progressor (relayRecord.ts)
   const report = announceRelay({ root: root ?? pin });
   try {
-    return await runForwarder({ input: process.stdin, output: process.stdout, port, root, pin, startHub: () => startHub(port) });
+    return await runForwarder({ input: process.stdin, output: process.stdout, port: () => chosenPort(), root, pin, startHub: () => startHub(chosenPort()) });
   } finally {
     report.close();
   }
+}
+
+/** The ports a project's shared settings connect to Progressor on. */
+function names(folder: string): number[] {
+  return [join(folder, ".mcp.json"), join(folder, ".claude", "settings.json")].flatMap((file) => {
+    try {
+      return portsIn(readFileSync(file, "utf8"));
+    } catch {
+      return [];
+    }
+  });
 }
 
 /**
@@ -69,7 +82,13 @@ export async function ensureHubFor(folder: string | undefined, env: Record<strin
   if (!folder || env.PROGRESSOR_DASHBOARD === "off" || env.PROGRESSOR_CONTAINER) return;
   const { usesSharedProcess } = await import("./init.js");
   if (!usesSharedProcess(folder, homedir())) return;
-  const port = env.PROGRESSOR_PORT ? Number(env.PROGRESSOR_PORT) : DEFAULT_PORT;
+  const port = chosenPort(env);
+  // set up on a computer with another port (git carries .mcp.json): once the project is on the list,
+  // the shared process answers there too (addresses.ts)
+  if (existsSync(join(folder, ".progressor")) && names(folder).some((p) => p !== port)) {
+    const { registerProject } = await import("./dashboard/registry.js");
+    registerProject(folder);
+  }
   if (await hubServesMcp(port, undefined, 500)) return;
   spawn(process.execPath, [CLI(), "daemon", "start"], { stdio: "ignore", windowsHide: true, detached: true }).unref();
 }

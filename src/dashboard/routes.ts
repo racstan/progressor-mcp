@@ -39,9 +39,25 @@ import { restoreRoutes } from "./routes/restore.js";
 import { webhookRoutes } from "./routes/webhooks.js";
 import { importRoutes } from "./routes/import.js";
 import { setupRoutes } from "./routes/setup.js";
+import { portRoutes } from "./routes/port.js";
+import type { Use } from "../addresses.js";
 import { githubRoutes } from "./routes/github.js";
 import type { CiDeps } from "../ci.js";
 import type { TailscaleSelf } from "./tailscale.js";
+
+/** Changing the dashboard's port, and what still connects to another one (http.ts, addresses.ts). */
+export interface PortControl {
+  /** PROGRESSOR_PORT decides, so it can't be changed here. */
+  forced: boolean;
+  /** The other ports answered on now. */
+  answering(): number[];
+  /** What names another port. */
+  uses(): Use[];
+  /** Moves the dashboard; undefined when it worked, else why not. */
+  change(port: number): Promise<string | undefined>;
+  /** Puts the port in every settings file that names another. */
+  moveFiles(): Promise<{ moved: number; failed: string[] }>;
+}
 
 /** What the hub gives every feature route. */
 export interface HubContext {
@@ -63,6 +79,8 @@ export interface HubContext {
   tailscale?: () => TailscaleSelf | undefined;
   /** The port the dashboard is served on. */
   port?: number;
+  /** Changing that port (routes/port.ts). */
+  ports?: PortControl;
   /** A plan was changed: sync it soon (sync/run.js). */
   syncSoon?: () => void;
   /** The folder holding Claude Code's own settings (the user's hooks), when not the home folder (tests; setup.ts). */
@@ -118,6 +136,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...setupRoutes,
   ...syncRoutes,
   ...networkRoutes,
+  ...portRoutes,
   ...sessionRoutes,
   ...readinessRoutes,
   ...costRoutes,

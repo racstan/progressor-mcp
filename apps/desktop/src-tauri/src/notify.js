@@ -1,7 +1,7 @@
 // Runs in the dashboard's page. The dashboard shows its pop-ups with the browser's Notification;
 // here they become the computer's own notifications. Nothing changes in the dashboard itself.
 (() => {
-  if (location.origin !== "http://localhost:4747" || !window.__TAURI_INTERNALS__) return;
+  if (location.protocol !== "http:" || location.hostname !== "localhost" || !window.__TAURI_INTERNALS__) return;
   const invoke = window.__TAURI_INTERNALS__.invoke;
   class DesktopNotification {
     static permission = "granted";

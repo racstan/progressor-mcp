@@ -4,8 +4,8 @@
   "description": "The dashboard in the window may show native notifications and nothing else",
   "remote": {
     "urls": [
-      "http://localhost:4747/*",
-      "http://127.0.0.1:4747/*"
+      "http://localhost:*/*",
+      "http://127.0.0.1:*/*"
     ]
   },
   "windows": [

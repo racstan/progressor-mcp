@@ -16,10 +16,12 @@ import { EMPTY_LAYOUT, type ProjectLayout, cleanLayout } from "../projectLayout.
 import type { CostView } from "../dashboard/routes/cost.js";
 import type { DiffLine, FileChange, HistoryItem } from "../history.js";
 import { newestOnly, sharedEvents } from "./liveEvents.js";
+import { lookNow, movedAddress } from "./carryLook.js";
+import type { PortView } from "../dashboard/routes/port.js";
 import { type Staleness, pageStaleness } from "./stale.js";
 import { PASS, onSampleSwitch, sampleAnswer, sampleOn } from "./sample.js";
 
-export type { NetworkView, SettingsView };
+export type { NetworkView, PortView, SettingsView };
 export type { GithubView } from "../githubStatus.js";
 /** Looks at gh and the project's git remote now (Settings › GitHub). */
 export async function checkGithub(project: string | undefined): Promise<import("../githubStatus.js").GithubView> {
@@ -34,6 +36,26 @@ export async function newNetworkCode(): Promise<NetworkView> {
   const res = await fetch("/api/network/new-key", { method: "POST", headers: { "x-progressor": "network" } });
   const answer = (await res.json().catch(() => ({}))) as NetworkView & { error?: string };
   if (!res.ok) throw new Error(answer.error ?? "A new code could not be made.");
+  return answer;
+}
+
+/** Moves the dashboard to another port and opens this page there, looking the same. */
+export async function changePort(port: number): Promise<void> {
+  const res = await fetch("/api/port", {
+    method: "POST",
+    headers: { "x-progressor": "port", "content-type": "application/json" },
+    body: JSON.stringify({ port, look: lookNow(localStorage) }),
+  });
+  const answer = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(answer.error ?? "The port could not be changed.");
+  location.href = movedAddress(location.href, port);
+}
+
+/** Puts the new port in the settings of the AI apps and projects that still name another. */
+export async function movePortUses(): Promise<{ moved: number; failed: string[]; view: PortView }> {
+  const res = await fetch("/api/port/move", { method: "POST", headers: { "x-progressor": "port" } });
+  const answer = (await res.json().catch(() => ({}))) as { moved: number; failed: string[]; view: PortView; error?: string };
+  if (!res.ok) throw new Error(answer.error ?? "They could not be moved.");
   return answer;
 }
 export type { AllMilestonesView, AllStatsView, GoalView, InfoView, OverviewView, ProjectEntry, RoadmapView, SearchView, ServersView, StatsView, WorkspaceEntry };

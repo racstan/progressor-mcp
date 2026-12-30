@@ -2,6 +2,16 @@
 
 All notable changes to progressor-mcp. Each release is a Goal on Progressor's own plan, which is kept on the maintainer's computer; from 0.2.0 on, one release bundles several finished Goals.
 
+## Unreleased
+
+### Added
+
+- **Choose the port.** Settings › Advanced › Port, or `progressor-mcp port 25000`, changes the port Progressor answers on, at once and without a restart. AI apps set up with the old address keep working, because Progressor goes on answering there while any of them needs it; one button moves them all to the new address.
+
+### Changed
+
+- **A new default port, 23682**, on computers new to Progressor. A computer that already has it stays on 4747 until you change it. A project set up on a computer with another port works too: Progressor answers on the port its settings name.
+
 ## 1.6.6 · Plan sync you can trust
 
 ### Fixed

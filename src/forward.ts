@@ -14,7 +14,8 @@ const { request } = createRequire(import.meta.url)("node:http") as typeof import
 export interface ForwardOptions {
   input: Readable;
   output: Writable;
-  port: number;
+  /** The shared process's port, asked for again when it has to be reached anew: it may have been changed. */
+  port: number | (() => number);
   /** The project folder, sent as ?root=; undefined lets the shared process ask the app (MCP roots). */
   root: string | undefined;
   /** The folder to use when the app has none open (PROGRESSOR_ROOT), sent as ?pin=. */
@@ -74,7 +75,9 @@ function readEvents(res: IncomingMessage, onData: (data: string) => void): Promi
 }
 
 export async function runForwarder(options: ForwardOptions): Promise<"ended" | "no hub"> {
-  const { input, output, port } = options;
+  const { input, output } = options;
+  const portNow = () => (typeof options.port === "function" ? options.port() : options.port);
+  let port = portNow();
   const host = options.host ?? "127.0.0.1";
   if (!(await hubServesMcp(port, host)) && !(await options.startHub())) return "no hub";
 
@@ -179,6 +182,7 @@ export async function runForwarder(options: ForwardOptions): Promise<"ended" | "
   const restart = async () => {
     if (!initialize) return;
     session = undefined;
+    port = portNow();
     for (let attempt = 0; attempt < 3; attempt++) {
       if (!(await hubServesMcp(port, host))) await options.startHub();
       if ((await post(initialize, true)) === 200) {

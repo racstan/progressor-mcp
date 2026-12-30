@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { jsoncSet, stripJsonComments } from "./jsonc.js";
 import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
+import { DEFAULT_PORT, chosenPort } from "./port.js";
 import { PRIVATE_GITIGNORE, PROGRESSOR_DIR, ROADMAP_FILE } from "./project.js";
 
 /** How the Agent's app starts Progressor, and the command the hooks run. */
@@ -17,7 +18,7 @@ export interface Launch {
   /** On Windows, the entry Claude Code needs on this computer; it goes in Claude Code's local settings. */
   local?: { command: string; args: string[] };
   /**
-   * The shared process's address, such as http://localhost:4747: the prompt and stop hooks post to it
+   * The shared process's address, such as http://localhost:23682: the prompt and stop hooks post to it
    * (Claude Code http hooks), so no Node process starts for every message (memory rule s11).
    */
   hub: string;
@@ -40,11 +41,8 @@ export const sharedWanted = (env: Record<string, string | undefined>): boolean =
  */
 export const localUrl = (launch: Launch, root: string) => `${launch.hub}/mcp?root=${encodeURIComponent(root)}`;
 
-/** The dashboard's port for launchFor, when PROGRESSOR_PORT names another than 4747. */
-export const hubPort = (env: Record<string, string | undefined>): { port?: number } => {
-  const port = Number(env.PROGRESSOR_PORT);
-  return Number.isInteger(port) && port > 0 ? { port } : {};
-};
+/** The dashboard's port for launchFor: PROGRESSOR_PORT, else the one kept on this computer (port.ts). */
+export const hubPort = (env: Record<string, string | undefined>): { port: number } => ({ port: chosenPort(env) });
 
 /**
  * Whether Claude Code in this folder uses the shared process: its prompt hook posts to it, or its
@@ -86,14 +84,14 @@ export function launchFor({
   viaUvx = false,
   platform,
   installed = false,
-  port = 4747,
+  port = DEFAULT_PORT,
   shared = true,
 }: {
   viaNpx: boolean;
   viaUvx?: boolean;
   platform: NodeJS.Platform;
   installed?: boolean;
-  /** The dashboard's port (PROGRESSOR_PORT, else 4747). */
+  /** The dashboard's port (hubPort). */
   port?: number;
   /** Chats use the shared background process (sharedWanted). */
   shared?: boolean;
@@ -947,6 +945,6 @@ export function planAppRemove(target: AppTarget, { user = false }: { user?: bool
 }
 
 /** The launch for the program running now, as `init` works it out. */
-export function currentLaunch(env: NodeJS.ProcessEnv = process.env): Launch {
-  return launchFor({ viaNpx: startedViaNpx(), viaUvx: startedViaUvx(env), platform: process.platform, installed: installedProgram(env, process.platform), shared: sharedWanted(env), ...hubPort(env) });
+export function currentLaunch(env: NodeJS.ProcessEnv = process.env, port?: number): Launch {
+  return launchFor({ viaNpx: startedViaNpx(), viaUvx: startedViaUvx(env), platform: process.platform, installed: installedProgram(env, process.platform), shared: sharedWanted(env), port: port ?? hubPort(env).port });
 }

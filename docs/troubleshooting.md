@@ -56,16 +56,16 @@ Every `get_status` ends with a `Project folder:` line. If it isn't your project,
 ## The dashboard doesn't open
 
 - Progressor may not be running. `progressor-mcp status` says whether it runs; `progressor-mcp start --at-login` starts it now and at every login (see [running Progressor](dashboard.md#running-progressor)). What it last said is in `~/.progressor/daemon.log`.
-- The address may not be 4747 if that port was taken. The `Dashboard:` line at the end of `get_status` has the right one.
+- The port differs between computers: 23682, or 4747 where Progressor was there before 1.7, or the one you chose. `progressor-mcp port` says which. If it was taken, the next free one is used. The `Dashboard:` line at the end of `get_status` has the right one.
 - Check that `PROGRESSOR_DASHBOARD` isn't set to `off` in the app's MCP settings.
 
 > **Ask your AI:** *"Give me Progressor's dashboard link."* (or **/progressor:dashboard**)
 
-## The dashboard is at 4748 instead of 4747
+## The dashboard is at the next port instead of its own
 
-Something else was using 4747 when your chat started. Most often it's a chat that started before you updated Progressor and still runs the old version, which the new one can't share the dashboard with. Your AI's dashboard link then says so.
+It is at 23683 instead of 23682, say. Something else was using its port when your chat started. Most often it's a chat that started before you updated Progressor and still runs the old version, which the new one can't share the dashboard with. Your AI's dashboard link then says so.
 
-Close the chats that started before the update (or stop the old server under **Settings → Advanced** on the dashboard). Within a few seconds the dashboard moves back to 4747 by itself; reload the page at the usual address. From this version on, a newer Progressor asks the old one to hand the dashboard over, so this won't happen at the next update.
+Close the chats that started before the update (or stop the old server under **Settings → Advanced** on the dashboard). Within a few seconds the dashboard moves back to its own port by itself; reload the page at the usual address. From this version on, a newer Progressor asks the old one to hand the dashboard over, so this won't happen at the next update.
 
 ## A goal still shows as worked on after its chat closed
 

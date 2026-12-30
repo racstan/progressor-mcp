@@ -17,6 +17,7 @@ import { handoffsSection } from "./Handoffs.js";
 import { alternativesSection } from "./Alternatives.js";
 import { routinesSection } from "./Routines.js";
 import { memorySection, serversSection } from "./Memory.js";
+import { portSection } from "./Port.js";
 import { backgroundSection } from "./Background.js";
 import { claimsSection } from "./Claims.js";
 import { handTestsSection } from "./HandTests.js";
@@ -69,6 +70,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   sharingSection,
   memorySection,
   serversSection,
+  portSection,
   backgroundSection,
   folderSetupSection,
   advancedSection,
