@@ -2628,7 +2628,7 @@ dependencies = [
 
 [[package]]
 name = "progressor-desktop"
-version = "1.6.6"
+version = "1.6.7"
 dependencies = [
  "serde_json",
  "tauri",

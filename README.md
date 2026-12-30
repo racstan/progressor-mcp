@@ -58,6 +58,12 @@ Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this pro
   <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/demo.gif" alt="An AI works through &quot;Shopping list from recipes&quot;: the task it is on is highlighted, tasks tick off, a detour opens and comes back" width="900">
 </p>
 
+**New in 1.6.7:** sync without GitHub, and your own port.
+- **Sync your plans through any folder:** pick one that Dropbox, OneDrive, MEGA, Proton Drive, Syncthing or the like keeps on your computers, in **Settings › Sync**. No GitHub, git or sign-in in Progressor. Plans move over from GitHub by themselves, and GitHub still works.
+- **Choose the port** in **Settings › Advanced**. New computers start on 23682; the old address keeps working.
+
+To move from GitHub to a folder, update and switch every computer: one on each doesn't see the other's changes.
+
 **New in 1.6.6:** plan sync, reworked.
 - **It never loses a plan:** missing files are put back instead of deleted everywhere, and a sync can be undone on the History page.
 - **A second computer gets its plans by itself**, matched by any GitHub address.
