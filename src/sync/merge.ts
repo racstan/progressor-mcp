@@ -341,12 +341,12 @@ function renumber(base: string | undefined, ours: string, ts: Section[]): { base
   const [bs, os] = [parse(base ?? ""), parse(ours)];
   const [was, mine, theirs] = [all(bs), all(os), all(ts)];
   const used = idsIn([...bs, ...os, ...ts].flatMap(sectionLines));
-  // a note's `replaces` line names another note without the ^, so it is rewritten too; the same words elsewhere are not
+  // a note's `replaces` line and a decision's `task` line name another item without the ^, so they are rewritten too; the same words elsewhere are not
   const change = (text: string, ids: Map<string, string>) =>
     ids.size
       ? text
           .replace(/\^([a-z]+\d+)(?![A-Za-z0-9_-])/g, (whole, id: string) => (ids.has(id) ? `^${ids.get(id)}` : whole))
-          .replace(/^( {2}- replaces: )(k\d+)(?=\r?$)/gm, (whole, line: string, id: string) => (ids.has(id) ? `${line}${ids.get(id)}` : whole))
+          .replace(/^( {2}- (?:replaces: (?=k)|task: (?=t)))([kt]\d+)(?=\r?$)/gm, (whole, line: string, id: string) => (ids.has(id) ? `${line}${ids.get(id)}` : whole))
       : text;
 
   const pairs = pairUp(mine, theirs);
