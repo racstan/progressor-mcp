@@ -43,7 +43,7 @@ export function installSteps(phone: Phone): InstallSteps {
     case "android":
       return {
         steps: ["Tap **⋮** (top right).", "Tap **Install app** or **Add to Home screen**."],
-        note: "Over a plain http:// address Android adds a home-screen shortcut. For the full app install, open the dashboard at its HTTPS (Tailscale) address: see **Settings › Phone and network**.",
+        note: "Over a plain http:// address Android adds a home-screen shortcut. For the full app install, open the dashboard at its HTTPS (Tailscale) address: see **Settings › Connections**.",
       };
     default:
       return { steps: ["Open your browser's menu and choose **Add to Home screen**."] };

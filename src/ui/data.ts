@@ -24,7 +24,7 @@ import { PASS, onSampleSwitch, sampleAnswer, sampleOn } from "./sample.js";
 
 export type { NetworkView, PortView, SettingsView };
 export type { GithubView } from "../githubStatus.js";
-/** Looks at gh and the project's git remote now (Settings › GitHub). */
+/** Looks at gh and the project's git remote now (Settings › Connections › GitHub). */
 export async function checkGithub(project: string | undefined): Promise<import("../githubStatus.js").GithubView> {
   const res = await fetch("/api/github/check", { method: "POST", headers: { "x-progressor": "github", "content-type": "application/json" }, body: JSON.stringify({ project }) });
   const answer = (await res.json().catch(() => ({}))) as import("../githubStatus.js").GithubView & { error?: string };

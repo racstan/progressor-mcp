@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { InfoView, ServersView, SettingsView } from "../data.js";
 import type { Finished } from "../goalList.js";
 import type { PutOff } from "../home.js";
+import type { FeatureId } from "../../features.js";
 import type { SettingsGroupId } from "./groups.js";
 
 export type { Theme } from "../theme.js";
@@ -54,6 +55,8 @@ export interface SettingsSection {
   reset(ctx: SettingsContext): void | Promise<void>;
   /** The group of the Settings page it is shown in (groups.ts). */
   group: SettingsGroupId;
+  /** The feature it belongs to (features.ts): while that is switched off, the section is not shown. */
+  feature?: FeatureId;
   /** false: a choice kept in the project itself, not a setting, so it has no "Reset this section" and "Reset all" leaves it. */
   resettable?: false;
 }

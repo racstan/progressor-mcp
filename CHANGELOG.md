@@ -17,6 +17,13 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 - **A note that replaces an older one** (part of Tagged notes). The older note is kept and linked both ways, but left out of searches, counts and the Notes page unless you ask to see it.
 - **Rules by topic** (a second switch, off until you turn it on; needs Tagged notes). Your AI tags rules; a chat then starts with the hard rules, the untagged ones and one line naming the other topics, and opens a topic when it needs it. Subagent briefs still hold every rule.
 
+### Changed
+
+- **A feature that is off is gone from view.** Switching a feature off in Settings › Features now hides its settings too, along with its pages, menu entries and AI tools. Only its switch stays; switching it on brings everything back.
+- **Fewer Settings pages.** The 18 pages are now 8: Look, Features, Goals, Checks & history, Notifications, Connections, Advanced and About. Every setting is still there, and old addresses open the right section.
+- **Ideas, Hotfixes and the Release checklist start off for new users**, with a **Standard** preset for that. If you already had Progressor, nothing is switched off.
+- Project folders that no longer exist, mostly deleted worktrees, are dropped from the remembered list. Folders on a drive that isn't connected are kept.
+
 ## 1.6.7 · Sync through Dropbox or any folder, and choose the port
 
 ### Added

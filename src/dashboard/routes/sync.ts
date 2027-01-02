@@ -1,4 +1,4 @@
-// Plan sync on this computer (sync/): Settings › Sync.
+// Plan sync on this computer (sync/): Settings › Connections › Sync.
 //   GET  /api/sync       (?light=1: projects left empty) {enabled, repo, talk, state, all, projects}: whether it is on, with which repo, and how the last round went
 //   POST /api/sync/now   runs one round now and answers the same
 //   POST /api/sync/use   {id}: brings back what lost that clash (sync/clashes.ts), answers the view
@@ -102,7 +102,7 @@ export const syncRoutes: FeatureRoute[] = [
     pattern: /^\/api\/sync\/now$/,
     header: "sync",
     async handle(ctx) {
-      if (!readSettings(ctx.settingsFile).sync.enabled) throw new Error("Plan sync is off on this computer. Choose a folder in Settings › Sync, or ask your AI to turn it on.");
+      if (!readSettings(ctx.settingsFile).sync.enabled) throw new Error("Plan sync is off on this computer. Choose a folder in Settings › Connections › Sync, or ask your AI to turn it on.");
       await round(ctx);
     },
   },

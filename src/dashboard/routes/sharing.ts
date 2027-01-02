@@ -1,4 +1,4 @@
-// Sharing a project's plan with the team through git, or keeping it on this computer (sharing.ts): Settings › Sharing.
+// Sharing a project's plan with the team through git, or keeping it on this computer (sharing.ts): Settings › Connections › Share with your team.
 //   GET  /api/projects/:id/sharing   {sharing: "private" | "shared", on}: on is whether the feature is switched on
 //   POST /api/projects/:id/sharing   {shared: boolean} switches it, and answers the same
 import type { Project } from "../../project.js";

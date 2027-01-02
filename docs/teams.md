@@ -7,7 +7,7 @@ A Progressor plan is private by default: it lives in your project's `.progressor
 Pick one:
 
 - Ask your AI: *"Share the Progressor plan with the team."* It uses its `share_plan` tool.
-- On the dashboard, open the project, then **Settings › Sharing** and choose **Share the plan with your team**.
+- On the dashboard, open the project, then **Settings › Connections › Share with your team** and choose **Share the plan with your team**.
 
 Either way Progressor rewrites `.progressor/.gitignore`: the `*` line goes, and each person's own folders stay listed (see below). Then commit the plan on its own:
 

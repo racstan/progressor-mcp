@@ -15,7 +15,7 @@ function Dependencies({ ctx }: { ctx: SettingsContext }) {
 
 export const dependenciesSection: SettingsSection = {
   id: "dependencies",
-  group: "goals",
+  group: "goals", feature: "dependencies",
   title: "Goals that wait",
   Component: Dependencies,
   reset: (ctx) => ctx.resetComputer("dependencies"),

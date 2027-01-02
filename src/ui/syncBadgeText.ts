@@ -1,7 +1,7 @@
 // The small sync badge in the top bar: what it says for the state of plan sync (see SyncBadge.tsx).
 import type { SyncView } from "../dashboard/routes/sync.js";
 
-/** Where this browser remembers when Settings › Sync was last opened. */
+/** Where this browser remembers when Settings › Connections › Sync was last opened. */
 export const SYNC_SEEN_KEY = "progressor-sync-seen";
 
 export type BadgeKind = "ok" | "busy" | "clash" | "problem";
@@ -21,7 +21,7 @@ export function agoText(at: number, now: number): string {
   return `${d} day${d === 1 ? "" : "s"} ago`;
 }
 
-/** What the badge says, or undefined (no badge) while sync is off. `seenAt` is when Settings › Sync was last opened. */
+/** What the badge says, or undefined (no badge) while sync is off. `seenAt` is when Settings › Connections › Sync was last opened. */
 export function syncBadge(v: SyncView, seenAt: string | undefined, now: number): Badge | undefined {
   if (!v.enabled) return undefined;
   const { state } = v;

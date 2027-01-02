@@ -3,9 +3,10 @@
 // only says where a folder is; the dashboard reads each project's own .progressor/ markdown, which
 // stays the source of truth.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { noteNewComputer } from "../newComputer.js";
 import { PROGRESSOR_DIR } from "../project.js";
 import { slugify } from "../roadmap.js";
 import { planRootFor } from "../worktree.js";
@@ -78,6 +79,7 @@ function add(kind: keyof RegistryFile, root: string, file: string): WorkspaceEnt
   const entry = projectEntry(root);
   const data = read(file);
   if (!data[kind].some((p) => p.id === entry.id)) {
+    noteNewComputer(dirname(file));
     data[kind].push(entry);
     write(file, { [kind]: data[kind] });
   }
@@ -159,6 +161,39 @@ export const mainRootOf = (root: string): string => planRootFor(root).root;
 
 /** Every registered folder, with a plan or not. */
 export const registeredRoots = (file = defaultRegistryFile()): string[] => read(file).projects.map((p) => p.root);
+
+/** Where Linux and macOS attach other drives. */
+const MOUNTS = ["/mnt", "/media", "/run/media", "/Volumes"];
+
+/** Whether a missing folder may only be out of reach: on a drive or network share that is not connected now. */
+function maybeAway(root: string, exists: (path: string) => boolean): boolean {
+  let near = root;
+  while (!exists(near)) {
+    const up = dirname(near);
+    if (up === near) return true; // not even the drive is there
+    near = up;
+  }
+  if (process.platform === "win32") return false;
+  if (MOUNTS.some((m) => root.startsWith(`${m}/`))) return true;
+  try {
+    // an empty folder may be where a drive is attached; the worktrees folder a tool left behind is not
+    return basename(near) !== "worktrees" && readdirSync(near).length === 0;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Forgets the registered folders that no longer exist (deleted worktrees and test folders mostly), and
+ * says how many. One on a drive that is not connected stays. Only the list changes, and a folder that
+ * comes back is registered again when an AI uses Progressor there.
+ */
+export function forgetMissingProjects(file = defaultRegistryFile(), exists: (path: string) => boolean = existsSync): number {
+  const { projects } = read(file);
+  const kept = projects.filter((p) => exists(p.root) || maybeAway(p.root, exists));
+  if (kept.length < projects.length) write(file, { projects: kept });
+  return projects.length - kept.length;
+}
 
 /** The registered projects that still have a progress record, by name; a worktree an older Progressor registered counts as its main checkout, once. */
 export function listProjects(file = defaultRegistryFile()): ProjectEntry[] {

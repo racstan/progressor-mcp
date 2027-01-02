@@ -33,7 +33,7 @@ function Install() {
 
 export const installSection: SettingsSection = {
   id: "install",
-  group: "network",
+  group: "connections",
   title: "Install as an app",
   Component: Install,
   reset: () => undefined,

@@ -1,4 +1,4 @@
-// The dashboard on the Developer's network (Settings > Phone and network): when it is turned on, the hub
+// The dashboard on the Developer's network (Settings > Connections): when it is turned on, the hub
 // also listens on this computer's network addresses, so a phone, tablet or other computer on the same
 // network can open it. Every request that comes in on a network address needs a signed-in device:
 // a cookie that only the sign-in link (in the QR code) or the typed code gives. Requests on localhost

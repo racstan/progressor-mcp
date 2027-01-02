@@ -1,4 +1,4 @@
-// Settings › Sync: where the plans are kept for all computers: a folder a cloud app syncs, or a GitHub repository.
+// Settings › Connections › Sync: where the plans are kept for all computers: a folder a cloud app syncs, or a GitHub repository.
 import { useState } from "react";
 import type { SyncView } from "../../dashboard/routes/sync.js";
 

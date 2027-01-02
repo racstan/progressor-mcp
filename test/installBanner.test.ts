@@ -48,7 +48,7 @@ describe("the steps for each phone", () => {
     const s = installSteps("android");
     expect(s.steps.join(" ")).toMatch(/Install app/);
     expect(s.note).toMatch(/http:\/\//);
-    expect(s.note).toMatch(/Phone and network/);
+    expect(s.note).toMatch(/Settings › Connections/);
   });
   it("other: generic Add to Home screen", () => {
     expect(installSteps("other").steps.join(" ")).toMatch(/Add to Home screen/);

@@ -36,7 +36,7 @@ describe("takeSyncLine: the AI hears about a sync problem once", () => {
 
   it("tells new clashes once, with how many", () => {
     const f = files({ ok: true, offline: false, pending: 0, conflicts: [clash("2026-11-27T10:00:00.000Z"), clash("2026-11-27T10:00:00.000Z")] });
-    expect(takeSyncLine(f.stateFile, f.toldFile, true)).toMatch(/2 changes.*Settings › Sync/);
+    expect(takeSyncLine(f.stateFile, f.toldFile, true)).toMatch(/2 changes.*Settings › Connections › Sync/);
     expect(takeSyncLine(f.stateFile, f.toldFile, true)).toBeUndefined();
     writeFileSync(f.stateFile, JSON.stringify({ ok: true, offline: false, pending: 0, conflicts: [clash("2026-11-27T10:00:00.000Z"), clash("2026-11-27T11:00:00.000Z")] }));
     expect(takeSyncLine(f.stateFile, f.toldFile, true)).toMatch(/1 change /);

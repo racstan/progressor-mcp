@@ -43,7 +43,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   tourSection,
   featuresSection,
   appsSection,
-  insightsSection,
   // Features' sections go here, one line each.
   phoneSection,
   webhooksSection,
@@ -74,4 +73,5 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   backgroundSection,
   folderSetupSection,
   advancedSection,
+  insightsSection,
 ];

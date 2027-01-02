@@ -158,7 +158,7 @@ function TailscaleNames({ ts }: { ts: NonNullable<NetworkView["tailscale"]> }) {
 
 export const networkSection: SettingsSection = {
   id: "network",
-  group: "network",
+  group: "connections", feature: "network",
   title: "Phone, tablet and other computers",
   Component: Network,
   reset: (ctx) => (ctx.computer === null ? undefined : ctx.resetComputer("network")),

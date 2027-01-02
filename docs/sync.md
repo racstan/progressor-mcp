@@ -9,7 +9,7 @@ This is for *your own* computers. To share a plan with the other people on a pro
 ## Turn it on
 
 1. Install the cloud app you like on each computer and sign in to it there. Any app that keeps a real folder on your disk will do.
-2. In Progressor, open **Settings › Sync**. It lists the apps' folders it found; press **Use Dropbox** (or the one you have), or type another folder's path.
+2. In Progressor, open **Settings › Connections › Sync**. It lists the apps' folders it found; press **Use Dropbox** (or the one you have), or type another folder's path.
 3. Do the same on each of your other computers, with that computer's copy of the same folder.
 
 Or ask your AI: *"Turn on plan sync through my Dropbox folder."* It runs `npx progressor-mcp sync folder <path>`; without a path the command uses the folder that already holds your plans, or lists the ones it found.
@@ -40,7 +40,7 @@ Choose the folder as above, **on every computer**: one on GitHub and one on a fo
 
 ## How a project is matched between computers
 
-Each project is matched by its GitHub address (the `origin` remote; without one, or when it points to a server on your own computer, another remote such as `github`), so the same project in `C:\Work\app` on one computer and `~/code/app` on another shares one plan. A project with no GitHub address is matched by its folder name, and only when the two plans have a goal in common: two unrelated projects in folders of the same name stay apart, and Settings › Sync says so.
+Each project is matched by its GitHub address (the `origin` remote; without one, or when it points to a server on your own computer, another remote such as `github`), so the same project in `C:\Work\app` on one computer and `~/code/app` on another shares one plan. A project with no GitHub address is matched by its folder name, and only when the two plans have a goal in common: two unrelated projects in folders of the same name stay apart, and Settings › Connections › Sync says so.
 
 When a project gets a GitHub address later, its plan moves to that address by itself.
 
@@ -65,7 +65,7 @@ A project you stop syncing and later sync again is compared with what it last ha
 | Goals, tasks, decisions, notes, manual tests, your Project rules, its Project context and the Ideas |
 | Archived goals, reports on tasks, handoffs | | The plan's history (for going back), cost and token counts, the last Health check |
 | Your rules for every project | Settings, including your phone-notification token |
-| | Messages with your AI and screenshots, **unless** you turn on *Sync messages and screenshots* in Settings › Sync |
+| | Messages with your AI and screenshots, **unless** you turn on *Sync messages and screenshots* in Settings › Connections › Sync |
 
 ## When it syncs
 
@@ -75,7 +75,7 @@ While Progressor or the background dashboard is running, it takes in other compu
 
 Changes to different goals, or different tasks of one goal, are both kept. If both computers added a new task or goal before they synced, both are kept, and one gets a new number or name (`login-2`).
 
-A clash is when the *same* thing was changed on both computers before they synced. You choose how it is settled, in **Settings › Sync** or with a command, and the choice holds on all your computers (the later choice wins):
+A clash is when the *same* thing was changed on both computers before they synced. You choose how it is settled, in **Settings › Connections › Sync** or with a command, and the choice holds on all your computers (the later choice wins):
 
 | Way | What happens | Command |
 | --- | --- | --- |
@@ -87,11 +87,11 @@ In every way, a thing removed on one computer and changed on another is kept.
 
 ### Use this one instead
 
-The version that lost is saved, so nothing is lost. **Settings › Sync** lists the last 50 clashes, each with **Use this one instead**, which puts that version back and keeps the one it replaced, so you can swap again. From a terminal: `npx progressor-mcp sync clashes` lists them with their IDs, and `npx progressor-mcp sync use <id>` brings one back. The change is noted on the plan's History page first and reaches your other computers with the next sync. All clashes are also in `~/.progressor/sync-clashes.jsonl`.
+The version that lost is saved, so nothing is lost. **Settings › Connections › Sync** lists the last 50 clashes, each with **Use this one instead**, which puts that version back and keeps the one it replaced, so you can swap again. From a terminal: `npx progressor-mcp sync clashes` lists them with their IDs, and `npx progressor-mcp sync use <id>` brings one back. The change is noted on the plan's History page first and reaches your other computers with the next sync. All clashes are also in `~/.progressor/sync-clashes.jsonl`.
 
 ## Choose which projects sync
 
-By default every project syncs. To sync only some, use **Settings › Sync › Which projects sync** (choose *Only the ones ticked* and tick the projects), or ask your AI to do it from each project's folder:
+By default every project syncs. To sync only some, use **Settings › Connections › Sync › Which projects sync** (choose *Only the ones ticked* and tick the projects), or ask your AI to do it from each project's folder:
 
 - `npx progressor-mcp sync add` syncs this project. From "every project" it switches to *only this one*; run it in each project you want.
 - `npx progressor-mcp sync remove` stops syncing this project. (Taking out the last chosen project is refused, because an empty choice would mean every project. Use `sync off` to stop everything.)
@@ -104,11 +104,11 @@ If a project and its git worktrees (extra folders of the same repository) are al
 
 ## The sync badge
 
-While sync is on, a small grey badge sits in the top bar of the dashboard: *Synced 3 min ago*, *Syncing…*, *Offline · 2 waiting*, *Sync problem*, or *1 new clash* (a clash settled since you last opened Settings › Sync). Click it to open Settings › Sync. Problems are shown with a heavier border and bold text; in the Light theme they are amber.
+While sync is on, a small grey badge sits in the top bar of the dashboard: *Synced 3 min ago*, *Syncing…*, *Offline · 2 waiting*, *Sync problem*, or *1 new clash* (a clash settled since you last opened Settings › Connections › Sync). Click it to open Settings › Connections › Sync. Problems are shown with a heavier border and bold text; in the Light theme they are amber.
 
 ## A project that doesn't sync
 
-**Settings › Sync** and `npx progressor-mcp sync status` list the projects on this computer that are left out, with the reason and what to do, and the plans of your other computers whose project isn't on this one.
+**Settings › Connections › Sync** and `npx progressor-mcp sync status` list the projects on this computer that are left out, with the reason and what to do, and the plans of your other computers whose project isn't on this one.
 
 With a folder, a plan that is still on its way after ten minutes is said too: check that the cloud app is running on both computers.
 
@@ -116,6 +116,6 @@ If GitHub turns this computer down, both say so: run `gh auth login`, then `gh a
 
 ## Check it or turn it off
 
-- **Settings › Sync** on the dashboard shows whether sync is on, the folder or repository, when it last synced and any problem.
+- **Settings › Connections › Sync** on the dashboard shows whether sync is on, the folder or repository, when it last synced and any problem.
 - `npx progressor-mcp sync status` says the same in the terminal, and which plan the current folder is.
 - `npx progressor-mcp sync off` turns it off on this computer. Your plans stay in each project as they are.

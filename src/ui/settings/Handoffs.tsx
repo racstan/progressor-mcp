@@ -30,7 +30,7 @@ function Handoffs({ ctx }: { ctx: SettingsContext }) {
 
 export const handoffsSection: SettingsSection = {
   id: "handoffs",
-  group: "goals",
+  group: "goals", feature: "handoffs",
   title: "Handoffs",
   Component: Handoffs,
   reset: (ctx) => ctx.resetComputer("handoffs"),

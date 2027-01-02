@@ -46,7 +46,7 @@ export function takeSyncLine(stateFile: string, toldFile: string, enabled: boole
   if (fresh.length > 0) {
     lines.push(
       `Plan sync: another computer changed the same thing as this one; ${HOW[way]} for ${fresh.length} change${fresh.length === 1 ? "" : "s"} ` +
-        `(${[...new Set(fresh.map((c) => `${c.project} ${c.file}${c.id ? ` ${c.id}` : ""}`))].slice(0, 3).join(", ")}). The other versions are in Settings › Sync; tell the Developer if one mattered. \`progressor-mcp sync clashes\` lists them and \`progressor-mcp sync use <id>\` brings one back.`,
+        `(${[...new Set(fresh.map((c) => `${c.project} ${c.file}${c.id ? ` ${c.id}` : ""}`))].slice(0, 3).join(", ")}). The other versions are in Settings › Connections › Sync; tell the Developer if one mattered. \`progressor-mcp sync clashes\` lists them and \`progressor-mcp sync use <id>\` brings one back.`,
     );
   }
 

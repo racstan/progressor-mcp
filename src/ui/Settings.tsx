@@ -7,7 +7,7 @@ import { COMMERCIAL_URL, SPONSORS_URL, SUPPORT_URL } from "./feedback.js";
 import { Icon } from "./Icon.js";
 import { Loading } from "./Loading.js";
 import { resetAll } from "./settings/reset.js";
-import { SETTINGS_ABOUT as ABOUT, settingsPages } from "./settings/groups.js";
+import { SETTINGS_ABOUT as ABOUT, settingsPages, shownSections } from "./settings/groups.js";
 import { SETTINGS_SECTIONS, type SettingsContext, type SettingsSection } from "./settings/index.js";
 import { RESET_ALL, RESET_ALL_CONFIRM, RESET_ALL_DONE, RESET_SECTION, SETTINGS_WHERE, SUPPORT_LINE } from "./words.js";
 
@@ -59,9 +59,9 @@ function storedFold(): boolean {
   }
 }
 
-export function Settings({ ctx, page, onPage }: { ctx: SettingsContext; page: string | undefined; onPage(id: string): void }) {
+export function Settings({ ctx, page, section, onPage }: { ctx: SettingsContext; page: string | undefined; section?: string | undefined; onPage(id: string): void }) {
   const [resetting, setResetting] = useState(false);
-  const pages = settingsPages(SETTINGS_SECTIONS);
+  const pages = settingsPages(shownSections(SETTINGS_SECTIONS, ctx.computer?.settings.features));
   const current = pages.find((p) => p.id === page) ?? pages[0]!;
   const [folded, setFoldedState] = useState(storedFold);
   const setFolded = (f: boolean) => {
@@ -95,6 +95,29 @@ export function Settings({ ctx, page, onPage }: { ctx: SettingsContext; page: st
   useEffect(() => {
     navRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
   }, [current.id, folded]);
+  // An old page's address opens the page it became part of, at its section.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const loaded = ctx.computer !== undefined;
+  useEffect(() => {
+    const body = bodyRef.current;
+    const target = section && loaded ? body?.querySelector<HTMLElement>(`[data-section="${section}"]`) : undefined;
+    if (!body || !target) return;
+    const goThere = () => target.scrollIntoView?.({ block: "start" });
+    goThere();
+    // The sections above it look things up and grow: stay at the section for a moment, until the person scrolls or clicks.
+    if (typeof ResizeObserver === "undefined") return;
+    const sizes = new ResizeObserver(goThere);
+    for (const s of body.querySelectorAll("[data-section]")) if (s !== target) sizes.observe(s);
+    const stop = () => sizes.disconnect();
+    const timer = setTimeout(stop, 4000);
+    const by = ["wheel", "pointerdown", "keydown", "touchstart"] as const;
+    for (const e of by) window.addEventListener(e, stop, { once: true, passive: true });
+    return () => {
+      stop();
+      clearTimeout(timer);
+      for (const e of by) window.removeEventListener(e, stop);
+    };
+  }, [section, loaded, current.id]);
   return (
     <div className="page wide settings-page">
       <h1 className="page-title">Settings · {current.title}</h1>
@@ -115,7 +138,7 @@ export function Settings({ ctx, page, onPage }: { ctx: SettingsContext; page: st
             </nav>
           )}
         </div>
-        <div className="settings-body">
+        <div className="settings-body" ref={bodyRef}>
           {current.id !== ABOUT.id && (
             <section id={`settings-${current.id}`} className="settings-group" aria-labelledby={`settings-${current.id}-title`}>
               <h2 id={`settings-${current.id}-title`}>{current.title}</h2>

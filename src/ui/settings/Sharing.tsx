@@ -48,7 +48,7 @@ function Sharing({ ctx }: { ctx: SettingsContext }) {
 
 export const sharingSection: SettingsSection = {
   id: "sharing",
-  group: "sharing",
+  group: "connections", feature: "sharing",
   title: "Share with your team",
   Component: Sharing,
   // The choice is the project's own (its .gitignore, shared with the team), not this computer's setting.

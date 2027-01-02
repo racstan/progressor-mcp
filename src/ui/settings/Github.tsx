@@ -105,7 +105,7 @@ function Github({ ctx }: { ctx: SettingsContext }) {
 
 export const githubSection: SettingsSection = {
   id: "github",
-  group: "github",
+  group: "connections",
   title: "Connect GitHub",
   Component: Github,
   // nothing is kept here: it only looks at this computer

@@ -26,7 +26,7 @@ describe("the tour's tasks", () => {
     for (const s of rest) expect(s.targets.length).toBeGreaterThan(0);
   });
 
-  it("covers connecting an AI app, Home, a goal, Inbox, Message your AI, the Board, Release checklist and Statistics, and Settings, in that order", () => {
+  it("covers connecting an AI app, Home, a goal, Inbox, Message your AI, the Board and Statistics, and Settings, in that order", () => {
     expect(TOUR_STEPS.map((s) => s.title)).toEqual([
       "Welcome to Progressor",
       "Connect your AI app",
@@ -34,13 +34,13 @@ describe("the tour's tasks", () => {
       "A goal and its tasks",
       "Inbox and manual tests",
       "Message your AI",
-      "Board, Release checklist and Statistics",
+      "Board and Statistics",
       "Settings, if you want them",
     ]);
     const words = TOUR_STEPS.map((s) => `${s.title} ${s.body}`).join(" ");
     for (const w of ["AI apps", "Home", "goal", "Inbox", "Message your AI", "Board", "Statistics", "Calendar", "Settings"]) expect(words).toContain(w);
     // the features added since: each is named where it lives
-    for (const w of ["Active sessions", "pull request", "Done when", "Manual tests", "Release checklist", "Hotfixes", "Ideas", "What goals cost", "GitHub", "Phone and network", "Install as an app"])
+    for (const w of ["Active sessions", "pull request", "Done when", "Manual tests", "Release checklist", "Hotfixes", "Ideas", "What goals cost", "GitHub", "Connections", "your phone", "Install as an app"])
       expect(words).toContain(w);
   });
 });

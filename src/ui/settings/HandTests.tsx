@@ -39,7 +39,7 @@ function HandTests({ ctx }: { ctx: SettingsContext }) {
 
 export const handTestsSection: SettingsSection = {
   id: "hand-tests",
-  group: "manual-tests",
+  group: "checks", feature: "autoTry",
   title: "Manual tests",
   Component: HandTests,
   reset: (ctx) => ctx.resetComputer("handTests"),

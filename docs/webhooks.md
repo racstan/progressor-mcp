@@ -9,7 +9,7 @@ device on your network.
 
 ## Setting one up
 
-1. Open the dashboard, then **Settings › Webhooks**.
+1. Open the dashboard, then **Settings › Notifications › Webhooks**.
 2. Paste the address that should get the messages (it starts with `https://`, or `http://` for something
    on your own network such as n8n at home) and press **Add address**.
 3. Untick the events you don't want. Every event is on to start with.
@@ -94,14 +94,14 @@ def from_progressor(raw_body: bytes, header: str, secret: str) -> bool:
 ## Example: Slack
 
 **Simplest: a Slack incoming webhook.** In Slack, create an app with *Incoming Webhooks* turned on, add
-one to a channel, and paste its `https://hooks.slack.com/services/...` address into Settings › Webhooks.
+one to a channel, and paste its `https://hooks.slack.com/services/...` address into Settings › Notifications › Webhooks.
 Slack shows the message's `text` line in the channel. Slack doesn't check the signature, so keep the
 address private, and pick only the events you want in the channel (for example just `goal.finished` and
 `question.waiting`).
 
 **With Slack Workflow Builder.** Make a workflow that starts *From a webhook*, add the variables `text`
 and `event` (both text), and use them in a *Send a message* step. Paste the workflow's webhook address
-into Settings › Webhooks.
+into Settings › Notifications › Webhooks.
 
 ## Example: n8n
 
@@ -126,7 +126,7 @@ into Settings › Webhooks.
 3. Add a **Switch** node on `{{ $json.event }}` and send each event where you like: a Slack or Discord
    message for `goal.finished`, an issue in your tracker for `check.failed`, an email for
    `question.waiting`.
-4. Activate the workflow, then press **Send a test** in Settings › Webhooks.
+4. Activate the workflow, then press **Send a test** in Settings › Notifications › Webhooks.
 
 ## Zapier and Make
 

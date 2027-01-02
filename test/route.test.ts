@@ -166,8 +166,8 @@ describe("Settings sub pages", async () => {
   const { routeFromHash, initialRoute, settingsHash } = await import("../src/ui/route.js");
   it("reads #/settings/<page> and keeps the old #/settings link on the first page", () => {
     expect(routeFromHash("#/settings")).toEqual({ page: "settings" });
-    expect(routeFromHash("#/settings/network")).toEqual({ page: "settings", settingsPage: "network" });
-    expect(routeFromHash("#/settings/sync")).toEqual({ page: "settings", settingsPage: "sync" });
+    expect(routeFromHash("#/settings/network")).toEqual({ page: "settings", settingsPage: "connections", settingsSection: "network" });
+    expect(routeFromHash("#/settings/sync")).toEqual({ page: "settings", settingsPage: "connections", settingsSection: "sync" });
     expect(routeFromHash("#/settings/about")).toEqual({ page: "settings", settingsPage: "about" });
     expect(routeFromHash("#/settings/nonsense")).toEqual({ page: "settings" });
   });
@@ -179,9 +179,9 @@ describe("Settings sub pages", async () => {
     expect(initialRoute("#/settings/goals", "p")).toEqual({ page: "settings", settingsPage: "goals" });
   });
   it("opens the old Settings pages' addresses on the pages that hold them now", () => {
-    expect(routeFromHash("#/settings/devices")).toEqual({ page: "settings", settingsPage: "network" });
+    expect(routeFromHash("#/settings/devices")).toEqual({ page: "settings", settingsPage: "connections", settingsSection: "network" });
     expect(routeFromHash("#/settings/plan")).toEqual({ page: "settings", settingsPage: "goals" });
-    expect(routeFromHash("#/settings/records")).toEqual({ page: "settings", settingsPage: "history" });
+    expect(routeFromHash("#/settings/records")).toEqual({ page: "settings", settingsPage: "checks", settingsSection: "history" });
     expect(initialRoute("#/settings/plan", "p")).toEqual({ page: "settings", settingsPage: "goals" });
   });
 });

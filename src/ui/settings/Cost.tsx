@@ -59,7 +59,7 @@ function Cost({ ctx }: { ctx: SettingsContext }) {
 
 export const costSection: SettingsSection = {
   id: "cost",
-  group: "estimates",
+  group: "goals", feature: "cost",
   title: "What goals cost",
   Component: Cost,
   reset: (ctx) => ctx.resetComputer("cost"),

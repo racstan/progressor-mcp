@@ -22,7 +22,7 @@ import { HistoryPage } from "./HistoryPage.js";
 import { HandoffsPage } from "./HandoffsPage.js";
 import { CalendarPage } from "./CalendarPage.js";
 import { GlossaryPage } from "./GlossaryPage.js";
-import { PAGE_HASH, PAGE_ICON, settingsHash, PAGE_TITLE, type Page, type Route, breadcrumbs, everyProjectPage, initialRoute, newHash, pageHeading, routeFromHash, tabTitle } from "./route.js";
+import { PAGE_HASH, PAGE_ICON, settingsHash, settingsRoute, PAGE_TITLE, type Page, type Route, breadcrumbs, everyProjectPage, initialRoute, newHash, pageHeading, routeFromHash, tabTitle } from "./route.js";
 import { EverywherePage } from "./EverywherePage.js";
 import { AllStatsPage } from "./AllStatsPage.js";
 import { Breadcrumbs } from "./Breadcrumbs.js";
@@ -66,7 +66,7 @@ import { goalState, resourceWords } from "./words.js";
 import { Loading, busyClass } from "./Loading.js";
 
 /** The Settings pages the gear's menu lists by name; the rest are one click away under All settings. */
-const QUICK_SETTINGS = ["features", "apps", "notifications", "network"];
+const QUICK_SETTINGS = ["features", "notifications", "connections"];
 
 type Goal = RoadmapView["goals"][number];
 
@@ -310,8 +310,8 @@ export function App() {
   };
   const pickGoal = (id: string) => show({ page: "goal", goal: id });
   const openPage = (p: Exclude<Page, "goal">) => show({ page: p });
-  /** Opens one Settings page (the first when none is named). */
-  const openSettings = (id?: string) => show({ page: "settings", ...(id ? { settingsPage: id } : {}) });
+  /** Opens one Settings page (the first when none is named), also by an old page's ID such as "sync". */
+  const openSettings = (id?: string) => show(settingsRoute(id));
   useEffect(() => {
     if (pickedProject && !sample) setOpened({ ...opened, [pickedProject]: Date.now() });
     // only when another project is opened
@@ -581,7 +581,7 @@ export function App() {
   // The page's heading, named after its project: "Bindery Dashboard".
   const heading = page === "goal" ? "" : pageHeading(page, project?.name);
   const main = page === "settings" ? (
-    <Settings ctx={settingsContext} page={route.settingsPage} onPage={openSettings} />
+    <Settings ctx={settingsContext} page={route.settingsPage} section={route.settingsSection} onPage={openSettings} />
   ) : page !== "goal" && !shown(page) ? (
     <div className="placeholder">
       <h2>This feature is switched off</h2>

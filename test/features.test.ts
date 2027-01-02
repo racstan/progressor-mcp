@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CORE_TOOLS, DEFAULT_OFF, FEATURES, featureOn, PRESETS, currentPreset, offTools, pagesOff, presetSwitches } from "../src/features.js";
+import { CORE_TOOLS, DEFAULT_OFF, FEATURES, STARTS_OFF_WHEN_NEW, featureOn, PRESETS, currentPreset, offTools, pagesOff, presetSwitches } from "../src/features.js";
 import { Project } from "../src/project.js";
 import { createServer, settingsWatchCount } from "../src/server.js";
 import { SETTINGS_DEFAULTS, readSettings, writeSettings } from "../src/settings.js";
@@ -64,10 +64,10 @@ describe("the feature list", () => {
 });
 
 describe("tools of switched-off features", () => {
-  it("are listed by default, every feature being on", async () => {
+  it("are listed by default on a new computer, except those of features that start off", async () => {
     const { names } = await connect();
     const list = await names();
-    for (const f of FEATURES) for (const t of f.tools) expect(list.includes(t), t).toBe(!DEFAULT_OFF.includes(f.id));
+    for (const f of FEATURES) for (const t of f.tools) expect(list.includes(t), t).toBe(![...DEFAULT_OFF, ...STARTS_OFF_WHEN_NEW].includes(f.id));
   });
 
   it("leave the tool list when switched off, and come back when switched on, while core tools stay", async () => {

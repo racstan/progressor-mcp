@@ -6,7 +6,7 @@
 //   POST /api/setup                    sets every such project up: { applied: [{ id, name, changes }] }
 //   POST /api/projects/:id/setup/ignore    the Developer's Ignore: the project is no longer offered Set up
 //   POST /api/projects/:id/setup/unignore  Show again (Settings)
-//   GET  /api/projects/:id/apps        { apps: [{ app, name, state, canConnect, note }] }  Settings › AI apps: each app init
+//   GET  /api/projects/:id/apps        { apps: [{ app, name, state, canConnect, note }] }  Settings › Connections: each app init
 //                                      knows, as connected, older setup (old), not connected, not found, or elsewhere
 //   POST /api/projects/:id/apps/:app/connect   Connect: the changes init makes for that app: { applied, failed }
 // Set up is optional (the AI reads the plan through Progressor either way), so ignored projects, kept in

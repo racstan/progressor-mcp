@@ -162,6 +162,7 @@ describe("resetting settings", () => {
   it("resets everything to the defaults", () => {
     const file = fresh();
     const shop = tempDir("progressor-shop-");
+    writeFileSync(file, '{"settingsVersion":1}'); // a computer that had Progressor before (newComputer.test.ts has the new ones)
     writeSettings(file, "history", { keepDays: 10 });
     writeSettings(file, "routines", { enabled: false }, shop);
     expect(resetSettings(file)).toEqual(SETTINGS_DEFAULTS);
@@ -216,7 +217,7 @@ describe("the settings version (quieter defaults)", () => {
     const file = join(tempDir("progressor-set-"), "settings.json");
     writeSettings(file, "features", { milestones: false });
     expect(readSettings(file).features.milestones).toBe(false);
-    expect(readSettings(file).features.hotfixes).toBe(true);
+    expect(readSettings(file).features.risks).toBe(true);
     expect(JSON.parse(readFileSync(file, "utf8")).settingsVersion).toBe(1);
   });
 

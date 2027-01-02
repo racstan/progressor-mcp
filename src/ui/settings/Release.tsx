@@ -38,7 +38,7 @@ function Release({ ctx }: { ctx: SettingsContext }) {
 
 export const releaseSection: SettingsSection = {
   id: "release",
-  group: "history",
+  group: "checks",
   title: "Releases",
   Component: Release,
   reset: (ctx) => ctx.resetComputer("release"),

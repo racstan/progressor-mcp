@@ -59,7 +59,7 @@ Set up Progressor (https://github.com/racstan/progressor-mcp) for me in this pro
 </p>
 
 **New in 1.6.7:** sync without GitHub, and your own port.
-- **Sync your plans through any folder:** pick one that Dropbox, OneDrive, MEGA, Proton Drive, Syncthing or the like keeps on your computers, in **Settings › Sync**. No GitHub, git or sign-in in Progressor. Plans move over from GitHub by themselves, and GitHub still works.
+- **Sync your plans through any folder:** pick one that Dropbox, OneDrive, MEGA, Proton Drive, Syncthing or the like keeps on your computers, in **Settings › Connections › Sync**. No GitHub, git or sign-in in Progressor. Plans move over from GitHub by themselves, and GitHub still works.
 - **Choose the port** in **Settings › Advanced**. New computers start on 23682; the old address keeps working.
 
 To move from GitHub to a folder, update and switch every computer: one on each doesn't see the other's changes.
@@ -68,14 +68,14 @@ To move from GitHub to a folder, update and switch every computer: one on each d
 - **It never loses a plan:** missing files are put back instead of deleted everywhere, and a sync can be undone on the History page.
 - **A second computer gets its plans by itself**, matched by any GitHub address.
 - **You choose what happens when two computers change the same thing:** the newest change wins, your main computer wins, or both are kept. **Use this one instead** brings the other version back.
-- **It says what doesn't sync, and why**, in **Settings › Sync**.
+- **It says what doesn't sync, and why**, in **Settings › Connections › Sync**.
 
 Update every computer you sync: one still on an older version can remove or overwrite plans.
 
 **New in 1.6.5:** the status no longer contradicts itself, the Health check is short and stops guessing that untouched work is done, and your AI is never pointed to a tool you switched off.
 
 **New in 1.6.4:**
-- **See how much memory Progressor uses** in **Settings › Memory** and the Help menu, against its 50 MB budget.
+- **See how much memory Progressor uses** in **Settings › Advanced** and the Help menu, against its 50 MB budget.
 - **Lighter with big plans:** with 4 chats on projects of 190 goals each, about 49 MB instead of 65.
 - **Always the right project:** the folder you have open comes first, and Claude Desktop's Code tab no longer gets another project's plan.
 - **Subagent limits that count right:** a project's own limit replaces the global one, and each subagent is counted once.
@@ -86,7 +86,7 @@ Update every computer you sync: one still on an older version can remove or over
 - **A Board for every project**, a calm **Inbox**, and manual tests with a priority that your AI tries itself.
 - **One small process** for the dashboard and every AI chat, about 50 MB, that runs on its own. Apps that can't connect by address, such as Claude Desktop, add a small connector of about 17 MB for each connection.
 - **Lighter for your AI:** shorter tool descriptions, warnings said once, and no claiming a goal just to add a note or a manual test.
-- An optional **desktop app**, the dashboard **on your phone's home screen**, an **AI usage** page, **restore points**, **What's stuck**, a **Glossary**, and **Lite or Full** in one click. See the [changelog](CHANGELOG.md).
+- An optional **desktop app**, the dashboard **on your phone's home screen**, an **AI usage** page, **restore points**, **What's stuck**, a **Glossary**, and **Lite, Standard or Full** in one click. See the [changelog](CHANGELOG.md).
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/racstan/progressor-mcp/main/docs/media/board.png" alt="A project's Board: goals in Planned, Under way, Inbox and Done columns, each card with its progress and what waits on you" width="900">
@@ -342,10 +342,10 @@ Open **http://localhost:23682** (your AI gives you the link). Everything on it i
 - **Remove a project** from the dashboard: point at it in Home's sidebar and press **×**. Its files and plan stay as they are, and it comes back if your AI uses Progressor there again.
 - **Breadcrumbs** at the top of every page say where you are, such as *Home › Bindery › Dashboard*; click Home or the project to go back.
 - **Search** in the top bar (press `/`) finds projects, goals and tasks across all your projects as you type.
-- **On your phone or tablet too:** turn on **Settings › Phone and network**, then scan the QR code it shows with your phone's camera. With [Tailscale](docs/dashboard.md#away-from-home-with-tailscale) it works away from home too, over HTTPS with `tailscale serve`. Off until you turn it on, and every device signs in first ([how it is kept safe](SECURITY.md#the-dashboard-on-your-network)).
+- **On your phone or tablet too:** turn on **Settings › Connections**, then scan the QR code it shows with your phone's camera. With [Tailscale](docs/dashboard.md#away-from-home-with-tailscale) it works away from home too, over HTTPS with `tailscale serve`. Off until you turn it on, and every device signs in first ([how it is kept safe](SECURITY.md#the-dashboard-on-your-network)).
 - **Desktop app (optional):** a small app for Windows, macOS and Linux that shows the dashboard in its own window, with a tray icon, an optional start at login and system notifications, and starts Progressor if it is not running. Download it from the [GitHub Releases page](https://github.com/racstan/progressor-mcp/releases/latest) ([details](docs/desktop-app.md)); it is not code-signed and uses more memory than a browser tab. Progressor works the same without it.
 - **On your phone's home screen:** there is no app to download. Open the dashboard on your phone and a banner at the top shows the steps for that phone: on an iPhone, Safari's **Share › Add to Home Screen**; on Android, Chrome's **⋮ › Install app** or **Add to Home screen**. It then opens full screen from its own icon, like an app ([details](docs/dashboard.md#on-your-home-screen)). Close the banner and it stays closed.
-- **Connect GitHub (optional):** Progressor uses GitHub for pull requests and checks on your goals, and, if you choose it, for plan sync (which normally uses a folder such as Dropbox's and needs no GitHub). Both go through GitHub's own tool, `gh`, and its sign-in, so Progressor never sees a password or token. **Settings › GitHub** shows whether `gh` is installed, whether you are signed in (and as whom), and whether the project's git remote is on GitHub. If something is missing it gives the steps with a Copy button: install it (`winget install --id GitHub.cli` on Windows, `brew install gh` on a Mac, `sudo apt install gh` on Debian or Ubuntu), then run `gh auth login` in a terminal and press **Check again**. It looks only when you open the page. Everything else works without GitHub.
+- **Connect GitHub (optional):** Progressor uses GitHub for pull requests and checks on your goals, and, if you choose it, for plan sync (which normally uses a folder such as Dropbox's and needs no GitHub). Both go through GitHub's own tool, `gh`, and its sign-in, so Progressor never sees a password or token. **Settings › Connections › GitHub** shows whether `gh` is installed, whether you are signed in (and as whom), and whether the project's git remote is on GitHub. If something is missing it gives the steps with a Copy button: install it (`winget install --id GitHub.cli` on Windows, `brew install gh` on a Mac, `sudo apt install gh` on Debian or Ubuntu), then run `gh auth login` in a terminal and press **Check again**. It looks only when you open the page. Everything else works without GitHub.
 - **Settings** has its own page, from the gear at the top or the sidebar, split into small pages (Look, Notifications, Phone and network, Features, Usage insights, Goals, Estimates & cost, Checks, GitHub, Manual tests, Sync, Sharing, History & releases, Advanced and About), with a list of pages that folds away. Among them: which parts **Home** shows, **Motion**, **What goals cost** and **Pull requests and checks**. Nothing there is required: Progressor works fully with the defaults.
 - **A short walkthrough** the first time you open the dashboard: a welcome that says Progressor is free (anyone selling it is not us), then the main parts of the page. Close it with Skip or ×, tick Don't show again, or take it again from ❓ Help or Settings › Look, where **Show the walkthrough when the page opens** turns it on or off. If you're updating from an earlier Progressor, you get What's new instead.
 - **Light, Dark or System.** Light, the colourful one with black text, is the default; Dark keeps to black, white and greys; System follows your computer.

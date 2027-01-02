@@ -11,7 +11,7 @@ export interface TourStep {
   targets: string[];
   /** A sentence shown in bold in a note on the card: the free notice, on the welcome. */
   notice?: string;
-  /** The page of the sample project shown for this step: Home, the goal being worked on, the one waiting on you, or a page (apps: Settings › AI apps). */
+  /** The page of the sample project shown for this step: Home, the goal being worked on, the one waiting on you, or a page (apps: Settings › Connections). */
   show: TourShow;
 }
 
@@ -57,14 +57,14 @@ export const TOUR_STEPS: TourStep[] = [
     show: "talk",
   },
   {
-    title: "Board, Release checklist and Statistics",
-    body: "A project opens on its Board: goals in Planned, Under way, Inbox and Done. Release checklist says whether it can ship and what stands in the way. Statistics and Calendar show time spent, estimates, What goals cost and what is next. Hotfixes and Ideas have their own pages.",
+    title: "Board and Statistics",
+    body: "A project opens on its Board: goals in Planned, Under way, Inbox and Done. Statistics and Calendar show time spent, estimates, What goals cost and what is next. Ideas, Hotfixes and the Release checklist have pages of their own, switched on or off in Settings.",
     targets: [".board", '[data-tour="board"]', '[data-tour="project"]', ".sidebar"],
     show: "board",
   },
   {
     title: "Settings, if you want them",
-    body: "Settings has the theme, GitHub, Phone and network, and Install as an app, so the dashboard opens like any app, also on your phone. Everything there is optional. You can take this walkthrough again from Help.",
+    body: "Settings has the theme, the switch for every feature, and Connections: GitHub, your phone, and Install as an app, so the dashboard opens like any app. Everything there is optional. You can take this walkthrough again from Help.",
     targets: ['[data-tour="settings"]'],
     show: "board",
   },

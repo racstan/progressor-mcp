@@ -1,4 +1,4 @@
-// Settings › AI apps: which of the apps `init` knows (Claude Code, Claude Desktop, VS Code, Cursor, Windsurf,
+// Settings › Connections: which of the apps `init` knows (Claude Code, Claude Desktop, VS Code, Cursor, Windsurf,
 // Codex) are connected to Progressor for a project, and Connect, which makes the same changes init makes for
 // one of them. Everything here is init's own logic (init.ts, setupFolder.ts); this file only reads small
 // settings files and puts the answers together.

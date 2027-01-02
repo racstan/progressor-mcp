@@ -1,4 +1,4 @@
-// The dashboard on the Developer's network (network.ts), for Settings > Phone and network.
+// The dashboard on the Developer's network (network.ts), for Settings > Connections.
 //   GET  /api/network            whether it is on, the addresses to open (home network or Tailscale) and
 //                                this computer's Tailscale name; on this computer only, also the
 //                                sign-in links, their QR codes and the code to type

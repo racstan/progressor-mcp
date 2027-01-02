@@ -1,4 +1,4 @@
-// Webhooks (webhooks.ts) on Settings › Webhooks. Only on the computer that runs Progressor: a device
+// Webhooks (webhooks.ts) on Settings › Notifications › Webhooks. Only on the computer that runs Progressor: a device
 // on the network can neither read the secrets nor change where events go.
 //   GET  /api/webhooks                       { enabled, hooks } with each address's secret
 //   POST /api/webhooks/add         {url}            adds an address with a new secret, every event on

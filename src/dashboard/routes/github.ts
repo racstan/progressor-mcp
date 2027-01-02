@@ -1,4 +1,4 @@
-// Whether this computer can reach GitHub (githubStatus.ts), for Settings › GitHub.
+// Whether this computer can reach GitHub (githubStatus.ts), for Settings › Connections › GitHub.
 //   POST /api/github/check   {project?} looks at gh (installed, signed in as whom) and the project's git remote now
 //
 // A POST, so only the dashboard's own page can ask: it runs commands, and is asked only when the section is

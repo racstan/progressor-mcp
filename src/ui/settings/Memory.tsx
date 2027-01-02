@@ -1,4 +1,4 @@
-// Settings › Memory: how much memory Progressor uses, against its budget (memoryWords.ts), and the
+// Settings › Advanced: how much memory Progressor uses, against its budget (memoryWords.ts), and the
 // processes behind the number.
 import { Loading } from "../Loading.js";
 import { ServersPanel } from "../Servers.js";
@@ -31,7 +31,7 @@ function MemoryUse({ ctx }: { ctx: SettingsContext }) {
 
 export const memorySection: SettingsSection = {
   id: "memory",
-  group: "memory",
+  group: "advanced",
   title: "Memory in use",
   Component: MemoryUse,
   // nothing is kept here: it only shows what is running
@@ -41,7 +41,7 @@ export const memorySection: SettingsSection = {
 
 export const serversSection: SettingsSection = {
   id: "servers",
-  group: "memory",
+  group: "advanced",
   title: "Running now",
   Component: ({ ctx }) => <ServersPanel servers={ctx.servers} hub={ctx.info} reload={ctx.reloadServers} toast={ctx.toast} />,
   reset: () => undefined,

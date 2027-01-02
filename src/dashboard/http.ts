@@ -22,6 +22,7 @@ import { ownMemoryNow } from "../memoryUse.js";
 import { type ServerRecord, defaultServersDir, listServers, requestStop, sessionOfProcess } from "../servers.js";
 import { type SearchableProject, SearchIndex, compactProject, search } from "./search.js";
 import {
+  forgetMissingProjects,
   listProjects,
   type ProjectEntry,
   type WorkspaceEntry,
@@ -1607,7 +1608,7 @@ class Hub {
       return signedIn();
     }
     this.pairGuard.failed(address);
-    return signIn(res, 401, "That code is not right. Check it in Settings > Phone and network on the computer that runs Progressor.");
+    return signIn(res, 401, "That code is not right. Check it in Settings > Connections on the computer that runs Progressor.");
   }
 
   private guarded(res: ServerResponse, body: () => void): void {
@@ -1988,6 +1989,7 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
     if (!Array.isArray(opened)) return opened;
     also.delete(p);
     left.delete(p);
+    if (!hub) forgetMissingProjects(registryFile);
     hub ??= new Hub(registryFile, uiDir, editor, rescanMs, workspaceScanMs, serversDir, (toBackground) => {
       // the background dashboard takes the port a moment after this lets it go: don't take it back meanwhile
       if (toBackground) holdOffUntil = Date.now() + 4000;

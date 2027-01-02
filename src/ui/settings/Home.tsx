@@ -100,7 +100,7 @@ export const anyFolderSection: SettingsSection = {
 
 export const updatesSection: SettingsSection = {
   id: "updates",
-  group: "notifications",
+  group: "notifications", feature: "updates",
   title: "New versions",
   Component: Updates,
   reset: (ctx) => ctx.resetComputer("updates"),
@@ -120,7 +120,7 @@ export const homePageSection: SettingsSection = {
 
 export const checksSection: SettingsSection = {
   id: "ci",
-  group: "checks",
+  group: "checks", feature: "ci",
   title: "Pull requests and checks",
   Component: Checks,
   reset: (ctx) => ctx.resetComputer("ci"),

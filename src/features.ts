@@ -3,8 +3,8 @@
 // reminders follow. A feature that is off leaves its tools out of the tool list (so the AI reads less),
 // hides its pages and menu entries, and its `off` settings read as off (settings.ts readSettings), which
 // stops its background work and reminders; what is stored stays, and switching it on again brings
-// everything back. Every feature is on by default, so nobody has to open Settings; a feature may
-// still be marked to start off (`startsOff`; DEFAULT_OFF), as tagged notes do. The core (status,
+// everything back. Features are on by default, so nobody has to open Settings; one may be
+// marked to start off (`startsOff`), as tagged notes do, or to start off for new users only (`startsOffWhenNew`). The core (status,
 // goals, Tasks, notes, manual tests, rules) can't be switched off: CORE_TOOLS, CORE_PAGES, CORE_SETTINGS.
 // A new feature adds one entry here; test/featureSwitches.test.ts fails while a tool, page or settings
 // section belongs to no feature and is not core.
@@ -22,6 +22,8 @@ export interface Feature {
   off?: Record<string, boolean | number | string>;
   /** Starts switched off, because few people use it; switched on in Settings › Features. */
   startsOff?: true;
+  /** Starts switched off on a computer new to Progressor (newComputer.ts); one that had Progressor before keeps it on. */
+  startsOffWhenNew?: true;
 }
 
 export const FEATURES = [
@@ -32,10 +34,10 @@ export const FEATURES = [
   { id: "handoffs", name: "Handoffs", blurb: "Write-ups of the work done, for whoever picks it up next.", tools: ["handoff"], pages: ["handoffs"], off: { "handoffs.afterRelease": false } },
   { id: "milestones", name: "Milestones", blurb: "Where the project was meant to go beside where it went.", tools: ["save_milestone"], pages: ["milestones"] },
   { id: "risks", name: "Risks", blurb: "What could go wrong, how likely, how bad, and what reduces it.", tools: ["save_risk"], pages: ["risks"] },
-  { id: "readiness", name: "Release checklist", blurb: "What still stands before the launch or next release.", tools: ["launch_readiness"], pages: ["readiness"] },
+  { id: "readiness", name: "Release checklist", blurb: "What still stands before the launch or next release.", tools: ["launch_readiness"], pages: ["readiness"], startsOffWhenNew: true },
   { id: "calendar", name: "Calendar", blurb: "What was done and what comes next, by month, week or day.", tools: [], pages: ["calendar"] },
-  { id: "wishlist", name: "Ideas", blurb: "What you want from the project as a whole.", tools: [], pages: ["wishlist"] },
-  { id: "hotfixes", name: "Hotfixes", blurb: "Urgent bugs fixed before anything else.", tools: ["add_hotfix"], pages: ["hotfix"] },
+  { id: "wishlist", name: "Ideas", blurb: "What you want from the project as a whole.", tools: [], pages: ["wishlist"], startsOffWhenNew: true },
+  { id: "hotfixes", name: "Hotfixes", blurb: "Urgent bugs fixed before anything else.", tools: ["add_hotfix"], pages: ["hotfix"], startsOffWhenNew: true },
   { id: "talk", name: "Talking with your AI", blurb: "Messages, questions and answers between you and your AI on the dashboard.", tools: ["ask_developer", "reply_to_developer"], pages: ["talk"], off: { "alternatives.offer": "off" } },
   { id: "pictures", name: "Pictures and reports", blurb: "Screenshots and written reports attached to Tasks and manual tests.", tools: ["attach_picture", "attach_report"], pages: [] },
   { id: "usage", name: "AI usage", blurb: "How much AI you use, by day, project and model, read from your AI app's logs on this computer.", tools: [], pages: ["usage"] },
@@ -80,6 +82,9 @@ export const CORE_SETTINGS = ["evidence", "estimates", "release", "claims", "any
 
 /** The features that start switched off. */
 export const DEFAULT_OFF = FEATURES.filter((f) => "startsOff" in f).map((f) => f.id) as FeatureId[];
+
+/** The features that also start switched off on a computer new to Progressor. */
+export const STARTS_OFF_WHEN_NEW = FEATURES.filter((f) => "startsOffWhenNew" in f).map((f) => f.id) as FeatureId[];
 
 /** A switch that is missing counts as the feature's default: on, unless the feature starts off. */
 const isOn = (switches: Partial<FeatureSwitches>, id: string) => switches[id as FeatureId] ?? !(DEFAULT_OFF as string[]).includes(id);
@@ -131,10 +136,11 @@ export function pageShown(switches: Partial<FeatureSwitches> | undefined, page: 
   return !switches || !pagesOff(switches).includes(page);
 }
 
-/** One-click presets for the switches. Full is everything on and the default; Lite keeps only the core tools. */
+/** One-click presets for the switches. Standard is how a new computer starts; Lite keeps only the core tools. */
 export const PRESETS = [
   { id: "lite", name: "Lite", blurb: "Just the plan itself: goals, Tasks, notes, manual tests and rules. Every optional feature is off, so your AI reads the least.", off: FEATURES.map((f) => f.id) as FeatureId[] },
-  { id: "full", name: "Full", blurb: "Every feature on, except those that start off. This is how Progressor starts.", off: DEFAULT_OFF },
+  { id: "standard", name: "Standard", blurb: "What most people use: everything in Full but Ideas, Hotfixes and the Release checklist. This is how Progressor starts for new users.", off: [...DEFAULT_OFF, ...STARTS_OFF_WHEN_NEW] as FeatureId[] },
+  { id: "full", name: "Full", blurb: "Every feature on, except Tagged notes and Rules by topic, which you switch on yourself.", off: DEFAULT_OFF },
 ] as const;
 export type PresetId = (typeof PRESETS)[number]["id"];
 

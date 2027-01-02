@@ -419,7 +419,7 @@ export function folderStore(o: FolderOptions): Store {
     async open() {
       const marker = await readFile(join(o.folder, MARKER), "utf8").catch(() => undefined);
       if (marker === undefined)
-        throw new SyncStop(`Your plans folder isn't there: ${o.folder}. If it is on a drive or in a cloud app, connect or open that; or choose the folder again in Settings › Sync. Your plans here are fine.`);
+        throw new SyncStop(`Your plans folder isn't there: ${o.folder}. If it is on a drive or in a cloud app, connect or open that; or choose the folder again in Settings › Connections › Sync. Your plans here are fine.`);
       mkdirSync(packs, { recursive: true });
       mkdirSync(bigs, { recursive: true });
       const first = !existsSync(ownFile);

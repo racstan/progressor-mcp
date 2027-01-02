@@ -1,4 +1,4 @@
-// What Settings › Memory lists as running: the real processes, each with the AI chats connected to it.
+// What Settings › Advanced lists as running: the real processes, each with the AI chats connected to it.
 // A chat connected by address runs inside the shared process, so it is no process of its own; the app
 // connectors are counted in "Memory in use" and not listed.
 

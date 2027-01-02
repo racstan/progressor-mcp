@@ -1,4 +1,4 @@
-// Settings › Webhooks (webhooks.ts, routes/webhooks.ts): the web addresses Progressor posts a signed
+// Settings › Notifications › Webhooks (webhooks.ts, routes/webhooks.ts): the web addresses Progressor posts a signed
 // JSON message to when something happens, which events go to each, its secret, and "Send a test".
 // Nothing is sent until an address is added; the Webhooks feature (Settings › Features) switches it off.
 import { useEffect, useState } from "react";
@@ -124,7 +124,7 @@ function Webhooks({ ctx }: { ctx: SettingsContext }) {
 
 export const webhooksSection: SettingsSection = {
   id: "webhooks",
-  group: "webhooks",
+  group: "notifications", feature: "webhooks",
   title: "Webhooks",
   Component: Webhooks,
   reset: (ctx) => (ctx.computer === null ? undefined : ctx.resetComputer("webhooks")),

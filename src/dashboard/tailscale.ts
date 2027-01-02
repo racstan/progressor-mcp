@@ -1,4 +1,4 @@
-// The dashboard over Tailscale (Settings > Phone and network): with Tailscale on this computer, a phone
+// The dashboard over Tailscale (Settings > Connections): with Tailscale on this computer, a phone
 // on the same tailnet opens the dashboard by this computer's Tailscale address (100.x, already one of
 // the network addresses), by its own MagicDNS name (my-pc.tailnet.ts.net), or over HTTPS when
 // `tailscale serve` passes https://my-pc.tailnet.ts.net on to the dashboard on this computer.

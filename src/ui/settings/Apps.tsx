@@ -1,4 +1,4 @@
-// Settings › AI apps (routes/setup.ts, connectedApps.ts): each AI app `init` knows, as connected, older setup or not
+// Settings › Connections (routes/setup.ts, connectedApps.ts): each AI app `init` knows, as connected, older setup or not
 // connected for the project shown, with Connect, which makes the same changes init makes for that app.
 import { useCallback, useEffect, useState } from "react";
 import type { SettingsContext, SettingsSection } from "./types.js";
@@ -82,7 +82,7 @@ function Apps({ ctx }: { ctx: SettingsContext }) {
 
 export const appsSection: SettingsSection = {
   id: "ai-apps",
-  group: "apps",
+  group: "connections",
   title: "Connected apps",
   Component: Apps,
   reset: () => undefined,

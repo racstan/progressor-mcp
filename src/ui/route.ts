@@ -2,7 +2,7 @@
 // the address's ?project= part, so each page works on Home and in any project alike.
 
 import type { IconName } from "./Icon.js";
-import { settingsPageFor } from "./settings/groups.js";
+import { settingsPageFor, settingsSectionFor } from "./settings/groups.js";
 export type Page = "goal" | "board" | "context" | "talk" | "dashboard" | "wishlist" | "notes" | "risks" | "milestones" | "readiness" | "backlog" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me" | "statistics" | "stuck" | "usage" | "glossary";
 
 /** The hash of every page other than a goal's. */
@@ -68,6 +68,8 @@ export interface Route {
   page: Page;
   /** Which Settings page (`#/settings/<id>`); without one, Settings opens on its first page. */
   settingsPage?: string;
+  /** The section to scroll to on it, for the address of a page that became a section. */
+  settingsSection?: string;
   /** The goal asked for by `#/goal/<id>`; without one the page picks a goal itself. */
   goal?: string;
 }
@@ -87,12 +89,18 @@ export const newHash = (hash: string): string | undefined => MOVED[hash];
 /** The address of a Settings page; the first page, and any old link, is plain `#/settings`. */
 export const settingsHash = (id: string | undefined) => (id ? `${PAGE_HASH.settings}/${id}` : PAGE_HASH.settings);
 
+/** The Settings page `id` names, also for an old page's address; the first page when it names none. */
+export function settingsRoute(id: string | undefined): Route {
+  const settingsPage = id && settingsPageFor(id);
+  const settingsSection = id && settingsSectionFor(id);
+  return { page: "settings", ...(settingsPage ? { settingsPage } : {}), ...(settingsSection ? { settingsSection } : {}) };
+}
+
 export function routeFromHash(hash: string): Route {
   hash = newHash(hash) ?? hash;
   const sub = /^#\/settings\/([^/]+)$/.exec(hash);
   if (sub) {
-    const settingsPage = settingsPageFor(sub[1]!);
-    return settingsPage ? { page: "settings", settingsPage } : { page: "settings" };
+    return settingsRoute(sub[1]!);
   }
   const goal = /^#\/goal\/(.+)$/.exec(hash);
   if (goal) return { page: "goal", goal: decodeURIComponent(goal[1]!) };

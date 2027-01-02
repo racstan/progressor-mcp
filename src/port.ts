@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { noteNewComputer } from "./newComputer.js";
 
 /** The port every Progressor used up to 1.6. */
 export const OLD_PORT = 4747;
@@ -71,6 +72,7 @@ export function keptPort(dir: string): number {
     // a broken daemon.json: an older Progressor all the same
   }
   const port = old ?? (["daemon.json", "projects.json", "settings.json"].some((f) => existsSync(join(dir, f))) ? OLD_PORT : DEFAULT_PORT);
+  noteNewComputer(dir);
   try {
     mkdirSync(dir, { recursive: true });
     // never over one another process has just chosen

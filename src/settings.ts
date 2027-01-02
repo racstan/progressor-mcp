@@ -21,7 +21,8 @@ import * as z from "zod";
 import { defaultRegistryFile, pathKey } from "./dashboard/registry.js";
 import { keepBrokenCopy } from "./brokenCopy.js";
 import { withLock } from "./lock.js";
-import { DEFAULT_OFF, FEATURES, FEATURE_IDS, type FeatureId } from "./features.js";
+import { isNewComputer, noteNewComputer } from "./newComputer.js";
+import { DEFAULT_OFF, FEATURES, FEATURE_IDS, STARTS_OFF_WHEN_NEW, type FeatureId } from "./features.js";
 import { INSIGHTS_DESTINATION, isDestination } from "./insights.js";
 import { MAX_HOOKS, WEBHOOK_EVENTS, isWebhookUrl } from "./webhooks.js";
 
@@ -244,6 +245,7 @@ export function settingsProblem(file: string): SettingsProblem | undefined {
 }
 
 function writeRaw(file: string, data: Json): void {
+  noteNewComputer(homeOf(file));
   mkdirSync(dirname(file), { recursive: true });
   const text = `${JSON.stringify(data, null, 2)}\n`;
   const tmp = `${file}.${process.pid}.tmp`;
@@ -257,11 +259,22 @@ function writeRaw(file: string, data: Json): void {
 
 const projectsOf = (data: Json): Json => (isObject(data.projects) ? data.projects : {});
 
-function merged(data: Json, projectRoot?: string): Settings {
+/** The folder that says whether this computer is new to Progressor: the project list's, also when PROGRESSOR_SETTINGS keeps the settings elsewhere. */
+const homeOf = (file: string): string => dirname(file === process.env.PROGRESSOR_SETTINGS ? defaultRegistryFile() : file);
+
+/** The defaults of a section here: on a computer new to Progressor a few more features start off. */
+function defaultsOf(section: SettingsSection, file: string, stored: unknown): unknown {
+  if (section !== "features") return SETTINGS_DEFAULTS[section];
+  const open = STARTS_OFF_WHEN_NEW.filter((id) => !isObject(stored) || typeof stored[id] !== "boolean");
+  if (open.length === 0 || !isNewComputer(homeOf(file))) return SETTINGS_DEFAULTS.features;
+  return { ...SETTINGS_DEFAULTS.features, ...Object.fromEntries(open.map((id) => [id, false])) };
+}
+
+function merged(file: string, data: Json, projectRoot?: string): Settings {
   const own = projectRoot ? projectsOf(data)[pathKey(projectRoot)] : undefined;
   const out: Json = {};
   for (const section of SETTINGS_SECTIONS) {
-    const global = layer(SCHEMA[section], SETTINGS_DEFAULTS[section], data[section]);
+    const global = layer(SCHEMA[section], defaultsOf(section, file, data[section]), data[section]);
     out[section] = isObject(own) ? layer(SCHEMA[section], global, own[section]) : global;
   }
   return out as Settings;
@@ -287,12 +300,12 @@ function withFeatures(settings: Settings): Settings {
  * with whatever a switched-off feature turns off read as off.
  */
 export function readSettings(file: string, projectRoot?: string): Settings {
-  return withFeatures(merged(readRaw(file), projectRoot));
+  return withFeatures(merged(file, readRaw(file), projectRoot));
 }
 
 /** The settings as kept, before switched-off features are applied: what Settings shows and edits. */
 export function readStoredSettings(file: string, projectRoot?: string): Settings {
-  return merged(readRaw(file), projectRoot);
+  return merged(file, readRaw(file), projectRoot);
 }
 
 function sectionOf(name: string): SettingsSection {
@@ -342,11 +355,11 @@ export function writeSettings(file: string, section: string, values: Json, proje
     }
     target[name] = deepMerge(target[name], values);
     // Phone notifications get a topic nobody can guess the first time they are turned on.
-    if (name === "ntfy" && merged(data, projectRoot).ntfy.enabled && !merged(data, projectRoot).ntfy.topic) (target.ntfy as Json).topic = newTopic();
+    if (name === "ntfy" && merged(file, data, projectRoot).ntfy.enabled && !merged(file, data, projectRoot).ntfy.topic) (target.ntfy as Json).topic = newTopic();
     // The dashboard on the network gets its sign-in key the first time it is turned on.
-    if (name === "network" && merged(data, projectRoot).network.enabled && !merged(data, projectRoot).network.key) (target.network as Json).key = newNetworkKey();
+    if (name === "network" && merged(file, data, projectRoot).network.enabled && !merged(file, data, projectRoot).network.key) (target.network as Json).key = newNetworkKey();
     writeRaw(file, data);
-    return merged(data, projectRoot);
+    return merged(file, data, projectRoot);
   });
 }
 
@@ -399,7 +412,7 @@ export function resetSettings(file: string, section?: string, projectRoot?: stri
       if (Object.keys(projects).length === 0) delete data.projects;
     }
     writeRaw(file, data);
-    return merged(data, projectRoot);
+    return merged(file, data, projectRoot);
   });
 }
 
@@ -421,7 +434,7 @@ export function maskSecrets(settings: Settings): { settings: Settings; secretsSe
     if (typeof group[key] === "string" && group[key]) secretsSet.push(`${section}.${key}`);
     group[key] = "";
   }
-  // each webhook's signing secret is shown only on Settings › Webhooks (dashboard/routes/webhooks.ts)
+  // each webhook's signing secret is shown only on Settings › Notifications › Webhooks (dashboard/routes/webhooks.ts)
   for (const hook of shown.webhooks.hooks) hook.secret = "";
   return { settings: shown, secretsSet };
 }

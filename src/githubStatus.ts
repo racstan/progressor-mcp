@@ -1,4 +1,4 @@
-// Whether Progressor can reach GitHub from this computer, for Settings › GitHub.
+// Whether Progressor can reach GitHub from this computer, for Settings › Connections › GitHub.
 //
 // GitHub is used in two places, both optional: pull requests and checks on goals (ci.ts, through the
 // `gh` command) and Plan sync's private repository (sync/connect.ts, also through `gh`). Both need `gh`

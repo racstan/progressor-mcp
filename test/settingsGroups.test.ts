@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SETTINGS_GROUPS, groupSections } from "../src/ui/settings/groups.js";
+import { presetSwitches } from "../src/features.js";
+import { SETTINGS_GROUPS, groupSections, shownSections } from "../src/ui/settings/groups.js";
 import { SETTINGS_SECTIONS } from "../src/ui/settings/index.js";
 
 describe("the Settings page's sections", () => {
@@ -14,7 +15,7 @@ describe("the Settings page's sections", () => {
     const groups = groupSections(SETTINGS_SECTIONS);
     expect(groups[0]!.title).toBe("Look");
     expect(groups[0]!.sections.map((s) => s.id)).toContain("theme");
-    expect(groups.find((g) => g.id === "notifications")!.sections.map((s) => s.id)).toEqual(["pop-ups", "phone", "updates"]);
+    expect(groups.find((g) => g.id === "notifications")!.sections.map((s) => s.id)).toEqual(["pop-ups", "phone", "webhooks", "updates"]);
     expect(groups.at(-1)!.id).toBe("advanced");
   });
 
@@ -27,34 +28,53 @@ describe("one Settings page per group", () => {
   it("has a Features page and an About page after the groups, each with its own address", async () => {
     const { settingsPages, SETTINGS_ABOUT } = await import("../src/ui/settings/groups.js");
     const ids = settingsPages(SETTINGS_SECTIONS).map((p) => p.id);
-    expect(ids).toEqual(["look", "apps", "notifications", "webhooks", "network", "features", "insights", "goals", "estimates", "checks", "github", "manual-tests", "sync", "sharing", "history", "memory", "advanced", SETTINGS_ABOUT.id]);
+    expect(ids).toEqual(["look", "features", "goals", "checks", "notifications", "connections", "advanced", SETTINGS_ABOUT.id]);
     expect(SETTINGS_SECTIONS.find((s) => s.id === "features")!.group).toBe("features");
   });
 
-  it("gives Sync, Sharing, Manual tests and Usage insights a page each", () => {
-    const pages = groupSections(SETTINGS_SECTIONS);
-    for (const [page, section] of [["sync", "sync"], ["sharing", "sharing"], ["manual-tests", "hand-tests"], ["insights", "insights"]] as const)
-      expect(pages.find((p) => p.id === page)!.sections.map((s) => s.id), page).toEqual([section]);
-  });
-
-  it("tells people on Phone and network that the dashboard installs as an app", () => {
-    expect(groupSections(SETTINGS_SECTIONS).find((p) => p.id === "network")!.sections.map((s) => s.id)).toEqual(["network", "install"]);
+  it("keeps AI apps, phones, sync, GitHub and the team together on Connections", () => {
+    expect(groupSections(SETTINGS_SECTIONS).find((p) => p.id === "connections")!.sections.map((s) => s.id).sort()).toEqual(["ai-apps", "github", "install", "network", "sharing", "sync"]);
     expect(SETTINGS_SECTIONS.find((s) => s.id === "install")!.resettable).toBe(false);
   });
 
   it("keeps every page short enough to scan", () => {
-    for (const p of groupSections(SETTINGS_SECTIONS)) expect(p.sections.length, p.id).toBeLessThanOrEqual(6);
+    for (const p of groupSections(SETTINGS_SECTIONS)) expect(p.sections.length, p.id).toBeLessThanOrEqual(8);
   });
 });
 
 describe("old Settings page addresses", () => {
-  it("open the page that now holds what they showed", async () => {
-    const { settingsPageFor, isSettingsPage } = await import("../src/ui/settings/groups.js");
-    expect(settingsPageFor("devices")).toBe("network");
+  it("open the page, at the section, that now holds what they showed", async () => {
+    const { settingsPageFor, settingsSectionFor, isSettingsPage } = await import("../src/ui/settings/groups.js");
     expect(settingsPageFor("plan")).toBe("goals");
-    expect(settingsPageFor("records")).toBe("history");
-    expect(settingsPageFor("sync")).toBe("sync");
     expect(settingsPageFor("nonsense")).toBeUndefined();
-    for (const old of ["look", "notifications", "devices", "plan", "features", "records", "advanced", "about"]) expect(isSettingsPage(settingsPageFor(old)!), old).toBe(true);
+    expect(settingsSectionFor("nonsense")).toBeUndefined();
+    expect(settingsSectionFor("look")).toBeUndefined();
+    const old = ["apps", "webhooks", "network", "insights", "estimates", "github", "manual-tests", "sync", "sharing", "history", "memory", "devices", "records"];
+    for (const id of old) {
+      const section = SETTINGS_SECTIONS.find((s) => s.id === settingsSectionFor(id));
+      expect(section?.group, id).toBe(settingsPageFor(id));
+    }
+    for (const id of ["look", "notifications", "plan", "features", "advanced", "about", ...old]) expect(isSettingsPage(settingsPageFor(id)!), id).toBe(true);
+  });
+});
+
+describe("the settings of a switched-off feature", () => {
+  const ids = (features: Record<string, boolean> | undefined) => shownSections(SETTINGS_SECTIONS, features).map((s) => s.id);
+
+  it("are hidden while it is off and back when it is on", () => {
+    for (const s of SETTINGS_SECTIONS.filter((x) => x.feature)) {
+      expect(ids({ [s.feature!]: false }), s.id).not.toContain(s.id);
+      expect(ids({ [s.feature!]: true }), s.id).toContain(s.id);
+    }
+  });
+
+  it("covers every feature with settings of its own", () => {
+    expect([...new Set(SETTINGS_SECTIONS.flatMap((s) => (s.feature ? [s.feature] : [])))].sort()).toEqual(
+      ["alternatives", "archive", "autoTry", "checkup", "ci", "cost", "dependencies", "handoffs", "history", "insights", "network", "notifications", "routines", "sharing", "sync", "updates", "webhooks"]);
+  });
+
+  it("never hides the switches, and shows everything until the settings are known", () => {
+    expect(ids(presetSwitches("lite"))).toContain("features");
+    expect(ids(undefined)).toEqual(SETTINGS_SECTIONS.map((s) => s.id));
   });
 });
