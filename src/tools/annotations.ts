@@ -19,6 +19,7 @@ const remove: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, id
 export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   get_status: read,
   get_item: read,
+  find_notes: read,
   launch_readiness: read,
   add_goal: add,
   add_hotfix: add,

@@ -17,7 +17,7 @@ import {
 } from "../src/settings.js";
 import { tempDir } from "./tmp.js";
 
-/** The defaults as read: every feature starts on, so nothing turns its settings off. */
+/** The defaults as read: no feature that starts off has settings of its own, so none is turned off. */
 const IN_EFFECT = SETTINGS_DEFAULTS;
 const fresh = () => join(tempDir("progressor-settings-"), "settings.json");
 const raw = (file: string) => JSON.parse(readFileSync(file, "utf8"));
@@ -200,11 +200,12 @@ describe("where settings are kept", () => {
 
 describe("the settings version (quieter defaults)", () => {
   const allOld = () => Object.fromEntries(FEATURE_IDS.map((id) => [id, true]));
-  it("stamps the version on a file from before, now that every feature starts on, and switches nothing off", () => {
+  it("stamps the version on a file from before, and switches off only what starts off", () => {
     const file = join(tempDir("progressor-set-"), "settings.json");
     writeFileSync(file, JSON.stringify({ features: allOld(), history: { keepDays: 9 } }));
     const s = readSettings(file);
-    for (const id of FEATURE_IDS) expect(s.features[id], id).toBe(true);
+    // tagged notes starts off and no file from before could have chosen it
+    for (const id of FEATURE_IDS) expect(s.features[id], id).toBe(id !== "taggedNotes");
     expect(s.history.keepDays).toBe(9);
     const saved = JSON.parse(readFileSync(file, "utf8"));
     expect(saved.settingsVersion).toBe(1);

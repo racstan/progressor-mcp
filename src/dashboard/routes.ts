@@ -23,6 +23,7 @@ import { globalRoutes } from "./routes/global.js";
 import { projectRoutes } from "./routes/projects.js";
 import { goalNoteRoutes } from "./routes/goalNotes.js";
 import { riskRoutes } from "./routes/risks.js";
+import { projectNoteRoutes } from "./routes/projectNotes.js";
 import { milestoneRoutes } from "./routes/milestones.js";
 import { sessionRoutes } from "./routes/sessions.js";
 import { readinessRoutes } from "./routes/readiness.js";
@@ -126,6 +127,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...projectRoutes,
   ...goalNoteRoutes,
   ...riskRoutes,
+  ...projectNoteRoutes,
   ...milestoneRoutes,
   ...backlogRoutes,
   ...layoutRoutes,

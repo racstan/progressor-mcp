@@ -373,7 +373,7 @@ function renumber(base: string | undefined, ours: string, ts: Section[]): { base
 }
 
 /**
- * Merge one plan file (roadmap.md, a goal's file, wishlist.md or context.md). `base` is the version both
+ * Merge one plan file (roadmap.md, a goal's file, wishlist.md, notes.md or context.md). `base` is the version both
  * sides last agreed on; without one, only blocks both sides have and differ on are conflicts.
  */
 export function mergePlanFile(base: string | undefined, ours: string, theirs: string, opts: MergeOptions = {}): { text: string; conflicts: MergeConflict[] } {

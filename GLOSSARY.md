@@ -148,6 +148,10 @@ _Avoid_: Backlog, feature request
 Turning an Idea into a Task or a Goal.
 _Avoid_: Conversion, acceptance
 
+**Project note** and **Tag**:
+A point worth keeping that belongs to no one Goal, filed under one or more tags (short lowercase words), kept in `notes.md` and shown on the dashboard's Notes page. Part of Tagged notes, which starts switched off. Not a Goal note, which belongs to a Goal and is dealt with later.
+_Avoid_: Memory, label
+
 **Resource lock**:
 A claim on a named shared thing (a single-instance dev window, plasmashell) that only one Session or subagent may use at a time. Held by a Session, optionally for a labelled subagent; it frees itself when its time is up or its Session ends. Runtime state in the system's temp folder, not part of the plan. In everyday words: "in use".
 _Avoid_: Mutex, semaphore (and not a Claim, which is on a Goal)

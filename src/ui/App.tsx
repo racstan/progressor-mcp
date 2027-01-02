@@ -7,6 +7,7 @@ import { type ProjectEntry, type RoadmapView, removeProjectFromDashboard, showIn
 import { HotfixPage } from "./HotfixPage.js";
 import { LiveSessions } from "./LiveSessions.js";
 import { RisksPage } from "./RisksPage.js";
+import { NotesPage } from "./NotesPage.js";
 import { MilestonesPage } from "./MilestonesPage.js";
 import { BacklogPage } from "./BacklogPage.js";
 import { ReadinessPage } from "./ReadinessPage.js";
@@ -623,6 +624,8 @@ export function App() {
     <HotfixPage heading={heading} projectId={projectId} goals={roadmap.goals} onOpen={pickGoal} onAdded={(id) => { refresh(); pickGoal(id); toast("Hotfix added. Your AI takes it as soon as it finishes the task it is on."); }} />
   ) : page === "wishlist" && projectId ? (
     <WishlistPage heading={heading} projectId={projectId} wishes={roadmap.wishes} onChanged={refresh} />
+  ) : page === "notes" && projectId && shown("notes") ? (
+    <NotesPage key={projectId} heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} />
   ) : page === "milestones" && projectId ? (
     <MilestonesPage heading={heading} projectId={projectId} roadmap={roadmap} onOpenGoal={pickGoal} />
   ) : page === "risks" && projectId ? (
@@ -858,6 +861,11 @@ export function App() {
                 {shown("wishlist") && (
                   <button className="side-link" aria-current={page === "wishlist"} onClick={() => openPage("wishlist")} title="What you want from this project as a whole; your AI may suggest goals from it">
                     <Icon name={PAGE_ICON.wishlist} /> Ideas
+                  </button>
+                )}
+                {shown("notes") && (
+                  <button className="side-link" aria-current={page === "notes"} onClick={() => openPage("notes")} title="Important points about this project, under tags. Your AI keeps them, and you can add one too">
+                    <Icon name={PAGE_ICON.notes} /> Notes
                   </button>
                 )}
                 {shown("milestones") && (

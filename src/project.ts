@@ -65,6 +65,7 @@ import { type Calibration, IDLE_MS, activeMinutes, calibration } from "./stats.j
 import { PEOPLE_FILE, type Person, findPerson, formatPeople, nextPersonId, parsePeople, personName } from "./people.js";
 import { type ActualMilestone, MILESTONES_FILE, type Milestone, actualRoadmap, changeWords, dayOf, formatMilestones, isDay, milestoneLine, nextMilestoneId, parseMilestones } from "./milestones.js";
 import { RISKS_FILE, type Risk, type RiskChanges, type Level, formatRisks, nextRiskId, parseRisks, riskLine, riskScore, unreducedSeriousRisks } from "./risks.js";
+import { NOTES_FILE, type NewProjectNote, type NotesData, type ProjectNote, type ProjectNoteChanges, formatNotes, nextNoteId, normaliseTag, normaliseTags, noteLine, parseNotes } from "./notes.js";
 import { WISHLIST_FILE, type Attachment, type Wish, formatWishlist, isWishId, nextWishId, parseWishlist, wishText } from "./wishlist.js";
 
 /** The estimates settings the schedule needs (settings.ts); without them estimates are taken as written. */
@@ -3384,6 +3385,90 @@ export class Project {
       }
     this.writeText(this.path(RISKS_FILE), formatRisks(risks));
     return risk;
+  }
+
+  // --- project notes (notes.ts) ------------------------------------------------
+
+  /** The project's tagged notes and what its tags are about. */
+  projectNotes(): NotesData {
+    return parseNotes(this.readText(this.path(NOTES_FILE)) ?? "");
+  }
+
+  private noteGoal(id: string): string {
+    const goal = this.roadmap().goal(id.trim());
+    if (!goal) throw new Error(`No Goal ${id.trim()} on the Roadmap; leave the goal out, or give one that is on it.`);
+    return goal.id;
+  }
+
+  private noteText(text: string): string {
+    const line = noteLine(text);
+    if (!line) throw new Error("Write the note first.");
+    return line;
+  }
+
+  private noteTags(tags: string[]): string[] {
+    const kept = normaliseTags(tags);
+    if (kept.length === 0) throw new Error("Give the note at least one tag, such as tags: [\"buttons\"].");
+    return kept;
+  }
+
+  /** Sets or, with an empty line, removes what tags are about. */
+  private describeTags(data: NotesData, describe: Record<string, string>): void {
+    for (const [name, about] of Object.entries(describe)) {
+      const tag = normaliseTag(name);
+      if (!tag) continue;
+      const line = noteLine(about);
+      if (line) data.descriptions[tag] = line;
+      else delete data.descriptions[tag];
+    }
+  }
+
+  /** Adds notes and tag descriptions; all or nothing. */
+  saveProjectNotes(notes: NewProjectNote[], describe: Record<string, string> = {}): ProjectNote[] {
+    const data = this.projectNotes();
+    const stamp = { at: this.now().toISOString(), by: this.actor };
+    const added = notes.map((n) => {
+      const words = noteLine(n.words ?? "");
+      const note: ProjectNote = {
+        id: nextNoteId(data.notes),
+        text: this.noteText(n.text),
+        tags: this.noteTags(n.tags),
+        ...(words ? { words } : {}),
+        ...(n.goal?.trim() ? { goal: this.noteGoal(n.goal) } : {}),
+        added: stamp,
+        updated: stamp,
+      };
+      data.notes.push(note);
+      return note;
+    });
+    this.describeTags(data, describe);
+    this.writeText(this.path(NOTES_FILE), formatNotes(data));
+    return added;
+  }
+
+  /** Changes a note, or removes it when the text is empty; returns undefined when removed. */
+  updateProjectNote(id: string, changes: ProjectNoteChanges, describe: Record<string, string> = {}): ProjectNote | undefined {
+    const data = this.projectNotes();
+    const note = data.notes.find((n) => n.id === id.trim().toLowerCase());
+    if (!note) throw new Error(`No note ${id} among the project notes.`);
+    const remove = changes.text !== undefined && !changes.text.trim();
+    if (remove) data.notes.splice(data.notes.indexOf(note), 1);
+    else {
+      if (changes.text !== undefined) note.text = this.noteText(changes.text);
+      if (changes.tags !== undefined) note.tags = this.noteTags(changes.tags);
+      if (changes.words !== undefined) {
+        if (noteLine(changes.words)) note.words = noteLine(changes.words);
+        else delete note.words;
+      }
+      if (changes.goal !== undefined) {
+        if (changes.goal.trim()) note.goal = this.noteGoal(changes.goal);
+        else delete note.goal;
+      }
+      note.updated = { at: this.now().toISOString(), by: this.actor };
+    }
+    this.describeTags(data, describe);
+    this.writeText(this.path(NOTES_FILE), formatNotes(data));
+    return remove ? undefined : note;
   }
 
   // --- milestones -------------------------------------------------------------

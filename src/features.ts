@@ -4,7 +4,7 @@
 // hides its pages and menu entries, and its `off` settings read as off (settings.ts readSettings), which
 // stops its background work and reminders; what is stored stays, and switching it on again brings
 // everything back. Every feature is on by default, so nobody has to open Settings; a feature may
-// still be marked to start off (`startsOff`; DEFAULT_OFF), though none is now. The core (status,
+// still be marked to start off (`startsOff`; DEFAULT_OFF), as tagged notes do. The core (status,
 // goals, Tasks, notes, manual tests, rules) can't be switched off: CORE_TOOLS, CORE_PAGES, CORE_SETTINGS.
 // A new feature adds one entry here; test/featureSwitches.test.ts fails while a tool, page or settings
 // section belongs to no feature and is not core.
@@ -40,6 +40,7 @@ export const FEATURES = [
   { id: "pictures", name: "Pictures and reports", blurb: "Screenshots and written reports attached to Tasks and manual tests.", tools: ["attach_picture", "attach_report"], pages: [] },
   { id: "usage", name: "AI usage", blurb: "How much AI you use, by day, project and model, read from your AI app's logs on this computer.", tools: [], pages: ["usage"] },
   { id: "setupHint", name: "Set up hint", blurb: "A quiet line on a project's page offering to add the hooks and a short note to its folder, so your AI gets the plan and your messages a little sooner. Optional either way.", tools: [], pages: [] },
+  { id: "taggedNotes", name: "Tagged notes", blurb: "Your AI saves important points under tags, with no Goal needed, and can search everything it noted; you can read them on the Notes page.", tools: ["find_notes"], pages: ["notes"], startsOff: true },
   { id: "resources", name: "Shared things", blurb: "Locks so two chats don't use a one-at-a-time thing together.", tools: ["resource"], pages: [] },
   { id: "statistics", name: "Statistics", blurb: "Numbers on what was finished, how long the work took and how good the estimates were: the Statistics page for every project and each project's own.", tools: [], pages: ["statistics", "dashboard"] },
   { id: "checkup", name: "Health check", blurb: "Your AI checks the plan for problems once per chat and fixes what it safely can.", tools: [], pages: [], off: { "checkup.onStatus": false, "checkup.autoRepair": false } },
@@ -132,7 +133,7 @@ export function pageShown(switches: Partial<FeatureSwitches> | undefined, page: 
 /** One-click presets for the switches. Full is everything on and the default; Lite keeps only the core tools. */
 export const PRESETS = [
   { id: "lite", name: "Lite", blurb: "Just the plan itself: goals, Tasks, notes, manual tests and rules. Every optional feature is off, so your AI reads the least.", off: FEATURES.map((f) => f.id) as FeatureId[] },
-  { id: "full", name: "Full", blurb: "Every feature on. This is how Progressor starts.", off: DEFAULT_OFF },
+  { id: "full", name: "Full", blurb: "Every feature on, except those that start off. This is how Progressor starts.", off: DEFAULT_OFF },
 ] as const;
 export type PresetId = (typeof PRESETS)[number]["id"];
 

@@ -17,6 +17,7 @@ import { readGlobal } from "../globalRules.js";
 import { otherProject, flag } from "./inputs.js";
 import { noPlanText } from "../sharing.js";
 import { offTools } from "../features.js";
+import { tagLine } from "../notes.js";
 import { elsewhere, helperWarning, formatItem, isClaudeCode, formatOtherProject } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 
@@ -57,7 +58,10 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
       const routined = wanted?.trim() ? [] : routineLines(project);
       return respondIn(wanted, statusText);
       function statusText(p: Project): string {
-        if (p !== project) return formatOtherProject(p, nameOf(p));
+        if (p !== project) {
+          const tags = offTools(readSettings(settingsFile, p.root).features).has("find_notes") ? undefined : tagLine(p.projectNotes());
+          return [formatOtherProject(p, nameOf(p)), ...(tags ? [tags] : [])].join("\n");
+        }
         // A chat whose app has not named its project's folder (mcpSessions.ts): nothing here is about it.
         const lost = options.folderUnknown?.();
         if (lost) return [lost, ...(dashboard?.url ? [`Dashboard: ${dashboard.url}`] : [])].join("\n");

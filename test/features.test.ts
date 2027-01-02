@@ -20,8 +20,8 @@ async function connect() {
 }
 
 describe("the feature list", () => {
-  it("has a switch in the settings for every feature, every one on by default", () => {
-    expect(DEFAULT_OFF).toEqual([]);
+  it("has a switch in the settings for every feature, on unless it starts off", () => {
+    expect(DEFAULT_OFF).toEqual(["taggedNotes"]);
     for (const f of FEATURES) expect(SETTINGS_DEFAULTS.features[f.id]).toBe(!DEFAULT_OFF.includes(f.id));
     expect(Object.keys(SETTINGS_DEFAULTS.features).sort()).toEqual(FEATURES.map((f) => f.id).sort());
   });
@@ -49,7 +49,7 @@ describe("the feature list", () => {
   it("names the tools and pages of switched-off features only", () => {
     const allOn = Object.fromEntries(FEATURES.map((f) => [f.id, true]));
     expect([...offTools(allOn)]).toEqual([]);
-    expect(offTools({ ...SETTINGS_DEFAULTS.features }).size).toBe(0);
+    expect([...offTools({ ...SETTINGS_DEFAULTS.features })]).toEqual(["find_notes"]);
     expect(offTools({ ...SETTINGS_DEFAULTS.features, risks: false }).has("save_risk")).toBe(true);
     expect(pagesOff({ ...SETTINGS_DEFAULTS.features, risks: false })).toContain("risks");
   });
@@ -126,7 +126,7 @@ describe("a feature switched off", () => {
 
 describe("presets", () => {
   it("Full is everything on and the default, and Lite leaves only the core tools", () => {
-    expect(Object.values(presetSwitches("full")).every((v) => v === true)).toBe(true);
+    for (const [id, on] of Object.entries(presetSwitches("full"))) expect(on, id).toBe(!(DEFAULT_OFF as string[]).includes(id));
     expect(presetSwitches("full")).toEqual(SETTINGS_DEFAULTS.features);
     expect(Object.values(presetSwitches("lite")).every((v) => v === false)).toBe(true);
     expect(offTools(presetSwitches("lite")).size).toBe(FEATURES.flatMap((f) => f.tools).length);

@@ -63,11 +63,25 @@ Tools of a feature that is switched off (Settings › Features) are not offered 
 
 | Tool | What it does |
 | --- | --- |
-| `save_note` | Notes something about a goal to deal with later; resolves or rewords it. |
+| `save_note` | Notes something about a goal for later; resolves or rewords it. Also tagged notes (below). |
 | `save_decision` | Records a choice made for a goal; rewords or removes it. |
 | `save_risk` | Adds a risk to the project's risk list, or changes or closes one. |
 | `save_milestone` | Adds a milestone above the goals, or changes or cancels one, keeping its first plan. |
 | `share_plan` | Puts the plan in git for the team, or keeps it on this computer (the default). |
+
+### Tagged notes (off until you switch it on in Settings › Features)
+
+Points worth keeping that belong to no one goal, each under one or more tags. While the feature is off, the tool list is as it was and stored notes stay.
+
+With it on, `save_note` also takes `tags`, which saves a project note (no goal needed), with the Developer's own `words` kept apart, one line about a new tag (`tag_descriptions`), or several `notes` at once. With a note's ID (`k3`) it changes the note, or removes it with an empty text. The reply names existing tags that a new one is close to (`button` / `buttons`).
+
+| Tool | What it does |
+| --- | --- |
+| `find_notes` | Lists the tags, opens a tag's notes, or searches notes, decisions and rules of every goal. |
+
+`find_notes` also searches finished and archived goals. A long answer is cut and says how many more there are (`skip`).
+
+At the start of a chat, `get_status` and the session-start hook show one line of tags with counts, such as `Notes by tag: nifty (12), buttons (5)`, never the notes themselves.
 
 ## Rules and background
 

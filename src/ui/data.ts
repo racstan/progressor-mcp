@@ -8,6 +8,7 @@ import type { ProjectEntry, WorkspaceEntry } from "../dashboard/registry.js";
 import type { SettingsView } from "../dashboard/routes/settings.js";
 import type { NetworkView } from "../dashboard/routes/network.js";
 import type { RiskView } from "../dashboard/routes/risks.js";
+import type { NotesView } from "../dashboard/routes/projectNotes.js";
 import type { BacklogView } from "../dashboard/routes/backlog.js";
 import { backlogFromHub } from "./backlogView.js";
 import type { MilestoneView } from "../dashboard/routes/milestones.js";
@@ -781,6 +782,38 @@ export async function addRisk(projectId: string, risk: { title: string; likeliho
     body: JSON.stringify(risk),
   });
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `The server answered ${res.status}.`);
+}
+
+/** One change to the tagged notes from the Notes page; the server also tells the AI. */
+async function postNote(projectId: string, path: string, body: unknown): Promise<void> {
+  const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/notes${path}`, {
+    method: "POST",
+    headers: { "x-progressor": "project-notes", "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `The server answered ${res.status}.`);
+}
+
+type NoteFields = { text: string; tags: string[]; words: string; goal: string };
+export const addProjectNote = (projectId: string, note: NoteFields): Promise<void> => postNote(projectId, "", note);
+export const changeProjectNote = (projectId: string, id: string, note: NoteFields): Promise<void> => postNote(projectId, `/${encodeURIComponent(id)}`, note);
+export const removeProjectNote = (projectId: string, id: string): Promise<void> => postNote(projectId, `/${encodeURIComponent(id)}/delete`, {});
+
+/** The project's tagged notes; undefined while loading, null when they could not be loaded. */
+export function useNotes(projectId: string, version: unknown, again = 0): NotesView | null | undefined {
+  const path = `/api/projects/${encodeURIComponent(projectId)}/notes`;
+  const [state, setState] = useState<{ path: string; view: NotesView | null }>();
+  useEffect(() => {
+    let alive = true;
+    getJson<NotesView>(path)
+      // the tour's sample has no notes: it shows as an empty list
+      .then((v) => alive && setState({ path, view: v ?? { notes: [], tags: [] } }))
+      .catch(() => alive && setState({ path, view: null }));
+    return () => {
+      alive = false;
+    };
+  }, [path, version, again]);
+  return state?.path === path ? state.view : undefined;
 }
 
 /** `again` reads the list again when it changes, such as after adding a risk. */

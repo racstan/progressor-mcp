@@ -6,6 +6,7 @@ Progress lives in two kinds of file inside the project (see [ADR 0002](adr/0002-
 - `.progressor/goals/<goal-id>.md`: one Plan File per Goal, holding its Tasks, decisions, notes, manual tests and Detours.
 - `.progressor/pictures/<goal-id>/`: the screenshots and recordings the Agent showed the Developer, copied under safe names (`p1.png`, `p2.webm`) with an `index.json` listing each one's `id`, `file`, `caption`, optional `task` and `handTest`, `kind` (`image` or `video`) and `addedAt`. Like `talk/`, it is kept out of git by `.progressor/.gitignore`.
 - `.progressor/wishlist.md`: the Developer's ideas (the Ideas page) under a `# Wishlist` heading, one idea per line as `- [ ] Dark mode on phones ^w1` (`[x]` once ticked off). The Developer changes it from the dashboard; the Agent only reads it, in `get_status`. A line written by hand without an ID gets the next free one.
+- `.progressor/notes.md`: the project's tagged notes (see [Project notes](#project-notes)).
 - `.progressor/context.md`: the Project context, free-form markdown under a `# Important context` heading (at most 4000 characters). It has no items or IDs; `update_context` replaces it whole.
 - `.progressor/.gitignore`: written when a plan is started (by `init` or by the first change to the plan, whichever makes the `.progressor/` folder) with a single `*` rule, so a new plan stays out of git until the Developer shares it: the Agent deletes that line when asked (the server instructions allow that one edit), or the Developer does. A folder that already exists is never given one, so plans from before 1.0.0 keep what they had. Progressor adds `talk/` and `pictures/` to it either way.
 
@@ -357,6 +358,32 @@ Goals that come back are routines, in their own `## Routines` section of `roadma
 ```
 
 `every` is `1d`, `3d`, `1w`, `2w`, `1mo` or a weekday (`monday`); `step` is repeatable, with an optional estimate in brackets; `paused: yes` stops it adding goals for now. Due times are worked out in local time, so a routine keeps its time of day across a clock change. A goal it makes has `from routine: r1` and the routine's title, Done when and tasks.
+
+## Project notes
+
+`notes.md` holds points worth keeping that belong to no one goal. It is written only once a note is saved (Tagged notes switched on), follows the plan's own git rule, is kept by the plan's history and carried by plan sync, which merges it note by note, so notes added on two computers are both kept.
+
+```markdown
+# Notes
+
+## Tags
+
+- buttons: How buttons look and behave ^tag-buttons
+
+## Notes
+
+- Buttons use the accent colour ^k1
+  - tags: buttons, ui
+  - words: make the buttons green
+  - goal: new-look
+  - added: 2027-01-02T10:00:00.000Z by AI
+  - updated: 2027-01-02T10:00:00.000Z by AI
+```
+
+- Each note is one line ending in its ID (`^k1`). A line written by hand without one gets the next free ID.
+- `tags` are lowercase words joined by dashes. A note may have several.
+- `words` is the Developer's own words, kept apart from the AI's wording. `goal` is optional.
+- `## Tags` holds one line about a tag, only for tags that have one.
 
 ## Other folders in `.progressor/`
 
