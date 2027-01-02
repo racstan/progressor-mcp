@@ -6,6 +6,7 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 
 ### Fixed
 
+- **The dashboard could get stuck on "Loading…"** with large plans: every open page had Progressor read the whole plan of each connected project every 5 seconds. It now reads a plan again only when it changed, and only while the list of chats is on screen.
 - **Settings › Memory** listed every AI chat and app connector as a running server, so one Progressor looked like many. It now shows the one process, with its chats listed under it.
 - Rules were printed a second time by `get_status` when a chat's connection had been made again (after a long pause) following the hook that had just given them, and in every reply where the hooks were set up the older way.
 
@@ -22,6 +23,8 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 - **A feature that is off is gone from view.** Switching a feature off in Settings › Features now hides its settings too, along with its pages, menu entries and AI tools. Only its switch stays; switching it on brings everything back.
 - **Fewer Settings pages.** The 18 pages are now 8: Look, Features, Goals, Checks & history, Notifications, Connections, Advanced and About. Every setting is still there, and old addresses open the right section.
 - **Ideas, Hotfixes and the Release checklist start off for new users**, with a **Standard** preset for that. If you already had Progressor, nothing is switched off.
+- **Settings say less.** Each setting is explained in a line or two; the details are in the docs.
+- **Usage insights now arrive**, if you turn them on: anonymous weekly statistics, sent to Progressor's website. Still off by default, and never names, paths or text.
 - Project folders that no longer exist, mostly deleted worktrees, are dropped from the remembered list. Folders on a drive that isn't connected are kept.
 
 ## 1.6.7 · Sync through Dropbox or any folder, and choose the port

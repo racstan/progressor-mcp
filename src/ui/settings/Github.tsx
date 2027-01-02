@@ -64,9 +64,7 @@ function Github({ ctx }: { ctx: SettingsContext }) {
   return (
     <>
       <p>
-        GitHub is optional. Progressor uses it for <b>pull requests and checks</b> on your goals, and for <b>Plan sync</b>, which keeps your plans in a
-        private GitHub repository. Everything else works without it. It uses GitHub's own tool, <code>gh</code>, and its sign-in, so Progressor never
-        sees or keeps a password or token.
+        Optional, for pull requests, checks and Plan sync. It uses GitHub's own <code>gh</code> tool, so Progressor never sees your password.
       </p>
       {failed ? <p className="quiet">GitHub could not be checked. Restart Progressor and try again.</p> : null}
       {!view && !failed ? <p className="quiet">Looking…</p> : null}

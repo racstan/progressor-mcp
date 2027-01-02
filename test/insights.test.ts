@@ -1,11 +1,11 @@
 // Opt-in usage insights (insights.ts): what is sent, that nothing leaves while the switch is off or no
-// destination is set, at most once a week, and the Settings route's preview. Nothing here reaches a
+// destination is set, at most once a week, and that it holds no names. Nothing here reaches a
 // real outside service: the one real send goes to a stub server on this computer.
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { type Dashboard, startDashboard } from "../src/dashboard/http.js";
+import { describe, expect, it } from "vitest";
+import { buildInsights } from "../src/dashboard/routes/insights.js";
 import { DEFAULT_OFF, FEATURE_IDS } from "../src/features.js";
 import {
   INSIGHTS_DESTINATION,
@@ -100,9 +100,9 @@ describe("the weekly counts", () => {
 });
 
 describe("where it goes", () => {
-  it("has no destination by default, so nothing can be sent", () => {
-    expect(INSIGHTS_DESTINATION).toBe("");
-    expect(SETTINGS_DEFAULTS.insights).toEqual({ send: false, destination: "" });
+  it("goes to the website by default, and is off until someone turns it on", () => {
+    expect(INSIGHTS_DESTINATION).toBe("https://progressor.racstan.dev/api/insights");
+    expect(SETTINGS_DEFAULTS.insights).toEqual({ send: false, destination: INSIGHTS_DESTINATION });
   });
 
   it("takes only an https address, or http on this computer for testing", () => {
@@ -119,7 +119,7 @@ describe("where it goes", () => {
     const file = join(tempDir("progressor-insights-settings-"), "settings.json");
     expect(() => writeSettings(file, "insights", { destination: "http://example.com/in" })).toThrow();
     writeSettings(file, "insights", { send: true });
-    expect(readSettings(file).insights).toEqual({ send: true, destination: "" });
+    expect(readSettings(file).insights).toEqual({ send: true, destination: INSIGHTS_DESTINATION });
   });
 
   it("is off while the feature is switched off under Features", () => {
@@ -215,25 +215,14 @@ describe("sending", () => {
   });
 });
 
-describe("the Settings route", () => {
-  let dash: Dashboard | undefined;
-  afterEach(async () => {
-    await dash?.close();
-    dash = undefined;
-  });
-
-  it("shows exactly what would be sent, with no project name or folder in it", async () => {
-    const dir = tempDir("progressor-insights-route-");
-    const root = join(dir, "very-private-project");
-    const project = new Project({ root, session: { id: "s", pid: process.pid } });
-    const settingsFile = join(dir, "settings.json");
-    dash = await startDashboard({ project, registryFile: join(dir, "projects.json"), settingsFile, port: 20000 + Math.floor(Math.random() * 20000) });
-    const view = (await (await fetch(new URL("/api/insights", dash.url))).json()) as Record<string, unknown>;
-    expect(view).toMatchObject({ send: false, destination: "" });
-    const preview = view.preview as Record<string, unknown>;
-    expect(Object.keys(preview).sort()).toEqual(["apps", "features", "goalsFinished", "os", "schema", "tasksFinished", "version"]);
-    const text = JSON.stringify(preview);
-    expect(text).not.toContain("very-private-project");
-    expect(text).not.toContain(dir.replace(/\\/g, "\\\\"));
+describe("the counts of this computer", () => {
+  it("hold no project name or folder", () => {
+    const dir = tempDir("progressor-insights-build-");
+    const project = new Project({ root: join(dir, "very-private-project"), session: { id: "s", pid: process.pid } });
+    project.addGoal("Secret goal title", [{ title: "Secret task title" }]);
+    const counts = buildInsights({ settingsFile: join(dir, "settings.json"), insightsFile: join(dir, "insights.json"), projects: [project], records: [] });
+    expect(Object.keys(counts).sort()).toEqual(["apps", "features", "goalsFinished", "os", "schema", "tasksFinished", "version"]);
+    const text = JSON.stringify(counts);
+    for (const secret of ["very-private-project", "Secret", dir.replace(/\\/g, "\\\\")]) expect(text).not.toContain(secret);
   });
 });

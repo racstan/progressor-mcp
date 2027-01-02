@@ -108,8 +108,7 @@ function Webhooks({ ctx }: { ctx: SettingsContext }) {
   return (
     <div className="webhooks">
       <p className="hint">
-        Progressor posts a small signed JSON message to each address below when something happens, so Slack, n8n, Zapier or your own script can
-        react. Nothing is sent until you add an address. How to check the signature, with Slack and n8n examples:{" "}
+        Sends a small message to Slack, n8n, Zapier or your own script when something happens. See{" "}
         <a href="https://github.com/racstan/progressor-mcp/blob/main/docs/webhooks.md" target="_blank" rel="noreferrer">the webhooks guide</a>.
       </p>
       {featureOff && <p className="phone-warning" role="note">Webhooks are switched off under Features, so nothing is sent.</p>}

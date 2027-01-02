@@ -8,8 +8,7 @@ export function SyncWhere({ shown, busy, choose }: { shown: SyncView; busy: bool
   return (
     <>
       <p className="quiet">
-        Pick a folder that an app such as Dropbox, OneDrive, MEGA, Proton Drive or Syncthing keeps on all your computers. Progressor makes a{" "}
-        <code>Progressor plans</code> folder in it. Pick the same one on each computer.
+        Pick a folder that Dropbox, OneDrive or a similar app keeps on all your computers, the same one on each.
       </p>
       {shown.places.length > 0 ? (
         <ol className="sync-projects numbered">

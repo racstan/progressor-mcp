@@ -16,7 +16,7 @@ function Features({ ctx }: { ctx: SettingsContext }) {
   const now = currentPreset(c);
   return (
     <>
-      <p className="hint">Switch off what you don't use: its pages and its settings disappear from this dashboard, its background work stops, and your AI reads less. Your plan and its data stay, and switching a feature on again brings it back.</p>
+      <p className="hint">Switch off what you don't use and it disappears everywhere. Nothing is deleted: switch it on and it's all back.</p>
       <div className="presets" role="radiogroup" aria-label="Preset">
         {PRESETS.map((p) => (
           <label key={p.id} className="option">

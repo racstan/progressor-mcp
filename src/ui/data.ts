@@ -323,25 +323,32 @@ export function useStored<T extends string>(key: string, initial: T | undefined)
 }
 
 /**
- * The running Progressor processes, polled every few seconds (and right away on `reload`).
+ * The running Progressor processes, polled every few seconds while something shows them (`shown`) and the
+ * tab is in view, never with a request still waiting, and right away on `reload`.
  * "unsupported" when the process serving the dashboard is a Progressor from before the list existed.
  */
-export function useServers(): [ServersView | "unsupported" | undefined, () => void] {
+export function useServers(shown: boolean): [ServersView | "unsupported" | undefined, () => void] {
   const [servers, setServers] = useState<ServersView | "unsupported">();
   const [tick, setTick] = useState(0);
   useEffect(() => {
+    if (!shown) return;
     let alive = true;
-    const load = () =>
-      getJson<ServersView>("/api/servers")
+    let waiting = false;
+    const load = () => {
+      if (waiting || document.visibilityState === "hidden") return;
+      waiting = true;
+      void getJson<ServersView>("/api/servers")
         .then((s) => alive && setServers(s ?? "unsupported"))
-        .catch(() => undefined);
-    void load();
+        .catch(() => undefined)
+        .finally(() => (waiting = false));
+    };
+    load();
     const timer = setInterval(load, 5000);
     return () => {
       alive = false;
       clearInterval(timer);
     };
-  }, [tick]);
+  }, [tick, shown]);
   return [servers, useCallback(() => setTick((t) => t + 1), [])];
 }
 

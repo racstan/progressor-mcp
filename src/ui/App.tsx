@@ -172,7 +172,7 @@ export function App() {
   useEffect(() => {
     if (isPhone()) setDrawer(false);
   }, [page, picked, pickedProject, pickedWorkspace]);
-  const [servers, reloadServers] = useServers();
+  const [servers, reloadServers] = useServers(route.page === "settings" || panel === "help");
   const memory = servers && servers !== "unsupported" && servers.servers.length > 0 ? memoryFigures(servers.servers) : undefined;
   const [query, setQuery] = useState("");
   const hits = useSearch(query);
@@ -549,11 +549,6 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
   const openPanel = (which: "help") => setPanel(panel === which ? undefined : which);
-  // The Settings page lists the running servers; look again each time it opens.
-  useEffect(() => {
-    if (page === "settings") reloadServers();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
   const projectMessages = roadmapIsProjects ? (roadmap?.projectTalk?.messages ?? []) : [];
   const newestReply = latestReply(projectMessages);
   // Reading the page reads every reply; a browser opening the project for the first time starts with none unread.

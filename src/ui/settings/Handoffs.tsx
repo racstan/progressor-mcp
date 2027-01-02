@@ -17,7 +17,7 @@ function Handoffs({ ctx }: { ctx: SettingsContext }) {
     <>
       <label className="option">
         <input type="checkbox" checked={h.afterRelease} onChange={(ev) => void ctx.save("handoffs", { afterRelease: ev.target.checked })} />
-        <span><b>Write a handoff after each release</b><small>When a release goal is finished, your AI writes a handoff of what went into it.</small></span>
+        <span><b>Write a handoff after each release</b><small>Your AI writes up what went into the release.</small></span>
       </label>
       <label className="phone-field">
         <span>Keep the newest</span>

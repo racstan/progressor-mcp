@@ -39,8 +39,7 @@ function Sharing({ ctx }: { ctx: SettingsContext }) {
         <span><b>Share the plan with your team</b><small>The plan goes in git with the project, so everyone who pulls sees the same Goals, Tasks and Project rules.</small></span>
       </label>
       <p className="hint">
-        Either way, each person's own things stay on their computer: messages with your AI, pictures, attachments, cost, the plan's history,
-        the last health check and backups. Plan sync is different: it keeps your own plans the same on your own computers, through a private repo of yours.
+        Either way, your messages, pictures, cost and history stay on your computer.
       </p>
     </>
   );

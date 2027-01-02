@@ -113,7 +113,7 @@ function TourChoice({ ctx }: { ctx: SettingsContext }) {
       <button className="btn small" onClick={ctx.takeTour}>Take the walkthrough</button>
       <label className="option">
         <input type="checkbox" checked={ctx.tourOnOpen} onChange={(e) => ctx.setTourOnOpen(e.target.checked)} />
-        <span><b>Show the walkthrough when the page opens</b><small>A short walk past the main parts of the page, each time you open it, until you finish it or turn this off. It's also in ❓ Help.</small></span>
+        <span><b>Show the walkthrough when the page opens</b><small>A short tour, until you finish it. It's also in ❓ Help.</small></span>
       </label>
     </>
   );

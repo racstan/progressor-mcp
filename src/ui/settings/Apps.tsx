@@ -59,7 +59,7 @@ function Apps({ ctx }: { ctx: SettingsContext }) {
   return (
     <>
       <p className="hint">
-        Connect gives an app Progressor's address, the same change <code>progressor-mcp init</code> makes. An older setup starts a Progressor process for every chat, which uses more memory; Upgrade switches it to the address.
+        Connect sets the app up for you. Upgrade moves an older setup to one that uses less memory.
       </p>
       <ul className="app-list">
         {apps.map((a) => (

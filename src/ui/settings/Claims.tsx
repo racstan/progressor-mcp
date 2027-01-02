@@ -22,8 +22,7 @@ function Claims({ ctx }: { ctx: SettingsContext }) {
         <small className="quiet">hours with no change to it</small>
       </label>
       <p className="hint">
-        An AI chat that is working on a goal holds it, so no other chat changes it. When that chat closes, the goal is freed at once. Now and then the
-        computer can't tell a closed chat from another program; then the goal is freed after this long with no change. The usual is 24 hours.
+        A goal is normally freed as soon as its chat closes. This is for the rare time Progressor can't tell.
       </p>
     </>
   );

@@ -1118,8 +1118,7 @@ class Hub {
         // A Session can hold several Goals at once: `goals` has them all, `goal` the first.
         let goals: { id: string; title: string }[] = [];
         try {
-          const held = s.session ? (this.projects.get(entry?.id ?? "")?.api.roadmap().goals.filter((x) => x.claim?.session === s.session) ?? []) : [];
-          goals = held.map((g) => ({ id: g.id, title: g.title }));
+          if (s.session) goals = this.projects.get(entry?.id ?? "")?.project.goalsHeldBy(s.session) ?? [];
         } catch {
           // a Roadmap that cannot be read shows the server without its Goals
         }

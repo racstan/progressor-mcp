@@ -1,10 +1,11 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, request } from "node:http";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Dashboard, startDashboard } from "../src/dashboard/http.js";
 import { type ProjectEntry, projectEntry, registerProject } from "../src/dashboard/registry.js";
 import { Project } from "../src/project.js";
+import { Roadmap } from "../src/roadmap.js";
 import { announceServer } from "../src/servers.js";
 import { tempDir } from "./tmp.js";
 
@@ -619,6 +620,21 @@ describe("running servers", () => {
       { id: second.id, title: "Invoicing" },
     ]);
     expect(mine.goal).toEqual(mine.goals[0]);
+  });
+
+  it("reads each plan once for the list however often it is asked, and again when a Goal is let go", async () => {
+    announce(agent, process.pid);
+    const d = await start(agent);
+    await get(d, "/api/servers");
+    const reads = vi.spyOn(Project.prototype, "roadmap");
+    const parses = vi.spyOn(Roadmap.prototype, "goals", "get");
+    const goals = async () => (await get(d, "/api/servers")).body.servers.find((s: any) => s.pid === process.pid).goals.map((g: any) => g.id);
+    for (let i = 0; i < 5; i++) expect(await goals()).toEqual(["ship-oauth-login"]);
+    const [read, parsed] = [reads.mock.calls.length, parses.mock.calls.length];
+    vi.restoreAllMocks();
+    expect([read, parsed]).toEqual([0, 0]);
+    agent.releaseGoal();
+    expect(await goals()).toEqual([]);
   });
 
   it("asks a server to stop when the dashboard's own page says so", async () => {

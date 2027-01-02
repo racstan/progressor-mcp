@@ -23,13 +23,13 @@ function Release({ ctx }: { ctx: SettingsContext }) {
   };
   return (
     <>
-      <p className="quiet">When your AI works on a release goal, Progressor hands it the finished goals, their tasks and decisions, and the commits since the last version. Your AI writes the changelog entry and the new version from them, and asks before tagging or publishing.</p>
+      <p className="quiet">The files your AI updates for a release. It asks before publishing.</p>
       <label className="phone-field">
         <span>Changelog file</span>
         <input className="picker" type="text" value={changelog} onChange={(ev) => setChangelog(ev.target.value)} onBlur={saveChangelog} spellCheck={false} />
       </label>
       <label className="phone-field">
-        <span>Files with the version (separated by commas; ones a project doesn't have are skipped)</span>
+        <span>Files with the version (separated by commas)</span>
         <input className="picker" type="text" value={files} onChange={(ev) => setFiles(ev.target.value)} onBlur={saveFiles} spellCheck={false} />
       </label>
     </>

@@ -49,9 +49,7 @@ function Cost({ ctx }: { ctx: SettingsContext }) {
       <Price label="Tokens your AI writes" value={c.outputPrice} onSave={(n) => save({ outputPrice: n })} />
       <Limit value={c.monthlyLimit ?? 0} onSave={(n) => save({ monthlyLimit: n })} />
       <p className="hint">
-        Each goal and task shows how many tokens your AI used on it, counted by itself as it works. Put in your AI's prices to see what that cost in
-        money too (for example 3 and 15 for Claude Sonnet). Reading what it read before is cheaper, so it counts at a tenth. Leave both at 0 to see
-        tokens only. The AI usage page adds up everything you spend on AI on this computer; give it a monthly limit and it warns you when you get close.
+        Enter your AI's prices to see what goals cost in money, for example 3 and 15 for Claude Sonnet. You are warned when you get close to the limit.
       </p>
     </>
   );

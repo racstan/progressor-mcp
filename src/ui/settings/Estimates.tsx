@@ -12,7 +12,7 @@ function Estimates({ ctx }: { ctx: SettingsContext }) {
     <>
       <label className="option">
         <input type="checkbox" checked={e.learn} onChange={(ev) => void ctx.save("estimates", { learn: ev.target.checked })} />
-        <span><b>Learn from how long tasks really take</b><small>Once five finished tasks have both an estimate and a time, goal times are adjusted by how far estimates have run off, and your AI is told when they are off by more than a fifth.</small></span>
+        <span><b>Learn from how long tasks really take</b><small>Goal times are adjusted by how far off past estimates were.</small></span>
       </label>
       <section>
         <h3>How many finished tasks to look at</h3>

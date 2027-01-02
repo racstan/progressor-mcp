@@ -18,11 +18,10 @@ function MemoryUse({ ctx }: { ctx: SettingsContext }) {
         <span className="memory-mark" style={{ left: `${(MEMORY_BUDGET_MB / MEMORY_LIMIT_MB) * 100}%` }} />
       </div>
       <div className="memory-scale" aria-hidden="true"><span>0</span><span>{MEMORY_BUDGET_MB} MB budget</span><span>{MEMORY_LIMIT_MB} MB limit</span></div>
-      <p className="hint">The dashboard and every AI chat share this one process. It uses more for a moment while it works and gives it back when things go quiet.</p>
+      <p className="hint">One process for the dashboard and every AI chat. It uses more while it works.</p>
       {f.relayCount > 0 && (
         <p className="hint">
-          <b>{f.relayCount} app {f.relayCount === 1 ? "connector" : "connectors"}: {wholeMb(f.relays)} MB more,</b> {wholeMb(f.total)} MB in all. Apps that cannot
-          connect to Progressor by its address, such as Claude Desktop, start one for each connection. They are counted separately.
+          <b>{f.relayCount} app {f.relayCount === 1 ? "connector" : "connectors"}: {wholeMb(f.relays)} MB more,</b> {wholeMb(f.total)} MB in all. Started by apps such as Claude Desktop, and counted separately.
         </p>
       )}
     </div>

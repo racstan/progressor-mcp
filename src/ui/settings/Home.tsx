@@ -46,8 +46,7 @@ function Checks({ ctx }: { ctx: SettingsContext }) {
         <span>
           <b>Show pull requests and checks</b>
           <small>
-            Each goal and task shows its pull requests and whether their checks passed, and a goal whose checks failed shows in Inbox. Progressor
-            asks GitHub (through the gh tool) or Gitea (with the token in GITEA_TOKEN) every few minutes, only to read. Turn it off and it asks nothing.
+            Looked up on GitHub or Gitea every few minutes, only to read. Failed checks show in Inbox.
           </small>
         </span>
       </label>
@@ -65,8 +64,7 @@ function Updates({ ctx }: { ctx: SettingsContext }) {
       <span>
         <b>Tell me when a newer Progressor is out</b>
         <small>
-          Once a day, Progressor asks npm for the latest version number, and nothing else. When a newer one is out, a notice at the top of the dashboard
-          says how to update, and your AI is told once. Close the notice to hide it until the next version. Turn this off and it asks nothing.
+          Asks npm for the latest version number once a day, and nothing else.
         </small>
       </span>
     </label>
@@ -82,8 +80,7 @@ function AnyFolder({ ctx }: { ctx: SettingsContext }) {
       <span>
         <b>Work on other projects from any folder</b>
         <small>
-          Your AI can take up a goal in another project and work on it, and start a plan in a folder you name, without opening that folder. A goal an AI
-          chat in that project is working on is never taken. Turn it off and your AI can only add to and edit another project's plan.
+          Your AI can work on another project's goals without opening its folder, but never on one another chat is working on.
         </small>
       </span>
     </label>
@@ -133,7 +130,7 @@ export const folderSetupSection: SettingsSection = {
   title: "Folder setup",
   Component: () => (
     <>
-      <p className="quiet">Set up adds the hooks and a short note to a project's folder so your AI gets the plan and your messages a little sooner. It is optional. Projects you chose Ignore for:</p>
+      <p className="quiet">Projects where you chose Ignore for the optional Set up:</p>
       <IgnoredSetups />
     </>
   ),

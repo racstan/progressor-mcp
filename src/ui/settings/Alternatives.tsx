@@ -15,7 +15,7 @@ function Alternatives({ ctx }: { ctx: SettingsContext }) {
           onChange={(ev) => void ctx.save("alternatives", { offer: ev.target.value })}>
           {ALT_OFFERS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
         </select>
-        <p className="quiet">Your AI shows two to four options side by side, with its own pick marked Recommended. You never have to choose.</p>
+        <p className="quiet">Two to four options, with your AI's own pick marked Recommended.</p>
       </section>
       <section>
         <h3>If you don't pick</h3>
@@ -23,7 +23,7 @@ function Alternatives({ ctx }: { ctx: SettingsContext }) {
           onChange={(ev) => void ctx.save("alternatives", { wait: ev.target.value })}>
           {waits.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
         </select>
-        <p className="quiet">After this, your AI goes ahead with its recommended option. You can still pick another later, and it changes course.</p>
+        <p className="quiet">Then it goes ahead with its own pick. You can still change it later.</p>
       </section>
     </>
   );

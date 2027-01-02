@@ -39,7 +39,7 @@ function History({ ctx }: { ctx: SettingsContext }) {
           onChange={(e) => void ctx.save("history", { enabled: e.target.checked }).catch((err: Error) => ctx.toast(err.message))} />
         <span>
           <b>Keep a history of changes</b>
-          <small>Every change to the plan, by you or your AI, so you can go back to before any of them on the History page. Kept on this computer, never in git.</small>
+          <small>So any change to the plan can be undone. Kept on this computer.</small>
         </span>
       </label>
       <div className="limits">

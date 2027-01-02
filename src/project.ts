@@ -963,6 +963,19 @@ export class Project {
     );
   }
 
+  /**
+   * The Goals a Session holds, from the Roadmap's claims alone. The dashboard asks this every few
+   * seconds for each chat, so the claims are kept until the file changes.
+   */
+  goalsHeldBy(session: string): { id: string; title: string }[] {
+    const st = statSync(this.path(ROADMAP_FILE), { throwIfNoEntry: false });
+    const key = st ? `${st.mtimeMs}-${st.size}` : "";
+    if (this.heldClaims?.key !== key)
+      this.heldClaims = { key, goals: this.roadmap().goals.flatMap((g) => (g.claim ? [{ session: g.claim.session, id: g.id, title: g.title }] : [])) };
+    return this.heldClaims.goals.filter((g) => g.session === session).map(({ id, title }) => ({ id, title }));
+  }
+  private heldClaims: { key: string; goals: { session: string; id: string; title: string }[] } | undefined;
+
   roadmap(): Roadmap {
     const text = this.readText(this.path(ROADMAP_FILE)) ?? "";
     const doc = parseMarkdown(text);

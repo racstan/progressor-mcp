@@ -8,7 +8,7 @@ function Dependencies({ ctx }: { ctx: SettingsContext }) {
   return (
     <label className="option">
       <input type="checkbox" checked={d.warnOnClaim} onChange={(ev) => void ctx.save("dependencies", { warnOnClaim: ev.target.checked })} />
-      <span><b>Remind your AI when a goal waits on another</b><small>When your AI starts a goal that waits on another goal that isn't finished, it is reminded. It never stops the work.</small></span>
+      <span><b>Remind your AI when a goal waits on another</b><small>Only a reminder: it never stops the work.</small></span>
     </label>
   );
 }

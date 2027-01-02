@@ -20,7 +20,7 @@ function HandTests({ ctx }: { ctx: SettingsContext }) {
         <input type="checkbox" checked={c.autoTry} onChange={(ev) => void ctx.save("handTests", { autoTry: ev.target.checked })} />
         <span>
           <b>Your AI tries waiting things itself</b>
-          <small>When a manual test has waited too long, your AI tries it in its own browser or tools and marks whether it works.</small>
+          <small>Your AI tries a test that has waited too long and marks the result.</small>
         </span>
       </label>
       <label className="phone-field">
@@ -30,8 +30,7 @@ function HandTests({ ctx }: { ctx: SettingsContext }) {
         <small className="quiet">days untried</small>
       </label>
       <p className="hint">
-        Things that only you can try, such as signing in with your own accounts or using another computer or your phone, are marked
-        "Only you can try this" and always wait for you. The usual is 3 days.
+        Tests only you can do, such as with your own accounts, always wait for you.
       </p>
     </>
   );

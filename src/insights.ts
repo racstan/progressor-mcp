@@ -1,7 +1,6 @@
 // Opt-in usage insights: once a week, an anonymous count of what is used, so the Developer of
 // Progressor learns which features people keep on. Off unless the person turns it on (Settings ›
-// Features › Usage insights), and nothing is sent while the destination is empty, which it is until a
-// destination is chosen for a release (INSIGHTS_DESTINATION). What is sent is only: the Progressor
+// Advanced › Usage insights), and nothing is sent while the destination is empty. What is sent is only: the Progressor
 // version, the operating system, the AI apps seen connecting, which features are on, and how many
 // Goals and Tasks were finished in the last 7 days. Never a project name, a path or any text from a
 // plan; every field is a number or one of a fixed list of IDs (insightsPayload checks each).
@@ -16,8 +15,8 @@ import type { AppId } from "./apps.js";
 import { fetchInChild } from "./childFetch.js";
 import { FEATURE_IDS, type FeatureId, type FeatureSwitches, featureOn } from "./features.js";
 
-/** Where the counts go. Empty until the Developer chooses one: while it is empty nothing is ever sent. */
-export const INSIGHTS_DESTINATION = "";
+/** Where the counts go: the website's Worker (the progressor-landing repo, src/insights.js). Nothing is sent unless the person turns it on. */
+export const INSIGHTS_DESTINATION = "https://progressor.racstan.dev/api/insights";
 
 export const SEND_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
 export const RETRY_AFTER_MS = 24 * 60 * 60 * 1000;
