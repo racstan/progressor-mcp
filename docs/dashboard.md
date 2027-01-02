@@ -160,6 +160,8 @@ Home is the page the dashboard opens on, across every project. On a wide window 
 
 Below them come Waiting on others, a card for each project, and the Dashboard numbers for all of them. On a narrow window everything is in one column. Settings › Home page can hide any part except Inbox.
 
+**The order of your projects.** The sidebar's list, Inbox, the project cards and the project switcher show the projects used last at the top: a project counts as used when its plan changes or when you open it on this dashboard. The three dots beside **Projects** in the sidebar sort them by **Name** or **Needs you first** instead, and hold **Add a group**. Dragging a project to another place keeps **My own order**.
+
 Home shows its frame at once and each part fills in as its answer comes. The dashboard works Home's answers out in the background as soon as it starts, so the first visit finds them ready, and again only for a project whose plan changed.
 
 ## Your goals

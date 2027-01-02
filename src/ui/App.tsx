@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BACKLOG_BIG } from "../backlog.js";
 import { DEFAULT_EDITOR, editorUrl } from "../dashboard/editor.js";
 import type { GoalSchedule } from "../schedule.js";
@@ -37,7 +37,7 @@ import { type PutOff, RISK_WHY, homeSections, needsWhy, projectInitials, sidebar
 import { Icon, Ring } from "./Icon.js";
 import { Choice, GoalMenu } from "./Menus.js";
 
-import { sortProjects } from "./projectList.js";
+import { PROJECTS_OPENED_KEY, PROJECT_ORDER_KEY, type ProjectOrder, layoutFor, orderNow, orderProjects } from "./projectList.js";
 import { SideProjects } from "./SideProjects.js";
 import { SetupHint, useSetupNeeds } from "./SetupNeeds.js";
 import { TryOneByOne, Walkthrough, type WalkGoal } from "./TryOneByOne.js";
@@ -214,6 +214,14 @@ export function App() {
   const sample = useSample();
   const overview = useOverview(true);
   const [layout, saveLayout] = useProjectLayout();
+  const [pickedOrder, setPickedOrder] = useStored<ProjectOrder>(PROJECT_ORDER_KEY, undefined);
+  const [opened, setOpened] = useStoredJson<Record<string, number>>(PROJECTS_OPENED_KEY, {});
+  const order = orderNow(pickedOrder, layout);
+  const inOrder = <P extends { id: string; name: string; root: string }>(list: P[]): P[] => {
+    const goals = new Map((overview ?? []).map((p) => [p.id, p.goals]));
+    return orderProjects(list.map((p) => ({ ...p, goals: goals.get(p.id) ?? [] })), order, opened, layout);
+  };
+  const homeOverview = useMemo(() => overview && orderProjects(overview, order, opened, layout), [overview, order, opened, layout]);
   const { needs: setupNeeds, reload: reloadSetup } = useSetupNeeds();
   // The sidebar's counts and working marks, from the same overview Home uses.
   const sideFacts = overview ? sidebarFacts(overview, homeSections(overview, putOff, Date.now())) : undefined;
@@ -304,6 +312,11 @@ export function App() {
   const openPage = (p: Exclude<Page, "goal">) => show({ page: p });
   /** Opens one Settings page (the first when none is named). */
   const openSettings = (id?: string) => show({ page: "settings", ...(id ? { settingsPage: id } : {}) });
+  useEffect(() => {
+    if (pickedProject && !sample) setOpened({ ...opened, [pickedProject]: Date.now() });
+    // only when another project is opened
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickedProject, sample]);
   const pickProject = (id: string, goalId?: string) => {
     setParams({ project: id, workspace: undefined }, "push");
     if (goalId) history.replaceState(null, "", `${location.search}#/goal/${encodeURIComponent(goalId)}`);
@@ -599,7 +612,7 @@ export function App() {
       Tell your AI what you want to build. Your project shows up here as soon as it plans the first goal, and this page follows along by itself.
     </div>
   ) : onHome ? (
-    <Home overview={overview} layout={layout} workspaces={workspaces ?? []} only={pickedWorkspace} query={query} hits={hits}
+    <Home overview={homeOverview} layout={layoutFor(layout, order)} workspaces={workspaces ?? []} only={pickedWorkspace} query={query} hits={hits}
       putOff={putOff} onPutOff={onPutOff} onOpen={pickProject} onOpenStats={shown("statistics") ? (id) => { pickProject(id); openPage("dashboard"); } : undefined} onOpenRisks={(id) => { pickProject(id); openPage("risks"); }} onOpenMilestones={(id) => { pickProject(id); openPage("milestones"); }} onShowAll={goHome} />
   ) : roadmap === null || (roadmap === undefined && !project) ? (
     <div className="placeholder">
@@ -781,7 +794,7 @@ export function App() {
       )}
 
       {switcherOpen && (
-        <ProjectList current={projectId} projects={projects ?? []} onPick={(id) => pickProject(id)} onHome={goHome} onClose={() => setSwitcherOpen(false)} />
+        <ProjectList current={projectId} projects={inOrder(projects ?? [])} onPick={(id) => pickProject(id)} onHome={goHome} onClose={() => setSwitcherOpen(false)} />
       )}
 
 
@@ -823,7 +836,7 @@ export function App() {
                   <Icon name={PAGE_ICON.me} /> About me
                 </button>
               </div>
-              <SideProjects projects={sortProjects(projects ?? [])} facts={sideFacts} layout={layout} saveLayout={saveLayout} canRemove={!sample}
+              <SideProjects projects={inOrder(projects ?? [])} order={order} onOrder={setPickedOrder} facts={sideFacts} layout={layout} saveLayout={saveLayout} canRemove={!sample}
                 onPick={pickProject} toast={toast}
                 onRemoved={(p) => {
                   if (p.id === pickedProject) goHome();
@@ -1068,7 +1081,7 @@ function ProjectList({ current, projects, onPick, onHome, onClose }: {
         <span className="t">Home</span>
         <span className="path">Every project at a glance</span>
       </button>
-      {sortProjects(projects).map((p) => (
+      {projects.map((p) => (
         <button key={p.id} className="project" role="option" aria-selected={p.id === current} onClick={() => onPick(p.id)}>
           <span className="t">{p.name}</span>
           <span className="path">{p.root}</span>

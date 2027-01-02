@@ -6,7 +6,6 @@ import { TryOneByOne, Walkthrough } from "./TryOneByOne.js";
 import { dashboardLine } from "../untried.js";
 import { Icon, Ring } from "./Icon.js";
 import { milestoneStateWords } from "./milestones.js";
-import { sortProjects } from "./projectList.js";
 import { Bars, Tile, plural, time } from "./StatsPage.js";
 import { ago, driftWords, estimateWords } from "./words.js";
 import { Loading } from "./Loading.js";
@@ -65,7 +64,7 @@ export function Home({ overview, layout, workspaces, only, query, hits, putOff, 
       </div>
     );
   const inWorkspace = only ? overview.filter((p) => p.workspace === only) : overview;
-  const s = homeSections(sortProjects(inWorkspace), putOff, Date.now());
+  const s = homeSections(inWorkspace, putOff, Date.now());
   const inbox = inboxParts(s);
   // The goals in Inbox with something untried (not the ones put off with "Not now").
   const tryGoals = s.needsYou.filter((x) => x.canPutOff);

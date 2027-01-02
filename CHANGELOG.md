@@ -10,6 +10,7 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 
 ### Added
 
+- **Recently used projects first.** Home, its sidebar and the project switcher now list the projects you or your AI used last at the top, instead of by name. The three dots beside **Projects** hold the other orders (Name, Needs you first) and **Add a group**, which used to be a button of its own. Dragging a project gives the list your own order.
 - **Tagged notes and search** (off until you switch it on in Settings › Features). Your AI keeps important points under tags, with no goal needed, and keeps your own words apart from its own. Each chat starts with one line of tags and counts, and the new `find_notes` tool opens a tag or searches notes, decisions and rules across every goal, finished ones too. A Notes page lists them, with search and optional add, edit and remove. With the switch off, nothing changes.
 - **Tags on Tasks and decisions** (part of Tagged notes). Your AI files a Task or a decision under the same tags, so everything tagged one way is a single question. Goal pages and the Notes page show them.
 - **A note that replaces an older one** (part of Tagged notes). The older note is kept and linked both ways, but left out of searches, counts and the Notes page unless you ask to see it.

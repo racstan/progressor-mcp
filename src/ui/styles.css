@@ -168,8 +168,10 @@ h2 .inline-confirm { font-weight: 400; font-size: var(--t-s); color: var(--ink);
 @media (prefers-reduced-motion: reduce) { .side-project-link.working .side-tile, .side-working { animation: none; } }
 /* Projects in groups, dragged into any order (SideProjects.tsx). */
 .side-projects > h3 { display: flex; align-items: center; justify-content: space-between; }
-.side-add-group { font-size: var(--t-s); font-weight: 600; padding: 0 var(--s1); opacity: .7; }
-.side-add-group:hover, .side-add-group:focus-visible { opacity: 1; }
+.side-projects > h3 .iconbtn svg { stroke-width: 3.5; }
+.menu-heading { padding: var(--s2) var(--s3) var(--s1); font-size: var(--t-s); font-weight: 600; }
+.menu-tick { display: inline-flex; width: 18px; }
+.menu-line { height: 1px; margin: var(--s1) 0; background: var(--line); }
 .side-proj-group { margin-top: var(--s2); }
 .side-proj-group h4 { display: flex; align-items: center; gap: var(--s1); margin: 0; padding: 4px var(--s2); font-size: var(--t-s); font-weight: 700; color: var(--muted); border-radius: var(--r-s); }
 .side-group-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
