@@ -70,7 +70,7 @@ describe("the settings of a switched-off feature", () => {
 
   it("covers every feature with settings of its own", () => {
     expect([...new Set(SETTINGS_SECTIONS.flatMap((s) => (s.feature ? [s.feature] : [])))].sort()).toEqual(
-      ["alternatives", "archive", "autoTry", "checkup", "ci", "cost", "dependencies", "handoffs", "history", "insights", "network", "notifications", "routines", "sharing", "sync", "updates", "webhooks"]);
+      ["alternatives", "archive", "autoTry", "checkup", "ci", "cost", "dependencies", "handoffs", "history", "insights", "network", "notifications", "routines", "setupHint", "sharing", "sync", "updates", "webhooks"]);
   });
 
   it("never hides the switches, and shows everything until the settings are known", () => {

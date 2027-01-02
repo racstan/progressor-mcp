@@ -129,7 +129,7 @@ export const checksSection: SettingsSection = {
 /** Projects whose optional Set up hint was ignored (SetupNeeds.tsx), each with Show again. */
 export const folderSetupSection: SettingsSection = {
   id: "folder-setup",
-  group: "advanced",
+  group: "advanced", feature: "setupHint",
   title: "Folder setup",
   Component: () => (
     <>
