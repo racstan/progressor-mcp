@@ -32,6 +32,7 @@ import { releaseFacts } from "./facts.js";
 import { offerHint } from "./alternatives.js";
 import { unwatchFile, watchFile } from "node:fs";
 import { offTools, withoutTools } from "./features.js";
+import { tagLine } from "./notes.js";
 import { registerCoreTools, registerFeatureTools } from "./tools/index.js";
 import { withAnnotations } from "./tools/annotations.js";
 import { HOOK_SLACK_MS, INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, driftSaid, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, milestoneSaid, nowLine, resourceLines, scheduleLines, wishlistLines } from "./statusText.js";
@@ -90,6 +91,7 @@ export const TOOL_EXAMPLES: Record<string, string> = {
   end_detour: 'end_detour({ ending: "merge back" })',
   save_decision: 'save_decision({ text: "Keep the old API for a release" })',
   save_note: 'save_note({ goal: "login", text: "The logout link is broken" })',
+  find_notes: 'find_notes({ tags: ["buttons"] })',
   ask_developer: 'ask_developer({ question: "Dark mode by default?", choices: ["Yes", "Follow the computer"] })',
   reply_to_developer: 'reply_to_developer({ message: "m2", reply: "Done: the button is bigger now." })',
   save_hand_test: 'save_hand_test({ text: "Open the login page and sign in", task: "t2" })',
@@ -337,6 +339,19 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   const started = Date.now();
   // What this chat has already been told in the lines that repeat (warnings, hints): said again only when asked in full or changed.
   let toldLines = new Set<string>();
+  /** The notes' tag line this chat last got: said whenever the whole status is, else only when it changed. */
+  let sentTags: string | undefined;
+  const noteTags = (brief: boolean): string[] => {
+    if (toolOff("find_notes")) return [];
+    try {
+      const line = tagLine(project.projectNotes());
+      const said = line && !(brief && line === sentTags) ? [line] : [];
+      sentTags = line;
+      return said;
+    } catch {
+      return []; // a notes file that can't be read never fails the status
+    }
+  };
   const status = (brief = false, afterHook = false, showAll = false) => {
     const news = takeNews();
     const session = project.sessionStatus();
@@ -389,6 +404,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
             return fresh;
           })(),
           ...(toolOff("resource") ? [] : resourceLines(project.resources().list(), project.now())),
+          ...noteTags(brief),
         ],
         goalWaits(session.goals),
         global,

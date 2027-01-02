@@ -52,6 +52,7 @@ describe("the MCP server", () => {
         "complete_goal",
         "drop_goal",
         "end_detour",
+        "find_notes",
         "get_item",
         "get_status",
         "handoff",

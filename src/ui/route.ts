@@ -3,7 +3,7 @@
 
 import type { IconName } from "./Icon.js";
 import { settingsPageFor } from "./settings/groups.js";
-export type Page = "goal" | "board" | "context" | "talk" | "dashboard" | "wishlist" | "risks" | "milestones" | "readiness" | "backlog" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me" | "statistics" | "stuck" | "usage" | "glossary";
+export type Page = "goal" | "board" | "context" | "talk" | "dashboard" | "wishlist" | "notes" | "risks" | "milestones" | "readiness" | "backlog" | "hotfix" | "history" | "handoffs" | "calendar" | "settings" | "rules" | "computer" | "me" | "statistics" | "stuck" | "usage" | "glossary";
 
 /** The hash of every page other than a goal's. */
 export const PAGE_HASH: Record<Exclude<Page, "goal">, string> = {
@@ -12,6 +12,7 @@ export const PAGE_HASH: Record<Exclude<Page, "goal">, string> = {
   talk: "#/talk",
   dashboard: "#/dashboard",
   wishlist: "#/ideas",
+  notes: "#/notes",
   risks: "#/risks",
   milestones: "#/milestones",
   readiness: "#/release",
@@ -38,6 +39,7 @@ export const PAGE_TITLE: Record<Exclude<Page, "goal">, string> = {
   // a project's numbers; its address stays #/dashboard so links from when it was called Dashboard still work
   dashboard: "Statistics",
   wishlist: "Ideas",
+  notes: "Notes",
   risks: "Risks",
   milestones: "Milestones",
   readiness: "Release checklist",
@@ -58,7 +60,7 @@ export const PAGE_TITLE: Record<Exclude<Page, "goal">, string> = {
 
 /** The icon of each page, in the sidebar and the Glossary: one each, except a project's Statistics and the all-projects Statistics, which are the same page at two levels. */
 export const PAGE_ICON: Record<Exclude<Page, "goal">, IconName> = {
-  board: "board", context: "note", talk: "send", dashboard: "chart", wishlist: "star", risks: "warning", milestones: "flag", readiness: "checklist", backlog: "check", hotfix: "bolt", history: "history",
+  board: "board", context: "note", talk: "send", dashboard: "chart", wishlist: "star", notes: "tag", risks: "warning", milestones: "flag", readiness: "checklist", backlog: "check", hotfix: "bolt", history: "history",
   handoffs: "handoff", calendar: "calendar", settings: "settings", rules: "list", computer: "computer", me: "person", statistics: "chart", stuck: "inbox", usage: "coin", glossary: "help",
 };
 

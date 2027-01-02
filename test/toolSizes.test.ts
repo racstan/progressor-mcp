@@ -40,7 +40,7 @@ async function listed(settingsFile = `${tempDir("progressor-set-")}/settings.jso
 }
 
 describe("Progressor's own tools", () => {
-  it("stay within the token budget at the default settings, where every feature is on", async () => {
+  it("stay within the token budget at the default settings", async () => {
     expect(toolSizes(await listed()).total).toBeLessThanOrEqual(BUDGET);
   });
 
@@ -56,7 +56,7 @@ describe("Progressor's own tools", () => {
 });
 
 /** Set after the trim (lighter-tools), lowered after p-mcp-hygiene: raise it only for a new tool, not for longer wording. */
-const BUDGET_ALL_ON = 9793; // + project on ten more tools (133), + restore_code (restore points), + import_plan (100), + check on complete_goal and update_goal (60; a field, not a tool)
+const BUDGET_ALL_ON = 10064; // + project on ten more tools (133), + restore_code (restore points), + import_plan (100), + check on complete_goal and update_goal (60; a field, not a tool), + find_notes and save_note's tags (tagged-notes, 271)
 
-/** At the defaults: every feature has started on since 2026-12-15 (default-settings), so the same as all on. */
-const BUDGET = BUDGET_ALL_ON;
+/** At the defaults: every feature starts on but tagged notes, which adds nothing while it is off. */
+const BUDGET = 9793;

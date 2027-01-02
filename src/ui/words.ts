@@ -578,6 +578,7 @@ const HISTORY_TOOLS: Record<string, string> = {
   update_standing_instruction: "Changed a rule",
   save_decision: "Wrote down a decision",
   save_note: "Wrote a note",
+  find_notes: "Searched the notes",
   save_risk: "Changed the risks list",
   save_milestone: "Changed the milestones",
   save_hand_test: "Changed what you can try",
@@ -611,6 +612,7 @@ export function historyFile(file: string, goalTitle: (id: string) => string | un
   if (file === "roadmap.md") return "Goals and rules";
   if (file === "context.md") return "Project context";
   if (file === "wishlist.md") return "Ideas";
+  if (file === "notes.md") return "Notes";
   const goal = /^goals\/(.+)\.md$/.exec(file);
   if (goal) return `Tasks of "${goalTitle(goal[1]!) ?? goal[1]}"`;
   if (file.startsWith("handoffs/")) return "A handoff";

@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { clearStartTold, markStartTold, rulesFingerprint, startToldFile } from "./startTold.js";
 import { type Part, fitParts, fixed, linesPart, listPart, textPart } from "./sessionParts.js";
 import { offTools } from "./features.js";
+import { tagLine } from "./notes.js";
 import { defaultSettingsFile, readSettings, settingsFileFor } from "./settings.js";
 import { overdueLine } from "./untried.js";
 
@@ -357,9 +358,16 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
     let status: string | undefined;
     let overdue: string | undefined;
     let overdueIds = "";
+    // The tags of the project's notes, one line, while tagged notes are on.
+    let tags: string | undefined;
     if (kind === "session-start") {
+      try {
+        tags = toolsOff(env, root).has("find_notes") ? undefined : tagLine(project.projectNotes());
+      } catch {
+        // a notes file that can't be read never fails the hook
+      }
       // The status gets what the other lines leave of the budget, so it is fitted, not cut (sessionParts.ts).
-      const others = [warning, elsewhere].reduce((n, l) => n + (l ? PREFIX.length + l.length + 2 : 0), 0);
+      const others = [warning, elsewhere, tags].reduce((n, l) => n + (l ? PREFIX.length + l.length + 2 : 0), 0);
       const start = sessionStart(overview, global, MAX_CONTEXT - others);
       status = start?.text;
       // So this chat's first get_status needn't send the same rules and context again (startTold.ts).
@@ -409,6 +417,7 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
     const text = [
       ...(warning ? [`${PREFIX} ${warning}`] : []),
       ...(shownStatus ? [shownStatus] : []),
+      ...(tags ? [`${PREFIX} ${tags}`] : []),
       ...(shownOverdue ? [shownOverdue] : []),
       ...(ruleNotice ? [`${PREFIX} ${ruleNotice}`] : []),
       ...(overLimit ? [`${PREFIX} ${overLimit}`] : []),

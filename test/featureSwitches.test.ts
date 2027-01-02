@@ -7,7 +7,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CORE_PAGES, CORE_SETTINGS, CORE_TOOLS, FEATURES, FEATURE_IDS, type FeatureId, namesTool, offTools, pagesOff, presetSwitches, withoutTools } from "../src/features.js";
+import { CORE_PAGES, CORE_SETTINGS, CORE_TOOLS, DEFAULT_OFF, FEATURES, FEATURE_IDS, type FeatureId, namesTool, offTools, pagesOff, presetSwitches, withoutTools } from "../src/features.js";
 import { helperStart } from "../src/hooks.js";
 import { Project } from "../src/project.js";
 import { createServer } from "../src/server.js";
@@ -143,10 +143,10 @@ describe("reminders of switched-off features leave get_status", () => {
 });
 
 describe("presets", () => {
-  it("Lite switches every feature off, new ones included, and Full every one on", () => {
+  it("Lite switches every feature off, new ones included, and Full every one but those that start off", () => {
     expect(Object.values(presetSwitches("lite")).every((v) => v === false)).toBe(true);
     expect(Object.keys(presetSwitches("lite")).sort()).toEqual([...FEATURE_IDS].sort());
-    expect(Object.values(presetSwitches("full")).every((v) => v === true)).toBe(true);
+    for (const [id, on] of Object.entries(presetSwitches("full"))) expect(on, id).toBe(!(DEFAULT_OFF as string[]).includes(id));
   });
 
   it("Full, the default, keeps the everyday background work on", () => {
@@ -226,25 +226,31 @@ describe("nothing points the AI to a tool that is switched off", () => {
 // Why each is right: the tool's own words (tools/, handoff.ts, history.ts), a description or instruction
 // that leaves the tool list without them (server.ts, tools/), a page or setting that goes off with the
 // feature (alternatives.ts, dashboard/routes/, project.ts), or a line checked before it is said.
+// Tagged notes: its line and its words are said only while it is on (hooks.ts, notes.ts, server.ts,
+// tools/status.ts), or from its own tools (noteSearch.ts, tools/decisions.ts).
 const MENTIONS: Record<string, string[]> = {
   "alternatives.ts": ["ask_developer"],
   "dashboard/routes/handoffs.ts": ["handoff"],
   "dashboard/routes/history.ts": ["plan_history"],
   "handoff.ts": ["handoff"],
   "history.ts": ["plan_history"],
-  "hooks.ts": ["attach_report"],
+  "hooks.ts": ["attach_report", "find_notes"],
+  "noteSearch.ts": ["find_notes"],
+  "notes.ts": ["find_notes"],
   "planUpkeep.ts": ["save_milestone", "save_risk"],
   "project.ts": ["ask_developer", "plan_history"],
-  "server.ts": ["add_hotfix", "ask_developer", "attach_picture", "attach_report", "handoff", "import_plan", "launch_readiness", "plan_history", "reply_to_developer", "resource", "restore_code", "save_milestone", "save_risk", "share_plan"],
+  "server.ts": ["add_hotfix", "ask_developer", "attach_picture", "attach_report", "find_notes", "handoff", "import_plan", "launch_readiness", "plan_history", "reply_to_developer", "resource", "restore_code", "save_milestone", "save_risk", "share_plan"],
   "sharing.ts": ["share_plan"],
   "statusText.ts": ["resource"],
   "talkText.ts": ["reply_to_developer"],
   "tools/attachments.ts": ["attach_picture", "attach_report"],
+  "tools/decisions.ts": ["find_notes"],
   "tools/goals.ts": ["add_hotfix", "handoff", "launch_readiness"],
   "tools/history.ts": ["plan_history"],
   "tools/import.ts": ["import_plan"],
   "tools/planning.ts": ["add_hotfix", "save_milestone", "save_risk"],
   "tools/restore.ts": ["restore_code"],
   "tools/sharing.ts": ["share_plan"],
+  "tools/status.ts": ["find_notes"],
   "tools/talk.ts": ["ask_developer", "attach_picture", "reply_to_developer"],
 };

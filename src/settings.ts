@@ -198,7 +198,7 @@ function load(file: string): { data: Json; problem?: SettingsProblem } {
  * Settings files carry `settingsVersion`. Version 1 is when Handoffs, Milestones, Release checklist,
  * Hotfixes, Shared things and Recurring goals began starting off: a file from before has every switch
  * written as "on" by default, never chosen, so the first load switched those six off, once. Since
- * 2026-12-15 every feature starts on (DEFAULT_OFF is empty), so this now only stamps the version; a
+ * 2026-12-15 those six start on (DEFAULT_OFF holds only newer ones), so for them this now only stamps the version; a
  * feature already switched off stays off until the Developer turns it on or resets to defaults. Plan data is never touched.
  */
 export const SETTINGS_VERSION = 1;

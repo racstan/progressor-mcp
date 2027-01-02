@@ -45,6 +45,7 @@ export function tracked(rel: string): boolean {
     rel === "roadmap.md" ||
     rel === "context.md" ||
     rel === "wishlist.md" ||
+    rel === "notes.md" ||
     /^goals\/[^/\\]+\.md$/.test(rel) ||
     /^handoffs\/[^/\\]+\.md$/.test(rel)
   ) && !rel.split("/").some((part) => part === ".." || part === "." || part === "");
