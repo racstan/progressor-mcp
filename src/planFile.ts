@@ -24,6 +24,7 @@ import {
 import { formatDuration, minutesSince, parseDuration } from "./estimate.js";
 import { DEVELOPER, MAX_WAITS, MIN_WAIT, type Wait, formatWaited, parseWaited } from "./waits.js";
 import { ADDED, type Stamp, UPDATED, withDates } from "./dates.js";
+import { normaliseTags } from "./notes.js";
 import { ORIGIN_KEY, type Origin, formatOrigin, parseOrigin } from "./origin.js";
 
 export type TaskStatus =
@@ -39,6 +40,8 @@ export type TaskStatus =
 export type DetourStatus = "open" | "merged back" | "returned" | "recalibrated";
 
 export interface Task {
+  /** Topics it is filed under (a `tags:` line), found with find_notes. */
+  tags?: string[];
   id: string | undefined;
   ref: string | undefined;
   title: string;
@@ -120,6 +123,8 @@ export interface Detour {
 
 /** A choice made along the way for one Goal that is not a lasting project rule. */
 export interface Decision {
+  /** Topics it is filed under (a `tags:` line), found with find_notes. */
+  tags?: string[];
   id: string | undefined;
   ref: string | undefined;
   text: string;
@@ -425,6 +430,7 @@ export interface NewTask {
   estimate?: number;
   /** The hand test whose failure this Task is for (written as `from hand test`). */
   fromHandTest?: string;
+  tags?: string[];
 }
 
 export interface TaskChanges {
@@ -435,10 +441,12 @@ export interface TaskChanges {
   code?: string[];
   /** The new estimate in minutes; null removes it. */
   estimate?: number | null;
+  /** Replaces the Task's tags; an empty list removes them. */
+  tags?: string[];
 }
 
 /** Known Task details come first, in this order, when a Task is rewritten; unknown ones follow as they were. */
-const DETAIL_ORDER = ["state", "summary", "code", WAITING_FOR, NEED, WAITED, WAITING_SINCE, HELPER, HELPER_BRANCH, HELPER_FOLDER, EVIDENCE, CHECKED_SINCE, TASK_COMMITS, TASK_BRANCH, TASK_TESTS, TASK_UNCOMMITTED, ESTIMATE, SPENT, SINCE, "moved from", "added by", "from hand test", "dropped by", "reason", ORIGIN_KEY, STARTED, FINISHED_AT, ADDED, UPDATED];
+const DETAIL_ORDER = ["state", "summary", "tags", "code", WAITING_FOR, NEED, WAITED, WAITING_SINCE, HELPER, HELPER_BRANCH, HELPER_FOLDER, EVIDENCE, CHECKED_SINCE, TASK_COMMITS, TASK_BRANCH, TASK_TESTS, TASK_UNCOMMITTED, ESTIMATE, SPENT, SINCE, "moved from", "added by", "from hand test", "dropped by", "reason", ORIGIN_KEY, STARTED, FINISHED_AT, ADDED, UPDATED];
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 /** A file a step touches, as its plan line writes it: one line, in backticks it can't close early. */
 const codeEntry = (c: string) => `\`${oneLine(c.replace(/`/g, ""))}\``;
@@ -453,6 +461,12 @@ function sortDetails(b: ItemBlock, order: string[] = DETAIL_ORDER): void {
     .sort((x, y) => rank(x.c) - rank(y.c) || x.i - y.i)
     .map((x) => x.c);
 }
+
+const withTags = (b: ItemBlock): { tags?: string[] } => {
+  const tags = normaliseTags((getDetail(b, "tags") ?? "").split(","));
+  return tags.length ? { tags } : {};
+};
+const setTags = (b: ItemBlock, tags: string[]) => setDetail(b, "tags", normaliseTags(tags).join(", ") || undefined);
 
 /** One Goal's Plan File: its Tasks and Detours. */
 export class PlanFile {
@@ -536,6 +550,7 @@ export class PlanFile {
       ...withHelper(b),
       ...withTimes(b),
       ...withEvidence(b),
+      ...withTags(b),
       ...withOrigin(b),
       ...withDates(b),
     }));
@@ -649,6 +664,7 @@ export class PlanFile {
       ids.push(id);
       const b = newItem({ marker: t.done ? "x" : " ", text: oneLine(t.title), id });
       if (t.summary?.trim()) addDetail(b, "summary", oneLine(t.summary));
+      if (t.tags) setTags(b, t.tags);
       for (const c of t.code ?? []) if (c.trim()) addDetail(b, "code", codeEntry(c));
       if (t.estimate !== undefined) addDetail(b, ESTIMATE, formatDuration(t.estimate));
       if (addedBy) addDetail(b, "added by", `^${addedBy}`);
@@ -674,6 +690,7 @@ export class PlanFile {
     const b = newItem({ marker: TASK_MARKER[from.status], text: from.title, id });
     if (STATE_LINE.includes(from.status)) addDetail(b, "state", from.status);
     if (from.summary) addDetail(b, "summary", from.summary);
+    if (from.tags) setTags(b, from.tags);
     for (const c of from.code) addDetail(b, "code", codeEntry(c));
     if (from.estimate !== undefined) addDetail(b, ESTIMATE, formatDuration(from.estimate));
     if (from.spent > 0) addDetail(b, SPENT, formatDuration(from.spent));
@@ -767,6 +784,7 @@ export class PlanFile {
   updateTask(id: string, changes: TaskChanges): void {
     const b = this.taskBlock(id);
     if (changes.title?.trim()) b.text = oneLine(changes.title);
+    if (changes.tags) setTags(b, changes.tags);
     if (changes.summary !== undefined) setDetail(b, "summary", changes.summary.trim() ? oneLine(changes.summary) : undefined);
     if (changes.code) {
       b.children = b.children.filter((c) => !("key" in c && c.key === "code"));
@@ -825,7 +843,7 @@ export class PlanFile {
   get decisions(): Decision[] {
     return itemsIn(this.doc, DECISIONS).map((b) => {
       const task = getDetail(b, "task");
-      return { id: b.id, ref: this.ref(b.id), text: b.text, line: b.line, ...(task ? { task } : {}), ...withOrigin(b), ...withDates(b) };
+      return { id: b.id, ref: this.ref(b.id), text: b.text, line: b.line, ...(task ? { task } : {}), ...withTags(b), ...withOrigin(b), ...withDates(b) };
     });
   }
 
@@ -871,17 +889,20 @@ export class PlanFile {
   }
 
   /** Adds a decision; `task` is the Task it shaped, when there is one. */
-  addDecision(text: string, task?: string): Decision {
+  addDecision(text: string, task?: string, tags?: string[]): Decision {
     this.assignMissingIds();
     const id = nextId(this.allIds(), "c");
     const b = newItem({ marker: undefined, text: oneLine(text), id });
     if (task) addDetail(b, "task", task);
+    if (tags) setTags(b, tags);
     this.addToSection(DECISIONS, b);
     return this.decision(id)!;
   }
 
-  setDecision(id: string, text: string): Decision {
-    this.entryBlock(DECISIONS, "decision", id).text = oneLine(text);
+  setDecision(id: string, text: string, tags?: string[]): Decision {
+    const b = this.entryBlock(DECISIONS, "decision", id);
+    b.text = oneLine(text);
+    if (tags) setTags(b, tags);
     return this.decision(id)!;
   }
 

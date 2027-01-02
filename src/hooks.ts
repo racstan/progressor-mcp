@@ -362,7 +362,7 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
     let tags: string | undefined;
     if (kind === "session-start") {
       try {
-        tags = toolsOff(env, root).has("find_notes") ? undefined : tagLine(project.projectNotes());
+        tags = toolsOff(env, root).has("find_notes") ? undefined : tagLine(project.projectNotes(), project.taggedItems());
       } catch {
         // a notes file that can't be read never fails the hook
       }

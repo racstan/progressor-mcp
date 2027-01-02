@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { pageShown } from "../src/features.js";
 import { Project, PROJECT_TALK } from "../src/project.js";
 import { writeSettings } from "../src/settings.js";
-import { shownNotes, tagsOpen, typedTags } from "../src/ui/projectNotes.js";
+import { shownNotes, shownTagged, tagsOpen, typedTags } from "../src/ui/projectNotes.js";
 import { PAGE_HASH, pageHeading, routeFromHash } from "../src/ui/route.js";
 import { tempDir } from "./tmp.js";
 
@@ -31,6 +31,16 @@ describe("the Notes page", () => {
     expect(ids([], "sign in")).toEqual(["k2"]);
   });
 
+  it("lists tagged Tasks and decisions only under a chosen tag", () => {
+    const items = [
+      { kind: "Task" as const, goal: "login", goalTitle: "Sign in", id: "t1", text: "Sign-in form", state: "done", tags: ["look"] },
+      { kind: "decision" as const, goal: "login", goalTitle: "Sign in", id: "d1", text: "Use a cookie", tags: ["security"] },
+    ];
+    expect(shownTagged(items, [], "")).toEqual([]);
+    expect(shownTagged(items, ["look"], "").map((i) => i.id)).toEqual(["t1"]);
+    expect(shownTagged(items, ["look", "security"], "cookie").map((i) => i.id)).toEqual(["d1"]);
+  });
+
   it("reads typed tags, and starts the tag list closed on a phone until chosen otherwise", () => {
     expect(typedTags(" a, b ,,c ")).toEqual(["a", "b", "c"]);
     expect([tagsOpen(undefined, false), tagsOpen(undefined, true), tagsOpen("open", true), tagsOpen("closed", false)]).toEqual([true, false, true, false]);
@@ -45,6 +55,7 @@ describe("notes on the dashboard", () => {
     const settings = join(dir, "settings.json");
     const p = new Project({ root: tempDir("progressor-"), session: { id: "s-a", pid: process.pid } });
     p.saveProjectNotes([{ text: "Green", tags: ["buttons"] }], { buttons: "Looks" });
+    p.addGoal("Sign in", [{ title: "Sign-in form", tags: ["buttons"] }], { id: "login", outcome: "It signs in" });
     const dash = await startDashboard({ project: p, registryFile: join(dir, "projects.json"), port: 20000 + Math.floor(Math.random() * 20000) });
     try {
       const entry = (await (await fetch(new URL("/api/projects", dash.url!))).json())[0] as { id: string };
@@ -55,7 +66,7 @@ describe("notes on the dashboard", () => {
       expect((await fetch(url())).status).toBe(404);
       expect((await post("", { text: "x", tags: ["a"] })).status).toBe(404);
       writeSettings(settings, "features", { taggedNotes: true });
-      expect(await (await fetch(url())).json()).toMatchObject({ notes: [{ id: "k1", text: "Green" }], tags: [{ tag: "buttons", count: 1, description: "Looks" }] });
+      expect(await (await fetch(url())).json()).toMatchObject({ notes: [{ id: "k1", text: "Green" }], tags: [{ tag: "buttons", count: 2, description: "Looks" }], tagged: [{ kind: "Task", goal: "login", id: "t1", tags: ["buttons"] }] });
 
       expect((await post("", { text: "x", tags: ["a"] }, { "x-progressor-token": "wrong" })).status).toBe(403);
       expect((await post("/k1/delete", {}, { origin: "http://example.com" })).status).toBe(403);

@@ -7,6 +7,7 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 ### Added
 
 - **Tagged notes and search** (off until you switch it on in Settings › Features). Your AI keeps important points under tags, with no goal needed, and keeps your own words apart from its own. Each chat starts with one line of tags and counts, and the new `find_notes` tool opens a tag or searches notes, decisions and rules across every goal, finished ones too. A Notes page lists them, with search and optional add, edit and remove. With the switch off, nothing changes.
+- **Tags on Tasks and decisions** (part of Tagged notes). Your AI files a Task or a decision under the same tags, so everything tagged one way is a single question. Goal pages and the Notes page show them.
 
 ## 1.6.7 · Sync through Dropbox or any folder, and choose the port
 

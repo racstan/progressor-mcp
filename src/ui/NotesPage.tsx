@@ -6,7 +6,7 @@ import type { ProjectNote } from "../notes.js";
 import { type RoadmapView, addProjectNote, changeProjectNote, removeProjectNote, useNotes, useStored } from "./data.js";
 import { Icon } from "./Icon.js";
 import { Loading } from "./Loading.js";
-import { NOTES_EMPTY, NOTES_INTRO, NOTES_NONE_MATCH, shownNotes, tagsOpen, typedTags } from "./projectNotes.js";
+import { NOTES_EMPTY, NOTES_INTRO, NOTES_NONE_MATCH, shownNotes, shownTagged, tagsOpen, typedTags } from "./projectNotes.js";
 
 type Fields = { text: string; tags: string[]; words: string; goal: string };
 
@@ -72,6 +72,7 @@ export function NotesPage({ heading, projectId, roadmap, onOpenGoal }: { heading
   // a tag whose last note went is no longer chosen
   const chosen = picked.filter((t) => view?.tags.some((x) => x.tag === t));
   const list = view ? shownNotes(view.notes, chosen, query, goalTitle) : [];
+  const work = view ? shownTagged(view.tagged, chosen, query) : [];
   const toggle = (tag: string) => setPicked(chosen.includes(tag) ? chosen.filter((t) => t !== tag) : [...chosen, tag]);
   const remove = async (id: string) => {
     setError(undefined);
@@ -116,12 +117,13 @@ export function NotesPage({ heading, projectId, roadmap, onOpenGoal }: { heading
           <div className="notes-scroll">
             <p className="quiet notes-count" role="status">
               {list.length === view.notes.length ? `${list.length} ${list.length === 1 ? "note" : "notes"}` : `${list.length} of ${view.notes.length} notes`}
+              {work.length > 0 && `, ${work.length} ${work.length === 1 ? "Task or decision" : "Tasks and decisions"}`}
               {chosen.length > 0 && ` tagged ${chosen.join(" or ")}`}
             </p>
             {adding && <NoteForm tags={chosen} goals={goals} onClose={() => setAdding(false)} onSave={async (f) => { await addProjectNote(projectId, f); again(); }} />}
-            {view.notes.length === 0 ? (
+            {view.notes.length === 0 && work.length === 0 ? (
               !adding && <p className="empty">{NOTES_EMPTY}</p>
-            ) : list.length === 0 ? (
+            ) : list.length === 0 && work.length === 0 ? (
               <p className="empty">{NOTES_NONE_MATCH}</p>
             ) : (
               <ol className="notes-list">
@@ -155,6 +157,19 @@ export function NotesPage({ heading, projectId, roadmap, onOpenGoal }: { heading
                         )}
                       </div>
                     )}
+                  </li>
+                ))}
+                {work.map((w, i) => (
+                  <li key={`${w.goal}/${w.id}`}>
+                    <span className="serial">{list.length + i + 1}</span>
+                    <div className="note-body">
+                      <p className="note-text">{w.text}</p>
+                      <p className="note-facts">
+                        <span className="note-kind">{w.kind === "Task" ? `Task · ${w.state}` : "Decision"}</span>
+                        {w.tags.map((t) => <button type="button" key={t} className="note-tag" aria-pressed={chosen.includes(t)} onClick={() => toggle(t)}>{t}</button>)}
+                        <button type="button" className="linkbtn" title="Open this goal" onClick={() => onOpenGoal(w.goal)}>{w.goalTitle}</button>
+                      </p>
+                    </div>
                   </li>
                 ))}
               </ol>

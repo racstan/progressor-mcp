@@ -5,7 +5,7 @@
 //   POST /api/projects/:id/notes/:note           {text?, tags?, words?, goal?} changes it
 //   POST /api/projects/:id/notes/:note/delete    removes it
 import { featureOn } from "../../features.js";
-import { type NotesData, type ProjectNote, type TagCount, tagCounts } from "../../notes.js";
+import { type NotesData, type ProjectNote, type TagCount, type TaggedItem, tagCounts } from "../../notes.js";
 import { PROJECT_TALK, type Project } from "../../project.js";
 import { readSettings } from "../../settings.js";
 import type { FeatureRoute, RouteContext } from "../routes.js";
@@ -13,9 +13,11 @@ import type { FeatureRoute, RouteContext } from "../routes.js";
 export interface NotesView {
   notes: ProjectNote[];
   tags: TagCount[];
+  /** The Tasks and decisions filed under tags, shown when a tag is chosen. */
+  tagged: TaggedItem[];
 }
 
-export const notesView = (data: NotesData): NotesView => ({ notes: data.notes, tags: tagCounts(data) });
+export const notesView = (data: NotesData, tagged: TaggedItem[]): NotesView => ({ notes: data.notes, tags: tagCounts(data, tagged), tagged });
 
 function projectOf(ctx: RouteContext): Project {
   const project = ctx.project(ctx.match[1]!);
@@ -39,7 +41,8 @@ export const projectNoteRoutes: FeatureRoute[] = [
     method: "GET",
     pattern: /^\/api\/projects\/([^/]+)\/notes$/,
     handle(ctx) {
-      ctx.json(200, notesView(projectOf(ctx).projectNotes()));
+      const project = projectOf(ctx);
+      ctx.json(200, notesView(project.projectNotes(), project.taggedItems()));
     },
   },
   {

@@ -18,6 +18,7 @@ interface NodeBase {
 export interface TaskNode extends NodeBase {
   kind: "task";
   status: TaskStatus;
+  tags?: string[];
   /** One or two sentences on the fix or change the Task makes. */
   summary: string | undefined;
   /** The files the Task touches. */
@@ -121,6 +122,7 @@ export function buildGoalGraph(plan: { tasks: Task[]; detours: Detour[] }): Goal
     fromDetour: endedBy(t.addedBy, "returned"),
     ...(t.updatedFrom ? { updatedFrom: t.updatedFrom } : {}),
     ...(t.added ? { added: t.added } : {}),
+    ...(t.tags ? { tags: t.tags } : {}),
     ...(t.updated ? { updated: t.updated } : {}),
     ...(t.estimate !== undefined ? { estimate: t.estimate } : {}),
     ...(t.spent > 0 ? { spent: t.spent } : {}),

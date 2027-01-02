@@ -10,6 +10,7 @@ import { Icon } from "./Icon.js";
 import { type PictureItem, Pictures } from "./Pictures.js";
 import { Reports } from "./Reports.js";
 import { stepWaitLine, stepWaits } from "../waits.js";
+import { TagChips } from "./Tags.js";
 import { RichText } from "./RichText.js";
 import { waitingLine } from "./others.js";
 import { plainText } from "./text.js";
@@ -134,6 +135,7 @@ function Step({ task: t, open, onToggle, pictures, fileLink, onCopy, onReveal, c
         <StepIcon status={t.status} />
         <span className="t">
           {t.title}
+          <TagChips tags={t.tags} />
           {/* Checks that failed or still run show on the row itself; passed ones wait in the details. */}
           {ci?.checks && ci.checks !== "passed" && <ChecksBadge checks={ci.checks} />}
         </span>
@@ -147,7 +149,7 @@ function Step({ task: t, open, onToggle, pictures, fileLink, onCopy, onReveal, c
           {decisions.length > 0 && (
             <div className="step-decisions">
               <h4>Decisions</h4>
-              <ul>{decisions.map((d, i) => <li key={d.id ?? i}><RichText className="text" text={d.text} /></li>)}</ul>
+              <ul>{decisions.map((d, i) => <li key={d.id ?? i}><RichText className="text" text={d.text} /><TagChips tags={d.tags} /></li>)}</ul>
             </div>
           )}
           {evidenceLine(t.evidence) && <div className="meta">{evidenceLine(t.evidence)}</div>}

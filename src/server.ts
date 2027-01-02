@@ -344,7 +344,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
   const noteTags = (brief: boolean): string[] => {
     if (toolOff("find_notes")) return [];
     try {
-      const line = tagLine(project.projectNotes());
+      const line = tagLine(project.projectNotes(), project.taggedItems());
       const said = line && !(brief && line === sentTags) ? [line] : [];
       sentTags = line;
       return said;

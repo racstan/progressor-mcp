@@ -156,10 +156,23 @@ export interface TagCount {
   description?: string;
 }
 
-/** The tags in use, most used first. */
-export function tagCounts({ notes, descriptions }: NotesData): TagCount[] {
+/** A Task or decision filed under tags (planFile.ts), as find_notes and the Notes page list it. */
+export interface TaggedItem {
+  kind: "Task" | "decision";
+  goal: string;
+  goalTitle: string;
+  id: string;
+  /** The Task's title or the decision. */
+  text: string;
+  /** A Task's state, such as "done". */
+  state?: string;
+  tags: string[];
+}
+
+/** The tags in use on notes, Tasks and decisions, most used first. */
+export function tagCounts({ notes, descriptions }: NotesData, items: { tags: string[] }[] = []): TagCount[] {
   const counts = new Map<string, number>();
-  for (const n of notes) for (const t of n.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+  for (const n of [...notes, ...items]) for (const t of n.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
   return [...counts]
     .map(([tag, count]) => ({ tag, count, ...(descriptions[tag] ? { description: descriptions[tag] } : {}) }))
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
@@ -169,8 +182,8 @@ export function tagCounts({ notes, descriptions }: NotesData): TagCount[] {
 const TAGS_SAID = 12;
 
 /** The one line a chat starts with: the tags and how many notes each has, never the notes themselves. */
-export function tagLine(data: NotesData): string | undefined {
-  const all = tagCounts(data);
+export function tagLine(data: NotesData, items: TaggedItem[] = []): string | undefined {
+  const all = tagCounts(data, items);
   if (all.length === 0) return undefined;
   const more = all.length - TAGS_SAID;
   const said = all.slice(0, TAGS_SAID).map((t) => `${t.tag} (${t.count})`).join(", ");
@@ -198,5 +211,15 @@ export function closeTags(tag: string, existing: string[]): string[] {
     const theirs = segments(other);
     const [few, many] = mine.length < theirs.length ? [mine, theirs] : [theirs, mine];
     return few.every((w) => many.includes(w)) || oneLetterApart(tag, other);
+  });
+}
+
+/** One line for each tag just given that looks like one there already was; `advice` says what to do. */
+export function closeTagLines(given: string[], existing: string[], advice = "use that one"): string[] {
+  const known = [...existing];
+  return normaliseTags(given).flatMap((tag) => {
+    const like = closeTags(tag, known);
+    known.push(tag);
+    return like.length ? [`New tag "${tag}" is close to ${like.map((t) => `"${t}"`).join(", ")}: if they mean the same, ${advice}.`] : [];
   });
 }

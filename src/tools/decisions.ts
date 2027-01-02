@@ -4,41 +4,49 @@ import * as z from "zod";
 import { type Note } from "../planFile.js";
 import { type Goal } from "../roadmap.js";
 import type { Project } from "../project.js";
-import { featureOn } from "../features.js";
-import { readSettings } from "../settings.js";
 import { readGlobal } from "../globalRules.js";
-import { type ProjectNote, closeTags, normaliseTags, tagCounts } from "../notes.js";
+import { type ProjectNote, closeTagLines, normaliseTags } from "../notes.js";
 import { findNotes } from "../noteSearch.js";
-import { goalId, otherProject, heldGoal, flag } from "./inputs.js";
+import { goalId, otherProject, heldGoal, flag, tagsInput } from "./inputs.js";
+import { featuresOn, switched } from "./switched.js";
 import type { ToolContext } from "./index.js";
 
 export function registerDecisionsTools(server: McpServer, ctx: ToolContext): void {
   const { project, doneIn, respondIn, settingsFile, globalFile } = ctx;
-  server.registerTool(
+  const taggedOn = featuresOn(project, settingsFile, "taggedNotes");
+
+  const decisionShape = {
+    goal: heldGoal,
+    id: z.string().optional().describe("A decision's ID ('c2') to change; leave out to add one."),
+    text: z.string().describe("The decision, in one line; with id, empty removes it."),
+    project: otherProject,
+  };
+  const decisionTool = server.registerTool(
     "save_decision",
     {
       title: "Save decision",
       description:
         "Record a choice made for any Goal, such as 'old models get thinking on/off only', so it survives context compression (get_status shows it as c1, c2...). With id: reword it, or remove it with an empty text. Not for lasting rules (save_standing_instruction) or project background (update_context).",
-      inputSchema: {
-        goal: heldGoal,
-        id: z.string().optional().describe("A decision's ID ('c2') to change; leave out to add one."),
-        text: z.string().describe("The decision, in one line; with id, empty removes it."),
-        project: otherProject,
-      },
+      inputSchema: decisionShape,
     },
-    ({ goal, id, text, project: wanted }) =>
-      respondIn(wanted, (p) => {
+    (args) => {
+      const { goal, id, text, project: wanted } = args;
+      const { tags } = args as { tags?: string[] };
+      return respondIn(wanted, (p) => {
+        const before = tags?.length ? p.tagsInUse() : [];
+        const hinted = (said: string) => [said, ...closeTagLines(tags ?? [], before)].join("\n");
         if (id) {
-          const d = p.updateDecision(id, text, goal);
-          const said = d ? `Changed decision ${d.id}: ${d.text}` : `Removed decision ${id}.`;
+          const d = p.updateDecision(id, text, goal, tags);
+          const said = d ? hinted(`Changed decision ${d.id}: ${d.text}`) : `Removed decision ${id}.`;
           return p === project ? said : doneIn(p, said);
         }
         if (!text.trim()) throw new Error("Write the decision first.");
-        const d = p.addDecision(text, goal);
-        return doneIn(p, `Saved decision ${d.id} in Goal ${goal ?? p.claimedGoal()?.id}: ${d.text}`);
-      }),
+        const d = p.addDecision(text, goal, undefined, tags);
+        return doneIn(p, hinted(`Saved decision ${d.id} in Goal ${goal ?? p.claimedGoal()?.id}: ${d.text}`));
+      });
+    },
   );
+  switched(decisionTool, taggedOn, () => z.strictObject({ ...decisionShape, tags: tagsInput }));
 
   /** A save_note call for the project's tagged notes (notes.ts): several at once, one to change, or tag descriptions. */
   const saveProjectNote = (p: Project, args: SaveNote): string => {
@@ -46,18 +54,9 @@ export function registerDecisionsTools(server: McpServer, ctx: ToolContext): voi
     if (id && /^n\d+$/i.test(id.trim())) throw new Error("Goal notes take no tags; save a project note (leave out id) instead.");
     if (resolved !== undefined) throw new Error("A project note can't be marked dealt with; reword it, or remove it with an empty text.");
     if (notes && (id || text !== undefined || tags || words !== undefined || goal)) throw new Error("With notes, put each note's text, tags, words and goal inside it.");
-    const known = tagCounts(p.projectNotes());
-    const existing = known.map((t) => t.tag);
-    /** One line for each new tag that looks like one there already is. */
+    const existing = p.tagsInUse();
     const close = (saved: ProjectNote[]) =>
-      [...new Set(saved.flatMap((n) => n.tags))].flatMap((tag) => {
-        if (known.some((t) => t.tag === tag)) return [];
-        const like = closeTags(tag, existing);
-        existing.push(tag);
-        if (like.length === 0) return [];
-        const named = like.map((t) => `"${t}"`).join(", ");
-        return [`New tag "${tag}" is close to ${named}: if they mean the same, move the note there (save_note with id and tags).`];
-      });
+      closeTagLines(saved.flatMap((n) => n.tags), existing, "move the note there (save_note with id and tags)");
     const line = (n: ProjectNote) => `note ${n.id} [${n.tags.join(", ")}]: ${n.text}`;
     if (id) {
       const n = p.updateProjectNote(id, { text, tags, words, goal }, describe);
@@ -100,14 +99,6 @@ export function registerDecisionsTools(server: McpServer, ctx: ToolContext): voi
   const TAGGED_DESCRIPTION =
     "Note something for later. With goal: a Goal's note, such as a bug found in cleanup. With tags: a project note, an important point any later chat finds with find_notes. " +
     "With id: reword, remove with an empty text, or resolve a Goal note. Not for a choice (save_decision).";
-  const taggedOn = () => {
-    try {
-      return featureOn(readSettings(settingsFile, project.root).features, "taggedNotes");
-    } catch {
-      return false;
-    }
-  };
-
   const saveNote = server.registerTool(
     "save_note",
     {
@@ -135,12 +126,7 @@ export function registerDecisionsTools(server: McpServer, ctx: ToolContext): voi
         return doneIn(p, `Saved note ${n.id} in Goal ${goal}: ${n.text}`);
       }),
   );
-  // What it is listed and checked with follows the switch, read each time, so turning it on or off needs no restart.
-  const plain = { description: saveNote.description, inputSchema: saveNote.inputSchema };
-  Object.defineProperties(saveNote, {
-    description: { get: () => (taggedOn() ? TAGGED_DESCRIPTION : plain.description), enumerable: true },
-    inputSchema: { get: () => (taggedOn() ? taggedShape : plain.inputSchema), enumerable: true },
-  });
+  switched(saveNote, taggedOn, () => taggedShape, TAGGED_DESCRIPTION);
 
   server.registerTool(
     "find_notes",

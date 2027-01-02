@@ -59,7 +59,7 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
       return respondIn(wanted, statusText);
       function statusText(p: Project): string {
         if (p !== project) {
-          const tags = offTools(readSettings(settingsFile, p.root).features).has("find_notes") ? undefined : tagLine(p.projectNotes());
+          const tags = offTools(readSettings(settingsFile, p.root).features).has("find_notes") ? undefined : tagLine(p.projectNotes(), p.taggedItems());
           return [formatOtherProject(p, nameOf(p)), ...(tags ? [tags] : [])].join("\n");
         }
         // A chat whose app has not named its project's folder (mcpSessions.ts): nothing here is about it.

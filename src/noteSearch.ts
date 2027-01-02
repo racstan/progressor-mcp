@@ -1,7 +1,7 @@
 // What find_notes answers: the tags, the notes under some tags, or a search through project notes, Goal
 // notes, decisions and rules of every Goal, finished and archived ones too. The answer is capped, and says
 // how many more there are. Goals are read one at a time and only what matches is kept (memory rule s11).
-import { type ProjectNote, normaliseTags, tagCounts } from "./notes.js";
+import { type ProjectNote, type TaggedItem, normaliseTags, tagCounts } from "./notes.js";
 import type { Project } from "./project.js";
 import type { StandingInstruction } from "./roadmap.js";
 
@@ -19,6 +19,9 @@ export const noteEntry = (n: ProjectNote): string => {
   return `${n.id} [${n.tags.join(", ")}] ${cut(n.text)}${about ? ` (${cut(about)})` : ""}`;
 };
 
+export const itemEntry = (i: TaggedItem): string =>
+  `${i.goal} ${i.id} ${i.kind === "Task" ? `Task (${i.state})` : "Decision"} [${i.tags.join(", ")}]: ${cut(i.text)}`;
+
 /** One thing that can be found: how it is shown, and what is searched. */
 interface Entry {
   shown: string;
@@ -28,10 +31,11 @@ interface Entry {
 type Rule = Pick<StandingInstruction, "id" | "text">;
 
 /** Project notes first, newest first, then each Goal's notes and decisions, then the rules. */
-function entries(project: Project, notes: ProjectNote[], rules: Rule[], onlyNotes: boolean): (() => Entry[])[] {
+function entries(project: Project, notes: ProjectNote[], rules: Rule[], tagged: TaggedItem[] | undefined): (() => Entry[])[] {
   const roadmap = project.roadmap();
   const ofNotes = () => [...notes].reverse().map((n) => ({ shown: noteEntry(n), words: `${n.text} ${n.words ?? ""} ${n.tags.join(" ")} ${n.goal ?? ""}` }));
-  if (onlyNotes) return [ofNotes];
+  // with tags, only what is filed under them
+  if (tagged) return [ofNotes, () => tagged.map((i) => ({ shown: itemEntry(i), words: `${i.text} ${i.goalTitle} ${i.tags.join(" ")}` }))];
   const ofGoals = roadmap.goals.map((g) => () => {
     try {
       const plan = project.plan(g.id);
@@ -80,7 +84,7 @@ export function findNotes(project: Project, { tags, query, skip = 0 }: FindNotes
   const wanted = normaliseTags(tags ?? []);
   const words = queryWords(query ?? "");
   if (wanted.length === 0 && words.length === 0) {
-    const all = tagCounts(data);
+    const all = tagCounts(data, project.taggedItems());
     if (all.length === 0) return "No project notes yet. Save an important point with save_note and tags.";
     return [
       `Tags (${all.length}); open them with tags, or search with query:`,
@@ -91,10 +95,11 @@ export function findNotes(project: Project, { tags, query, skip = 0 }: FindNotes
   // With tags, only their notes: the one with the most of them first, then the newest.
   const hits = (n: ProjectNote) => n.tags.filter((t) => wanted.includes(t)).length;
   const notes = wanted.length ? data.notes.filter((n) => hits(n) > 0).sort((a, b) => hits(a) - hits(b)) : data.notes;
-  if (wanted.length && notes.length === 0) return `No note is tagged ${wanted.join(" or ")}. Call find_notes with nothing to see the tags.`;
+  const tagged = wanted.length ? project.taggedItems().filter((i) => i.tags.some((t) => wanted.includes(t))) : undefined;
+  if (tagged && notes.length === 0 && tagged.length === 0) return `Nothing is tagged ${wanted.join(" or ")}. Call find_notes with nothing to see the tags.`;
   const every: string[] = [];
   const some: { shown: string; score: number }[] = [];
-  for (const part of entries(project, notes, rules, wanted.length > 0)) {
+  for (const part of entries(project, notes, rules, tagged)) {
     for (const e of part()) {
       const text = e.words.toLowerCase();
       const score = words.filter((w) => text.includes(w)).length;

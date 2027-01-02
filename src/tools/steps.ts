@@ -5,13 +5,23 @@ import { sayDuration } from "../estimate.js";
 import { type Detour, type Task } from "../planFile.js";
 import { type TaskOperation } from "../project.js";
 import { type Goal } from "../roadmap.js";
-import { estimateText, readEstimate, newTasks, taskInput, handTestsInput, handTestSpec, decisionsInput, filled, addTaskInput, goalId, otherProject, heldGoal, helperBranch, helperFolder, helperLabel, evidence, taskId, states, personInput, needInput, commitsInput, testsInput } from "./inputs.js";
+import { estimateText, readEstimate, newTasks, taskInput, handTestsInput, handTestSpec, decisionsInput, filled, addTaskInput, goalId, otherProject, heldGoal, helperBranch, helperFolder, helperLabel, evidence, taskId, states, personInput, needInput, commitsInput, testsInput, tagsInput } from "./inputs.js";
+import { featuresOn, switched } from "./switched.js";
+import type { Project } from "../project.js";
+import { closeTagLines } from "../notes.js";
 import { taskLine, helperWarning, tookLine, formatItem, helperOf } from "../statusText.js";
 import type { ToolContext } from "./index.js";
 
 export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
-  const { project, status, withNow, doneIn, awayOk, respondIn, calibrationLine, recordEvidence, helperContext } = ctx;
-  server.registerTool(
+  const { project, status, withNow, doneIn, awayOk, respondIn, calibrationLine, recordEvidence, helperContext, settingsFile } = ctx;
+  const tagsOn = featuresOn(project, settingsFile, "taggedNotes");
+  /** Lines naming existing tags that new ones are close to; `before` was read ahead of the change. */
+  const tagHints = (p: Project, given: (string[] | undefined)[]) => {
+    const wanted = given.flatMap((t) => t ?? []);
+    const before = wanted.length ? p.tagsInUse() : [];
+    return () => closeTagLines(wanted, before);
+  };
+  const addTasksTool = server.registerTool(
     "add_tasks",
     {
       title: "Add Tasks",
@@ -23,6 +33,7 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
       respondIn(wanted, (p) => {
         for (const t of tasks) filled(t.hand_tests, "hand test");
         const said = filled(decisions, "decision");
+        const hints = tagHints(p, tasks.map((t) => (t as { tags?: string[] }).tags));
         const added = p.addTasks(newTasks(tasks.map(({ hand_test, hand_tests, ...t }) => t)), goal);
         const tests = tasks.flatMap((t, i) => [t.hand_test, ...(t.hand_tests ?? [])].flatMap((item) => {
           const spec = item === undefined ? undefined : handTestSpec(item);
@@ -31,38 +42,48 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
         // Decisions given with one Task belong to it; with several, to the Task in progress.
         for (const text of said) p.addDecision(text, goal, added.length === 1 ? added[0]!.id : undefined);
         const warnings = recordEvidence(p, added.map((task) => ({ task, goal })));
-        const text = doneIn(p, [`Added: ${added.map(taskLine).join("; ")}`, ...[calibrationLine(p)].filter((l): l is string => !!l), ...tests.map((h) => `Saved manual test ${h.id} about ${h.task}: ${h.text}`), ...warnings].join("\n"));
+        const text = doneIn(p, [`Added: ${added.map(taskLine).join("; ")}`, ...[calibrationLine(p)].filter((l): l is string => !!l), ...tests.map((h) => `Saved manual test ${h.id} about ${h.task}: ${h.text}`), ...warnings, ...hints()].join("\n"));
         return text;
       }),
   );
 
-  server.registerTool(
+  switched(addTasksTool, tagsOn, () =>
+    z.strictObject({ goal: heldGoal, tasks: z.array(addTaskInput.extend({ tags: tagsInput })).min(1), decisions: decisionsInput, project: otherProject }),
+  );
+
+  const smallFixShape = {
+    title: taskInput.shape.title,
+    summary: taskInput.shape.summary,
+    code: taskInput.shape.code,
+    hand_test: addTaskInput.shape.hand_test,
+    hand_tests: handTestsInput,
+    project: otherProject,
+  };
+  const smallFixTool = server.registerTool(
     "add_small_fix",
     {
       title: "Add small fix",
       description:
         "Record a small finished fix that belongs to no Goal (a typo, formatting) as a done Task of the project's Small fixes goal. Claims nothing and leaves held Goals alone. Not for a Goal's work: use add_tasks with done: true.",
-      inputSchema: {
-        title: taskInput.shape.title,
-        summary: taskInput.shape.summary,
-        code: taskInput.shape.code,
-        hand_test: addTaskInput.shape.hand_test,
-        hand_tests: handTestsInput,
-        project: otherProject,
-      },
+      inputSchema: smallFixShape,
     },
-    ({ title, summary, code, hand_test, hand_tests, project: wanted }) =>
-      respondIn(wanted, (p) => {
+    (args) => {
+      const { title, summary, code, hand_test, hand_tests, project: wanted } = args;
+      const { tags } = args as { tags?: string[] };
+      return respondIn(wanted, (p) => {
         const items = [hand_test, ...(hand_tests ?? [])].filter((t): t is string => !!t?.trim());
-        const { goal, task, handTest } = p.addSmallFix({ title, summary, code, handTest: items[0] });
+        const hints = tagHints(p, [tags]);
+        const { goal, task, handTest } = p.addSmallFix({ title, summary, code, handTest: items[0], ...(tags ? { tags } : {}) });
         for (const more of items.slice(1)) p.addHandTest(more, goal.id, task.id);
         const text = doneIn(
           p,
-          [`Recorded ${goal.id}/${taskLine(task)} as done under ${goal.title}.`, ...(handTest ? [`Saved manual test ${handTest.id} about ${handTest.task}: ${handTest.text}`] : [])].join("\n"),
+          [`Recorded ${goal.id}/${taskLine(task)} as done under ${goal.title}.`, ...(handTest ? [`Saved manual test ${handTest.id} about ${handTest.task}: ${handTest.text}`] : []), ...hints()].join("\n"),
         );
         return text;
-      }),
+      });
+    },
   );
+  switched(smallFixTool, tagsOn, () => z.strictObject({ ...smallFixShape, tags: tagsInput }));
 
   server.registerTool(
     "set_task_state",
@@ -118,7 +139,7 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
     estimate: estimateText.optional().describe("New estimate, such as '45m' (any action; needed for 'estimate'); empty removes it."),
   }).strict();
 
-  server.registerTool(
+  const updateTasksTool = server.registerTool(
     "update_tasks",
     {
       title: "Update Tasks",
@@ -147,6 +168,7 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
           const helper = helperOf(helper_branch, helper_folder, helper_label);
           return { ...op, ...(helper ? { helper } : {}), estimate: readEstimate(estimate) };
         });
+        const hints = tagHints(p, ops.map((op) => (op as { tags?: string[] }).tags));
         const changed = p.updateTasks(ops, goal);
         const finished = changed.flatMap((c, i) => {
           const op = operations[i]!;
@@ -201,10 +223,14 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
               ? [`Saved ${[handTests ? `${handTests} manual test${handTests === 1 ? "" : "s"}` : "", decisions ? `${decisions} decision${decisions === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ")}.`]
               : []),
             ...warnings,
+            ...hints(),
           ].join("\n"),
         );
         return text;
       }),
+  );
+  switched(updateTasksTool, tagsOn, () =>
+    z.strictObject({ goal: heldGoal, operations: z.array(operation.extend({ tags: tagsInput })).min(1).max(25), project: otherProject }),
   );
 
   server.registerTool(
@@ -234,27 +260,33 @@ export function registerStepsTools(server: McpServer, ctx: ToolContext): void {
       }),
   );
 
-  server.registerTool(
+  const updateShape = {
+    goal: heldGoal,
+    task: taskId,
+    title: taskInput.shape.title.optional(),
+    summary: taskInput.shape.summary,
+    code: z.array(z.string()).optional().describe("Its files, optionally with :line; replaces them."),
+    estimate: estimateText.optional().describe("New estimate, such as '45m'; empty removes it."),
+    project: otherProject,
+  };
+  const updateTaskTool = server.registerTool(
     "update_task",
     {
       title: "Update Task",
       description:
         "Change a Task's title, summary, files or estimate, such as when the fix differs from the plan or takes longer. Does not change its state (update_tasks or set_task_state).",
-      inputSchema: {
-        goal: heldGoal,
-        task: taskId,
-        title: taskInput.shape.title.optional(),
-        summary: taskInput.shape.summary,
-        code: z.array(z.string()).optional().describe("Its files, optionally with :line; replaces them."),
-        estimate: estimateText.optional().describe("New estimate, such as '45m'; empty removes it."),
-        project: otherProject,
-      },
+      inputSchema: updateShape,
     },
-    ({ goal, task, title, summary, code, estimate, project: wanted }) =>
-      respondIn(wanted, (p) => {
-        const t = p.updateTask(task, { title, summary, code, estimate: readEstimate(estimate) }, goal);
-        const item = formatItem(p.getItem(t.ref!));
+    (args) => {
+      const { goal, task, title, summary, code, estimate, project: wanted } = args;
+      const { tags } = args as { tags?: string[] };
+      return respondIn(wanted, (p) => {
+        const hints = tagHints(p, [tags]);
+        const t = p.updateTask(task, { title, summary, code, estimate: readEstimate(estimate), ...(tags ? { tags } : {}) }, goal);
+        const item = [formatItem(p.getItem(t.ref!)), ...hints()].join("\n");
         return p === project ? item : doneIn(p, item);
-      }),
+      });
+    },
   );
+  switched(updateTaskTool, tagsOn, () => z.strictObject({ ...updateShape, tags: tagsInput }));
 }

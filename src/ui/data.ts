@@ -807,7 +807,7 @@ export function useNotes(projectId: string, version: unknown, again = 0): NotesV
     let alive = true;
     getJson<NotesView>(path)
       // the tour's sample has no notes: it shows as an empty list
-      .then((v) => alive && setState({ path, view: v ?? { notes: [], tags: [] } }))
+      .then((v) => alive && setState({ path, view: v ?? { notes: [], tags: [], tagged: [] } }))
       .catch(() => alive && setState({ path, view: null }));
     return () => {
       alive = false;

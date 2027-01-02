@@ -65,7 +65,7 @@ import { type Calibration, IDLE_MS, activeMinutes, calibration } from "./stats.j
 import { PEOPLE_FILE, type Person, findPerson, formatPeople, nextPersonId, parsePeople, personName } from "./people.js";
 import { type ActualMilestone, MILESTONES_FILE, type Milestone, actualRoadmap, changeWords, dayOf, formatMilestones, isDay, milestoneLine, nextMilestoneId, parseMilestones } from "./milestones.js";
 import { RISKS_FILE, type Risk, type RiskChanges, type Level, formatRisks, nextRiskId, parseRisks, riskLine, riskScore, unreducedSeriousRisks } from "./risks.js";
-import { NOTES_FILE, type NewProjectNote, type NotesData, type ProjectNote, type ProjectNoteChanges, formatNotes, nextNoteId, normaliseTag, normaliseTags, noteLine, parseNotes } from "./notes.js";
+import { NOTES_FILE, type NewProjectNote, type NotesData, type ProjectNote, type ProjectNoteChanges, formatNotes, nextNoteId, type TaggedItem, normaliseTag, tagCounts, normaliseTags, noteLine, parseNotes } from "./notes.js";
 import { WISHLIST_FILE, type Attachment, type Wish, formatWishlist, isWishId, nextWishId, parseWishlist, wishText } from "./wishlist.js";
 
 /** The estimates settings the schedule needs (settings.ts); without them estimates are taken as written. */
@@ -192,6 +192,8 @@ export interface NewGoalOptions {
  * `estimate` for "estimate". An `estimate` given with any other action is set too.
  */
 export interface TaskOperation {
+  /** Replaces the Task's tags; an empty list removes them. */
+  tags?: string[];
   action: "start" | "complete" | "state" | "drop" | "estimate";
   task: string;
   /** The claimed Goal the Task is in; the call's own Goal when absent. */
@@ -2453,9 +2455,9 @@ export class Project {
   }
 
   private operate(plan: PlanFile, op: TaskOperation): Task {
-    if (op.estimate !== undefined) {
+    if (op.estimate !== undefined || op.tags) {
       this.taskIn(plan, op.task);
-      plan.updateTask(op.task, { estimate: op.estimate });
+      plan.updateTask(op.task, { ...(op.estimate !== undefined ? { estimate: op.estimate } : {}), ...(op.tags ? { tags: op.tags } : {}) });
     }
     switch (op.action) {
       case "estimate":
@@ -2620,21 +2622,21 @@ export class Project {
   // --- decisions and notes ---------------------------------------------------
 
   /** Records a choice made for a claimed Goal that is not a lasting project rule, linked to `task` or else the Task in progress. */
-  addDecision(text: string, goalId?: string, task?: string): Decision {
+  addDecision(text: string, goalId?: string, task?: string, tags?: string[]): Decision {
     const { plan } = this.annotatable(goalId);
-    const decision = plan.addDecision(text, task ?? plan.currentTask?.id);
+    const decision = plan.addDecision(text, task ?? plan.currentTask?.id, tags);
     this.markItems(plan, [decision.id]);
     this.savePlan(plan);
     return plan.decision(decision.id!)!;
   }
 
   /** Rewords a decision, or removes it when the text is empty; returns undefined when removed. */
-  updateDecision(id: string, text: string, goalId?: string): Decision | undefined {
+  updateDecision(id: string, text: string, goalId?: string, tags?: string[]): Decision | undefined {
     const { plan } = this.annotatable(goalId);
     plan.assignMissingIds();
     let result: Decision | undefined;
     if (text.trim()) {
-      this.markItems(plan, [plan.setDecision(id, text).id]);
+      this.markItems(plan, [plan.setDecision(id, text, tags).id]);
       result = plan.decision(id);
     } else plan.removeDecision(id);
     this.savePlan(plan);
@@ -3392,6 +3394,28 @@ export class Project {
   /** The project's tagged notes and what its tags are about. */
   projectNotes(): NotesData {
     return parseNotes(this.readText(this.path(NOTES_FILE)) ?? "");
+  }
+
+  /** Every Task and decision with tags, in every Goal, finished and archived ones too. */
+  taggedItems(): TaggedItem[] {
+    return this.roadmap().goals.flatMap((g) => {
+      try {
+        // most plan files have no tags: only those that do are read in full
+        const text = this.readText(this.path("goals", `${g.id}.md`)) ?? this.archivedEntry(g.id)?.goal.text;
+        if (!text?.includes("- tags:")) return [];
+        const plan = this.plan(g.id);
+        const item = (kind: TaggedItem["kind"], i: { id: string | undefined; tags?: string[] }, words: string, state?: string): TaggedItem[] =>
+          i.tags && i.id ? [{ kind, goal: g.id, goalTitle: g.title, id: i.id, text: words, ...(state ? { state } : {}), tags: i.tags }] : [];
+        return [...plan.tasks.flatMap((t) => item("Task", t, t.title, t.status)), ...plan.decisions.flatMap((d) => item("decision", d, d.text))];
+      } catch {
+        return []; // a plan file that can't be read has no tags to find
+      }
+    });
+  }
+
+  /** The tags already in use, for the hint when a new one looks like one of them. */
+  tagsInUse(): string[] {
+    return tagCounts(this.projectNotes(), this.taggedItems()).map((t) => t.tag);
   }
 
   private noteGoal(id: string): string {
