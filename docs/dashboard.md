@@ -443,8 +443,8 @@ progressor-mcp dashboard C:\Projects
 
 Progressor looks through that folder and its subfolders (5 levels deep, skipping `node_modules`, `.git`, build output and hidden folders) for projects with a plan, and opens an overview of them. Nothing is created or changed. The folder is remembered in `~/.progressor/workspaces.json`, so its projects keep showing later; `progressor-mcp dashboard --forget <folder>` stops that, and `--no-open` prints the address without opening the browser.
 
-### Memory and running servers
+### Memory and what is running
 
 **Settings → Memory** shows how much memory Progressor uses, against its budget of 50 MB. The dashboard and every AI chat share that one process. Apps that can't connect by address, such as Claude Desktop, start a small connector of about 17 MB for each connection; those are listed separately. The Help menu shows the number too.
 
-Below it are the Progressor servers running on your computer: Progressor itself, each AI chat connected to it, any `progressor-mcp dashboard`, and any app that started a Progressor of its own. For each it shows the project, the goals it's working on (a chat can work on several at once), its memory and when it started. **Stop** ends one after you confirm; that chat loses Progressor until it starts again. Stopping the one serving the dashboard hands it to another within a few seconds.
+Below it is what is running: Progressor itself, with the AI chats connected to it listed under it. Those chats have no process of their own. A `progressor-mcp dashboard` command, or an app that started a Progressor of its own, gets its own entry. Each shows its memory and when it started, and each chat the goals it's working on (a chat can work on several at once). **Stop** ends a process after you confirm; its chats lose Progressor until it starts again. If another one is running, it takes the dashboard over within a few seconds.

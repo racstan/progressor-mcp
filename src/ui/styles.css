@@ -583,8 +583,11 @@ pre { font: var(--t-s)/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; b
 .server .badge { font-size: var(--t-s); color: var(--muted); }
 .server .stop { font-size: var(--t-s); padding: 2px var(--s2); border-radius: var(--r-s); border: 1px solid var(--line); color: var(--bad); background: none; }
 .server .stop:disabled { cursor: default; opacity: .6; }
-.server-path { font: var(--t-s) ui-monospace, Consolas, monospace; color: var(--faint); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .server-meta { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); font-size: var(--t-s); color: var(--muted); margin-top: var(--s1); }
+.server-chats-title { font-size: var(--t-s); color: var(--muted); margin: var(--s3) 0 var(--s1); }
+.server-chats { margin: 0; padding-left: var(--s5, 24px); font-size: var(--t-s); }
+.server-chats li { padding: 2px 0; }
+.server-chats span { color: var(--muted); }
 .hint { font-size: var(--t-s); color: var(--faint); }
 .sp { flex: 1; }
 

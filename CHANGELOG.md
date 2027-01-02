@@ -6,6 +6,7 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 
 ### Fixed
 
+- **Settings › Memory** listed every AI chat and app connector as a running server, so one Progressor looked like many. It now shows the one process, with its chats listed under it.
 - Rules were printed a second time by `get_status` when a chat's connection had been made again (after a long pause) following the hook that had just given them, and in every reply where the hooks were set up the older way.
 
 ### Added

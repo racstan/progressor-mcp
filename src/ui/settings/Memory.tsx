@@ -42,7 +42,7 @@ export const memorySection: SettingsSection = {
 export const serversSection: SettingsSection = {
   id: "servers",
   group: "memory",
-  title: "Running servers",
+  title: "Running now",
   Component: ({ ctx }) => <ServersPanel servers={ctx.servers} hub={ctx.info} reload={ctx.reloadServers} toast={ctx.toast} />,
   reset: () => undefined,
   resettable: false,

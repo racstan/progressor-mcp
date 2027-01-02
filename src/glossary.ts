@@ -249,7 +249,7 @@ const SETTING_NAMES: Record<string, string> = {
   phone: "Phone notifications", webhooks: "Webhooks", updates: "New versions", network: "Phone, tablet and other computers", install: "Install as an app", estimates: "Estimates", evidence: "Commits and tests",
   dependencies: "Goals that wait", checkup: "Health check", history: "History", release: "Releases", handoffs: "Handoffs", routines: "Goals that come back",
   alternatives: "Alternatives", claims: "Goals held by a closed chat", "hand-tests": "Manual tests", archive: "Finished goals", cost: "What goals cost", ci: "Pull requests and checks", github: "GitHub",
-  "any-folder": "Other projects", "folder-setup": "Folder setup", sync: "Sync", sharing: "Share with your team", port: "Port", "where-dashboard": "Where the dashboard runs", advanced: "Code editor", memory: "Memory in use", servers: "Running servers",
+  "any-folder": "Other projects", "folder-setup": "Folder setup", sync: "Sync", sharing: "Share with your team", port: "Port", "where-dashboard": "Where the dashboard runs", advanced: "Code editor", memory: "Memory in use", servers: "Running now",
 };
 
 const GOAL_TEXT: Record<string, string> = {

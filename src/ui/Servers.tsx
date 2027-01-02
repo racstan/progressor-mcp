@@ -1,8 +1,10 @@
-// The Servers panel: every running Progressor process (one per Agent conversation, plus any
-// `progressor-mcp dashboard` command, plus the background dashboard), with a Stop button behind a confirm.
+// What is running: Progressor itself with the AI chats connected to it, and any process started apart
+// from it (a `progressor-mcp dashboard` command, a chat with a server of its own), each with a Stop
+// button behind a confirm.
 import { useState } from "react";
 import { type InfoView, type ServersView, stopServer } from "./data.js";
 import { Loading } from "./Loading.js";
+import { runningList } from "./runningList.js";
 
 type Server = ServersView["servers"][number];
 
@@ -16,19 +18,21 @@ function age(iso: string): string {
   return hours < 24 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`;
 }
 
-function confirmText(s: Server, others: number): string {
+const workingOn = (s: Server) => (s.goals.length > 0 ? `Working on: ${s.goals.map((g) => g.title).join(", ")}` : "Not working on a goal");
+
+const processName = (s: Server) => (s.kind === "background" ? "Progressor" : s.name);
+
+function confirmText(s: Server, chats: number, others: number): string {
   const what =
     s.kind === "background"
-      ? "Stop the background dashboard? If it starts at login, it starts again next time you log in."
+      ? `Stop Progressor?${chats > 0 ? ` ${chats === 1 ? "The AI chat" : `The ${chats} AI chats`} connected to it ${chats === 1 ? "loses" : "lose"} Progressor until it starts again.` : ""} If it starts at login, it starts again next time you log in.`
       : s.kind === "dashboard"
       ? `Stop the dashboard command for ${s.root}?`
-      : s.kind === "relay"
-      ? `Stop the app connector for ${s.name}? That AI chat loses Progressor until it starts again.`
       : `Stop the Progressor server for ${s.name}? That AI chat loses Progressor until it starts again.`;
   if (!s.serving) return what;
   return others > 0
-    ? `${what}\n\nThis one serves the dashboard; another running server takes it over within a few seconds.`
-    : `${what}\n\nThis is the only one running, so the dashboard goes away until a server starts again.`;
+    ? `${what}\n\nThis one serves the dashboard; another running Progressor takes it over within a few seconds.`
+    : `${what}\n\nThis is the only one running, so the dashboard goes away until Progressor starts again.`;
 }
 
 export function ServersPanel({ servers, hub, reload, toast }: {
@@ -49,58 +53,50 @@ export function ServersPanel({ servers, hub, reload, toast }: {
         </p>
       </section>
     );
-  const list = servers?.servers ?? [];
-  const stop = async (s: Server) => {
-    if (!confirm(confirmText(s, list.length - 1))) return;
+  const list = runningList(servers?.servers ?? []);
+  const stop = async (s: Server, chats: number) => {
+    if (!confirm(confirmText(s, chats, list.length - 1))) return;
     try {
       await stopServer(s.pid);
       setStopping((prev) => new Set(prev).add(s.pid));
-      toast(`Asked ${s.name} to stop.`);
+      toast(`Asked ${processName(s)} to stop.`);
       setTimeout(reload, 1500);
     } catch (e) {
       toast(`Could not stop it: ${(e as Error).message}`);
     }
   };
-  const total = list.reduce((sum, s) => sum + s.memory, 0);
-  // chats connected over HTTP are listed on their own but run inside the shared process (no memory or Stop of their own)
-  const processes = list.filter((s) => !s.shared).length;
   return (
     <section>
-      {!servers && <Loading size="inline" label="Looking for servers" />}
-      {servers && list.length === 0 && <p className="empty">None listed.</p>}
-      {list.map((s) => (
-        <div key={s.shared ? `${s.pid}-${s.session}` : s.pid} className={`server ${stopping.has(s.pid) ? "stopping" : ""}`}>
+      {!servers && <Loading size="inline" label="Looking for what is running" />}
+      {servers && list.length === 0 && <p className="empty">Nothing is running.</p>}
+      {list.map(({ process: s, chats }) => (
+        <div key={s.pid} className={`server ${stopping.has(s.pid) ? "stopping" : ""}`}>
           <div className="server-head">
-            <b>{s.kind === "background" ? "Background dashboard" : s.kind === "relay" ? `App connector: ${s.name}` : s.name}</b>
-            {s.serving && <span className="badge" title="This process serves the page you are looking at">serves this dashboard</span>}
+            <b>{processName(s)}</b>
             <span className="sp" />
-            {!s.shared && (
-              <button className="stop" disabled={stopping.has(s.pid)} onClick={() => void stop(s)}
-                aria-label={`Stop the server for ${s.name}`}>
-                {stopping.has(s.pid) ? "Stopping…" : "Stop"}
-              </button>
-            )}
+            <button className="stop" disabled={stopping.has(s.pid)} onClick={() => void stop(s, chats.length)} aria-label={`Stop ${processName(s)}`}>
+              {stopping.has(s.pid) ? "Stopping…" : "Stop"}
+            </button>
           </div>
-          <div className="server-path" title={s.root}>{s.root}</div>
-          <div className="server-meta">
-            <span>{s.kind === "background" ? "Runs on its own, for every project" : s.kind === "dashboard" ? "Dashboard command" : s.kind === "relay" ? "Passes one AI chat to the background process" : s.goals.length > 0 ? `Working on: ${s.goals.map((g) => g.title).join(", ")}` : "Not working on a goal"}</span>
-            <span>{s.shared ? "shares the background process" : megabytes(s.memory)}</span>
+          <div className="server-meta" title={`${s.root} · pid ${s.pid}`}>
+            <span>{s.kind === "background" ? "The dashboard and every AI chat, for all your projects" : s.kind === "dashboard" ? "Dashboard command" : workingOn(s)}</span>
+            <span>{megabytes(s.memory)}</span>
             <span title={new Date(s.startedAt).toLocaleString()}>started {age(s.startedAt)}</span>
-            <span>pid {s.pid}</span>
           </div>
+          {chats.length > 0 && (
+            <>
+              <p className="server-chats-title">{chats.length} AI {chats.length === 1 ? "chat" : "chats"} connected, with no process of {chats.length === 1 ? "its" : "their"} own</p>
+              <ol className="server-chats">
+                {chats.map((c) => (
+                  <li key={c.session} title={c.root}>
+                    <b>{c.name}</b> <span>{workingOn(c)} · connected {age(c.startedAt)}</span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
         </div>
       ))}
-      {list.length > 0 && (
-        <p className="hint">
-          {processes} {processes === 1 ? "process" : "processes"}, {megabytes(total)} in all. Each one's own (private) memory.{" "}
-          {list.some((s) => s.shared)
-            ? "AI chats connected over HTTP share the background process."
-            : list.some((s) => s.kind === "background" && s.serving)
-              ? "The background dashboard serves this page; each AI chat runs a small server of its own to talk to Progressor."
-              : "Each AI chat runs its own server; one of them serves this dashboard."}{" "}
-          Servers from Progressor 0.3.0 or older are not listed.
-        </p>
-      )}
     </section>
   );
 }
