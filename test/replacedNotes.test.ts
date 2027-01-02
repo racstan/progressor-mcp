@@ -110,3 +110,44 @@ describe("a note that replaces an older one", () => {
     expect(by["Theirs newer"]!.replaces).toBe(by.Theirs!.id);
   });
 });
+
+describe("merging when a replaced note gets a new number", () => {
+  const note = (id: string, text: string, at: string, more: { replaces?: string; words?: string } = {}) => ({ id, text, tags: ["a"], ...more, added: { at, by: "AI" as const } });
+  const file = (...notes: ReturnType<typeof note>[]) => formatNotes({ notes, descriptions: {} });
+  const old = note("k1", "Old", "2027-01-01T08:00:00.000Z");
+  const base = file(old);
+  // a chain: k4 replaces k3, which replaces k2; the wording that only looks like a link stays as it is
+  const mine = file(
+    old,
+    note("k2", "Mine, which replaces: k2", "2027-01-01T10:00:00.000Z", { replaces: "k1", words: "replaces: k2" }),
+    note("k3", "Mine newer", "2027-01-01T10:01:00.000Z", { replaces: "k2" }),
+    note("k4", "Mine newest", "2027-01-01T10:02:00.000Z", { replaces: "k3" }),
+  );
+  const theirs = file(old, note("k2", "Theirs", "2027-01-01T11:00:00.000Z"), note("k3", "Theirs newer", "2027-01-01T11:01:00.000Z", { replaces: "k2" }));
+
+  it.each([
+    ["one way", mine, theirs],
+    ["the other way", theirs, mine],
+  ])("keeps every link on its own note, %s", (_way, ours, other) => {
+    const merged = parseNotes(mergePlanFile(base, ours, other).text).notes;
+    const by = Object.fromEntries(merged.map((n) => [n.text, n]));
+    const link = (from: string) => merged.find((n) => n.id === by[from]!.replaces)?.text;
+    expect(new Set(ids(merged)).size).toBe(6);
+    expect(link("Mine newest")).toBe("Mine newer");
+    expect(link("Mine newer")).toBe("Mine, which replaces: k2");
+    expect(link("Mine, which replaces: k2")).toBe("Old");
+    expect(link("Theirs newer")).toBe("Theirs");
+    expect(by["Mine, which replaces: k2"]!.words).toBe("replaces: k2");
+  });
+
+  it("follows in a link both sides already had", () => {
+    const shared = note("k3", "Shared newer", "2027-01-01T09:01:00.000Z", { replaces: "k2" });
+    const was = file(old, note("k2", "Shared", "2027-01-01T09:00:00.000Z"), shared);
+    // on theirs the shared note got another number in an earlier merge
+    const moved = file(old, note("k4", "Shared", "2027-01-01T09:00:00.000Z"), { ...shared, replaces: "k4" });
+    for (const [ours, other] of [[was, moved], [moved, was]]) {
+      const merged = parseNotes(mergePlanFile(was, ours!, other!).text).notes;
+      expect(merged.find((n) => n.id === merged.find((m) => m.text === "Shared newer")!.replaces)?.text).toBe("Shared");
+    }
+  });
+});
