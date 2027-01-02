@@ -6,7 +6,7 @@ import type { Dashboard } from "../dashboard/http.js";
 import { seenFile, takeElsewhereLine } from "../elsewhere.js";
 import { checkUp, checkupLine } from "../checkup.js";
 import { appFor, appNoticeLine } from "../apps.js";
-import { hooksAdvice, hubPort, installedProgram, launchFor, sharedWanted, startedViaNpx, startedViaUvx } from "../init.js";
+import { hooksAdvice, hooksPresent, hubPort, installedProgram, launchFor, sharedWanted, startedViaNpx, startedViaUvx } from "../init.js";
 import { type Detour, type Task } from "../planFile.js";
 import { Project } from "../project.js";
 import { type Goal } from "../roadmap.js";
@@ -35,7 +35,8 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
     if (hooksChecked || !isClaudeCode(server)) return undefined;
     hooksChecked = true;
     const advice = hooksAdvice(project.root, options.claudeHome ?? homedir(), launchFor({ viaNpx: startedViaNpx(), viaUvx: startedViaUvx(), platform: process.platform, installed: installedProgram(process.env, process.platform), shared: sharedWanted(process.env), ...hubPort(process.env) }));
-    if (advice) hooksMissing = true;
+    // advice about an old or slow setup is not about missing hooks: those still give the rules back
+    if (advice && !hooksPresent(project.root, options.claudeHome ?? homedir())) hooksMissing = true;
     return advice;
   };
   // The plan a tool acts on: this project's, or with `project` another one's, changed from here.

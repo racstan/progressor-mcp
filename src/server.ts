@@ -35,7 +35,7 @@ import { offTools, withoutTools } from "./features.js";
 import { tagLine } from "./notes.js";
 import { registerCoreTools, registerFeatureTools } from "./tools/index.js";
 import { withAnnotations } from "./tools/annotations.js";
-import { HOOK_SLACK_MS, INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, driftSaid, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, milestoneSaid, nowLine, resourceLines, scheduleLines, wishlistLines } from "./statusText.js";
+import { HOOK_FRESH_MS, HOOK_SLACK_MS, INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, driftSaid, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, milestoneSaid, nowLine, resourceLines, scheduleLines, wishlistLines } from "./statusText.js";
 export { INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, nowLine, resourceLines, scheduleLines };
 import { formatRules } from "./helperRules.js";
 import { topicsOn } from "./ruleTopics.js";
@@ -372,7 +372,7 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
       afterHook &&
       sentInstructions === undefined &&
       instructions.length > 0 &&
-      startTold(startToldFile(options.registryFile), project.root, rulesFingerprint(session.standingInstructions, session.context, global, topics), new Date(started - HOOK_SLACK_MS));
+      startTold(startToldFile(options.registryFile), project.root, rulesFingerprint(session.standingInstructions, session.context, global, topics), new Date(Math.min(started - HOOK_SLACK_MS, Date.now() - HOOK_FRESH_MS)));
     const shown = fromHook
       ? [INSTRUCTIONS_AT_START, ...wishlistLines(session.wishes)]
       : brief && instructions.length > 0 && said === sentInstructions

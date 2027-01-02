@@ -267,6 +267,12 @@ export const INSTRUCTIONS_AT_START =
 /** How long before this server started the session-start hook may have run for the same chat. */
 export const HOOK_SLACK_MS = 2 * 60_000;
 
+/**
+ * How long ago the hook may have run however late this server started: a connection ended as idle is made
+ * again at the chat's next call, minutes after its resume or compaction hook gave the rules.
+ */
+export const HOOK_FRESH_MS = 30 * 60_000;
+
 /** Said instead of the rules, context and ideas when this chat was already sent them unchanged. */
 export const INSTRUCTIONS_UNCHANGED =
   "Project rules, Project context and Ideas: unchanged since this chat last saw them (get_status shows them in full).";

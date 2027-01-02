@@ -4,6 +4,10 @@ All notable changes to progressor-mcp. Each release is a Goal on Progressor's ow
 
 ## Unreleased
 
+### Fixed
+
+- Rules were printed a second time by `get_status` when a chat's connection had been made again (after a long pause) following the hook that had just given them, and in every reply where the hooks were set up the older way.
+
 ### Added
 
 - **Tagged notes and search** (off until you switch it on in Settings › Features). Your AI keeps important points under tags, with no goal needed, and keeps your own words apart from its own. Each chat starts with one line of tags and counts, and the new `find_notes` tool opens a tag or searches notes, decisions and rules across every goal, finished ones too. A Notes page lists them, with search and optional add, edit and remove. With the switch off, nothing changes.
