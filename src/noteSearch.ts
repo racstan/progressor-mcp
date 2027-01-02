@@ -38,14 +38,18 @@ interface Entry {
   words: string;
 }
 
-type Rule = Pick<StandingInstruction, "id" | "text">;
+type Rule = Pick<StandingInstruction, "id" | "text" | "tags"> & { hard?: boolean };
 
 /** Project notes first, newest first, then each Goal's notes and decisions, then the rules. */
-function entries(project: Project, notes: ProjectNote[], shown: (n: ProjectNote) => string, rules: Rule[], tagged: TaggedItem[] | undefined): (() => Entry[])[] {
+function entries(project: Project, notes: ProjectNote[], shown: (n: ProjectNote) => string, rules: Rule[], tagged: { items: TaggedItem[]; rules: Rule[] } | undefined): (() => Entry[])[] {
   const roadmap = project.roadmap();
   const ofNotes = () => [...notes].reverse().map((n) => ({ shown: shown(n), words: `${n.text} ${n.words ?? ""} ${n.tags.join(" ")} ${n.goal ?? ""}` }));
   // with tags, only what is filed under them
-  if (tagged) return [ofNotes, () => tagged.map((i) => ({ shown: itemEntry(i), words: `${i.text} ${i.goalTitle} ${i.tags.join(" ")}` }))];
+  if (tagged) {
+    // a topic's rules come first, and in full: they are to be followed
+    const ofTopic = () => tagged.rules.map((r) => ({ shown: `${r.hard ? "HARD RULE" : "rule"} ${r.id} [${r.tags!.join(", ")}]: ${r.text}`, words: `${r.text} ${r.tags!.join(" ")}` }));
+    return [ofTopic, ofNotes, () => tagged.items.map((i) => ({ shown: itemEntry(i), words: `${i.text} ${i.goalTitle} ${i.tags.join(" ")}` }))];
+  }
   const ofGoals = roadmap.goals.map((g) => () => {
     try {
       const plan = project.plan(g.id);
@@ -90,13 +94,14 @@ export interface FindNotes {
   replaced?: boolean | undefined;
 }
 
-/** find_notes's answer. `rules` are those for every project, searched with this one's. */
-export function findNotes(project: Project, { tags, query, skip = 0, replaced = false }: FindNotes, rules: Rule[]): string {
+/** find_notes's answer. `rules` are those for every project, searched with this one's; `topics`: rules by topic is on. */
+export function findNotes(project: Project, { tags, query, skip = 0, replaced = false }: FindNotes, rules: Rule[], topics = false): string {
   const data = project.projectNotes();
   const wanted = normaliseTags(tags ?? []);
   const words = queryWords(query ?? "");
+  const topicRules = topics ? [...rules, ...project.roadmap().standingInstructions].filter((r) => r.tags?.length) : [];
   if (wanted.length === 0 && words.length === 0) {
-    const all = tagCounts(data, project.taggedItems(), replaced);
+    const all = tagCounts(data, [...project.taggedItems(), ...topicRules.map((r) => ({ tags: r.tags! }))], replaced);
     if (all.length === 0) return "No project notes yet. Save an important point with save_note and tags.";
     return [
       `Tags (${all.length}); open them with tags, or search with query:`,
@@ -108,8 +113,9 @@ export function findNotes(project: Project, { tags, query, skip = 0, replaced = 
   const hits = (n: ProjectNote) => n.tags.filter((t) => wanted.includes(t)).length;
   const kept = replaced ? data.notes : currentNotes(data.notes);
   const notes = wanted.length ? kept.filter((n) => hits(n) > 0).sort((a, b) => hits(a) - hits(b)) : kept;
-  const tagged = wanted.length ? project.taggedItems().filter((i) => i.tags.some((t) => wanted.includes(t))) : undefined;
-  if (tagged && notes.length === 0 && tagged.length === 0) return `Nothing is tagged ${wanted.join(" or ")}. Call find_notes with nothing to see the tags.`;
+  const under = (t: string[]) => t.some((x) => wanted.includes(x));
+  const tagged = wanted.length ? { items: project.taggedItems().filter((i) => under(i.tags)), rules: topicRules.filter((r) => under(r.tags!)) } : undefined;
+  if (tagged && notes.length === 0 && tagged.items.length === 0 && tagged.rules.length === 0) return `Nothing is tagged ${wanted.join(" or ")}. Call find_notes with nothing to see the tags.`;
   const every: string[] = [];
   const some: { shown: string; score: number }[] = [];
   for (const part of entries(project, notes, noteShown(data.notes), rules, tagged)) {

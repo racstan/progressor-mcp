@@ -38,6 +38,7 @@ import { withAnnotations } from "./tools/annotations.js";
 import { HOOK_SLACK_MS, INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, driftSaid, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, milestoneSaid, nowLine, resourceLines, scheduleLines, wishlistLines } from "./statusText.js";
 export { INSTRUCTIONS_AT_START, INSTRUCTIONS_UNCHANGED, estimateLine, formatItem, formatOtherProject, formatStatus, helperWarning, instructionLines, nowLine, resourceLines, scheduleLines };
 import { formatRules } from "./helperRules.js";
+import { topicsOn } from "./ruleTopics.js";
 export { formatRules };
 import { type ServerRecord, defaultServersDir, listServers, noteCall } from "./servers.js";
 import { liveSessions } from "./liveSessions.js";
@@ -248,8 +249,8 @@ export async function appRoots(server: McpServer, timeoutMs: number): Promise<st
  * The instructions an app gets when it connects: INSTRUCTIONS, then the rules and context for
  * everything (globalRules.ts), so they hold wherever Progressor runs, even in a folder with no plan.
  */
-export function serverInstructions(global: GlobalNotes, off: ReadonlySet<string> = new Set()): string {
-  const extra = globalInstructions(global);
+export function serverInstructions(global: GlobalNotes, off: ReadonlySet<string> = new Set(), topics = false): string {
+  const extra = globalInstructions(global, topics);
   // The Developer's own rules are never trimmed, only Progressor's text.
   const own = withoutTools(INSTRUCTIONS, off);
   return extra ? `${own}\n\n${extra}` : own;
@@ -275,9 +276,16 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
       return new Set<string>();
     }
   };
+  const topicsNow = () => {
+    try {
+      return topicsOn(readSettings(settingsFile, project.root).features);
+    } catch {
+      return false;
+    }
+  };
   const server = new McpServer(
     { name: "progressor", version: BUILD.version },
-    { instructions: serverInstructions(readGlobal(globalFile), offNow()), jsonSchemaValidator: sharedValidator },
+    { instructions: serverInstructions(readGlobal(globalFile), offNow(), topicsNow()), jsonSchemaValidator: sharedValidator },
   );
   withExamples(server);
   // Every tool call notes when this chat last used Progressor (servers.ts), so a busy chat keeps its Goals.
@@ -356,14 +364,15 @@ export function createServer(project: Project, options: ServerOptions = {}): Mcp
     const news = takeNews();
     const session = project.sessionStatus();
     const global = readGlobal(globalFile);
-    const instructions = instructionLines(session, global);
+    const topics = topicsNow();
+    const instructions = instructionLines(session, global, topics);
     const said = instructions.join("\n");
     // The first status in a Claude Code chat whose session-start hook just gave the same rules and context in full.
     const fromHook =
       afterHook &&
       sentInstructions === undefined &&
       instructions.length > 0 &&
-      startTold(startToldFile(options.registryFile), project.root, rulesFingerprint(session.standingInstructions, session.context, global), new Date(started - HOOK_SLACK_MS));
+      startTold(startToldFile(options.registryFile), project.root, rulesFingerprint(session.standingInstructions, session.context, global, topics), new Date(started - HOOK_SLACK_MS));
     const shown = fromHook
       ? [INSTRUCTIONS_AT_START, ...wishlistLines(session.wishes)]
       : brief && instructions.length > 0 && said === sentInstructions

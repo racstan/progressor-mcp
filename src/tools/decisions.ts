@@ -1,4 +1,6 @@
 // decisions: decisions and notes. One register function so the area can be switched on or off (feature-toggles).
+import { topicsOn } from "../ruleTopics.js";
+import { readSettings } from "../settings.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import { type Note } from "../planFile.js";
@@ -145,7 +147,7 @@ export function registerDecisionsTools(server: McpServer, ctx: ToolContext): voi
         project: otherProject,
       },
     },
-    ({ project: wanted, ...what }) => respondIn(wanted, (p) => findNotes(p, what, readGlobal(globalFile).rules)),
+    ({ project: wanted, ...what }) => respondIn(wanted, (p) => findNotes(p, what, readGlobal(globalFile).rules, topicsOn(readSettings(settingsFile, p.root).features))),
   );
 }
 

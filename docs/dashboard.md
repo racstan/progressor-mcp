@@ -214,6 +214,8 @@ Wherever the dashboard shows your AI's words, such as manual tests, tasks, notes
 
 Off until you switch on **Tagged notes** in Settings › Features. **Notes** in the sidebar then lists the project's important points, newest first and numbered, with their tags at the side. Your AI keeps them. Tasks and decisions can carry the same tags: they show as small labels on a Goal's page, and choosing a tag lists them under the notes, marked Task or Decision. Click tags to see only their notes, or search the words, your own words, the tags and goal names. **Tags** folds the tag list away, and your browser remembers it. When a newer note replaces an older one, the older is hidden; **Show replaced notes** lists it again, struck through. **Add a note**, **Edit** and **Remove** are there if you want them; your AI is told about each change.
 
+With **Rules by topic** also on (it needs Tagged notes), rules your AI tagged are named by topic at the start of a chat and opened when needed. Hard rules are always shown in full.
+
 ## Active sessions
 
 Under a project's links in the sidebar, **Active sessions** lists the AI chats working on that project at this moment: since when, the goals each holds (click one to open it) and the task it is on, which is gently highlighted. It also says how many subagents are at work, against the project's subagent limit when it has one (*1 subagent at work of at most 1*). Tasks a subagent works on together count as one subagent. When more subagents work than the limit allows, the box gets a heavy border and your AI is reminded on every message until one comes back. A chat drops off the list about a minute after it closes. The box is hidden while nothing is working.

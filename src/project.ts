@@ -3136,9 +3136,9 @@ export class Project {
   }
 
   /** Adds a Project rule; with `helpersAtOnce`, it sets the project's subagent limit. */
-  addStandingInstruction(text: string, hard = false, helpersAtOnce?: number): StandingInstruction {
+  addStandingInstruction(text: string, hard = false, helpersAtOnce?: number, tags: string[] = []): StandingInstruction {
     const roadmap = this.roadmap();
-    const instruction = roadmap.addStandingInstruction(text, hard, helpersAtOnce);
+    const instruction = roadmap.addStandingInstruction(text, hard, helpersAtOnce, tags);
     this.saveRoadmap(roadmap);
     return instruction;
   }
@@ -3147,8 +3147,8 @@ export class Project {
    * Rewords a Project rule and/or makes it a hard rule (or a preference again), or removes it
    * when the text is empty; returns undefined when removed.
    */
-  updateStandingInstruction(id: string, changes: { text?: string; hard?: boolean; helpersAtOnce?: number }): StandingInstruction | undefined {
-    if (changes.text === undefined && changes.hard === undefined && changes.helpersAtOnce === undefined)
+  updateStandingInstruction(id: string, changes: { text?: string; hard?: boolean; helpersAtOnce?: number; tags?: string[] }): StandingInstruction | undefined {
+    if (changes.text === undefined && changes.hard === undefined && changes.helpersAtOnce === undefined && changes.tags === undefined)
       throw new Error("Give the new text or hard, or helpers_at_once.");
     const roadmap = this.roadmap();
     let result: StandingInstruction | undefined;
@@ -3415,7 +3415,7 @@ export class Project {
 
   /** The tags already in use, for the hint when a new one looks like one of them. */
   tagsInUse(): string[] {
-    return tagCounts(this.projectNotes(), this.taggedItems()).map((t) => t.tag);
+    return tagCounts(this.projectNotes(), [...this.taggedItems(), ...this.roadmap().standingInstructions.map((r) => ({ tags: r.tags ?? [] }))]).map((t) => t.tag);
   }
 
   private noteGoal(id: string): string {

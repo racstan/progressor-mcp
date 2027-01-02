@@ -204,8 +204,8 @@ describe("the settings version (quieter defaults)", () => {
     const file = join(tempDir("progressor-set-"), "settings.json");
     writeFileSync(file, JSON.stringify({ features: allOld(), history: { keepDays: 9 } }));
     const s = readSettings(file);
-    // tagged notes starts off and no file from before could have chosen it
-    for (const id of FEATURE_IDS) expect(s.features[id], id).toBe(id !== "taggedNotes");
+    // tagged notes and rules by topic start off, and no file from before could have chosen them
+    for (const id of FEATURE_IDS) expect(s.features[id], id).toBe(id !== "taggedNotes" && id !== "rulesByTopic");
     expect(s.history.keepDays).toBe(9);
     const saved = JSON.parse(readFileSync(file, "utf8"));
     expect(saved.settingsVersion).toBe(1);

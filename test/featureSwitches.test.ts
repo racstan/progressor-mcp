@@ -239,6 +239,7 @@ const MENTIONS: Record<string, string[]> = {
   "notes.ts": ["find_notes"],
   "planUpkeep.ts": ["save_milestone", "save_risk"],
   "project.ts": ["ask_developer", "plan_history"],
+  "ruleTopics.ts": ["find_notes"],
   "server.ts": ["add_hotfix", "ask_developer", "attach_picture", "attach_report", "find_notes", "handoff", "import_plan", "launch_readiness", "plan_history", "reply_to_developer", "resource", "restore_code", "save_milestone", "save_risk", "share_plan"],
   "sharing.ts": ["share_plan"],
   "statusText.ts": ["resource"],

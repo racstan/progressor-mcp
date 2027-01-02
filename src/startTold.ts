@@ -17,11 +17,13 @@ interface Rule {
   text: string;
   hard: boolean;
   helpersAtOnce?: number;
+  tags?: string[];
 }
 
 /** The rules and context, as the hook and get_status both read them, in a few characters. */
-export function rulesFingerprint(rules: Rule[], context: string, global: GlobalNotes | undefined): string {
-  const pick = (r: Rule) => [r.id, r.text, r.hard, r.helpersAtOnce ?? null];
+export function rulesFingerprint(rules: Rule[], context: string, global: GlobalNotes | undefined, topics = false): string {
+  // with rules by topic, a rule's tags change what is shown
+  const pick = (r: Rule) => [r.id, r.text, r.hard, r.helpersAtOnce ?? null, ...(topics && r.tags ? [r.tags] : [])];
   const data = JSON.stringify([rules.map(pick), context, (global?.rules ?? []).map(pick), global?.computer ?? "", global?.me ?? ""]);
   return createHash("sha256").update(data).digest("hex").slice(0, 16);
 }

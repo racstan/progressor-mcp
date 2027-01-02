@@ -41,6 +41,7 @@ export const FEATURES = [
   { id: "usage", name: "AI usage", blurb: "How much AI you use, by day, project and model, read from your AI app's logs on this computer.", tools: [], pages: ["usage"] },
   { id: "setupHint", name: "Set up hint", blurb: "A quiet line on a project's page offering to add the hooks and a short note to its folder, so your AI gets the plan and your messages a little sooner. Optional either way.", tools: [], pages: [] },
   { id: "taggedNotes", name: "Tagged notes", blurb: "Your AI saves important points under tags, with no Goal needed, and can search everything it noted; you can read them on the Notes page.", tools: ["find_notes"], pages: ["notes"], startsOff: true },
+  { id: "rulesByTopic", name: "Rules by topic", blurb: "Rules your AI tags are named by topic at the start of a chat and opened when needed; hard rules are always shown in full. Needs Tagged notes.", tools: [], pages: [], startsOff: true },
   { id: "resources", name: "Shared things", blurb: "Locks so two chats don't use a one-at-a-time thing together.", tools: ["resource"], pages: [] },
   { id: "statistics", name: "Statistics", blurb: "Numbers on what was finished, how long the work took and how good the estimates were: the Statistics page for every project and each project's own.", tools: [], pages: ["statistics", "dashboard"] },
   { id: "checkup", name: "Health check", blurb: "Your AI checks the plan for problems once per chat and fixes what it safely can.", tools: [], pages: [], off: { "checkup.onStatus": false, "checkup.autoRepair": false } },

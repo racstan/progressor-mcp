@@ -13,6 +13,7 @@ import { promptNewsLine, talkLines } from "./talkText.js";
 import { existsSync } from "node:fs";
 import { noPlanText, setUpForProgressor } from "./sharing.js";
 import { formatRules } from "./helperRules.js";
+import { inFull, topicLine, topicsOn } from "./ruleTopics.js";
 import { linkedBranch } from "./stepSync.js";
 import { planRootFor } from "./worktree.js";
 import { canBeProject } from "./root.js";
@@ -54,9 +55,11 @@ export const CAPS = { decisions: 1500, notes: 1200, goals: 1500, paused: 1000 };
  * The rules and context: hard rules are never shortened (rank 0 inside the rules lines), the other
  * rules are shortened before the Project context, which is shortened last.
  */
-function instructions(o: ProjectOverview, global?: GlobalNotes): Part[] {
-  const everywhere = global ? hardFirst(global.rules) : [];
-  const own = notEverywhere(hardFirst(o.standingInstructions), global);
+function instructions(o: ProjectOverview, global?: GlobalNotes, topics = false): Part[] {
+  const everywhere = global ? inFull(hardFirst(global.rules), topics) : [];
+  const all = notEverywhere(hardFirst(o.standingInstructions), global);
+  const own = inFull(all, topics);
+  const byTopic = topicLine([...(global?.rules ?? []), ...all], topics);
   const rules = (label: string, list: { hard: boolean }[], text: string[]): Part =>
     listPart(label, text, 2, Number.POSITIVE_INFINITY, list.filter((r) => r.hard).length);
   return [
@@ -64,6 +67,7 @@ function instructions(o: ProjectOverview, global?: GlobalNotes): Part[] {
     rules("Global rules", everywhere, everywhere.map(globalRuleText)),
     ...(global ? CONTEXT_PARTS.filter((part) => global[part]).map((part) => textPart(`${PART_TITLE[part]} (for everything):`, global[part], 1)) : []),
     rules("Project rules", own, own.map(ruleText)),
+    ...(byTopic ? [fixed([byTopic])] : []),
     ...(o.context ? [textPart("Project context:", o.context, 1)] : []),
   ];
 }
@@ -106,12 +110,12 @@ export interface SessionStart {
  * whenever the hard rules fit. Undefined for a project that has no Goals, so projects that don't use
  * Progressor get nothing.
  */
-export function sessionStart(o: ProjectOverview, global?: GlobalNotes, budget = MAX_CONTEXT): SessionStart | undefined {
+export function sessionStart(o: ProjectOverview, global?: GlobalNotes, budget = MAX_CONTEXT, topics = false): SessionStart | undefined {
   const everywhere = !!global && (global.rules.length > 0 || !!global.computer || !!global.me);
   if (o.active.length === 0 && o.paused.length === 0 && o.planned.length === 0 && !o.context && !everywhere) return undefined;
   const hotfix = hotfixOf(o);
   const head = hotfix ? `${PREFIX} ${hotfix}` : undefined;
-  const rules = instructions(o, global);
+  const rules = instructions(o, global, topics);
   const { first, status, last } = sessionText(o);
   const text = fitParts([fixed([...(head ? [head] : []), first]), ...rules, ...status, fixed([last])], budget);
   return { text, rulesInFull: !rules.some((p) => p.shortened) };
@@ -223,6 +227,15 @@ export function stepForBranch(project: Project, branch: string): { goal: string;
 }
 
 /** The tools switched off for a project (features.ts), for a hook's words; none when the settings can't be read. */
+function rulesByTopicOn(env: NodeJS.ProcessEnv, root: string): boolean {
+  try {
+    const settingsFile = env.PROGRESSOR_REGISTRY ? settingsFileFor(env.PROGRESSOR_REGISTRY) : defaultSettingsFile();
+    return topicsOn(readSettings(settingsFile, root).features);
+  } catch {
+    return false;
+  }
+}
+
 function toolsOff(env: NodeJS.ProcessEnv, root: string): Set<string> {
   try {
     const settingsFile = env.PROGRESSOR_REGISTRY ? settingsFileFor(env.PROGRESSOR_REGISTRY) : defaultSettingsFile();
@@ -368,11 +381,12 @@ export function runHook({ event, input, env, isAlive, sessionOf, shared, canRun 
       }
       // The status gets what the other lines leave of the budget, so it is fitted, not cut (sessionParts.ts).
       const others = [warning, elsewhere, tags].reduce((n, l) => n + (l ? PREFIX.length + l.length + 2 : 0), 0);
-      const start = sessionStart(overview, global, MAX_CONTEXT - others);
+      const topics = rulesByTopicOn(env, root);
+      const start = sessionStart(overview, global, MAX_CONTEXT - others, topics);
       status = start?.text;
       // So this chat's first get_status needn't send the same rules and context again (startTold.ts).
       const told = startToldFile(env.PROGRESSOR_REGISTRY);
-      if (start?.rulesInFull) markStartTold(told, root, rulesFingerprint(overview.standingInstructions, overview.context, global), now());
+      if (start?.rulesInFull) markStartTold(told, root, rulesFingerprint(overview.standingInstructions, overview.context, global, topics), now());
       else clearStartTold(told, root);
     } else {
       // The overdue manual tests, while that setting is on (settings.ts "handTests"). Said apart from the

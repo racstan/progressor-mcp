@@ -1,3 +1,4 @@
+import { normaliseTags } from "./notes.js";
 import {
   type ItemBlock,
   type Marker,
@@ -120,6 +121,8 @@ export interface StandingInstruction {
   hard: boolean;
   /** The most Tasks that may be with a helper at once in this project, when this rule sets that limit. */
   helpersAtOnce?: number;
+  /** Its topics (ruleTopics.ts). */
+  tags?: string[];
 }
 
 export const GOALS = "Goals";
@@ -154,6 +157,8 @@ function helpersAtOnce(b: ItemBlock): number | undefined {
   const value = getDetail(b, HELPERS_AT_ONCE)?.trim();
   return value && /^\d+$/.test(value) && Number(value) > 0 ? Number(value) : undefined;
 }
+
+const tagsOf = (b: ItemBlock) => normaliseTags((getDetail(b, "tags") ?? "").split(","));
 
 /** Hard rules first, each group in its own order: how rules are shown to the Agent and the Developer. */
 export function hardFirst<T extends { hard: boolean }>(rules: T[]): T[] {
@@ -322,6 +327,7 @@ export class Roadmap {
         line: b.line,
         hard: isHard(b),
         ...(limit ? { helpersAtOnce: limit } : {}),
+        ...(tagsOf(b).length ? { tags: tagsOf(b) } : {}),
       };
     });
   }
@@ -545,12 +551,13 @@ export class Roadmap {
   }
 
   /** Adds a Standing Instruction; with `helpersAtOnce`, it also sets the project's helper limit. */
-  addStandingInstruction(text: string, hard = false, helpersAtOnce?: number): StandingInstruction {
+  addStandingInstruction(text: string, hard = false, helpersAtOnce?: number, tags: string[] = []): StandingInstruction {
     this.ensureTitle();
     this.assignMissingIds();
     const id = nextId(this.instructionBlocks().map((i) => i.id), "s");
     const b = newItem({ marker: undefined, text: oneLine(text), id });
     if (hard) addDetail(b, "hard", "yes");
+    if (normaliseTags(tags).length) addDetail(b, "tags", normaliseTags(tags).join(", "));
     appendToSection(this.doc, STANDING_INSTRUCTIONS, [b]);
     if (helpersAtOnce !== undefined) this.setHelperLimit(id, helpersAtOnce);
     return this.standingInstruction(id)!;
@@ -574,11 +581,12 @@ export class Roadmap {
   }
 
   /** Rewords a Standing Instruction or makes it a hard rule (or a preference again); it keeps its ID. */
-  setStandingInstruction(id: string, changes: { text?: string; hard?: boolean; helpersAtOnce?: number }): StandingInstruction {
+  setStandingInstruction(id: string, changes: { text?: string; hard?: boolean; helpersAtOnce?: number; tags?: string[] }): StandingInstruction {
     const b = this.instructionBlock(id);
     if (changes.text !== undefined) b.text = oneLine(changes.text);
     if (changes.hard !== undefined) setDetail(b, "hard", changes.hard ? "yes" : undefined);
     if (changes.helpersAtOnce !== undefined) this.setHelperLimit(id, changes.helpersAtOnce);
+    if (changes.tags !== undefined) setDetail(b, "tags", normaliseTags(changes.tags).join(", ") || undefined);
     return this.standingInstruction(id)!;
   }
 
