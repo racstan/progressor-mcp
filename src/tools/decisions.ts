@@ -5,7 +5,7 @@ import { type Note } from "../planFile.js";
 import { type Goal } from "../roadmap.js";
 import type { Project } from "../project.js";
 import { readGlobal } from "../globalRules.js";
-import { type ProjectNote, closeTagLines, normaliseTags } from "../notes.js";
+import { type ProjectNote, closeTagLines, currentNotes, normaliseTags } from "../notes.js";
 import { findNotes } from "../noteSearch.js";
 import { goalId, otherProject, heldGoal, flag, tagsInput } from "./inputs.js";
 import { featuresOn, switched } from "./switched.js";
@@ -50,25 +50,28 @@ export function registerDecisionsTools(server: McpServer, ctx: ToolContext): voi
 
   /** A save_note call for the project's tagged notes (notes.ts): several at once, one to change, or tag descriptions. */
   const saveProjectNote = (p: Project, args: SaveNote): string => {
-    const { goal, id, text, resolved, tags, words, tag_descriptions: describe, notes } = args;
+    const { goal, id, text, resolved, tags, words, replaces, tag_descriptions: describe, notes } = args;
     if (id && /^n\d+$/i.test(id.trim())) throw new Error("Goal notes take no tags; save a project note (leave out id) instead.");
     if (resolved !== undefined) throw new Error("A project note can't be marked dealt with; reword it, or remove it with an empty text.");
-    if (notes && (id || text !== undefined || tags || words !== undefined || goal)) throw new Error("With notes, put each note's text, tags, words and goal inside it.");
+    if (notes && (id || text !== undefined || tags || words !== undefined || replaces !== undefined || goal)) throw new Error("With notes, put each note's text, tags, words, goal and replaces inside it.");
     const existing = p.tagsInUse();
     const close = (saved: ProjectNote[]) =>
       closeTagLines(saved.flatMap((n) => n.tags), existing, "move the note there (save_note with id and tags)");
-    const line = (n: ProjectNote) => `note ${n.id} [${n.tags.join(", ")}]: ${n.text}`;
+    const line = (n: ProjectNote) => `note ${n.id} [${n.tags.join(", ")}]${n.replaces ? `, replacing ${n.replaces}` : ""}: ${n.text}`;
     if (id) {
-      const n = p.updateProjectNote(id, { text, tags, words, goal }, describe);
-      return n ? [`Changed ${line(n)}`, ...close([n])].join("\n") : `Removed note ${id}.`;
+      const old = p.projectNotes().notes.find((n) => n.id === id.trim().toLowerCase())?.replaces;
+      const n = p.updateProjectNote(id, { text, tags, words, goal, replaces }, describe);
+      if (n) return [`Changed ${line(n)}`, ...close([n])].join("\n");
+      const back = old && currentNotes(p.projectNotes().notes).some((x) => x.id === old);
+      return `Removed note ${id}.${back ? ` ${old} is current again.` : ""}`;
     }
-    if (!notes && text === undefined && !tags && words === undefined) {
+    if (!notes && text === undefined && !tags && words === undefined && !replaces) {
       const described = normaliseTags(Object.keys(describe ?? {}));
       if (described.length === 0) throw new Error("Write the note first.");
       p.saveProjectNotes([], describe);
       return `Described: ${described.join(", ")}.`;
     }
-    const wanted = notes ?? [{ text: text ?? "", tags: tags ?? [], words, goal }];
+    const wanted = (notes ?? [{ text, tags, words, goal, replaces }]).map((n) => ({ ...n, text: n.text ?? "", tags: n.tags ?? [] }));
     if (wanted.length === 0) throw new Error("Write the note first.");
     const saved = p.saveProjectNotes(wanted, describe);
     const said = saved.length === 1 ? `Saved ${line(saved[0]!)}` : `Saved ${saved.length} notes: ${saved.map((n) => n.id).join(", ")}.`;
@@ -90,9 +93,10 @@ export function registerDecisionsTools(server: McpServer, ctx: ToolContext): voi
     id: z.string().optional().describe("A note to change ('n2'; 'k2' for a project note)."),
     tags: tagList.optional().describe("Makes a project note. Short; reuse existing ones."),
     words: z.string().optional().describe("The Developer's own words."),
+    replaces: z.string().optional().describe("The project note ('k3') this one replaces."),
     tag_descriptions: z.record(z.string(), z.string()).optional().describe("About a new tag: {tag: line}."),
     notes: z
-      .array(z.strictObject({ text: z.string(), tags: tagList, words: z.string().optional(), goal: z.string().optional() }))
+      .array(z.strictObject({ text: z.string(), tags: tagList.optional(), words: z.string().optional(), goal: z.string().optional(), replaces: z.string().optional() }))
       .optional()
       .describe("Several project notes at once."),
   });
@@ -110,7 +114,7 @@ export function registerDecisionsTools(server: McpServer, ctx: ToolContext): voi
     (args) =>
       respondIn((args as SaveNote).project, (p) => {
         const { goal, id, text, resolved, tags, words, tag_descriptions, notes } = args as SaveNote;
-        if (taggedOn() && (tags || notes || tag_descriptions || words !== undefined || /^k\d+$/i.test(id?.trim() ?? "") || (!goal && !id))) {
+        if (taggedOn() && (tags || notes || tag_descriptions || words !== undefined || (args as SaveNote).replaces !== undefined || /^k\d+$/i.test(id?.trim() ?? "") || (!goal && !id))) {
           const said = saveProjectNote(p, args as SaveNote);
           return doneIn(p, said);
         }
@@ -137,6 +141,7 @@ export function registerDecisionsTools(server: McpServer, ctx: ToolContext): voi
         tags: tagList.optional(),
         query: z.string().optional(),
         skip: z.number().int().min(0).optional().describe("To see the rest."),
+        replaced: flag().optional().describe("Replaced notes too."),
         project: otherProject,
       },
     },
@@ -152,6 +157,7 @@ interface SaveNote {
   project?: string;
   tags?: string[];
   words?: string;
+  replaces?: string;
   tag_descriptions?: Record<string, string>;
-  notes?: { text: string; tags: string[]; words?: string; goal?: string }[];
+  notes?: { text: string; tags?: string[]; words?: string; goal?: string; replaces?: string }[];
 }

@@ -2,7 +2,7 @@
 // search. Your AI keeps them (save_note); the Developer may add, reword or remove one here, and the AI
 // hears of it. The heading, search and tag list stay put; only the lists scroll.
 import { useState } from "react";
-import type { ProjectNote } from "../notes.js";
+import { type ProjectNote, currentNotes, replacedBy } from "../notes.js";
 import { type RoadmapView, addProjectNote, changeProjectNote, removeProjectNote, useNotes, useStored } from "./data.js";
 import { Icon } from "./Icon.js";
 import { Loading } from "./Loading.js";
@@ -71,7 +71,12 @@ export function NotesPage({ heading, projectId, roadmap, onOpenGoal }: { heading
   const again = () => setChanged((n) => n + 1);
   // a tag whose last note went is no longer chosen
   const chosen = picked.filter((t) => view?.tags.some((x) => x.tag === t));
-  const list = view ? shownNotes(view.notes, chosen, query, goalTitle) : [];
+  const [replaced, setReplaced] = useState(false);
+  const newer = replacedBy(view?.notes ?? []);
+  const current = view ? currentNotes(view.notes).length : 0;
+  const total = view ? (replaced ? view.notes.length : current) : 0;
+  const textOf = (id: string) => view?.notes.find((n) => n.id === id)?.text;
+  const list = view ? shownNotes(view.notes, chosen, query, goalTitle, replaced) : [];
   const work = view ? shownTagged(view.tagged, chosen, query) : [];
   const toggle = (tag: string) => setPicked(chosen.includes(tag) ? chosen.filter((t) => t !== tag) : [...chosen, tag]);
   const remove = async (id: string) => {
@@ -104,7 +109,7 @@ export function NotesPage({ heading, projectId, roadmap, onOpenGoal }: { heading
           {open && (
             <nav className="notes-tags" aria-label="Tags">
               <button type="button" aria-pressed={chosen.length === 0} onClick={() => setPicked([])}>
-                <span>All notes</span> <span className="n">{view.notes.length}</span>
+                <span>All notes</span> <span className="n">{current}</span>
               </button>
               {view.tags.map((t) => (
                 <button type="button" key={t.tag} aria-pressed={chosen.includes(t.tag)} onClick={() => toggle(t.tag)}>
@@ -116,9 +121,14 @@ export function NotesPage({ heading, projectId, roadmap, onOpenGoal }: { heading
           )}
           <div className="notes-scroll">
             <p className="quiet notes-count" role="status">
-              {list.length === view.notes.length ? `${list.length} ${list.length === 1 ? "note" : "notes"}` : `${list.length} of ${view.notes.length} notes`}
+              {list.length === total ? `${list.length} ${list.length === 1 ? "note" : "notes"}` : `${list.length} of ${total} notes`}
               {work.length > 0 && `, ${work.length} ${work.length === 1 ? "Task or decision" : "Tasks and decisions"}`}
               {chosen.length > 0 && ` tagged ${chosen.join(" or ")}`}
+              {newer.size > 0 && (
+                <label className="notes-replaced">
+                  <input type="checkbox" checked={replaced} onChange={(e) => setReplaced(e.target.checked)} /> Show replaced notes ({newer.size})
+                </label>
+              )}
             </p>
             {adding && <NoteForm tags={chosen} goals={goals} onClose={() => setAdding(false)} onSave={async (f) => { await addProjectNote(projectId, f); again(); }} />}
             {view.notes.length === 0 && work.length === 0 ? (
@@ -128,7 +138,7 @@ export function NotesPage({ heading, projectId, roadmap, onOpenGoal }: { heading
             ) : (
               <ol className="notes-list">
                 {list.map((n, i) => (
-                  <li key={n.id}>
+                  <li key={n.id} className={newer.has(n.id) ? "replaced" : undefined}>
                     <span className="serial">{i + 1}</span>
                     {editing === n.id ? (
                       <NoteForm note={n} tags={n.tags} goals={goals} onClose={() => setEditing(undefined)} onSave={async (f) => { await changeProjectNote(projectId, n.id, f); again(); }} />
@@ -136,6 +146,12 @@ export function NotesPage({ heading, projectId, roadmap, onOpenGoal }: { heading
                       <div className="note-body">
                         <p className="note-text">{n.text}</p>
                         {n.words && <p className="note-words">In your words: “{n.words}”</p>}
+                        {newer.has(n.id) && (
+                          <p className="note-link"><span className="note-kind">Replaced</span> Now: {newer.get(n.id)!.map(textOf).join("; ")}</p>
+                        )}
+                        {replaced && n.replaces && (
+                          <p className="note-link muted">Replaces: {textOf(n.replaces) ?? "a note since removed"}</p>
+                        )}
                         <p className="note-facts">
                           {n.tags.map((t) => <button type="button" key={t} className="note-tag" aria-pressed={chosen.includes(t)} onClick={() => toggle(t)}>{t}</button>)}
                           {n.goal && (goalTitle(n.goal)

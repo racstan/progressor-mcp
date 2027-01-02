@@ -65,7 +65,7 @@ import { type Calibration, IDLE_MS, activeMinutes, calibration } from "./stats.j
 import { PEOPLE_FILE, type Person, findPerson, formatPeople, nextPersonId, parsePeople, personName } from "./people.js";
 import { type ActualMilestone, MILESTONES_FILE, type Milestone, actualRoadmap, changeWords, dayOf, formatMilestones, isDay, milestoneLine, nextMilestoneId, parseMilestones } from "./milestones.js";
 import { RISKS_FILE, type Risk, type RiskChanges, type Level, formatRisks, nextRiskId, parseRisks, riskLine, riskScore, unreducedSeriousRisks } from "./risks.js";
-import { NOTES_FILE, type NewProjectNote, type NotesData, type ProjectNote, type ProjectNoteChanges, formatNotes, nextNoteId, type TaggedItem, normaliseTag, tagCounts, normaliseTags, noteLine, parseNotes } from "./notes.js";
+import { NOTES_FILE, type NewProjectNote, type NotesData, type ProjectNote, type ProjectNoteChanges, formatNotes, nextNoteId, type TaggedItem, normaliseTag, tagCounts, normaliseTags, noteLine, parseNotes, replacedBy } from "./notes.js";
 import { WISHLIST_FILE, type Attachment, type Wish, formatWishlist, isWishId, nextWishId, parseWishlist, wishText } from "./wishlist.js";
 
 /** The estimates settings the schedule needs (settings.ts); without them estimates are taken as written. */
@@ -3447,18 +3447,37 @@ export class Project {
     }
   }
 
+  /** The note `self` (a new one when left out) may replace: one that is there, not yet replaced, and not after it. */
+  private replaceable(data: NotesData, id: string, self?: string): ProjectNote {
+    const wanted = id.trim().toLowerCase();
+    if (wanted === self) throw new Error("A note can't replace itself.");
+    const old = data.notes.find((n) => n.id === wanted);
+    if (!old) throw new Error(data.removed?.some((r) => r.id === wanted) ? `Note ${wanted} was removed, so nothing can replace it.` : `No note ${wanted} among the project notes.`);
+    const seen = new Set<string>();
+    for (let at: ProjectNote | undefined = old; at?.replaces && !seen.has(at.id); at = data.notes.find((n) => n.id === at!.replaces)) {
+      if (at.replaces === self) throw new Error(`${wanted} already replaces ${self}, so that would go in a circle.`);
+      seen.add(at.id);
+    }
+    const by = replacedBy(data.notes).get(wanted)?.filter((n) => n !== self);
+    if (by?.length) throw new Error(`${wanted} is already replaced by ${by.join(", ")}; replace that one instead.`);
+    return old;
+  }
+
   /** Adds notes and tag descriptions; all or nothing. */
   saveProjectNotes(notes: NewProjectNote[], describe: Record<string, string> = {}): ProjectNote[] {
     const data = this.projectNotes();
     const stamp = { at: this.now().toISOString(), by: this.actor };
     const added = notes.map((n) => {
       const words = noteLine(n.words ?? "");
+      const old = n.replaces?.trim() ? this.replaceable(data, n.replaces) : undefined;
+      const goal = n.goal?.trim() ? this.noteGoal(n.goal) : old?.goal;
       const note: ProjectNote = {
-        id: nextNoteId(data.notes),
+        id: nextNoteId(data),
         text: this.noteText(n.text),
-        tags: this.noteTags(n.tags),
+        tags: this.noteTags(n.tags.length || !old ? n.tags : old.tags),
         ...(words ? { words } : {}),
-        ...(n.goal?.trim() ? { goal: this.noteGoal(n.goal) } : {}),
+        ...(goal ? { goal } : {}),
+        ...(old ? { replaces: old.id } : {}),
         added: stamp,
         updated: stamp,
       };
@@ -3476,8 +3495,14 @@ export class Project {
     const note = data.notes.find((n) => n.id === id.trim().toLowerCase());
     if (!note) throw new Error(`No note ${id} among the project notes.`);
     const remove = changes.text !== undefined && !changes.text.trim();
-    if (remove) data.notes.splice(data.notes.indexOf(note), 1);
-    else {
+    if (remove) {
+      data.notes.splice(data.notes.indexOf(note), 1);
+      (data.removed ??= []).push({ id: note.id, ...(note.added ? { added: note.added } : {}), removed: { at: this.now().toISOString(), by: this.actor } });
+    } else {
+      if (changes.replaces !== undefined) {
+        if (changes.replaces.trim()) note.replaces = this.replaceable(data, changes.replaces, note.id).id;
+        else delete note.replaces;
+      }
       if (changes.text !== undefined) note.text = this.noteText(changes.text);
       if (changes.tags !== undefined) note.tags = this.noteTags(changes.tags);
       if (changes.words !== undefined) {

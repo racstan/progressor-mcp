@@ -14,11 +14,14 @@
  *     - tags: buttons, ui
  *     - words: make the buttons green
  *     - goal: new-look
+ *     - replaces: k0
  *     - added: 2027-01-02T10:00:00.000Z by AI
  *     - updated: 2027-01-02T10:00:00.000Z by AI
  *
  * `words` is the Developer's own words, kept apart from the AI's wording. The layout is the one plan
  * sync merges item by item (sync/merge.ts), so notes added on two computers are both kept.
+ * A note that replaces another says which (`replaces`); the older one stays. A removed note leaves its
+ * number behind (`removed`), so it is never given to another note and no link can point at the wrong one.
  * Nothing here is kept in memory: the file is parsed when asked for (memory rule s11).
  */
 import { type Stamp, formatStamp, parseStamp } from "./dates.js";
@@ -35,14 +38,24 @@ export interface ProjectNote {
   words?: string;
   /** The Goal it is about, when there is one. */
   goal?: string;
+  /** The older note this one replaces. */
+  replaces?: string;
   added?: Stamp;
   updated?: Stamp;
+}
+
+/** What stays of a removed note: its number, and when it came and went. */
+export interface RemovedNote {
+  id: string;
+  added?: Stamp;
+  removed: Stamp;
 }
 
 export interface NotesData {
   notes: ProjectNote[];
   /** One line about a tag, for those that have one. */
   descriptions: Record<string, string>;
+  removed?: RemovedNote[];
 }
 
 /** A note to save. */
@@ -51,14 +64,16 @@ export interface NewProjectNote {
   tags: string[];
   words?: string | undefined;
   goal?: string | undefined;
+  replaces?: string | undefined;
 }
 
-/** What to change of a note: what is left out stays; empty words or goal removes it. */
+/** What to change of a note: what is left out stays; empty words, goal or replaces removes it. */
 export interface ProjectNoteChanges {
   text?: string | undefined;
   tags?: string[] | undefined;
   words?: string | undefined;
   goal?: string | undefined;
+  replaces?: string | undefined;
 }
 
 const TAG_LENGTH = 40;
@@ -108,26 +123,34 @@ export function parseNotes(text: string): NotesData {
   }
   let next = Math.max(0, ...raw.flatMap((n) => (n.id ? [idNumber(n.id)] : []))) + 1;
   const seen = new Set<string>();
-  const notes = raw.map((n) => {
+  const notes: ProjectNote[] = [];
+  const removed: RemovedNote[] = [];
+  for (const n of raw) {
     const id = n.id && !seen.has(n.id) ? n.id : `k${next++}`;
     seen.add(id);
     const d = n.details;
     const added = parseStamp(d.get("added"));
     const updated = parseStamp(d.get("updated"));
-    return {
+    const gone = parseStamp(d.get("removed"));
+    if (gone) {
+      removed.push({ id, ...(added ? { added } : {}), removed: gone });
+      continue;
+    }
+    notes.push({
       id,
       text: n.text,
       tags: normaliseTags((d.get("tags") ?? "").split(",")),
       ...(d.get("words") ? { words: d.get("words")! } : {}),
       ...(d.get("goal") ? { goal: d.get("goal")! } : {}),
+      ...(d.get("replaces") ? { replaces: d.get("replaces")! } : {}),
       ...(added ? { added } : {}),
       ...(updated ? { updated } : {}),
-    };
-  });
-  return { notes, descriptions };
+    });
+  }
+  return { notes, descriptions, ...(removed.length ? { removed } : {}) };
 }
 
-export function formatNotes({ notes, descriptions }: NotesData): string {
+export function formatNotes({ notes, descriptions, removed = [] }: NotesData): string {
   const tags = Object.keys(descriptions).sort();
   const note = (n: ProjectNote) =>
     [
@@ -135,19 +158,48 @@ export function formatNotes({ notes, descriptions }: NotesData): string {
       ...(n.tags.length ? [`  - tags: ${n.tags.join(", ")}`] : []),
       ...(n.words ? [`  - words: ${n.words}`] : []),
       ...(n.goal ? [`  - goal: ${n.goal}`] : []),
+      ...(n.replaces ? [`  - replaces: ${n.replaces}`] : []),
       ...(n.added ? [`  - added: ${formatStamp(n.added)}`] : []),
       ...(n.updated ? [`  - updated: ${formatStamp(n.updated)}`] : []),
     ].join("\n");
+  const gone = (r: RemovedNote) =>
+    [`- (removed) ^${r.id}`, ...(r.added ? [`  - added: ${formatStamp(r.added)}`] : []), `  - removed: ${formatStamp(r.removed)}`].join("\n");
+  // in number order once any were removed, so each stays where its note was
+  const items = removed.length
+    ? [...notes.map((n) => ({ id: n.id, text: note(n) })), ...removed.map((r) => ({ id: r.id, text: gone(r) }))].sort((a, b) => idNumber(a.id) - idNumber(b.id)).map((i) => i.text)
+    : notes.map(note);
   return [
     "# Notes",
     "",
     ...(tags.length ? ["## Tags", "", ...tags.map((t) => `- ${t}: ${descriptions[t]} ^tag-${t}`), ""] : []),
-    ...(notes.length ? ["## Notes", "", ...notes.map(note), ""] : []),
+    ...(items.length ? ["## Notes", "", ...items, ""] : []),
   ].join("\n");
 }
 
-export function nextNoteId(notes: ProjectNote[]): string {
-  return `k${Math.max(0, ...notes.map((n) => idNumber(n.id))) + 1}`;
+export function nextNoteId({ notes, removed = [] }: NotesData): string {
+  return `k${Math.max(0, ...[...notes, ...removed].map((n) => idNumber(n.id))) + 1}`;
+}
+
+/** For each replaced note, the notes that replace it. A circle, which merging two computers can make, replaces nothing. */
+export function replacedBy(notes: ProjectNote[]): Map<string, string[]> {
+  const byId = new Map(notes.map((n) => [n.id, n]));
+  const circles = (from: ProjectNote) => {
+    const seen = new Set<string>();
+    for (let at = byId.get(from.replaces!); at && !seen.has(at.id); at = byId.get(at.replaces ?? "")) {
+      if (at === from) return true;
+      seen.add(at.id);
+    }
+    return false;
+  };
+  const by = new Map<string, string[]>();
+  for (const n of notes) if (n.replaces && byId.has(n.replaces) && !circles(n)) by.set(n.replaces, [...(by.get(n.replaces) ?? []), n.id]);
+  return by;
+}
+
+/** The notes no other note replaces. */
+export function currentNotes(notes: ProjectNote[]): ProjectNote[] {
+  const by = replacedBy(notes);
+  return by.size ? notes.filter((n) => !by.has(n.id)) : notes;
 }
 
 export interface TagCount {
@@ -169,10 +221,10 @@ export interface TaggedItem {
   tags: string[];
 }
 
-/** The tags in use on notes, Tasks and decisions, most used first. */
-export function tagCounts({ notes, descriptions }: NotesData, items: { tags: string[] }[] = []): TagCount[] {
+/** The tags in use on notes, Tasks and decisions, most used first; replaced notes count only when asked for. */
+export function tagCounts({ notes, descriptions }: NotesData, items: { tags: string[] }[] = [], replaced = false): TagCount[] {
   const counts = new Map<string, number>();
-  for (const n of [...notes, ...items]) for (const t of n.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+  for (const n of [...(replaced ? notes : currentNotes(notes)), ...items]) for (const t of n.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
   return [...counts]
     .map(([tag, count]) => ({ tag, count, ...(descriptions[tag] ? { description: descriptions[tag] } : {}) }))
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));

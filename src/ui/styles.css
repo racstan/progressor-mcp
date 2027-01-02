@@ -2119,3 +2119,6 @@ button, a, .list-row, .step-row, .goal-row, .project-card, .tabs button, .btn, .
 .tag-chip { border: 1px solid var(--line-strong); border-radius: 999px; padding: 0 var(--s2); font-size: var(--t-s); font-weight: 500; white-space: nowrap; }
 .note-kind { border: var(--heavy); border-radius: var(--r-s); padding: 0 var(--s2); font-weight: 700; }
 [data-theme="light"] .note-kind { border: 1px solid var(--accent); color: var(--accent); }
+.notes-replaced { display: inline-flex; align-items: center; gap: var(--s1); margin-left: var(--s3); }
+.notes-list li.replaced .note-text { text-decoration: line-through; }
+.note-link { margin: var(--s1) 0 0; }
