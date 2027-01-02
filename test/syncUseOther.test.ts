@@ -17,6 +17,8 @@ vi.setConfig({ testTimeout: 90_000 });
 let dash: Dashboard | undefined;
 afterEach(async () => {
   await dash?.close();
+  // the round the dashboard started on opening may still be running git in the temp folders
+  await dash?.syncIdle();
   dash = undefined;
 });
 

@@ -170,6 +170,12 @@ export interface Dashboard {
   /** If the hub has gone, become the hub. */
   refresh(): Promise<void>;
   close(): Promise<void>;
+  /**
+   * After close: resolves once a plan-sync round that was still running has finished, and with it the git
+   * processes it started. close() does not wait for it, so a round on a slow network never holds the
+   * process up; a test waits for it before removing the folders the round works in.
+   */
+  syncIdle(): Promise<void>;
 }
 
 const MIME: Record<string, string> = {
@@ -1770,6 +1776,11 @@ class Hub {
     }
   }
 
+  /** Resolves when no plan-sync round is running or waiting. */
+  syncIdle(): Promise<void> {
+    return this.planSync.idle();
+  }
+
   close(): void {
     this.closed = true;
     void this.mcpSessions?.then((m) => m.close());
@@ -1944,9 +1955,13 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
     return lanBusy;
   };
 
+  /** The plan-sync round of a hub that was closed, while it still runs. */
+  let lastSync: Promise<void> = Promise.resolve();
+
   /** Stops serving the dashboard; the Session goes on. */
   const stopServing = async () => {
     hub?.close();
+    if (hub) lastSync = hub.syncIdle();
     hub = undefined;
     role = "shared";
     const closing = [...servers, ...[...also.values()].flat()];
@@ -2190,6 +2205,7 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
       clearInterval(watcher);
       await stopServing();
     },
+    syncIdle: () => lastSync,
   };
 }
 
