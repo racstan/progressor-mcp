@@ -21,7 +21,7 @@ async function connect() {
 
 describe("the feature list", () => {
   it("has a switch in the settings for every feature, on unless it starts off", () => {
-    expect(DEFAULT_OFF).toEqual(["taggedNotes"]);
+    expect(DEFAULT_OFF).toEqual(["taggedNotes", "rulesByTopic"]);
     for (const f of FEATURES) expect(SETTINGS_DEFAULTS.features[f.id]).toBe(!DEFAULT_OFF.includes(f.id));
     expect(Object.keys(SETTINGS_DEFAULTS.features).sort()).toEqual(FEATURES.map((f) => f.id).sort());
   });

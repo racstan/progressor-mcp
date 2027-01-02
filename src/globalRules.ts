@@ -9,6 +9,8 @@
 // Global rules have IDs g1, g2... (project rules are s1, s2...) and a hard flag like a project's
 // Project rules. The file is read fresh each time; writes are whole-file, temp file then
 // rename, under the same hold on the folder as the settings (lock.ts).
+import { normaliseTags } from "./notes.js";
+import { inFull, topicLine } from "./ruleTopics.js";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { defaultRegistryFile } from "./dashboard/registry.js";
@@ -25,6 +27,8 @@ export interface GlobalRule {
   hard: boolean;
   /** With it, the rule is the subagent limit in every project: at most this many subagents at once. */
   helpersAtOnce?: number;
+  /** Its topics (ruleTopics.ts). */
+  tags?: string[];
 }
 
 /** The two parts of the context for everything. */
@@ -66,6 +70,7 @@ export function readGlobal(file = defaultGlobalFile()): GlobalNotes {
             text: oneLine(r.text),
             hard: r.hard === true,
             ...(Number.isInteger(r.helpersAtOnce) && r.helpersAtOnce! > 0 ? { helpersAtOnce: r.helpersAtOnce } : {}),
+            ...(Array.isArray(r.tags) && r.tags.length ? { tags: normaliseTags(r.tags.filter((t) => typeof t === "string")) } : {}),
           }))
       : [];
     const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -107,12 +112,12 @@ function change<T>(file: string, body: (notes: GlobalNotes) => T, said: (result:
 const quoted = (text: string) => `"${text.length > 100 ? `${text.slice(0, 100).trimEnd()}…` : text}"`;
 
 /** Adds a rule for everything. */
-export function addGlobalRule(file: string, text: string, hard = false, helpersAtOnce?: number): GlobalRule {
+export function addGlobalRule(file: string, text: string, hard = false, helpersAtOnce?: number, tags: string[] = []): GlobalRule {
   const clean = oneLine(text);
   if (!clean) throw new Error("Write the rule first.");
   return change(file, (notes) => {
     const top = Math.max(0, ...notes.rules.map((r) => Number(RULE_ID.exec(r.id)![1])));
-    const rule: GlobalRule = { id: `g${top + 1}`, text: clean, hard, ...(helpersAtOnce && helpersAtOnce > 0 ? { helpersAtOnce } : {}) };
+    const rule: GlobalRule = { id: `g${top + 1}`, text: clean, hard, ...(helpersAtOnce && helpersAtOnce > 0 ? { helpersAtOnce } : {}), ...(normaliseTags(tags).length ? { tags: normaliseTags(tags) } : {}) };
     notes.rules.push(rule);
     return rule;
   }, (r) => `added ${r.hard ? "HARD RULE " : ""}${r.id} ${quoted(r.text)}`);
@@ -122,7 +127,7 @@ export function addGlobalRule(file: string, text: string, hard = false, helpersA
  * Rewords a rule for everything, or makes it hard (or a preference again); an empty text removes
  * it, and then undefined is given back.
  */
-export function updateGlobalRule(file: string, id: string, changes: { text?: string; hard?: boolean; helpersAtOnce?: number }): GlobalRule | undefined {
+export function updateGlobalRule(file: string, id: string, changes: { text?: string; hard?: boolean; helpersAtOnce?: number; tags?: string[] }): GlobalRule | undefined {
   const key = id.trim().toLowerCase();
   let before: GlobalRule | undefined;
   return change(file, (notes) => {
@@ -139,6 +144,10 @@ export function updateGlobalRule(file: string, id: string, changes: { text?: str
     if (changes.helpersAtOnce !== undefined) {
       if (changes.helpersAtOnce > 0) rule.helpersAtOnce = changes.helpersAtOnce;
       else delete rule.helpersAtOnce;
+    }
+    if (changes.tags !== undefined) {
+      if (normaliseTags(changes.tags).length) rule.tags = normaliseTags(changes.tags);
+      else delete rule.tags;
     }
     return { ...rule };
   }, (r) => {
@@ -191,9 +200,9 @@ export function notEverywhere<T extends { text: string }>(rules: T[], notes: Glo
 }
 
 /** What get_status shows of the rules and context for everything, before a project's own; nothing when there are none. */
-export function globalStatusLines(notes: GlobalNotes | undefined): string[] {
+export function globalStatusLines(notes: GlobalNotes | undefined, topics = false): string[] {
   if (!notes) return [];
-  const rules = hardFirst(notes.rules);
+  const rules = hardFirst(inFull(notes.rules, topics));
   return [
     ...(rules.length > 0 ? [RULES_HEADING(rules.some((r) => r.hard)), ...rules.map((r) => `- ${globalRuleText(r)}`)] : []),
     ...contextLines(notes),
@@ -210,14 +219,17 @@ export const INSTRUCTION_CONTEXT = 600;
  * connects, so they hold even in a folder with no plan: every hard rule, the others up to
  * INSTRUCTION_RULES, and each context part up to INSTRUCTION_CONTEXT characters. Empty when there are none.
  */
-export function globalInstructions(notes: GlobalNotes): string {
-  const hard = notes.rules.filter((r) => r.hard);
-  const other = notes.rules.filter((r) => !r.hard);
+export function globalInstructions(notes: GlobalNotes, topics = false): string {
+  const full = inFull(notes.rules, topics);
+  const hard = full.filter((r) => r.hard);
+  const other = full.filter((r) => !r.hard);
+  const byTopic = topicLine(notes.rules, topics);
   const shown = other.slice(0, INSTRUCTION_RULES);
   const more = other.length - shown.length;
   const lines = [
-    ...(notes.rules.length > 0 ? [RULES_HEADING(hard.length > 0), ...[...hard, ...shown].map((r) => `- ${globalRuleText(r)}`)] : []),
+    ...(full.length > 0 ? [RULES_HEADING(hard.length > 0), ...[...hard, ...shown].map((r) => `- ${globalRuleText(r)}`)] : []),
     ...(more > 0 ? [`- and ${more} more; get_status with for_helper lists them all.`] : []),
+    ...(byTopic ? [byTopic] : []),
     ...contextLines(notes, INSTRUCTION_CONTEXT),
   ];
   return lines.join("\n");

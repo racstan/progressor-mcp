@@ -65,7 +65,7 @@ import { type Calibration, IDLE_MS, activeMinutes, calibration } from "./stats.j
 import { PEOPLE_FILE, type Person, findPerson, formatPeople, nextPersonId, parsePeople, personName } from "./people.js";
 import { type ActualMilestone, MILESTONES_FILE, type Milestone, actualRoadmap, changeWords, dayOf, formatMilestones, isDay, milestoneLine, nextMilestoneId, parseMilestones } from "./milestones.js";
 import { RISKS_FILE, type Risk, type RiskChanges, type Level, formatRisks, nextRiskId, parseRisks, riskLine, riskScore, unreducedSeriousRisks } from "./risks.js";
-import { NOTES_FILE, type NewProjectNote, type NotesData, type ProjectNote, type ProjectNoteChanges, formatNotes, nextNoteId, normaliseTag, normaliseTags, noteLine, parseNotes } from "./notes.js";
+import { NOTES_FILE, type NewProjectNote, type NotesData, type ProjectNote, type ProjectNoteChanges, formatNotes, nextNoteId, type TaggedItem, normaliseTag, tagCounts, normaliseTags, noteLine, parseNotes, replacedBy } from "./notes.js";
 import { WISHLIST_FILE, type Attachment, type Wish, formatWishlist, isWishId, nextWishId, parseWishlist, wishText } from "./wishlist.js";
 
 /** The estimates settings the schedule needs (settings.ts); without them estimates are taken as written. */
@@ -192,6 +192,8 @@ export interface NewGoalOptions {
  * `estimate` for "estimate". An `estimate` given with any other action is set too.
  */
 export interface TaskOperation {
+  /** Replaces the Task's tags; an empty list removes them. */
+  tags?: string[];
   action: "start" | "complete" | "state" | "drop" | "estimate";
   task: string;
   /** The claimed Goal the Task is in; the call's own Goal when absent. */
@@ -2453,9 +2455,9 @@ export class Project {
   }
 
   private operate(plan: PlanFile, op: TaskOperation): Task {
-    if (op.estimate !== undefined) {
+    if (op.estimate !== undefined || op.tags) {
       this.taskIn(plan, op.task);
-      plan.updateTask(op.task, { estimate: op.estimate });
+      plan.updateTask(op.task, { ...(op.estimate !== undefined ? { estimate: op.estimate } : {}), ...(op.tags ? { tags: op.tags } : {}) });
     }
     switch (op.action) {
       case "estimate":
@@ -2620,21 +2622,21 @@ export class Project {
   // --- decisions and notes ---------------------------------------------------
 
   /** Records a choice made for a claimed Goal that is not a lasting project rule, linked to `task` or else the Task in progress. */
-  addDecision(text: string, goalId?: string, task?: string): Decision {
+  addDecision(text: string, goalId?: string, task?: string, tags?: string[]): Decision {
     const { plan } = this.annotatable(goalId);
-    const decision = plan.addDecision(text, task ?? plan.currentTask?.id);
+    const decision = plan.addDecision(text, task ?? plan.currentTask?.id, tags);
     this.markItems(plan, [decision.id]);
     this.savePlan(plan);
     return plan.decision(decision.id!)!;
   }
 
   /** Rewords a decision, or removes it when the text is empty; returns undefined when removed. */
-  updateDecision(id: string, text: string, goalId?: string): Decision | undefined {
+  updateDecision(id: string, text: string, goalId?: string, tags?: string[]): Decision | undefined {
     const { plan } = this.annotatable(goalId);
     plan.assignMissingIds();
     let result: Decision | undefined;
     if (text.trim()) {
-      this.markItems(plan, [plan.setDecision(id, text).id]);
+      this.markItems(plan, [plan.setDecision(id, text, tags).id]);
       result = plan.decision(id);
     } else plan.removeDecision(id);
     this.savePlan(plan);
@@ -3134,9 +3136,9 @@ export class Project {
   }
 
   /** Adds a Project rule; with `helpersAtOnce`, it sets the project's subagent limit. */
-  addStandingInstruction(text: string, hard = false, helpersAtOnce?: number): StandingInstruction {
+  addStandingInstruction(text: string, hard = false, helpersAtOnce?: number, tags: string[] = []): StandingInstruction {
     const roadmap = this.roadmap();
-    const instruction = roadmap.addStandingInstruction(text, hard, helpersAtOnce);
+    const instruction = roadmap.addStandingInstruction(text, hard, helpersAtOnce, tags);
     this.saveRoadmap(roadmap);
     return instruction;
   }
@@ -3145,8 +3147,8 @@ export class Project {
    * Rewords a Project rule and/or makes it a hard rule (or a preference again), or removes it
    * when the text is empty; returns undefined when removed.
    */
-  updateStandingInstruction(id: string, changes: { text?: string; hard?: boolean; helpersAtOnce?: number }): StandingInstruction | undefined {
-    if (changes.text === undefined && changes.hard === undefined && changes.helpersAtOnce === undefined)
+  updateStandingInstruction(id: string, changes: { text?: string; hard?: boolean; helpersAtOnce?: number; tags?: string[] }): StandingInstruction | undefined {
+    if (changes.text === undefined && changes.hard === undefined && changes.helpersAtOnce === undefined && changes.tags === undefined)
       throw new Error("Give the new text or hard, or helpers_at_once.");
     const roadmap = this.roadmap();
     let result: StandingInstruction | undefined;
@@ -3394,6 +3396,28 @@ export class Project {
     return parseNotes(this.readText(this.path(NOTES_FILE)) ?? "");
   }
 
+  /** Every Task and decision with tags, in every Goal, finished and archived ones too. */
+  taggedItems(): TaggedItem[] {
+    return this.roadmap().goals.flatMap((g) => {
+      try {
+        // most plan files have no tags: only those that do are read in full
+        const text = this.readText(this.path("goals", `${g.id}.md`)) ?? this.archivedEntry(g.id)?.goal.text;
+        if (!text?.includes("- tags:")) return [];
+        const plan = this.plan(g.id);
+        const item = (kind: TaggedItem["kind"], i: { id: string | undefined; tags?: string[] }, words: string, state?: string): TaggedItem[] =>
+          i.tags && i.id ? [{ kind, goal: g.id, goalTitle: g.title, id: i.id, text: words, ...(state ? { state } : {}), tags: i.tags }] : [];
+        return [...plan.tasks.flatMap((t) => item("Task", t, t.title, t.status)), ...plan.decisions.flatMap((d) => item("decision", d, d.text))];
+      } catch {
+        return []; // a plan file that can't be read has no tags to find
+      }
+    });
+  }
+
+  /** The tags already in use, for the hint when a new one looks like one of them. */
+  tagsInUse(): string[] {
+    return tagCounts(this.projectNotes(), [...this.taggedItems(), ...this.roadmap().standingInstructions.map((r) => ({ tags: r.tags ?? [] }))]).map((t) => t.tag);
+  }
+
   private noteGoal(id: string): string {
     const goal = this.roadmap().goal(id.trim());
     if (!goal) throw new Error(`No Goal ${id.trim()} on the Roadmap; leave the goal out, or give one that is on it.`);
@@ -3423,18 +3447,37 @@ export class Project {
     }
   }
 
+  /** The note `self` (a new one when left out) may replace: one that is there, not yet replaced, and not after it. */
+  private replaceable(data: NotesData, id: string, self?: string): ProjectNote {
+    const wanted = id.trim().toLowerCase();
+    if (wanted === self) throw new Error("A note can't replace itself.");
+    const old = data.notes.find((n) => n.id === wanted);
+    if (!old) throw new Error(data.removed?.some((r) => r.id === wanted) ? `Note ${wanted} was removed, so nothing can replace it.` : `No note ${wanted} among the project notes.`);
+    const seen = new Set<string>();
+    for (let at: ProjectNote | undefined = old; at?.replaces && !seen.has(at.id); at = data.notes.find((n) => n.id === at!.replaces)) {
+      if (at.replaces === self) throw new Error(`${wanted} already replaces ${self}, so that would go in a circle.`);
+      seen.add(at.id);
+    }
+    const by = replacedBy(data.notes).get(wanted)?.filter((n) => n !== self);
+    if (by?.length) throw new Error(`${wanted} is already replaced by ${by.join(", ")}; replace that one instead.`);
+    return old;
+  }
+
   /** Adds notes and tag descriptions; all or nothing. */
   saveProjectNotes(notes: NewProjectNote[], describe: Record<string, string> = {}): ProjectNote[] {
     const data = this.projectNotes();
     const stamp = { at: this.now().toISOString(), by: this.actor };
     const added = notes.map((n) => {
       const words = noteLine(n.words ?? "");
+      const old = n.replaces?.trim() ? this.replaceable(data, n.replaces) : undefined;
+      const goal = n.goal?.trim() ? this.noteGoal(n.goal) : old?.goal;
       const note: ProjectNote = {
-        id: nextNoteId(data.notes),
+        id: nextNoteId(data),
         text: this.noteText(n.text),
-        tags: this.noteTags(n.tags),
+        tags: this.noteTags(n.tags.length || !old ? n.tags : old.tags),
         ...(words ? { words } : {}),
-        ...(n.goal?.trim() ? { goal: this.noteGoal(n.goal) } : {}),
+        ...(goal ? { goal } : {}),
+        ...(old ? { replaces: old.id } : {}),
         added: stamp,
         updated: stamp,
       };
@@ -3452,8 +3495,14 @@ export class Project {
     const note = data.notes.find((n) => n.id === id.trim().toLowerCase());
     if (!note) throw new Error(`No note ${id} among the project notes.`);
     const remove = changes.text !== undefined && !changes.text.trim();
-    if (remove) data.notes.splice(data.notes.indexOf(note), 1);
-    else {
+    if (remove) {
+      data.notes.splice(data.notes.indexOf(note), 1);
+      (data.removed ??= []).push({ id: note.id, ...(note.added ? { added: note.added } : {}), removed: { at: this.now().toISOString(), by: this.actor } });
+    } else {
+      if (changes.replaces !== undefined) {
+        if (changes.replaces.trim()) note.replaces = this.replaceable(data, changes.replaces, note.id).id;
+        else delete note.replaces;
+      }
       if (changes.text !== undefined) note.text = this.noteText(changes.text);
       if (changes.tags !== undefined) note.tags = this.noteTags(changes.tags);
       if (changes.words !== undefined) {

@@ -6,12 +6,13 @@ import type { Dashboard } from "../dashboard/http.js";
 import { seenFile, takeElsewhereLine } from "../elsewhere.js";
 import { checkUp, checkupLine } from "../checkup.js";
 import { appFor, appNoticeLine } from "../apps.js";
-import { hooksAdvice, hubPort, installedProgram, launchFor, sharedWanted, startedViaNpx, startedViaUvx } from "../init.js";
+import { hooksAdvice, hooksPresent, hubPort, installedProgram, launchFor, sharedWanted, startedViaNpx, startedViaUvx } from "../init.js";
 import { type Detour, type Task } from "../planFile.js";
 import { Project } from "../project.js";
 import { type Goal } from "../roadmap.js";
 import { readSettings } from "../settings.js";
 import { formatRules } from "../helperRules.js";
+import { topicsOn } from "../ruleTopics.js";
 import { takeGlobalNotice } from "../globalNotice.js";
 import { readGlobal } from "../globalRules.js";
 import { otherProject, flag } from "./inputs.js";
@@ -34,7 +35,8 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
     if (hooksChecked || !isClaudeCode(server)) return undefined;
     hooksChecked = true;
     const advice = hooksAdvice(project.root, options.claudeHome ?? homedir(), launchFor({ viaNpx: startedViaNpx(), viaUvx: startedViaUvx(), platform: process.platform, installed: installedProgram(process.env, process.platform), shared: sharedWanted(process.env), ...hubPort(process.env) }));
-    if (advice) hooksMissing = true;
+    // advice about an old or slow setup is not about missing hooks: those still give the rules back
+    if (advice && !hooksPresent(project.root, options.claudeHome ?? homedir())) hooksMissing = true;
     return advice;
   };
   // The plan a tool acts on: this project's, or with `project` another one's, changed from here.
@@ -59,8 +61,8 @@ export function registerStatusTools(server: McpServer, ctx: ToolContext): void {
       return respondIn(wanted, statusText);
       function statusText(p: Project): string {
         if (p !== project) {
-          const tags = offTools(readSettings(settingsFile, p.root).features).has("find_notes") ? undefined : tagLine(p.projectNotes());
-          return [formatOtherProject(p, nameOf(p)), ...(tags ? [tags] : [])].join("\n");
+          const tags = offTools(readSettings(settingsFile, p.root).features).has("find_notes") ? undefined : tagLine(p.projectNotes(), p.taggedItems());
+          return [formatOtherProject(p, nameOf(p), topicsOn(readSettings(settingsFile, p.root).features)), ...(tags ? [tags] : [])].join("\n");
         }
         // A chat whose app has not named its project's folder (mcpSessions.ts): nothing here is about it.
         const lost = options.folderUnknown?.();

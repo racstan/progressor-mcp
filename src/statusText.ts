@@ -1,4 +1,5 @@
 // The words the AI reads: the status, an item, another project's plan, schedules and milestones.
+import { inFull, topicLine } from "./ruleTopics.js";
 import { startTold } from "./startTold.js";
 import { collapseWaiting } from "./statusList.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -243,13 +244,16 @@ export function estimateLine(c: { factor: number | undefined; samples: number } 
 }
 
 /** The rules, Project context and ideas a status ends with: those for everything first, then this project's own. */
-export function instructionLines(session: SessionStatus, global?: GlobalNotes): string[] {
-  const rules = notEverywhere(hardFirst(session.standingInstructions), global);
+export function instructionLines(session: SessionStatus, global?: GlobalNotes, topics = false): string[] {
+  const own = notEverywhere(hardFirst(session.standingInstructions), global);
+  const rules = inFull(own, topics);
+  const byTopic = topicLine([...(global?.rules ?? []), ...own], topics);
   const instructions = [
-    ...globalStatusLines(global),
+    ...globalStatusLines(global, topics),
     ...(rules.length > 0
       ? [rules.some((r) => r.hard) ? "Project rules (a HARD RULE must never be broken):" : "Project rules:", ...rules.map((r) => `- ${ruleText(r)}`)]
       : []),
+    ...(byTopic ? [byTopic] : []),
   ];
   if (session.context) instructions.push("Project context:", session.context);
   instructions.push(...wishlistLines(session.wishes));
@@ -262,6 +266,12 @@ export const INSTRUCTIONS_AT_START =
 
 /** How long before this server started the session-start hook may have run for the same chat. */
 export const HOOK_SLACK_MS = 2 * 60_000;
+
+/**
+ * How long ago the hook may have run however late this server started: a connection ended as idle is made
+ * again at the chat's next call, minutes after its resume or compaction hook gave the rules.
+ */
+export const HOOK_FRESH_MS = 30 * 60_000;
 
 /** Said instead of the rules, context and ideas when this chat was already sent them unchanged. */
 export const INSTRUCTIONS_UNCHANGED =
@@ -481,7 +491,7 @@ export function helperOf(branch?: string, folder?: string, label?: string): Help
 export const isClaudeCode = (server: McpServer) => appFor(server.server.getClientVersion()?.name).id === "claude-code";
 
 /** Another project's plan, as get_status shows it when given project: read-only, for changing it from here. */
-export function formatOtherProject(other: Project, name: string): string {
+export function formatOtherProject(other: Project, name: string, topics = false): string {
   const roadmap = other.roadmap();
   const { shown, hidden } = collapseWaiting(roadmap.goals.filter((g) => !isClosed(g)));
   const lines = shown.map((g) => {
@@ -495,7 +505,8 @@ export function formatOtherProject(other: Project, name: string): string {
     }
     return [goalLine(g), ...(tasks.length > 0 ? [`  Tasks: ${tasks.map((t) => `${taskLine(t)} (${t.status})`).join("; ")}`] : [])].join("\n");
   });
-  const rules = hardFirst(roadmap.standingInstructions);
+  const rules = inFull(hardFirst(roadmap.standingInstructions), topics);
+  const byTopic = topicLine(roadmap.standingInstructions, topics);
   return [
     other.from
       ? `Project ${name} (${other.root}): another project's plan, seen from ${other.from}. Changes you make to it are marked as made from ${other.from}.`
@@ -505,6 +516,7 @@ export function formatOtherProject(other: Project, name: string): string {
     ...(hidden > 0 ? [hiddenWaitingLine(hidden)] : []),
     ...closedGoalLines(roadmap.goals),
     ...(rules.length > 0 ? ["Its Project rules (they apply to work on it):", ...rules.map((r) => `- ${ruleText(r)}`)] : []),
+    ...(byTopic ? [byTopic] : []),
   ].join("\n");
 }
 

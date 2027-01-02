@@ -212,7 +212,9 @@ Wherever the dashboard shows your AI's words, such as manual tests, tasks, notes
 
 ## Notes
 
-Off until you switch on **Tagged notes** in Settings › Features. **Notes** in the sidebar then lists the project's important points, newest first and numbered, with their tags at the side. Your AI keeps them. Click tags to see only their notes, or search the words, your own words, the tags and goal names. **Tags** folds the tag list away, and your browser remembers it. **Add a note**, **Edit** and **Remove** are there if you want them; your AI is told about each change.
+Off until you switch on **Tagged notes** in Settings › Features. **Notes** in the sidebar then lists the project's important points, newest first and numbered, with their tags at the side. Your AI keeps them. Tasks and decisions can carry the same tags: they show as small labels on a Goal's page, and choosing a tag lists them under the notes, marked Task or Decision. Click tags to see only their notes, or search the words, your own words, the tags and goal names. **Tags** folds the tag list away, and your browser remembers it. When a newer note replaces an older one, the older is hidden; **Show replaced notes** lists it again, struck through. **Add a note**, **Edit** and **Remove** are there if you want them; your AI is told about each change.
+
+With **Rules by topic** also on (it needs Tagged notes), rules your AI tagged are named by topic at the start of a chat and opened when needed. Hard rules are always shown in full.
 
 ## Active sessions
 

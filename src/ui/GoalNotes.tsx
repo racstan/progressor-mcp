@@ -2,6 +2,7 @@ import { useState } from "react";
 import { type GoalView, type RoadmapView, changeDecision, changeNote, deleteDecision, deleteNote } from "./data.js";
 import { Dates } from "./Dates.js";
 import { RichText } from "./RichText.js";
+import { TagChips } from "./Tags.js";
 import { RemoveLink, useSend } from "./Talk.js";
 import { elsewhereTag, noteOrigin } from "./words.js";
 import { busyClass } from "./Loading.js";
@@ -87,6 +88,7 @@ function Decision({ decision: d, projectId, goalId, onChanged }: { decision: Goa
   return (
     <li>
       <RichText className="text" text={d.text} />
+      <TagChips tags={d.tags} />
       {d.task && <div className="origin">On task {d.task}</div>}
       <Dates item={d} className="origin" />
       <Elsewhere item={d} />

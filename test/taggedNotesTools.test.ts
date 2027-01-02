@@ -152,7 +152,7 @@ describe("find_notes", () => {
     const said = await c.said("find_notes", { tags: ["Nifty"] });
     expect(said).toContain("k2 [nifty] Nifty opens at 9:15");
     expect(said).not.toContain("Buttons are green");
-    expect(await c.said("find_notes", { tags: ["zzz"] })).toMatch(/No note is tagged zzz/);
+    expect(await c.said("find_notes", { tags: ["zzz"] })).toMatch(/Nothing is tagged zzz/);
   });
 
   it("with a query, searches notes, Goal notes, decisions and rules, finished Goals too", async () => {

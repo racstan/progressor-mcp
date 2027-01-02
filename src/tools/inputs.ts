@@ -49,6 +49,9 @@ export const taskInput = z.object({
 });
 
 /** A Task being added, which may already be done when past work is recorded. */
+/** The extra input of a tool while Tagged notes is on (switched.ts). */
+export const tagsInput = z.array(z.string()).optional();
+
 export const newTaskInput = taskInput.extend({
   done: flag().optional().describe("Add it already done, for finished work."),
 });

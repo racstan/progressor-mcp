@@ -384,6 +384,8 @@ Goals that come back are routines, in their own `## Routines` section of `roadma
 - `tags` are lowercase words joined by dashes. A note may have several.
 - `words` is the Developer's own words, kept apart from the AI's wording. `goal` is optional.
 - `## Tags` holds one line about a tag, only for tags that have one.
+- `replaces: k1` marks a note that takes an older one's place; the older note stays.
+- A removed note leaves `- (removed) ^k2` with `added` and `removed` lines, so its number is never used again.
 
 ## Other folders in `.progressor/`
 

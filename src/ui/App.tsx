@@ -8,6 +8,7 @@ import { HotfixPage } from "./HotfixPage.js";
 import { LiveSessions } from "./LiveSessions.js";
 import { RisksPage } from "./RisksPage.js";
 import { NotesPage } from "./NotesPage.js";
+import { TagsShown } from "./Tags.js";
 import { MilestonesPage } from "./MilestonesPage.js";
 import { BacklogPage } from "./BacklogPage.js";
 import { ReadinessPage } from "./ReadinessPage.js";
@@ -1012,7 +1013,7 @@ export function App() {
           <Breadcrumbs trail={trail} onHome={goHome} onProject={() => projectId && pickProject(projectId)} />
           <div key={`${onHome ? "home" : projectId}:${page}`} className="page-enter">
             {!sample && !onHome && (page === "board" || page === "goal") && featureOn(computer?.settings.features, "setupHint") && projectId && setupNeeds.has(projectId) && <SetupHint item={setupNeeds.get(projectId)!} onDone={reloadSetup} toast={toast} />}
-            {main}
+            <TagsShown.Provider value={shown("notes")}>{main}</TagsShown.Provider>
           </div>
         </main>
       </div>

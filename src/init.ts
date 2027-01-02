@@ -402,6 +402,11 @@ function oldSetupAdvice(root: string, launch: Launch): string | undefined {
   );
 }
 
+/** Whether Progressor's hooks are set up for this folder, however old the setup. */
+export function hooksPresent(root: string, home: string): boolean {
+  return [hasHooks(root, SETTINGS_FILE), hasHooks(root, LOCAL_SETTINGS_FILE), hasHooks(home, SETTINGS_FILE)].includes(true);
+}
+
 /** Whether no Progressor hooks are set up for this folder (project, local or user settings), as far as can be read. */
 export function hooksMissing(root: string, home: string): boolean {
   return [hasHooks(root, SETTINGS_FILE), hasHooks(root, LOCAL_SETTINGS_FILE), hasHooks(home, SETTINGS_FILE)].every((h) => h === false);

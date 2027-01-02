@@ -56,7 +56,7 @@ describe("Progressor's own tools", () => {
 });
 
 /** Set after the trim (lighter-tools), lowered after p-mcp-hygiene: raise it only for a new tool, not for longer wording. */
-const BUDGET_ALL_ON = 10064; // + project on ten more tools (133), + restore_code (restore points), + import_plan (100), + check on complete_goal and update_goal (60; a field, not a tool), + find_notes and save_note's tags (tagged-notes, 271)
+const BUDGET_ALL_ON = 10183; // + project on ten more tools (133), + restore_code (restore points), + import_plan (100), + check on complete_goal and update_goal (60; a field, not a tool), + find_notes and save_note's tags (tagged-notes, 271), + tags on five Task and decision tools (64), + replaces on save_note and replaced on find_notes (43), + tags on save_standing_instruction (rules by topic, 12)
 
 /** At the defaults: every feature starts on but tagged notes, which adds nothing while it is off. */
 const BUDGET = 9793;
